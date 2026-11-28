@@ -29,6 +29,20 @@ jobs:
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod
+          cache: false
+      # CI's go job's caches for this commit's go.sum, read only: verify saves nothing, and the jobs
+      # that publish restore nothing, so no cached file can reach a published package.
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/go/pkg/mod
+            ~/go/bin
+            ~/.cache/go-build
+            ~/.cache/golangci-lint
+          key: go-go-${{ runner.os }}-${{ hashFiles('go.sum') }}-
+          restore-keys: |
+            go-go-${{ runner.os }}-${{ hashFiles('go.sum') }}-
+            go-go-${{ runner.os }}-
       - name: Check the changelog has the release
         env:
           RELEASE_TAG: ${{ github.event.release.tag_name }}

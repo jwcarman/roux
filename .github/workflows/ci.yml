@@ -30,9 +30,21 @@ jobs:
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod
-          # Each Go job has a cache of its own (setup-go keys it by these files): one cache shared by
-          # every job is saved by whichever finishes first and holds only what that job compiled.
-          cache-dependency-path: go.sum
+          cache: false
+      # Go's module and build caches, golangci-lint's, and the linter: saved after every run (the key
+      # holds the run's id) and restored from this job's latest, so each run starts from the last one's
+      # compile, even after go.sum changes.
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/go/pkg/mod
+            ~/go/bin
+            ~/.cache/go-build
+            ~/.cache/golangci-lint
+          key: go-go-${{ runner.os }}-${{ hashFiles('go.sum') }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: |
+            go-go-${{ runner.os }}-${{ hashFiles('go.sum') }}-
+            go-go-${{ runner.os }}-
       - name: Formatting
         run: make fmt
       - name: Vet
@@ -58,12 +70,31 @@ jobs:
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: template/go.mod
-          cache-dependency-path: |
-            template/go.sum
-            plugins/roux/scripts/check-recipe.sh
+          cache: false
+      # Go's module and build caches, golangci-lint's, and the linter: saved after every run (the key
+      # holds the run's id) and restored from this job's latest, so each run starts from the last one's
+      # compile, even after go.sum changes.
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/go/pkg/mod
+            ~/go/bin
+            ~/.cache/go-build
+            ~/.cache/golangci-lint
+          key: go-skill-${{ runner.os }}-${{ hashFiles('template/go.sum') }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: |
+            go-skill-${{ runner.os }}-${{ hashFiles('template/go.sum') }}-
+            go-skill-${{ runner.os }}-
+      # The recipe's script installs roux-web and the copied app with npm ci: npm's download cache
+      # spares the downloads.
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 'lts/*'
+          cache: npm
+          cache-dependency-path: |
+            web/package-lock.json
+            template/frontend/package-lock.json
+            template/frontend/lint-tools/package-lock.json
       - name: Names in the guides and the skill
         run: node plugins/roux/scripts/check-guides.mjs
       - name: The recipe, built into the template
@@ -82,8 +113,23 @@ jobs:
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: template/go.mod
-          cache-dependency-path: template/go.sum
+          cache: false
+      # Go's module and build caches, golangci-lint's, and the linter: saved after every run (the key
+      # holds the run's id) and restored from this job's latest, so each run starts from the last one's
+      # compile, even after go.sum changes.
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/go/pkg/mod
+            ~/go/bin
+            ~/.cache/go-build
+            ~/.cache/golangci-lint
+          key: go-template-${{ runner.os }}-${{ hashFiles('template/go.sum') }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: |
+            go-template-${{ runner.os }}-${{ hashFiles('template/go.sum') }}-
+            go-template-${{ runner.os }}-
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        id: node
         with:
           node-version: 'lts/*'
       - name: Formatting
@@ -96,11 +142,32 @@ jobs:
         run: go run golang.org/x/vuln/cmd/govulncheck@v1.10.0 ./...
       - name: Test
         run: make test
+      # roux-web's installed packages, from the web job's cache (the same key), read only: this job
+      # installs no lint-tools, so a cache it saved would leave the web job without a linter.
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        id: web-modules
+        with:
+          path: |
+            web/node_modules
+            web/*/node_modules
+          key: web-modules-${{ runner.os }}-node${{ steps.node.outputs.node-version }}-${{ hashFiles('web/package-lock.json', 'web/lint-tools/package-lock.json') }}
+      - name: roux-web's install
+        if: steps.web-modules.outputs.cache-hit != 'true'
+        working-directory: web
+        run: npm ci --ignore-scripts
       # The template links the roux-web beside it, so roux-web is built first.
       - name: Build roux-web
         working-directory: web
-        run: npm ci --ignore-scripts && npm run build -w @jwcarman/roux-web
+        run: npm run build -w @jwcarman/roux-web
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        id: app-modules
+        with:
+          path: |
+            template/frontend/node_modules
+            template/frontend/lint-tools/node_modules
+          key: template-modules-${{ runner.os }}-node${{ steps.node.outputs.node-version }}-${{ hashFiles('template/frontend/package-lock.json', 'template/frontend/lint-tools/package-lock.json') }}
       - name: Front end install
+        if: steps.app-modules.outputs.cache-hit != 'true'
         working-directory: template/frontend
         run: npm ci --ignore-scripts && npm ci --ignore-scripts --prefix lint-tools
       - name: Front end formatting and lint
@@ -125,12 +192,26 @@ jobs:
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod
-          cache-dependency-path: |
-            go.sum
-            scripts/check-image.sh
+          cache: false
+      # Go's module and build caches, golangci-lint's, and the linter: saved after every run (the key
+      # holds the run's id) and restored from this job's latest, so each run starts from the last one's
+      # compile, even after go.sum changes.
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/go/pkg/mod
+            ~/go/bin
+            ~/.cache/go-build
+            ~/.cache/golangci-lint
+          key: go-image-${{ runner.os }}-${{ hashFiles('go.sum', 'template/go.sum') }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: |
+            go-image-${{ runner.os }}-${{ hashFiles('go.sum', 'template/go.sum') }}-
+            go-image-${{ runner.os }}-
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 'lts/*'
+          cache: npm
+          cache-dependency-path: web/package-lock.json
       - name: roux-web's install
         working-directory: web
         run: npm ci --ignore-scripts
@@ -148,8 +229,23 @@ jobs:
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: examples/roux-the-day/go.mod
-          cache-dependency-path: examples/roux-the-day/go.sum
+          cache: false
+      # Go's module and build caches, golangci-lint's, and the linter: saved after every run (the key
+      # holds the run's id) and restored from this job's latest, so each run starts from the last one's
+      # compile, even after go.sum changes.
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/go/pkg/mod
+            ~/go/bin
+            ~/.cache/go-build
+            ~/.cache/golangci-lint
+          key: go-roux-the-day-${{ runner.os }}-${{ hashFiles('examples/roux-the-day/go.sum') }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: |
+            go-roux-the-day-${{ runner.os }}-${{ hashFiles('examples/roux-the-day/go.sum') }}-
+            go-roux-the-day-${{ runner.os }}-
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        id: node
         with:
           node-version: 'lts/*'
       - name: Formatting
@@ -160,14 +256,37 @@ jobs:
         run: make lint
       - name: Test
         run: make test
+      # roux-web's installed packages, from the web job's cache (the same key), read only: this job
+      # installs no lint-tools, so a cache it saved would leave the web job without a linter.
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        id: web-modules
+        with:
+          path: |
+            web/node_modules
+            web/*/node_modules
+          key: web-modules-${{ runner.os }}-node${{ steps.node.outputs.node-version }}-${{ hashFiles('web/package-lock.json', 'web/lint-tools/package-lock.json') }}
+      - name: roux-web's install
+        if: steps.web-modules.outputs.cache-hit != 'true'
+        working-directory: web
+        run: npm ci --ignore-scripts
       # The app links the roux-web in this repository, so roux-web is built first.
       - name: Build roux-web
         working-directory: web
-        run: npm ci --ignore-scripts && npm run build -w @jwcarman/roux-web
+        run: npm run build -w @jwcarman/roux-web
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        id: app-modules
+        with:
+          path: |
+            examples/roux-the-day/frontend/node_modules
+            examples/roux-the-day/frontend/lint-tools/node_modules
+          key: roux-the-day-modules-${{ runner.os }}-node${{ steps.node.outputs.node-version }}-${{ hashFiles('examples/roux-the-day/frontend/package-lock.json', 'examples/roux-the-day/frontend/lint-tools/package-lock.json') }}
+      - name: Front end install
+        if: steps.app-modules.outputs.cache-hit != 'true'
+        working-directory: examples/roux-the-day/frontend
+        run: npm ci --ignore-scripts && npm ci --ignore-scripts --prefix lint-tools
       - name: Front end tests with coverage, then the build
         working-directory: examples/roux-the-day/frontend
         run: |
-          npm ci --ignore-scripts && npm ci --ignore-scripts --prefix lint-tools
           npm run format:check && npm run lint && npm run surfaces:check
           npm run coverage && npm run build
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
