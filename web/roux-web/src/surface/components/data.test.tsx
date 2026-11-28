@@ -282,7 +282,7 @@ describe("CardList", () => {
           badge: { field: "status", tones: { Unassigned: "warning" } },
         },
       ],
-      { jobs },
+      { jobs: pageOf(jobs, {}) },
     );
     const cards = view.container.querySelectorAll('[data-component-id="root"] .chakra-card__root');
     expect(cards).toHaveLength(2);
@@ -305,9 +305,26 @@ describe("CardList", () => {
           emptyText: "No jobs yet",
         },
       ],
-      { jobs: [] },
+      { jobs: pageOf([], {}) },
     );
     expect(screen.getByText("No jobs yet")).toBeTruthy();
+  });
+
+  it("shows a page that comes after it renders, as a query's answer does", async () => {
+    const surface = renderSurface(
+      [{ id: "root", component: "CardList", rows: { "@path": "/jobs" }, title: "customer", lines: [] }],
+      {},
+    );
+    expect(screen.getByText("Nothing yet")).toBeTruthy();
+    surface.write("/jobs", pageOf(jobs, {}));
+    expect(await screen.findByText("Ann Lee")).toBeTruthy();
+  });
+
+  it("shows no cards for a bare array, which is not a page", () => {
+    renderSurface([{ id: "root", component: "CardList", rows: { "@path": "/jobs" }, title: "customer", lines: [] }], {
+      jobs,
+    });
+    expect(screen.getByText("Nothing yet")).toBeTruthy();
   });
 
   it("shows the default empty text when the rows are not there", () => {

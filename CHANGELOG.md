@@ -25,6 +25,9 @@ All notable changes to this project are documented in this file. The format foll
   d.customersArgs.pageIndex })` didn't compile when the query's args were `NoArgs`: NoArgs refused
   every key. Such a query now takes `pageIndex`, `pageSize`, `sortBy`, `sortDirection` and `search`,
   and no filters; a lookup with `NoArgs` still takes nothing.
+- **A `CardList` shows its query's rows.** It read only a bare array, never the page a query answers
+  (`{ data, pagination }`), so a CardList filled from a query always said "Nothing yet". It shows
+  the page's records now.
 
 ## [0.8.0] - 2026-11-28
 

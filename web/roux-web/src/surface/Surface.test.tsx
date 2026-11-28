@@ -274,7 +274,7 @@ describe("Surface", () => {
       events: { addItem: command("addItem", (item) => item), saveSupplier: none() },
     }));
     renderWithProviders(<Surface surface={cards} binding={binding} />);
-    await waitFor(() => expect(asked.at(-1)?.get("pageIndex")).toBe("1"));
+    expect(await screen.findByText("Cheese")).toBeInTheDocument();
 
     await userEvent.selectOptions(screen.getByLabelText("Status"), "done");
 
@@ -813,7 +813,7 @@ describe("Surface", () => {
       events: { addItem: none(), saveSupplier: none() },
     }));
     renderWithProviders(<Surface surface={cards} binding={binding} />);
-    await waitFor(() => expect(asked).toHaveLength(1));
+    expect(await screen.findByText("Apples")).toBeInTheDocument();
 
     await userEvent.selectOptions(screen.getByLabelText("Status"), "done");
 
