@@ -508,6 +508,7 @@ describe("formatValue", () => {
     expect(formatValue(null, "money")).toBe("");
     expect(formatValue({ minorUnits: 12500, currency: "USD" }, "money")).toBe("$125.00");
     expect(formatValue("2026-12-01", "date")).toBe("Dec 1, 2026");
+    expect(formatValue("2026-11-28T22:11:49.592373Z", "date")).toBe("Nov 28, 2026");
     expect(formatValue("10:30", "time")).toBe("10:30 AM");
     expect(formatValue(["a", 2], "list")).toBe("a, 2");
   });

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { clearOrganization, setOrganization, testOrganization } from "../organization/organization";
-import { formatDate, formatDateTime, formatInstantDate, formatNumber, formatTime } from "./format";
+import { formatDate, formatDateTime, formatNumber, formatTime } from "./format";
 
 describe("formatDate", () => {
   it("writes a date on its own day, in the organization's locale", () => {
@@ -14,6 +14,22 @@ describe("formatDate", () => {
     expect(formatDate("2026-03-01")).toBe("Mar 1, 2026");
     setOrganization(testOrganization({ timeZone: "Pacific/Honolulu" }));
     expect(formatDate("2026-03-01")).toBe("Mar 1, 2026");
+  });
+
+  it("writes a moment as the day it falls on where the organization is", () => {
+    expect(formatDate("2026-11-28T22:11:49.592373Z")).toBe("Nov 28, 2026");
+    expect(formatDate("2026-11-21T03:00:00Z")).toBe("Nov 20, 2026");
+    expect(formatDate("2026-11-20T22:00:00-05:00")).toBe("Nov 20, 2026");
+    expect(formatDate("2026-11-21T03:00Z")).toBe("Nov 20, 2026");
+    setOrganization(testOrganization({ timeZone: "Pacific/Auckland", locale: "fr-FR" }));
+    expect(formatDate("2026-11-21T03:00:00Z")).toBe("21 nov. 2026");
+  });
+
+  it("leaves a moment with no zone, no such moment, or another form of one, as it is", () => {
+    expect(formatDate("2026-11-21T03:00:00")).toBe("2026-11-21T03:00:00");
+    expect(formatDate("2026-13-01T03:00:00Z")).toBe("2026-13-01T03:00:00Z");
+    expect(formatDate("+002026-11-21T03:00:00Z")).toBe("+002026-11-21T03:00:00Z");
+    expect(formatDate("2026-11-21T03:00:00Zjunk")).toBe("2026-11-21T03:00:00Zjunk");
   });
 
   it("writes nothing for no date and text that is not a date as it is", () => {
@@ -31,18 +47,6 @@ describe("formatDateTime", () => {
 
   it("writes nothing for no moment", () => {
     expect(formatDateTime(null)).toBe("");
-  });
-});
-
-describe("formatInstantDate", () => {
-  it("writes the day a moment falls on in the organization's zone, without the time", () => {
-    expect(formatInstantDate("2026-11-21T03:00:00Z")).toBe("Nov 20, 2026");
-    setOrganization(testOrganization({ timeZone: "Pacific/Auckland", locale: "fr-FR" }));
-    expect(formatInstantDate("2026-11-21T03:00:00Z")).toBe("21 nov. 2026");
-  });
-
-  it("writes nothing for no moment", () => {
-    expect(formatInstantDate(null)).toBe("");
   });
 });
 

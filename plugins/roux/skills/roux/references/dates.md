@@ -50,10 +50,9 @@ Browser, `@jwcarman/roux-web/dates` (organization's locale, `""` for `null`):
 
 | Function | Input | Shows |
 | --- | --- | --- |
-| `formatDate` | `"2026-03-01"` | `Mar 1, 2026` |
+| `formatDate` | `"2026-03-01"`, or an instant | `Mar 1, 2026`; an instant shows the day it falls on in the organization's zone |
 | `formatTime` | `"16:30:00"` | `4:30 PM` |
 | `formatDateTime` | an instant | `Nov 20, 2026, 10:00 PM` in the organization's zone |
-| `formatInstantDate` | an instant | the day it falls on there |
 | `formatNumber` | `1234.5` | `1,234.5` |
 | `formatRelativeTime` | an instant | `3 days ago` |
 

@@ -2,7 +2,7 @@ import { Box, Button, Flex, List, Stack, Text } from "@chakra-ui/react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import type { Passkey } from "../auth";
 import { useState } from "react";
-import { formatInstantDate } from "../dates/format";
+import { formatDate } from "../dates/format";
 import { notify } from "../feedback/notify";
 import { useAppForm } from "../form/form";
 import { FormDialog } from "../form/FormDialog";
@@ -33,7 +33,7 @@ function labelError({ value }: { value: string }) {
 
 /** The day of a passkey's moment in the organization's zone, or "never". */
 function dayOf(value: string | null): string {
-  return value ? formatInstantDate(value) : "never";
+  return value ? formatDate(value) : "never";
 }
 
 /**
