@@ -20,7 +20,7 @@ const (
 	MaxAssignees = 50
 )
 
-// body is a write as it arrives; pointers tell "missing" from empty.
+// body is an edit as it arrives (UpdateItem's fields); pointers tell "missing" from empty.
 type body struct {
 	Title       *string  `json:"title"`
 	Notes       *string  `json:"notes"`
@@ -42,7 +42,7 @@ type Input struct {
 
 var hhmm = regexp.MustCompile(`^([01]\d|2[0-3]):[0-5]\d$`)
 
-func (b body) validate(needVersion bool) (Input, error) {
+func (b body) validate() (Input, error) {
 	var in Input
 	var v []problem.Violation
 	bad := func(field, message string) { v = append(v, problem.Violation{Field: field, Message: message}) }
@@ -82,7 +82,7 @@ func (b body) validate(needVersion bool) (Input, error) {
 		bad("assigneeIds", why)
 	}
 	in.Done = b.Done != nil && *b.Done
-	if needVersion && b.Version == nil {
+	if b.Version == nil {
 		bad("version", problem.MustNotBeEmpty)
 	}
 	if len(v) > 0 {

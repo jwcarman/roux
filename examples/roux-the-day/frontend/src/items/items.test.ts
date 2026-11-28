@@ -152,7 +152,7 @@ describe("the items queries", () => {
   it("fetch an item, and the team's active members by name", async () => {
     let team: URLSearchParams | undefined;
     server.use(
-      http.get("/api/items/i-1", () => HttpResponse.json({ id: "i-1" })),
+      http.get("/api/queries/item", () => HttpResponse.json({ id: "i-1" })),
       http.get("/api/roux/users", ({ request }) => {
         team = new URL(request.url).searchParams;
         return HttpResponse.json({ data: [{ id: "u-1" }] });
@@ -171,7 +171,7 @@ describe("the items queries", () => {
 
   it("stop fetching once the query is cancelled (the page was left)", async () => {
     server.use(
-      http.get("/api/items/i-1", () => HttpResponse.json({ id: "i-1" })),
+      http.get("/api/queries/item", () => HttpResponse.json({ id: "i-1" })),
       http.get("/api/roux/users", () => HttpResponse.json({ data: [] })),
     );
     await expect(fetchWith(itemQuery("i-1").queryFn, true)).rejects.toThrow();

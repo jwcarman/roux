@@ -15,7 +15,7 @@ const ITEMS = [
     title: "Draft the agenda",
     day: "2026-11-23",
     at: "10:30",
-    done: false,
+    status: "Open",
     assigneeNames: ["Ada Lovelace"],
     version: 0,
   },
@@ -24,7 +24,7 @@ const ITEMS = [
     title: "Send the invitations",
     day: "2026-11-23",
     at: null,
-    done: true,
+    status: "Done",
     assigneeNames: ["Test User"],
     version: 1,
   },
@@ -33,7 +33,7 @@ const ITEMS = [
     title: "Order the venue",
     day: "2026-11-27",
     at: null,
-    done: false,
+    status: "Open",
     assigneeNames: ["Grace Hopper"],
     version: 0,
   },
@@ -46,7 +46,7 @@ beforeEach(() => {
   requests = [];
   answer = () => HttpResponse.json(pageOf(ITEMS, { pageIndex: 0, pageSize: 100 }));
   server.use(
-    http.get("/api/items", ({ request }) => {
+    http.get("/api/queries/items", ({ request }) => {
       requests.push(new URL(request.url).searchParams);
       return answer();
     }),

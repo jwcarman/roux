@@ -1,5 +1,5 @@
 import { mutationOptions, queryOptions } from "@tanstack/react-query";
-import { getJson, path, sendJson } from "@jwcarman/roux-web/api";
+import { getJson, sendJson } from "@jwcarman/roux-web/api";
 import { date, text, time } from "@jwcarman/roux-web/form";
 import type { PageDto, PageParams } from "@jwcarman/roux-web/paging";
 import { z } from "zod";
@@ -7,7 +7,7 @@ import type { ItemDetail, ItemRow } from "../api";
 import type { User } from "@jwcarman/roux-web/users";
 import { queryKeys } from "../queryKeys";
 
-/** The list's filters, as `/api/items` takes them. `assignee` is `me` or a user's id. */
+/** The list's filters, as the items query takes them. `assignee` is `me` or `anyone`. */
 export type ItemFilters = {
   search?: string;
   when?: string;
@@ -34,13 +34,19 @@ export interface ItemBody {
   version?: number;
 }
 
-/** `/api/items`: one function per endpoint. */
+/** A command's answer: what it returns, beside the events it emitted. */
+type Answer<T> = { result: T };
+
+/** The items' queries and commands (internal/items/cqrs.go): one function each. */
 export const itemsApi = {
   list: (params: PageParams & ItemFilters, signal?: AbortSignal) =>
-    getJson<PageDto<ItemRow>>("items", { params, signal }),
-  get: (id: string, signal?: AbortSignal) => getJson<ItemDetail>(path`items/${id}`, { signal }),
-  update: (id: string, body: ItemBody) => sendJson<ItemDetail>("PUT", path`items/${id}`, body),
-  remove: (id: string) => sendJson<undefined>("DELETE", path`items/${id}`),
+    getJson<PageDto<ItemRow>>("queries/items", { params, signal }),
+  get: (id: string, signal?: AbortSignal) => getJson<ItemDetail>("queries/item", { params: { id }, signal }),
+  update: async (id: string, body: ItemBody) =>
+    (await sendJson<Answer<ItemDetail>>("POST", "commands/updateItem", { ...body, id })).result,
+  remove: async (id: string) => {
+    await sendJson<Answer<{ id: string }>>("POST", "commands/deleteItem", { id });
+  },
 };
 
 /** The most items a week shows: one page, the most the server sends at once. */

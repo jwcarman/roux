@@ -7,7 +7,6 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/jwcarman/roux/authn"
 	"github.com/jwcarman/roux/page"
@@ -17,7 +16,6 @@ import (
 
 // Service is the items' operations.
 type Service struct {
-	Pool  *pgxpool.Pool
 	Clock func() time.Time
 	// Zone is the team's time zone (the organization's), for "today" and "this week".
 	Zone func() string
@@ -53,12 +51,6 @@ func (s Service) today() (time.Time, error) {
 	return time.Date(y, m, d, 0, 0, 0, 0, time.UTC), nil
 }
 
-// List is a page of items.
-func (s Service) List(ctx context.Context, req page.Request, f Filter) (page.Page[Row], error) {
-	return s.list(ctx, s.Pool, req, f)
-}
-
-// list is List over whichever connection the caller holds.
 func (s Service) list(ctx context.Context, db page.Querier, req page.Request, f Filter) (page.Page[Row], error) {
 	today, err := s.today()
 	if err != nil {
@@ -97,11 +89,6 @@ type Detail struct {
 
 func notFound() error { return problem.NotFound("") }
 
-// Get is one item, as the caller sees it.
-func (s Service) Get(ctx context.Context, caller *authn.Principal, id uuid.UUID) (Detail, error) {
-	return get(ctx, s.Pool, caller, id)
-}
-
 func get(ctx context.Context, db page.Querier, caller *authn.Principal, id uuid.UUID) (Detail, error) {
 	rows, err := db.Query(ctx, `
 		select id, title, day_text, at_text, done, assignee_names, version, notes, created_by
@@ -135,19 +122,7 @@ func mayDelete(caller *authn.Principal, author uuid.UUID) bool {
 	return caller.IdentityID == author || caller.Has(ItemsDeleteAny)
 }
 
-// Create adds an item written by the caller.
-func (s Service) Create(ctx context.Context, caller *authn.Principal, in Input) (Detail, error) {
-	var out Detail
-	err := pgx.BeginFunc(ctx, s.Pool, func(tx pgx.Tx) error {
-		var err error
-		out, err = s.create(ctx, tx, caller, in)
-		return err
-	})
-	return out, err
-}
-
-// create adds the item inside the caller's transaction: the REST handler and the addItem
-// command share it.
+// create adds the item inside the addItem command's transaction.
 func (s Service) create(ctx context.Context, tx pgx.Tx, caller *authn.Principal, in Input) (Detail, error) {
 	if err := users.MustBeActive(ctx, tx, "assigneeIds", in.Assignees); err != nil {
 		return Detail{}, err
@@ -201,60 +176,55 @@ func (s Service) Counts(ctx context.Context, db page.Querier) (ItemCounts, error
 	return c, rows.Err()
 }
 
-// Update changes an item, from the version the caller last saw.
-func (s Service) Update(ctx context.Context, caller *authn.Principal, id uuid.UUID, version int64, in Input) (Detail, error) {
-	var out Detail
-	err := pgx.BeginFunc(ctx, s.Pool, func(tx pgx.Tx) error {
-		var current int64
-		err := tx.QueryRow(ctx, `select version from item where id = $1 for update`, id).Scan(&current)
-		if errors.Is(err, pgx.ErrNoRows) {
-			return notFound()
-		}
-		if err != nil {
-			return err
-		}
-		if current != version {
-			return problem.StaleVersion()
-		}
-		if err := users.MustBeActive(ctx, tx, "assigneeIds", in.Assignees); err != nil {
-			return err
-		}
-		if _, err := tx.Exec(ctx, `
-			update item set title = $2, notes = $3, day = $4, at_time = $5, done = $6,
-			       version = version + 1, modified_at = $7, modified_by = $8
-			 where id = $1`,
-			id, in.Title, in.Notes, in.Day, in.At, in.Done, s.Clock(), caller.IdentityID); err != nil {
-			return err
-		}
-		if _, err := tx.Exec(ctx, `delete from item_assignee where item_id = $1`, id); err != nil {
-			return err
-		}
-		if err := assign(ctx, tx, id, in.Assignees); err != nil {
-			return err
-		}
-		out, err = get(ctx, tx, caller, id)
-		return err
-	})
-	return out, err
+// update changes an item, from the version the caller last saw, inside the updateItem command's
+// transaction.
+func (s Service) update(ctx context.Context, tx pgx.Tx, caller *authn.Principal, id uuid.UUID, version int64, in Input) (Detail, error) {
+	var current int64
+	err := tx.QueryRow(ctx, `select version from item where id = $1 for update`, id).Scan(&current)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return Detail{}, notFound()
+	}
+	if err != nil {
+		return Detail{}, err
+	}
+	if current != version {
+		return Detail{}, problem.StaleVersion()
+	}
+	if err := users.MustBeActive(ctx, tx, "assigneeIds", in.Assignees); err != nil {
+		return Detail{}, err
+	}
+	if _, err := tx.Exec(ctx, `
+		update item set title = $2, notes = $3, day = $4, at_time = $5, done = $6,
+		       version = version + 1, modified_at = $7, modified_by = $8
+		 where id = $1`,
+		id, in.Title, in.Notes, in.Day, in.At, in.Done, s.Clock(), caller.IdentityID); err != nil {
+		return Detail{}, err
+	}
+	if _, err := tx.Exec(ctx, `delete from item_assignee where item_id = $1`, id); err != nil {
+		return Detail{}, err
+	}
+	if err := assign(ctx, tx, id, in.Assignees); err != nil {
+		return Detail{}, err
+	}
+	return get(ctx, tx, caller, id)
 }
 
-// Delete removes an item: the caller must be its author or hold ItemsDeleteAny.
-func (s Service) Delete(ctx context.Context, caller *authn.Principal, id uuid.UUID) error {
-	return pgx.BeginFunc(ctx, s.Pool, func(tx pgx.Tx) error {
-		var author uuid.UUID
-		err := tx.QueryRow(ctx, `select created_by from item where id = $1 for update`, id).Scan(&author)
-		if errors.Is(err, pgx.ErrNoRows) {
-			return notFound()
-		}
-		if err != nil {
-			return err
-		}
-		if !mayDelete(caller, author) {
-			return problem.Forbidden()
-		}
-		_, err = tx.Exec(ctx, `delete from item where id = $1`, id)
+// remove deletes an item inside the deleteItem command's transaction: the caller must be its
+// author or hold ItemsDeleteAny.
+func remove(ctx context.Context, tx pgx.Tx, caller *authn.Principal, id uuid.UUID) error {
+	var author uuid.UUID
+	err := tx.QueryRow(ctx, `select created_by from item where id = $1 for update`, id).Scan(&author)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return notFound()
+	}
+	if err != nil {
 		return err
-	})
+	}
+	if !mayDelete(caller, author) {
+		return problem.Forbidden()
+	}
+	_, err = tx.Exec(ctx, `delete from item where id = $1`, id)
+	return err
 }
 
 func assign(ctx context.Context, tx pgx.Tx, id uuid.UUID, people []uuid.UUID) error {

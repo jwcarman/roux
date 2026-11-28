@@ -47,8 +47,8 @@ let deleted: number;
 
 function serve(item: ItemDetail) {
   server.use(
-    http.get("/api/items/i-1", () => HttpResponse.json(item)),
-    http.get("/api/items", () => HttpResponse.json(pageOf([], { pageIndex: 0, pageSize: 20 }))),
+    http.get("/api/queries/item", () => HttpResponse.json(item)),
+    http.get("/api/queries/items", () => HttpResponse.json(pageOf([], { pageIndex: 0, pageSize: 20 }))),
   );
 }
 
@@ -59,14 +59,14 @@ beforeEach(() => {
   serve(ITEM);
   server.use(
     http.get("/api/roux/users", () => HttpResponse.json(pageOf(TEAM, { pageIndex: 0, pageSize: 100 }))),
-    http.put("/api/items/i-1", async ({ request }) => {
+    http.post("/api/commands/updateItem", async ({ request }) => {
       const body = (await request.json()) as Record<string, unknown>;
       saved.push(body);
-      return HttpResponse.json({ ...ITEM, ...body, version: 5 });
+      return HttpResponse.json({ result: { ...ITEM, ...body, version: 5 }, events: ["itemsChanged"] });
     }),
-    http.delete("/api/items/i-1", () => {
+    http.post("/api/commands/deleteItem", () => {
       deleted++;
-      return new HttpResponse(null, { status: 204 });
+      return HttpResponse.json({ result: { id: "i-1" }, events: ["itemsChanged"] });
     }),
   );
 });
@@ -107,6 +107,7 @@ describe("/items/$itemId", () => {
     await user.click(screen.getByRole("button", { name: "Save item" }));
     await waitFor(() => expect(saved).toHaveLength(1));
     expect(saved[0]).toEqual({
+      id: "i-1",
       title: "Draft the agenda",
       notes: "two pages",
       day: "2026-11-25",
@@ -119,7 +120,7 @@ describe("/items/$itemId", () => {
   });
 
   it("says so when someone else changed the item first", async () => {
-    server.use(http.put("/api/items/i-1", () => stale()));
+    server.use(http.post("/api/commands/updateItem", () => stale()));
     const { user } = await open();
     await user.type(await screen.findByLabelText(/^Title/), "!");
     await user.click(screen.getByRole("button", { name: "Save item" }));
@@ -154,7 +155,7 @@ describe("/items/$itemId", () => {
   });
 
   it("says so when the delete is refused", async () => {
-    server.use(http.delete("/api/items/i-1", () => serverError()));
+    server.use(http.post("/api/commands/deleteItem", () => serverError()));
     const { user } = await open();
     await user.click(screen.getByRole("button", { name: "Delete" }));
     const question = await screen.findByRole("alertdialog");
@@ -176,13 +177,13 @@ describe("/items/$itemId", () => {
   });
 
   it("is not found when the item does not exist", async () => {
-    server.use(http.get("/api/items/i-1", () => notFound("No such item")));
+    server.use(http.get("/api/queries/item", () => notFound("No such item")));
     renderRoute("/items/i-1", WRITER);
     expect(await screen.findByText("Item not found")).toBeInTheDocument();
   });
 
   it("shows the error page when the item cannot be loaded", async () => {
-    server.use(http.get("/api/items/i-1", () => serverError()));
+    server.use(http.get("/api/queries/item", () => serverError()));
     renderRoute("/items/i-1", WRITER);
     expect(await screen.findByRole("heading", { name: "Something went wrong" })).toBeInTheDocument();
   });

@@ -77,7 +77,7 @@ func TestAddItemAssignsTheCaller(t *testing.T) {
 	if !slices.Equal(out.Events, []string{"itemsChanged"}) {
 		t.Errorf("events %v", out.Events)
 	}
-	got := f.asG.Get("/api/items/"+out.Result.ID.String()).Want(t, 200, "GET the item").JSON(t)
+	got := f.detail(f.asG, out.Result.ID.String()).Want(t, 200, "the item lookup").JSON(t)
 	names := got["assigneeNames"].([]any)
 	if got["title"] != "Book the room" || got["day"] != "2026-11-25" || got["at"] != nil || got["done"] != false ||
 		len(names) != 1 || names[0] != "Grace Hopper" || got["createdBy"] != f.grace.String() {
@@ -99,7 +99,7 @@ func TestAddItemWithoutADayIsForTheTeamsToday(t *testing.T) {
 			} `json:"result"`
 		}
 		f.asG.Post("/api/commands/addItem", body).Want(t, 200, name).Decode(t, &out)
-		if got := f.asG.Get("/api/items/"+out.Result.ID.String()).Want(t, 200, "GET "+name).JSON(t); got["day"] != "2026-11-25" {
+		if got := f.detail(f.asG, out.Result.ID.String()).Want(t, 200, name).JSON(t); got["day"] != "2026-11-25" {
 			t.Errorf("%s: day %v", name, got["day"])
 		}
 	}
@@ -120,21 +120,5 @@ func TestAddItemValidates(t *testing.T) {
 		if !strings.Contains(string(r.Body), `"field":"`+c.field+`"`) {
 			t.Errorf("%s: %s", name, r.Body)
 		}
-	}
-}
-
-func TestTheNewEndpointsCheckTheirPermissions(t *testing.T) {
-	f := setup(t)
-	none := f.SignedIn(f.Identity())
-	for _, c := range []struct {
-		method, path string
-		body         any
-	}{
-		{"GET", "/api/queries/items", nil},
-		{"GET", "/api/queries/itemCounts", nil},
-		{"POST", "/api/commands/addItem", item{"title": "X", "day": "2026-11-25"}},
-	} {
-		f.Browser().Do(c.method, c.path, c.body, true).Want(t, 401, "anonymous "+c.path)
-		none.Do(c.method, c.path, c.body, true).Want(t, 403, "no permission "+c.path)
 	}
 }

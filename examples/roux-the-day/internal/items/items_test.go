@@ -2,6 +2,7 @@ package items_test
 
 import (
 	"context"
+	"maps"
 	"slices"
 	"strings"
 	"testing"
@@ -14,26 +15,27 @@ import (
 
 func TestEveryEndpointChecksItsPermission(t *testing.T) {
 	f := setup(t)
-	id := "/api/items/" + f.add(f.asAda, nil)["id"].(string)
+	id := f.add(f.asAda, nil)["id"].(string)
 	none := f.SignedIn(f.Identity())
 	anon := f.Browser()
-	body := item{"title": "X", "day": "2026-11-24", "assigneeIds": []string{f.ada.String()}, "version": 0}
+	edit := item{"id": id, "title": "X", "day": "2026-11-24", "assigneeIds": []string{f.ada.String()}, "version": 1}
 	for _, c := range []struct {
 		method, path string
 		body         any
 	}{
-		{"GET", "/api/items", nil},
-		{"POST", "/api/items", body},
-		{"GET", id, nil},
-		{"PUT", id, body},
-		{"DELETE", id, nil},
+		{"GET", "/api/queries/items", nil},
+		{"GET", "/api/queries/itemCounts", nil},
+		{"GET", "/api/queries/item?id=" + id, nil},
+		{"POST", "/api/commands/addItem", item{"title": "X", "day": "2026-11-25"}},
+		{"POST", "/api/commands/updateItem", edit},
+		{"POST", "/api/commands/deleteItem", item{"id": id}},
 	} {
 		anon.Do(c.method, c.path, c.body, true).Want(t, 401, "anonymous "+c.method+" "+c.path)
 		none.Do(c.method, c.path, c.body, true).Want(t, 403, "no permission "+c.method+" "+c.path)
 	}
 }
 
-func TestAddingAnItemReturnsItsDetail(t *testing.T) {
+func TestEditingAnItemAnswersItsDetail(t *testing.T) {
 	f := setup(t)
 	got := f.add(f.asAda, item{
 		"title": "  Draft the agenda ", "notes": "two pages", "day": "2026-11-25", "at": "10:30",
@@ -45,10 +47,10 @@ func TestAddingAnItemReturnsItsDetail(t *testing.T) {
 	if names := got["assigneeNames"].([]any); len(names) != 2 || names[0] != "Ada Lovelace" || names[1] != "Grace Hopper" {
 		t.Errorf("names %v", names)
 	}
-	if got["createdBy"] != f.ada.String() || got["canDelete"] != true || got["version"] != float64(0) {
+	if got["createdBy"] != f.ada.String() || got["canDelete"] != true || got["version"] != float64(1) {
 		t.Errorf("author %v", got)
 	}
-	again := f.asG.Get("/api/items/"+got["id"].(string)).Want(t, 200, "GET").JSON(t)
+	again := f.detail(f.asG, got["id"].(string)).Want(t, 200, "the item lookup").JSON(t)
 	if again["canDelete"] != false || again["title"] != "Draft the agenda" {
 		t.Errorf("as Grace %v", again)
 	}
@@ -63,6 +65,7 @@ func TestAnAllDayItemHasNoTime(t *testing.T) {
 
 func TestAnItemNeedsATitleADayAndAnAssignee(t *testing.T) {
 	f := setup(t)
+	id := f.add(f.asAda, nil)["id"].(string)
 	fifty := make([]string, 51)
 	for i := range fifty {
 		fifty[i] = uuid.NewString()
@@ -71,29 +74,29 @@ func TestAnItemNeedsATitleADayAndAnAssignee(t *testing.T) {
 		body  item
 		field string
 	}{
-		"blank title":          {item{"title": "  "}, "title"},
-		"title of 121":         {item{"title": strings.Repeat("x", 121)}, "title"},
-		"notes of 2001":        {item{"notes": strings.Repeat("x", 2001)}, "notes"},
-		"no day":               {item{"day": ""}, "day"},
-		"a bad day":            {item{"day": "2026-02-30"}, "day"},
-		"a day with a time":    {item{"day": "2026-11-24T10:00"}, "day"},
-		"24:00":                {item{"at": "24:00"}, "at"},
-		"seconds":              {item{"at": "10:30:00"}, "at"},
-		"no assignees":         {item{"assigneeIds": []string{}}, "assigneeIds"},
-		"51 assignees":         {item{"assigneeIds": fifty}, "assigneeIds"},
-		"not an id":            {item{"assigneeIds": []string{"ada"}}, "assigneeIds"},
-		"nobody's id":          {item{"assigneeIds": []string{uuid.NewString()}}, "assigneeIds"},
-		"a deactivated person": {item{"assigneeIds": []string{f.grace.String()}}, "assigneeIds"},
+		"blank title":           {item{"title": "  "}, "title"},
+		"title of 121":          {item{"title": strings.Repeat("x", 121)}, "title"},
+		"notes of 2001":         {item{"notes": strings.Repeat("x", 2001)}, "notes"},
+		"no day":                {item{"day": ""}, "day"},
+		"a bad day":             {item{"day": "2026-02-30"}, "day"},
+		"a day with a time":     {item{"day": "2026-11-24T10:00"}, "day"},
+		"24:00":                 {item{"at": "24:00"}, "at"},
+		"seconds":               {item{"at": "10:30:00"}, "at"},
+		"no assignees":          {item{"assigneeIds": []string{}}, "assigneeIds"},
+		"51 assignees":          {item{"assigneeIds": fifty}, "assigneeIds"},
+		"not an id":             {item{"assigneeIds": []string{"ada"}}, "assigneeIds"},
+		"nobody's id":           {item{"assigneeIds": []string{uuid.NewString()}}, "assigneeIds"},
+		"a deactivated person":  {item{"assigneeIds": []string{f.grace.String()}}, "assigneeIds"},
+		"no version":            {item{"version": nil}, "version"},
+		"an id that is not one": {item{"id": "nope"}, "id"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			if name == "a deactivated person" {
 				f.Deactivate(f.grace)
 			}
-			full := item{"title": "Order the venue", "day": "2026-11-24", "assigneeIds": []string{f.ada.String()}}
-			for k, v := range c.body {
-				full[k] = v
-			}
-			r := f.asAda.Post("/api/items", full).Want(t, 400, name)
+			full := item{"id": id, "version": 1, "title": "Order the venue", "day": "2026-11-24", "assigneeIds": []string{f.ada.String()}}
+			maps.Copy(full, c.body)
+			r := f.edit(f.asAda, full).Want(t, 400, name)
 			if !strings.Contains(string(r.Body), `"field":"`+c.field+`"`) {
 				t.Errorf("%s: %s", name, r.Body)
 			}
@@ -125,12 +128,10 @@ func listFixture(t *testing.T) *fx {
 		{"title": "Sunday", "day": "2026-11-29"},
 		{"title": "Next Monday", "day": "2026-11-30"},
 	} {
-		got := f.add(f.asAda, it)
 		if it["title"] == "Done yesterday" {
-			f.asAda.Put("/api/items/"+got["id"].(string), item{
-				"title": "Done yesterday", "day": "2026-11-23", "at": "10:00", "assigneeIds": []string{f.ada.String()}, "done": true, "version": 0,
-			}).Want(t, 200, "PUT done")
+			it["done"] = true
 		}
+		f.add(f.asAda, it)
 	}
 	return f
 }
@@ -146,7 +147,6 @@ func TestListFilters(t *testing.T) {
 		"?status=done":                   {"Done yesterday"},
 		"?status=open&when=week":         {"Yesterday", "Today", "Sunday"},
 		"?when=overdue&status=done":      {},
-		"?assignee=" + f.grace.String():  {"Today"},
 		"?search=yesterday":              {"Yesterday", "Done yesterday"},
 		"?from=2026-11-23&to=2026-11-29": {"Yesterday", "Done yesterday", "Today", "Sunday"},
 		"?from=2026-11-29":               {"Sunday", "Next Monday"},
@@ -202,20 +202,17 @@ func TestListRefusesAnUnknownWhenStatusOrAssignee(t *testing.T) {
 	for query, field := range map[string]string{
 		"?when=tomorrow":                      "when",
 		"?status=closed":                      "status",
-		"?assignee=ada":                       "assignee",
+		"?assignee=" + uuid.NewString():       "assignee", // anyone or me, not a person
 		"?sortBy=PRICE":                       "sortBy",
 		"?search=" + strings.Repeat("x", 201): "search",
 		"?from=soon":                          "from",
 		"?to=2026-13-01":                      "to",
 		"?from=2026-11-29&to=2026-11-23":      "to",
 	} {
-		r := f.asAda.Get("/api/items"+query).Want(t, 400, query)
+		r := f.asAda.Get("/api/queries/items"+query).Want(t, 400, query)
 		if !strings.Contains(string(r.Body), `"field":"`+field+`"`) {
 			t.Errorf("%s: %s", query, r.Body)
 		}
-	}
-	if got := f.titles(f.asAda, "?assignee="+uuid.NewString()); len(got) != 0 {
-		t.Errorf("nobody's: %v", got)
 	}
 }
 
@@ -236,66 +233,67 @@ func TestListSortsByDayTitleOrAssignee(t *testing.T) {
 	}
 }
 
-func put(version int, assignees ...uuid.UUID) item {
+// edit is an updateItem of the plain item, to the assignees, from the version.
+func edit(id string, version int, assignees ...uuid.UUID) item {
 	ids := []string{}
 	for _, a := range assignees {
 		ids = append(ids, a.String())
 	}
-	return item{"title": "Order the venue", "day": "2026-11-24", "assigneeIds": ids, "version": version}
+	return item{"id": id, "title": "Order the venue", "day": "2026-11-24", "assigneeIds": ids, "version": version}
 }
 
 func TestEditingFromAStaleVersionIsAConflict(t *testing.T) {
 	f := setup(t)
-	id := "/api/items/" + f.add(f.asAda, nil)["id"].(string)
-	f.asAda.Put(id, put(0, f.ada)).Want(t, 200, "first edit")
-	f.asG.Put(id, put(0, f.grace)).Want(t, 409, "a stale edit")
-	f.asG.Put(id, item{"title": "x", "day": "2026-11-24", "assigneeIds": []string{f.ada.String()}}).Want(t, 400, "no version")
-	f.asG.Put("/api/items/"+uuid.NewString(), put(0, f.ada)).Want(t, 404, "nobody's item")
-	f.asG.Put("/api/items/nope", put(0, f.ada)).Want(t, 404, "not an id")
+	id := f.add(f.asAda, nil)["id"].(string)
+	f.edit(f.asAda, edit(id, 1, f.ada)).Want(t, 200, "an edit")
+	f.edit(f.asG, edit(id, 1, f.grace)).Want(t, 409, "a stale edit")
+	f.edit(f.asG, edit(uuid.NewString(), 1, f.ada)).Want(t, 404, "nobody's item")
 }
 
 func TestChangingOnlyAssigneesBumpsTheVersion(t *testing.T) {
 	f := setup(t)
-	id := "/api/items/" + f.add(f.asAda, nil)["id"].(string)
-	got := f.asAda.Put(id, put(0, f.grace)).Want(t, 200, "reassign").JSON(t)
-	if got["version"] != float64(1) || got["assigneeNames"].([]any)[0] != "Grace Hopper" {
+	id := f.add(f.asAda, nil)["id"].(string)
+	got := result(t, f.edit(f.asAda, edit(id, 1, f.grace)).Want(t, 200, "reassign"))
+	if got["version"] != float64(2) || got["assigneeNames"].([]any)[0] != "Grace Hopper" {
 		t.Errorf("after %v", got)
 	}
-	f.asG.Put(id, put(0, f.ada)).Want(t, 409, "the old version")
-	if got := f.asG.Put(id, item{
-		"title": "Venue booked", "notes": "deposit paid", "day": "2026-11-26", "at": "08:15",
-		"assigneeIds": []string{f.ada.String()}, "done": true, "version": 1,
-	}).Want(t, 200, "edit").JSON(t); got["title"] != "Venue booked" || got["done"] != true || got["at"] != "08:15" || got["notes"] != "deposit paid" {
+	f.edit(f.asG, edit(id, 1, f.ada)).Want(t, 409, "the old version")
+	if got := result(t, f.edit(f.asG, item{
+		"id": id, "title": "Venue booked", "notes": "deposit paid", "day": "2026-11-26", "at": "08:15",
+		"assigneeIds": []string{f.ada.String()}, "done": true, "version": 2,
+	}).Want(t, 200, "edit")); got["title"] != "Venue booked" || got["done"] != true || got["at"] != "08:15" || got["notes"] != "deposit paid" {
 		t.Errorf("edited %v", got)
 	}
 }
 
 func TestAnItemKeepsADeactivatedAssignee(t *testing.T) {
 	f := setup(t)
-	id := "/api/items/" + f.add(f.asAda, item{"assigneeIds": []string{f.grace.String()}})["id"].(string)
+	id := f.add(f.asAda, item{"assigneeIds": []string{f.grace.String()}})["id"].(string)
 	f.Deactivate(f.grace)
 	if got := f.titles(f.asAda, ""); !slices.Equal(got, []string{"Order the venue"}) {
 		t.Fatalf("listed %v", got)
 	}
-	detail := f.asAda.Get(id).Want(t, 200, "GET").JSON(t)
+	detail := f.detail(f.asAda, id).Want(t, 200, "the item lookup").JSON(t)
 	if a := detail["assignees"].([]any)[0].(map[string]any); a["name"] != "Grace Hopper" || a["active"] != false {
 		t.Errorf("assignee %v", a)
 	}
-	f.asAda.Put(id, put(0, f.grace)).Want(t, 400, "keeping them")
-	f.asAda.Put(id, put(0, f.ada)).Want(t, 200, "replacing them")
+	f.edit(f.asAda, edit(id, 1, f.grace)).Want(t, 400, "keeping them")
+	f.edit(f.asAda, edit(id, 1, f.ada)).Want(t, 200, "replacing them")
 }
 
 func TestOnlyTheAuthorOrAnOwnerMayDelete(t *testing.T) {
 	f := setup(t)
-	first := "/api/items/" + f.add(f.asAda, nil)["id"].(string)
-	second := "/api/items/" + f.add(f.asAda, nil)["id"].(string)
-	f.asG.Delete(first).Want(t, 403, "Grace deletes Ada's")
-	f.asAda.Delete(first).Want(t, 204, "Ada deletes her own")
-	f.asOlive.Delete(second).Want(t, 204, "an owner deletes Ada's")
-	f.asAda.Delete(second).Want(t, 404, "gone")
-	if got := f.asOlive.Get(first).Want(t, 404, "gone").JSON(t); got["status"] != float64(404) {
+	first := f.add(f.asAda, nil)["id"].(string)
+	second := f.add(f.asAda, nil)["id"].(string)
+	f.remove(f.asG, first).Want(t, 403, "Grace deletes Ada's")
+	f.remove(f.asAda, first).Want(t, 200, "Ada deletes her own")
+	f.remove(f.asOlive, second).Want(t, 200, "an owner deletes Ada's")
+	f.remove(f.asAda, second).Want(t, 404, "gone")
+	f.remove(f.asAda, "nope").Want(t, 400, "not an id")
+	if got := f.detail(f.asOlive, first).Want(t, 404, "gone").JSON(t); got["status"] != float64(404) {
 		t.Errorf("%v", got)
 	}
+	f.detail(f.asOlive, "nope").Want(t, 404, "not an id")
 }
 
 func TestTheListMatchesTheDatabase(t *testing.T) {

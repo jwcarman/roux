@@ -28,7 +28,7 @@ function WeekItem({ item }: Readonly<{ item: ItemRow }>) {
           {item.title}
         </RouterLink>
       </Link>
-      {item.done && (
+      {item.status === "Done" && (
         <Badge size="sm" colorPalette="green">
           Done
         </Badge>

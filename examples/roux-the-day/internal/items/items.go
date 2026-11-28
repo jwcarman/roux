@@ -47,11 +47,9 @@ func (m Module) Mount(_ context.Context, k *app.Kit) error {
 		now = time.Now
 	}
 	svc := Service{
-		Pool:  k.Pool,
 		Clock: now,
 		Zone:  func() string { return k.Organization().TimeZone },
 	}
-	Register(k, svc)
 	cqrs.Mount(k, Endpoints(svc)...)
 	return nil
 }
