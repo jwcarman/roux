@@ -6,6 +6,16 @@ All notable changes to this project are documented in this file. The format foll
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-11-28
+
+### Added
+
+- **Navigation in a surface's binding.** `navigate(to)` binds an event to another page of the app,
+  with no command (a list's "Add customer" button, a form's Cancel), and `{ navigate: to }` is the
+  last `onSuccess` step of a command (Save, then back to the list). `to` is checked against the
+  app's routes as a navigation entry's is: a route that doesn't exist, one with a `$param`, or a step
+  after `navigate` doesn't compile. A refused command stays on its page.
+
 ## [0.7.0] - 2026-11-28
 
 ### Added
@@ -862,7 +872,8 @@ First release: the contracts every roux application shares, on both the Java and
 - Java 25 and Spring Boot 4.1.
 - React, Chakra UI and the TanStack libraries are peer dependencies of `@jwcarman/roux-web`.
 
-[Unreleased]: https://github.com/jwcarman/roux/compare/v0.7.0...HEAD
+[Unreleased]: https://github.com/jwcarman/roux/compare/v0.8.0...HEAD
+[0.8.0]: https://github.com/jwcarman/roux/releases/tag/v0.8.0
 [0.7.0]: https://github.com/jwcarman/roux/releases/tag/v0.7.0
 [0.6.5]: https://github.com/jwcarman/roux/releases/tag/v0.6.5
 [0.6.4]: https://github.com/jwcarman/roux/releases/tag/v0.6.4

@@ -58,6 +58,12 @@ Template files:
 
 - `frontend/src/routes/_signedIn/-appearance.test.tsx`: the fixture's theme adds `depth: "flat"`.
 
+## 0.7.0 to 0.8.0
+
+- Packages: nothing to change. New: `navigate(to)` and the `{ navigate: to }` step in a binding
+  (`surfaces.md`).
+- Template files: nothing. Replace `.claude/skills/roux/` with the fresh app's copy.
+
 ## 0.6.5 to 0.7.0
 
 - Packages: nothing to change. New: `rouxtest.ContractFile`.

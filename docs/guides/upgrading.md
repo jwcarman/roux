@@ -82,6 +82,14 @@ Upgrade one release at a time, oldest first: each section assumes the one before
 | --- | --- |
 | `frontend/src/routes/_signedIn/-appearance.test.tsx` | The theme in its fixture adds `depth: "flat"`. |
 
+## 0.7.0 to 0.8.0
+
+**The packages.** Nothing to change. A binding can now go to another page: `navigate(to)` for an
+event, `{ navigate: to }` as a command's last `onSuccess` step ([Surfaces](surfaces.md#moving-between-screens)).
+
+**The template's files.** Nothing changes but the skill: replace `.claude/skills/roux/` with the
+fresh app's copy.
+
 ## 0.6.5 to 0.7.0
 
 **The packages.** Nothing to change. `rouxtest.ContractFile(t, path, endpoints...)` is new: the
