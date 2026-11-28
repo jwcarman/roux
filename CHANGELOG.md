@@ -6,6 +6,17 @@ All notable changes to this project are documented in this file. The format foll
 
 ## [Unreleased]
 
+## [0.11.0] - 2026-11-28
+
+### Added
+
+- **Every query and command names the page it came from.** roux-web's API client sends each request
+  with the W3C `baggage` member `roux.page`: the route pattern on screen (`/customers/$customerId`),
+  never the URL, which carries ids and searches. `AppShell` reads it from the app's router.
+  `roux.operations` and the request's span record it as `roux.page`. The server reads only that
+  member, records only a value shaped like a route pattern (anything else is `unknown`), and passes
+  none of the baggage on.
+
 ## [0.10.0] - 2026-11-28
 
 ### Added
@@ -929,7 +940,8 @@ First release: the contracts every roux application shares, on both the Java and
 - Java 25 and Spring Boot 4.1.
 - React, Chakra UI and the TanStack libraries are peer dependencies of `@jwcarman/roux-web`.
 
-[Unreleased]: https://github.com/jwcarman/roux/compare/v0.10.0...HEAD
+[Unreleased]: https://github.com/jwcarman/roux/compare/v0.11.0...HEAD
+[0.11.0]: https://github.com/jwcarman/roux/releases/tag/v0.11.0
 [0.10.0]: https://github.com/jwcarman/roux/releases/tag/v0.10.0
 [0.9.0]: https://github.com/jwcarman/roux/releases/tag/v0.9.0
 [0.8.0]: https://github.com/jwcarman/roux/releases/tag/v0.8.0

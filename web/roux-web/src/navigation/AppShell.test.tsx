@@ -10,6 +10,7 @@ import { LuHouse, LuUsers } from "react-icons/lu";
 import { rulesFor } from "../testing/css";
 import { renderInRouter } from "../testing/router";
 import { AppShell, useWidePage, type AccountLayout } from "./AppShell";
+import { pageHeaders } from "../api/page";
 import { defineNav } from "./nav";
 
 const nav = defineNav(["members.read"] as const, [
@@ -32,6 +33,17 @@ function show(props: { account?: (layout: AccountLayout) => React.ReactNode; per
 }
 
 describe("AppShell", () => {
+  it("names the page's route pattern, never its URL, for every request to send", async () => {
+    renderInRouter(
+      <AppShell nav={nav} permissions={[]} appName="Dojo">
+        <p>The page</p>
+      </AppShell>,
+      "/members/42",
+    );
+    await screen.findByText("The page");
+    expect(pageHeaders()).toEqual({ baggage: "roux.page=%2Fmembers%2F%24memberId" });
+  });
+
   it("frames the page with a sidebar carrying the name, the logo and the links", async () => {
     show();
 

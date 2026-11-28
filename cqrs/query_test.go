@@ -107,7 +107,7 @@ func TestAQuerysSpanCarriesItsPageAndSortButNeverItsSearch(t *testing.T) {
 		got[string(a.Key)] = a.Value.String()
 	}
 	want := map[string]string{
-		"roux.kind": "query", "roux.name": "things", "roux.outcome": "done", "roux.role": "USER",
+		"roux.kind": "query", "roux.name": "things", "roux.outcome": "done", "roux.role": "USER", "roux.page": "unknown",
 		"roux.page.index": "1", "roux.sort.by": "ID",
 	}
 	if !maps.Equal(got, want) {

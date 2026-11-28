@@ -1,5 +1,6 @@
 import { problemOf, type Problem } from "../problem/problem";
 import { apiSettings } from "./config";
+import { pageHeaders } from "./page";
 import { resolveUrl, type QueryParams } from "./url";
 
 /** A refused API call: the answer's status and the Problem Detail it carried (or one built from the status). */
@@ -74,7 +75,7 @@ export async function get(path: string, options: RequestOptions = {}): Promise<R
   const url = resolveUrl(path, options.params);
   const response = await fetch(url, {
     credentials: "same-origin",
-    headers: { ...options.headers, Accept: "application/json" },
+    headers: { ...options.headers, ...pageHeaders(), Accept: "application/json" },
     signal: options.signal,
   });
   return notice(url, response);
@@ -88,7 +89,12 @@ export async function send(
   options: Pick<RequestOptions, "headers"> = {},
 ): Promise<Response> {
   const url = resolveUrl(path);
-  const headers: Record<string, string> = { ...options.headers, Accept: "application/json", ...(await csrfHeader()) };
+  const headers: Record<string, string> = {
+    ...options.headers,
+    ...pageHeaders(),
+    Accept: "application/json",
+    ...(await csrfHeader()),
+  };
   if (body !== undefined) {
     headers["Content-Type"] = "application/json";
   }

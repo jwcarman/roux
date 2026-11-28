@@ -23,8 +23,12 @@ spans, attributes or counters per feature. The full text is `docs/guides/telemet
 | `roux.name` | the endpoint's `Name` |
 | `roux.outcome` | `done`, `refused` (4xx), `denied` (401/403), `failed` (5xx) |
 | `roux.role` | the caller's roles, sorted, comma-joined; `none`, `anonymous` |
+| `roux.page` | the page's route pattern (`/customers/$customerId`), from roux-web; `unknown` |
 | `roux.refusal.fields` | when refused: the fields named (span: a list; metric: `email,phone`) |
 | `roux.page.index`, `roux.sort.by` | a paged query's span only |
+
+`roux.page` comes with every request roux-web's API client sends (the `baggage` header, which
+`AppShell` fills from the router): never send requests around the client, or they lose their page.
 
 Duration is `http.server.request.duration` by `http.route` (one route per endpoint). The roles come
 from `authn.Principal.Roles`.

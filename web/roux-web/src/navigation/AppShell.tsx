@@ -1,7 +1,9 @@
 import { Box, CloseButton, Container, Drawer, Flex, Heading, IconButton, Portal, Stack, Text } from "@chakra-ui/react";
+import { useRouter, type AnyRouter } from "@tanstack/react-router";
 import { createContext, useContext, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 import { LuMenu } from "react-icons/lu";
+import { pageFrom } from "../api/page";
 import { NavLinks, RAIL_LABELS } from "./NavLinks";
 import type { Nav, Permissions } from "./nav";
 
@@ -61,6 +63,10 @@ export function AppShell<Permission extends string>({
   account,
   children,
 }: Readonly<AppShellProps<Permission>>) {
+  // Every request names the page it came from (api/page.ts), read when it is sent. Set while rendering, before any
+  // page below starts a query. Outside a router (a test of the frame alone) there is no page to name.
+  const router = useRouter({ warn: false }) as AnyRouter | null;
+  if (router !== null) pageFrom(() => router.state.matches.map((match) => match.fullPath).pop());
   const [drawerOpen, setDrawerOpen] = useState(false);
   const close = () => setDrawerOpen(false);
   const [wide, setWide] = useState(false);

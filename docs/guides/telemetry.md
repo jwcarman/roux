@@ -57,10 +57,21 @@ in the `roux.operations` metric and tags the request's server span. Both get:
 | `roux.name` | The query's or command's name: `customers`, `addCustomer` |
 | `roux.outcome` | `done`; `refused` (a 4xx the app chose, such as invalid input); `denied` (not signed in, or without the permission); `failed` (a 5xx) |
 | `roux.role` | The caller's roles, sorted and joined with commas (`ADMIN,MEMBER`); `none` for no role, `anonymous` when not signed in |
+| `roux.page` | The page the person was on, as its route pattern (`/customers/$customerId`), never its URL; `unknown` when none was named |
 | `roux.refusal.fields` | When refused, the fields the refusal named. The span has a list; the metric has them sorted and joined (`email,phone`) |
 
 A paged query's span also gets `roux.page.index` and `roux.sort.by` (one of the query's `Sort` names).
 Together they show whether people page and sort at all.
+
+### The page a request came from
+
+roux-web's API client sends every request with the W3C `baggage` header's `roux.page` member: the
+route pattern of the page on screen, which `AppShell` reads from the app's router. The pattern, not
+the URL, because the URL carries ids and searches. It also means every customer's page counts as
+one page, so the count stays small and the same page has the same name on every request. The server
+reads only that member, records it only when it looks like a route pattern (a `/` path of at most 128
+of `A-Z a-z 0-9 / $ _ . ~ { } -`), and records anything else as `unknown`. It ignores the rest of the
+baggage and passes none of it on.
 
 `roux.operations` (unit `{operation}`) is a plain count, one per call, so read usage from it, not from
 spans: spans may be sampled. How long operations take is OpenTelemetry's

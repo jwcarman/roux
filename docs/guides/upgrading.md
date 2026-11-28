@@ -82,6 +82,15 @@ Upgrade one release at a time, oldest first: each section assumes the one before
 | --- | --- |
 | `frontend/src/routes/_signedIn/-appearance.test.tsx` | The theme in its fixture adds `depth: "flat"`. |
 
+## 0.10.0 to 0.11.0
+
+**The packages.** Every query and command now records the page it came from (`roux.page`, see
+[Telemetry](telemetry.md)). There's nothing to change: roux-web's API client sends it and
+`AppShell` reads it from the router.
+
+**The template's files.** Nothing changes but the skill: replace `.claude/skills/roux/` with the fresh
+app's copy.
+
 ## 0.9.0 to 0.10.0
 
 **The packages.** Every query and command is now counted in `roux.operations` and tagged on its span

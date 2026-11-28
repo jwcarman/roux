@@ -58,6 +58,11 @@ Template files:
 
 - `frontend/src/routes/_signedIn/-appearance.test.tsx`: the fixture's theme adds `depth: "flat"`.
 
+## 0.10.0 to 0.11.0
+
+- Packages: nothing to change. Requests sent with roux-web's client name their page (`roux.page`).
+- Template files: nothing. Replace `.claude/skills/roux/` with the fresh app's copy.
+
 ## 0.9.0 to 0.10.0
 
 - Packages: nothing to change in a template-made app. Code that built `authn.Config` itself sets

@@ -4,11 +4,13 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"regexp"
 	"slices"
 	"strings"
 
 	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/attribute"
+	"go.opentelemetry.io/otel/baggage"
 	"go.opentelemetry.io/otel/metric"
 	"go.opentelemetry.io/otel/trace"
 
@@ -106,18 +108,19 @@ func (o *operations) around(op Operation, host *authn.Host, guarded api.HandlerF
 				c.signedIn, c.roles = true, p.Roles
 			}
 		}
-		o.record(r.Context(), op, outcome, roleOf(c), fields)
+		o.record(r.Context(), op, outcome, roleOf(c), pageOf(r), fields)
 		return err
 	}
 }
 
 // record tags the request's span and counts the operation.
-func (o *operations) record(ctx context.Context, op Operation, outcome, role string, fields []string) {
+func (o *operations) record(ctx context.Context, op Operation, outcome, role, page string, fields []string) {
 	attrs := []attribute.KeyValue{
 		attribute.String("roux.kind", op.Kind),
 		attribute.String("roux.name", op.Name),
 		attribute.String("roux.outcome", outcome),
 		attribute.String("roux.role", role),
+		attribute.String("roux.page", page),
 	}
 	span := trace.SpanFromContext(ctx)
 	span.SetAttributes(attrs...)
@@ -143,6 +146,28 @@ func roleOf(c *caller) string {
 		return roleNone
 	}
 	return strings.Join(c.roles, ",")
+}
+
+// pageUnknown is roux.page for a request that names no page, or names one in a shape no route has.
+const pageUnknown = "unknown"
+
+// routePattern is the shape of a route's pattern (/customers/$customerId, /files/$, /{-$lang}/about):
+// what the browser sends in the baggage member roux.page. Anyone may send anything there, so only
+// this shape is recorded: a URL with a query, a long value or anything else could carry data, and
+// would add a new value to roux.operations with every request.
+var routePattern = regexp.MustCompile(`^/[A-Za-z0-9/$_.~{}-]{0,127}$`)
+
+// pageOf is the page the request came from, as roux-web names it: the W3C baggage member
+// roux.page. Only that member is read; the rest of the baggage is ignored, and none is passed on.
+func pageOf(r *http.Request) string {
+	b, err := baggage.Parse(r.Header.Get("baggage"))
+	if err != nil {
+		return pageUnknown
+	}
+	if page := b.Member("roux.page").Value(); routePattern.MatchString(page) {
+		return page
+	}
+	return pageUnknown
 }
 
 // outcomeOf sorts a handler's error into an outcome, with the fields a refusal named (sorted,
