@@ -49,6 +49,9 @@ go tool air &
 server=$!
 (cd frontend && exec npm run dev) &
 web=$!
+# Job control again off: the polling sleeps below stay in this script's group (each in a group of its
+# own, macOS can refuse the move and bash prints "child setpgid ... Operation not permitted").
+set +m
 
 echo "Open ${PUBLIC_URL:-the PUBLIC_URL in .env} (sign in as ${OWNER_EMAIL:-the OWNER_EMAIL in .env}; the link is in Mailpit, http://localhost:8025). Ctrl-C stops the server and Vite."
 

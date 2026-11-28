@@ -82,6 +82,22 @@ Upgrade one release at a time, oldest first: each section assumes the one before
 | --- | --- |
 | `frontend/src/routes/_signedIn/-appearance.test.tsx` | The theme in its fixture adds `depth: "flat"`. |
 
+## 0.11.0 to 0.12.0
+
+**The packages.** `formatInstantDate` is gone: `formatDate` writes either ISO form, a day
+(`2026-03-01`) or a moment with its zone (`2026-11-28T22:11:49Z`, shown as the day it falls on where
+the organization is). Replace each `formatInstantDate(x)` with `formatDate(x)`; the type checker
+names every one. `activityQuery(key, url, params?)` takes a query's args: a history served as a
+cqrs query is `activityQuery(key, "queries/planHistory", { id })`.
+
+**The template's files.**
+
+| File | What to do |
+| --- | --- |
+| `scripts/dev.sh` | After `web=$!`, add `set +m` (and its comment): `make dev` no longer prints `child setpgid ... Operation not permitted`. |
+
+Replace `.claude/skills/roux/` with the fresh app's copy.
+
 ## 0.10.0 to 0.11.0
 
 **The packages.** Every query and command now records the page it came from (`roux.page`, see

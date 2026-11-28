@@ -6,12 +6,16 @@ All notable changes to this project are documented in this file. The format foll
 
 ## [Unreleased]
 
+## [0.12.0] - 2026-11-28
+
 ### Changed
 
 - **`formatDate`, and a `date` column, take either ISO form.** A day (`2026-03-01`) is written as
   before; a moment with its zone (`2026-11-28T22:11:49Z`) is written as the day it falls on where
   the organization is, in its locale. A screen's `format: "date"` column can show a stored
   timestamp, where it used to show the raw string. `formatInstantDate` is gone: use `formatDate`.
+- **`make dev` no longer prints `child setpgid ... Operation not permitted`.** The template's
+  `scripts/dev.sh` turns job control off once the server and Vite are started.
 - **The guides and the skill show every app endpoint as a cqrs query or command.** The REST-style
   examples (`/api/labels`, `k.Handle` for a history, a feed or a picker's options) are rewritten as
   `queries/<name>` and `commands/<name>`. A handler is left only for what is not JSON, a file

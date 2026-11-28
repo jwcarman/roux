@@ -58,6 +58,13 @@ Template files:
 
 - `frontend/src/routes/_signedIn/-appearance.test.tsx`: the fixture's theme adds `depth: "flat"`.
 
+## 0.11.0 to 0.12.0
+
+- Packages: `formatInstantDate(x)` is `formatDate(x)` (it takes a day or a zoned moment); the type
+  checker names each. `activityQuery(key, url, params?)` takes a query's args.
+- Template files: `scripts/dev.sh` gains `set +m` after `web=$!`. Replace `.claude/skills/roux/`
+  with the fresh app's copy.
+
 ## 0.10.0 to 0.11.0
 
 - Packages: nothing to change. Requests sent with roux-web's client name their page (`roux.page`).
