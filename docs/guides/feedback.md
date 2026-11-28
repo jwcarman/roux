@@ -76,7 +76,7 @@ The mutation, in the resource module:
 /** Archives an item; the item and the lists refresh. */
 export const archiveItem = (id: string) =>
   mutationOptions({
-    mutationFn: () => sendJson<void>("POST", path`items/${id}/archive`),
+    mutationFn: () => sendJson<void>("POST", "commands/archiveItem", { id }),
     meta: { refreshes: [queryKeys.items.detail(id), queryKeys.items.lists()] },
   });
 ```

@@ -36,25 +36,31 @@ the kits: the database, people and browsers, time, route tests, paged answers an
 
 ## Example: time
 
+A feature's Go test mounts its endpoints (`cqrs.Mount`) and calls them as the browser does:
+`/api/commands/<name>` (`POST`, answering `{ result, events }`) and `/api/queries/<name>`.
+
 ```go
 func TestTodayIsTheOrganizationsDay(t *testing.T) {
 	a := rouxtest.New(t, "items")
 	a.Role("USER")
+	a.Migrate(cqrs.Module{}.Migrations()...)
 	a.Migrate(items.Module{}.Migrations()...)
-	items.Register(a.Kit(), items.Service{Pool: a.Pool, Clock: a.Clock.Now})
+	svc := items.Service{Clock: a.Clock.Now, Zone: func() string { return "America/New_York" }}
+	cqrs.Mount(a.Kit(), items.Endpoints(svc)...)
 	a.Serve()
 	olive := a.SignedIn(a.Person("Olive", "OWNER"))
-	olive.Post("/api/items", map[string]any{"title": "Order the venue", "day": "2026-11-24"}).Want(t, 201, "add")
+	olive.Post("/api/commands/addItem", map[string]any{"title": "Order the venue", "day": "2026-11-24"}).
+		Want(t, 200, "add")
 
-	a.At(time.Date(2026, 11, 24, 9, 0, 0, 0, time.UTC))
-	var got struct{ Data []items.Row }
-	olive.Get("/api/items?when=today").Want(t, 200, "today").Decode(t, &got)
+	// The clock starts at 2026-11-24 12:00 UTC: the 24th in New York.
+	var got struct{ Data []items.ItemRow }
+	olive.Get("/api/queries/items?when=today").Want(t, 200, "today").Decode(t, &got)
 	if len(got.Data) != 1 {
 		t.Fatalf("on the day: %v", got.Data)
 	}
-	a.At(time.Date(2026, 11, 25, 9, 0, 0, 0, time.UTC))
+	a.At(time.Date(2026, 11, 25, 15, 0, 0, 0, time.UTC))
 	olive = a.SignedIn(a.Person("Olive", "OWNER")) // a day outlasts the session's idle timeout
-	olive.Get("/api/items?when=today").Want(t, 200, "tomorrow").Decode(t, &got)
+	olive.Get("/api/queries/items?when=today").Want(t, 200, "tomorrow").Decode(t, &got)
 	if len(got.Data) != 0 {
 		t.Fatalf("the day after: %v", got.Data)
 	}
@@ -82,33 +88,45 @@ func TestTodayIsTheOrganizationsDay(t *testing.T) {
 
 `src/testing/route.tsx`'s `renderRoute(path, { permissions })` (the app's own helper) opens a path in
 the whole app, signed in through `signedInAs`. The test file sits beside the route with a leading
-`-` so the router ignores it:
+`-` so the router ignores it. Answer each query the surface asks (`/api/queries/<name>`, rows typed
+by `contract.gen.ts`), record what it asks, and assert on that:
 
 ```tsx
 // @vitest-environment jsdom
-import { screen, within } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
-import { expect, it } from "vitest";
+import { beforeEach, expect, it } from "vitest";
 import { pageOf, server } from "@jwcarman/roux-web/testing";
-import { renderRoute } from "../../testing/route";
+import type { ItemRow } from "../../contract.gen";
 import { ITEMS_READ } from "../../permissions.gen";
-import type { ItemRow } from "../../items/items";
+import { renderRoute } from "../../testing/route";
 
 const ITEMS: ItemRow[] = [
-  { id: "i1", title: "Order the venue", day: "2026-11-24", at: "10:30", done: false, assigneeNames: [], version: 0 },
-  { id: "i2", title: "Send the invitations", day: "2026-11-25", at: null, done: true, assigneeNames: [], version: 0 },
+  { id: "i1", title: "Order the venue", day: "2026-11-24", at: "10:30", assigneeNames: [], status: "Open", version: 0 },
+  { id: "i2", title: "Send the invitations", day: "2026-11-25", at: null, assigneeNames: [], status: "Done", version: 0 },
 ];
 
-it("filters by status and keeps it in the URL", async () => {
-  server.use(http.get("/api/items", () => HttpResponse.json(pageOf(ITEMS, { pageIndex: 0, pageSize: 25 }))));
-  const { router } = renderRoute("/items", { permissions: [ITEMS_READ] });
-  const table = await screen.findByRole("table", { name: "Items" });
-  await within(table).findByText("Order the venue");
+let asked: URLSearchParams[];
+beforeEach(() => {
+  asked = [];
+  server.use(
+    http.get("/api/queries/items", ({ request }) => {
+      asked.push(new URL(request.url).searchParams);
+      return HttpResponse.json(pageOf(ITEMS, { pageIndex: 0, pageSize: 25 }));
+    }),
+    http.get("/api/queries/itemCounts", () => HttpResponse.json({ open: 1, overdue: 0, today: 1 })),
+  );
+});
 
-  await userEvent.setup().click(screen.getByRole("button", { name: "Done", pressed: false }));
+it("asks for the done items, from the first page, when Done is chosen", async () => {
+  renderRoute("/items", { permissions: [ITEMS_READ] });
+  const table = await screen.findByRole("table", {}, { timeout: 5000 });
+  expect(within(table).getByRole("link", { name: "Order the venue" })).toHaveAttribute("href", "/items/i1");
 
-  expect(router.state.location.search).toEqual({ status: "done" });
+  await userEvent.click(within(screen.getByRole("group", { name: "Status" })).getByRole("button", { name: "Done" }));
+
+  await waitFor(() => expect(Object.fromEntries(asked[asked.length - 1])).toMatchObject({ status: "done", pageIndex: "0" }));
 });
 ```
 

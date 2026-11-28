@@ -12,7 +12,6 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
-	"github.com/jwcarman/roux/authn"
 	"github.com/jwcarman/roux/page"
 )
 
@@ -35,11 +34,8 @@ type Entry struct {
 	Details     json.RawMessage `json:"details"`
 }
 
-// Querier is a pool, a transaction or a connection.
-type Querier interface {
-	authn.DBTX
-	Query(ctx context.Context, sql string, args ...any) (pgx.Rows, error)
-}
+// Querier is a pool, a transaction or a connection: Read only reads.
+type Querier = page.Querier
 
 // Names gives the display name of each id it knows.
 type Names = func(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]string, error)

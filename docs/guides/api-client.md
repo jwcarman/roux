@@ -7,40 +7,63 @@
 
 `@jwcarman/roux-web/api` is a thin layer over `fetch` for calling the app's own Go API: relative
 paths under `/api`, the session cookie, roux's CSRF header on every write, and every
-refusal turned into an `ApiError` carrying the server's Problem Detail. An app writes one API module
-per resource, one typed function per endpoint, and calls those functions from TanStack Query
+refusal turned into an `ApiError` carrying the server's Problem Detail. An app's endpoints are its
+cqrs queries and commands (`/api/queries/<name>`, `/api/commands/<name>`). An app writes one API
+module per resource, one typed function per query or command, and calls those functions from TanStack Query
 (`queryFn`, `mutationFn`); pages never call `fetch` directly. Query and mutation wiring
 (`createQueryClient`, `useServerAction`) is in [Queries and mutations](queries-and-mutations.md).
 
 ## Write an API module for a resource
 
-One file per resource, exporting one object whose members are the endpoints. For items:
+One file per resource, exporting one object whose members are its queries and commands. For items
+(Roux The Day's `src/items/items.ts`):
 
 ```ts
-import { getJson, path, sendJson } from "@jwcarman/roux-web/api";
+import { getJson, sendJson } from "@jwcarman/roux-web/api";
 import type { PageDto, PageParams } from "@jwcarman/roux-web/paging";
+import type { Detail as ItemDetail, ItemRow } from "../contract.gen";
 
-/** The items list's filters, as `/api/items` takes them. `assignee` is `me` or a user's id. */
-export type ItemFilters = { search?: string; status?: ItemStatus; assignee?: string };
+/** The list's filters, as the items query takes them. `assignee` is `me` or `anyone`. */
+export type ItemFilters = { search?: string; when?: string; assignee?: string; status?: string };
 
-/** `/api/items`: one function per endpoint. */
+/** What a write sends: the item form's output. */
+export interface ItemBody {
+  title: string;
+  notes: string;
+  day: string;
+  at: string | null;
+  assigneeIds: string[];
+  done: boolean;
+  version?: number;
+}
+
+/** A command's answer: what it returns, beside the events it emitted. */
+type Answer<T> = { result: T };
+
+/** The items' queries and commands (internal/items/cqrs.go): one function each. */
 export const itemsApi = {
   list: (params: PageParams & ItemFilters, signal?: AbortSignal) =>
-    getJson<PageDto<ItemRow>>("items", { params, signal }),
-  get: (id: string, signal?: AbortSignal) => getJson<ItemDetail>(path`items/${id}`, { signal }),
-  create: (request: ItemRequest) => sendJson<ItemDetail>("POST", "items", request),
-  update: (id: string, request: ItemRequest & { version: number }) =>
-    sendJson<ItemDetail>("PUT", path`items/${id}`, request),
-  label: (id: string, labelId: string) => sendJson<ItemDetail>("POST", path`items/${id}/labels`, { labelId }),
-  markDone: (id: string, body: { done: boolean }) => sendJson<ItemDetail>("PUT", path`items/${id}/done`, body),
-  remove: (id: string) => sendJson<void>("DELETE", path`items/${id}`),
+    getJson<PageDto<ItemRow>>("queries/items", { params, signal }),
+  get: (id: string, signal?: AbortSignal) => getJson<ItemDetail>("queries/item", { params: { id }, signal }),
+  update: async (id: string, body: ItemBody) =>
+    (await sendJson<Answer<ItemDetail>>("POST", "commands/updateItem", { ...body, id })).result,
+  remove: async (id: string) => {
+    await sendJson<Answer<{ id: string }>>("POST", "commands/deleteItem", { id });
+  },
 };
 ```
 
 Rules the module follows:
 
-- Paths have no leading slash (`"items"`): they go under `baseUrl` (`/api`), and one with a slash throws.
-- Every path with a value in it uses the `path` tagged template, which URL-encodes each value.
+- Paths have no leading slash (`"queries/items"`): they go under `baseUrl` (`/api`), and one with a
+  slash throws.
+- A query or lookup is `getJson("queries/<name>", { params })`: its args, and a paged query's
+  `PageParams`, are query parameters. A command is `sendJson("POST", "commands/<name>", input)`,
+  answering `{ result, events }`; the function returns the `result`.
+- The answers' and inputs' types are the contract's (`contract.gen.ts`, generated from the Go
+  endpoints), never written by hand.
+- A path with a value in it (roux's own, `` path`roux/users/${id}` ``) uses the `path` tagged
+  template, which URL-encodes each value. An app's own paths carry none: values are params or input.
 - Reads take an optional `signal` and pass it on, so TanStack Query can cancel them
   (`queryFn: ({ signal }) => itemsApi.get(id, signal)`).
 - Each function is typed by its answer: `getJson<T>`, `sendJson<T>`.
@@ -66,8 +89,8 @@ Pass `params`; any object type works (`QueryParams` is `object`), including an i
 `PageParams`, so a page's parameters and filters can be spread together:
 
 ```ts
-getJson<PageDto<ItemRow>>("items", { params: { pageIndex: 0, pageSize: 25, search: "venue", assignee: undefined } });
-// GET /api/items?pageIndex=0&pageSize=25&search=venue
+getJson<PageDto<ItemRow>>("queries/items", { params: { pageIndex: 0, pageSize: 25, search: "venue", assignee: undefined } });
+// GET /api/queries/items?pageIndex=0&pageSize=25&search=venue
 ```
 
 Values may be strings, numbers, booleans, or arrays of them. `null` and `undefined` are left out; an
@@ -81,7 +104,7 @@ function path(strings: TemplateStringsArray, ...values: (string | number)[]): st
 ```
 
 ```ts
-path`items/${id}/labels`; // each ${} is encodeURIComponent'd
+path`roux/users/${id}/activities`; // each ${} is encodeURIComponent'd
 ```
 
 Never build a path with a plain template literal or `+`: an id with a `/` or `?` would change the
@@ -126,10 +149,10 @@ To turn a failed `Response` into a problem yourself, use `problemOf` from `/prob
 
 ## Paths are relative to the API
 
-Every path goes under `baseUrl`: `getJson("items")` calls `/api/items`, and roux's own endpoints
-are `roux/...` (`getJson("roux/organization")`), where no roux-web client covers them. A path
-that starts with `/` throws, naming the path to write: `/items` would leave the API and reach the
-page, which answers HTML.
+Every path goes under `baseUrl`: `getJson("queries/items")` calls `/api/queries/items`, and roux's
+own endpoints are `roux/...` (`getJson("roux/organization")`), where no roux-web client covers them.
+A path that starts with `/` throws, naming the path to write: `/queries/items` would leave the API and
+reach the page, which answers HTML.
 
 ## Handle a refused call
 

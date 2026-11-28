@@ -51,10 +51,11 @@ func (a PlanRenamed) Describe() string { return "Renamed from " + a.From + " to 
 
 ## Append it
 
-Call `activity.Append` in the transaction that makes the change:
+Call `activity.Append` in the transaction that makes the change: the `tx` a command's `Run` is given
+([Queries and commands](cqrs.md)), which commits when `Run` returns without an error.
 
 ```go
-err := pgx.BeginFunc(ctx, s.Pool, func(tx pgx.Tx) error {
+func (s Service) rename(ctx context.Context, tx pgx.Tx, id uuid.UUID, name string) error {
 	var before string
 	if err := tx.QueryRow(ctx, `select name from plan where id = $1 for update`, id).Scan(&before); err != nil {
 		return err
@@ -63,7 +64,7 @@ err := pgx.BeginFunc(ctx, s.Pool, func(tx pgx.Tx) error {
 		return err
 	}
 	return activity.Append(ctx, tx, s.Clock(), id, PlanRenamed{From: before, To: name})
-})
+}
 ```
 
 `activity.Append(ctx, tx, now, anchor, activity, related...)` writes one row: a new id, the time,
@@ -86,29 +87,31 @@ type, the description and the details.
   malformed type, a blank or too-long description, an empty related id. These are mistakes in the
   code, and answer `500`.
 
-## The history endpoint
+## The history query
 
-The app writes the endpoint, with its own permission, as for any child list.
+A record's history is a `cqrs.Query` with the record's read permission, as for any child list,
+depending on the event that changes the record so it refreshes with it.
 `activity.History(ctx, db, names, id, req)` returns every activity anchored to `id` or related to
 it, newest first (then by id, so two at the same moment always come in the same order), as a
-`page.Page[activity.Entry]`. The request's index and size are used; its sort is ignored.
+`page.Page[activity.Entry]`. The request's index and size are used; its sort is ignored. It reads
+with the `db` the query's `Run` is given.
 
 ```go
-k.Handle("GET "+BasePath+"/{id}/activities", ItemsRead, func(w http.ResponseWriter, r *http.Request) error {
-	id, err := itemID(r)
-	if err != nil {
-		return err
-	}
-	req, err := api.PageRequestUnsorted(r)
-	if err != nil {
-		return err
-	}
-	out, err := svc.Activities(r.Context(), id, req) // 404 for an unknown item, then activity.History
-	if err != nil {
-		return err
-	}
-	return api.JSON(w, http.StatusOK, out)
-})
+// ItemHistoryArgs name the item whose history the itemHistory query answers.
+type ItemHistoryArgs struct {
+	ID string `query:"id"`
+}
+
+cqrs.Query[ItemHistoryArgs, activity.Entry]{
+	Name: "itemHistory", Permission: ItemsRead, DependsOn: []string{itemsChanged},
+	Run: func(ctx context.Context, db page.Querier, _ *authn.Principal, req page.Request, _ string, args ItemHistoryArgs) (page.Page[activity.Entry], error) {
+		id, err := uuid.Parse(args.ID)
+		if err != nil {
+			return page.Page[activity.Entry]{}, problem.NotFound("")
+		}
+		return s.history(ctx, db, id, req) // 404 for an unknown item, then activity.History
+	},
+}
 ```
 
 An `activity.Entry` is `{ id, occurredAt, type, description, actorId, actorName, details }`.
@@ -135,25 +138,19 @@ the app's own: a kind is a type, or any part of one up to a dot. `Kinds("allowan
 `Kinds("allowance.payout")` is the payouts alone; several kinds show any of them. `Kinds()` with
 none, or a kind that could not be a type (`"Allowance"`, `"allowance."`), is an error.
 
-Who may see which scope is the app's, in its endpoint, under its own permission:
+Who may see which scope is the app's, in its feed's query, under its own permission:
 
 ```go
-k.Handle("GET /api/activity", ActivityRead, func(w http.ResponseWriter, r *http.Request) error {
-	req, err := api.PageRequestUnsorted(r)
-	if err != nil {
-		return err
-	}
-	me := authn.PrincipalFrom(r.Context())
-	scope := activity.Everything().Kinds("allowance")
-	if !me.Has(AllowancesManage) { // a kid sees only what concerns them
-		scope = activity.About(me.IdentityID).Kinds("allowance")
-	}
-	out, err := activity.Feed(r.Context(), svc.Pool, svc.Names, req, scope)
-	if err != nil {
-		return err
-	}
-	return api.JSON(w, http.StatusOK, out)
-})
+cqrs.Query[cqrs.NoArgs, activity.Entry]{
+	Name: "allowanceActivity", Permission: ActivityRead, DependsOn: []string{allowancesChanged},
+	Run: func(ctx context.Context, db page.Querier, me *authn.Principal, req page.Request, _ string, _ cqrs.NoArgs) (page.Page[activity.Entry], error) {
+		scope := activity.Everything().Kinds("allowance")
+		if !me.Has(AllowancesManage) { // a kid sees only what concerns them
+			scope = activity.About(me.IdentityID).Kinds("allowance")
+		}
+		return activity.Feed(ctx, db, s.Names, req, scope)
+	},
+}
 ```
 
 `About` finds an activity through its anchor and its related ids, so whoever a feed is filtered by
@@ -163,7 +160,7 @@ related to Ada (`activity.Append(ctx, tx, now, entryID, EntryRecorded{...}, adaI
 
 Relating an activity to a person is safe: roux's user history (`GET /api/roux/users/{id}/activities`,
 open to anyone with `users.read`) shows only roux's own `user.*` kinds, never the app's. Who sees
-the app's rows is decided by the app's own endpoints. Never name an app's kinds `user.*`.
+the app's rows is decided by the app's own queries. Never name an app's kinds `user.*`.
 
 ## Who did it
 
@@ -180,19 +177,18 @@ An actor `names` does not name is `activity.Unknown` ("Unknown"); an activity wi
 ## The browser: `ActivityList`
 
 `@jwcarman/roux-web/activity` has the wire type, `Activity`, `activityQuery` and `ActivityList`.
-`activityQuery(key, url)` is the page query for the app's history or feed endpoint, which
-`ActivityList` takes.
+`activityQuery(key, url, params?)` is the page query for the app's history or feed query (its
+`queries/<name>` path and its args), which `ActivityList` takes.
 `ActivityList` shows each entry's
 description, who did it and when ("3 days ago", with the moment in the organization's zone as its
 title), "Show more" for the next page, and a line when there is nothing yet.
 
 ```ts
 // items.ts, the resource module
-export const itemHistory = (id: string) =>
-  activityQuery(queryKeys.items.activities(id), path`items/${id}/activities`);
+export const itemHistory = (id: string) => activityQuery(queryKeys.items.activities(id), "queries/itemHistory", { id });
 
 // activity.ts: the feed
-export const activityFeed = activityQuery(queryKeys.activity.all(), "activity");
+export const activityFeed = activityQuery(queryKeys.activity.all(), "queries/allowanceActivity");
 ```
 
 ```tsx

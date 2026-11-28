@@ -84,7 +84,7 @@ Refusals are Problem Details ([Errors](errors.md)), all `400` with `errors` on t
     "status": 400,
     "detail": "The request has invalid fields",
     "errors": [{ "field": "sortBy", "message": "Must be one of ASSIGNEE, DAY, TITLE" }],
-    "instance": "/api/items"
+    "instance": "/api/queries/items"
   }
   ```
 
@@ -240,7 +240,11 @@ func (s Service) List(ctx context.Context, req page.Request, f Filter) (page.Pag
 cqrs.Query[ItemsArgs, ItemRow]{
 	Name: "items", Permission: ItemsRead, DependsOn: []string{itemsChanged}, Paging: list.Config(),
 	Run: func(ctx context.Context, db page.Querier, caller *authn.Principal, req page.Request, search string, args ItemsArgs) (page.Page[ItemRow], error) {
-		return s.list(ctx, db, req, args.filter(caller, search))
+		f, err := args.filter(caller, search) // a bad day is a 400 on its field
+		if err != nil {
+			return page.Page[ItemRow]{}, err
+		}
+		return s.list(ctx, db, req, f)
 	},
 }
 ```
@@ -279,16 +283,8 @@ export type ItemStatus = (typeof ITEM_STATUSES)[number];
 export const ITEM_SORTS = ["DAY", "TITLE", "ASSIGNEE"] as const;
 export type ItemSort = (typeof ITEM_SORTS)[number];
 
-/** A row of the items list, as `/api/items` answers it. */
-export interface ItemRow {
-  id: string;
-  title: string;
-  day: string;
-  at: string | null;
-  done: boolean;
-  assigneeNames: string[];
-  version: number;
-}
+/** A row of the items list, as the items query answers it: the contract's, generated from Go. */
+export type { ItemRow } from "../contract.gen";
 
 /** The items list under `filters`, as a QueryTable takes it: its key and how to fetch a page. */
 export function itemsPage(filters: ItemFilters) {
@@ -890,19 +886,12 @@ with the query in the resource module, `src/items/items.ts`, and its key added t
 refreshes the list too:
 
 ```ts
-/** A comment as `/api/items/{id}/comments` answers it, newest first. */
-export interface Comment {
-  id: string;
-  text: string;
-  authorName: string;
-  writtenOn: string;
-}
-
-/** An item's comments: its key and how to fetch a page of them, 20 at a time. */
+/** An item's comments: its key and how to fetch a page of them from the itemComments query
+ * (`Comment` is the contract's, generated from Go), 20 at a time. */
 export function commentsPage(itemId: string) {
   return pageQuery(queryKeys.items.comments(itemId), ({ pageIndex }, signal) =>
-    getJson<PageDto<Comment>>(path`items/${itemId}/comments`, {
-      params: { pageIndex, pageSize: 20 },
+    getJson<PageDto<Comment>>("queries/itemComments", {
+      params: { itemId, pageIndex, pageSize: 20 },
       signal,
     }),
   );
@@ -981,7 +970,8 @@ options.` for a failed one.
 
 `queryStringOf(params)` is a query string for a plain link (`""` when there is nothing to send, else
 `?a=b`): undefined and blank values are left out. Use it for a download whose URL carries the list's
-search and filters:
+search and filters. A file download is not a query (it answers CSV, not JSON), so its endpoint is a
+handler ([Features](features.md#endpoints-that-are-not-queries-or-commands)):
 
 ```ts
 import { queryStringOf } from "@jwcarman/roux-web/paging";

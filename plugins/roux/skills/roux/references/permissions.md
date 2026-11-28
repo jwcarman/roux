@@ -5,7 +5,7 @@ permission is `feature.md` steps 1, 2 and 6; this card covers the rest.
 
 ## Rules
 
-- Check a permission, never a role name (`k.Handle(pattern, permission, fn)`, a nav item's
+- Check a permission, never a role name (a query's or command's `Permission`, a nav item's
   `permission`, `requirePermission` on a route). No `if role == "OWNER"`: roles are data an owner
   can change.
 - Roles and grants are migrations, by role **name** (ids differ between databases). Never create

@@ -21,7 +21,6 @@ import (
 	"unicode/utf8"
 
 	"github.com/google/uuid"
-	"github.com/jackc/pgx/v5"
 
 	"github.com/jwcarman/roux/authn"
 	"github.com/jwcarman/roux/internal/activitylog"
@@ -131,11 +130,9 @@ func History(ctx context.Context, db Querier, names Names, id uuid.UUID, req pag
 	return activitylog.Read(ctx, db, names, req, "anchor_id = $1 or $1 = any(related_ids)", id)
 }
 
-// Querier is what History and Feed read with: a pool, a transaction or a connection.
-type Querier interface {
-	authn.DBTX
-	Query(ctx context.Context, sql string, args ...any) (pgx.Rows, error)
-}
+// Querier is what History and Feed read with: a pool, a transaction, a connection, or the db a
+// cqrs query's Run is given (page.Querier, which this is). They only read.
+type Querier = page.Querier
 
 // Scope is which activity a feed shows: Everything(), or About(ids...). A Scope never set is
 // refused, so a feed that forgot its scope shows nothing rather than everything.

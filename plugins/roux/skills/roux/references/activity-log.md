@@ -6,8 +6,9 @@ and the browser shows it with `ActivityList`.
 
 ## Rules
 
-- Append in the transaction that makes the change (`pgx.BeginFunc`), after the change can no longer
-  fail: the activity commits or rolls back with it.
+- Append in the transaction that makes the change (the `tx` a command's `Run` is given), after the
+  change can no longer fail: the activity commits or rolls back with it.
+- A history or a feed is a `cqrs.Query` (`cqrs.md`), never a hand-written route.
 - Never rename a `Type()` once rows exist: stored rows keep the old code. A new meaning is a new
   type.
 - Never put what must not be kept forever in its fields (a password, a token): rows are never
@@ -37,21 +38,26 @@ and the browser shows it with `ActivityList`.
   never set, `About()` with no ids, or an empty id is an error, never everything.
   `.Kinds(kinds...)` narrows a scope to the app's kinds: a kind is a type or any part of one up to a
   dot (`"allowance"` is `allowance.*`, not `allowances.*`; `"allowance.recorded"` is that type).
-  Without it the feed has every kind, roux's `user.*` too. The app's endpoint picks the scope by
+  Without it the feed has every kind, roux's `user.*` too. The feed's query picks the scope by
   permission:
 
   ```go
-  scope := activity.Everything().Kinds("allowance")
-  if me := authn.PrincipalFrom(r.Context()); !me.Has(AllowancesManage) {
-  	scope = activity.About(me.IdentityID).Kinds("allowance") // a kid: only what concerns them
+  cqrs.Query[cqrs.NoArgs, activity.Entry]{
+  	Name: "allowanceActivity", Permission: AllowancesRead, DependsOn: []string{allowancesChanged},
+  	Run: func(ctx context.Context, db page.Querier, me *authn.Principal, req page.Request, _ string, _ cqrs.NoArgs) (page.Page[activity.Entry], error) {
+  		scope := activity.Everything().Kinds("allowance")
+  		if !me.Has(AllowancesManage) {
+  			scope = activity.About(me.IdentityID).Kinds("allowance") // a kid: only what concerns them
+  		}
+  		return activity.Feed(ctx, db, s.Names, req, scope)
+  	},
   }
-  out, err := activity.Feed(r.Context(), svc.Pool, svc.Names, req, scope)
   ```
 - `activity.Names` (`func(ctx, ids) (map[uuid.UUID]string, error)`): pass
   `users.Service{Pool: pool}.Names`. `activity.Unknown` ("Unknown"), `activity.System` ("System").
 - Table `roux_activity`, from roux's migrations; each `rouxtest.New` starts empty.
-- Browser, `@jwcarman/roux-web/activity`: `Activity`, `activityQuery(key, url)` (a history's or a
-  feed's endpoint), `ActivityList`
+- Browser, `@jwcarman/roux-web/activity`: `Activity`, `activityQuery(key, url, params?)` (a
+  history's or a feed's query: `"queries/planHistory"`, `{ id }`), `ActivityList`
   (`ActivityListProps`: `aria-label`, `query`, `emptyText?`, `now?`). `formatRelativeTime(iso, now?)`
   is in `/dates`.
 
@@ -69,10 +75,10 @@ and the browser shows it with `ActivityList`.
    func (PlanRenamed) Type() string       { return "plan.renamed" }
    func (a PlanRenamed) Describe() string { return "Renamed from " + a.From + " to " + a.To }
    ```
-2. Append it in the change's transaction:
+2. Append it in the command's transaction, the `tx` its `Run` is given:
 
    ```go
-   err := pgx.BeginFunc(ctx, s.Pool, func(tx pgx.Tx) error {
+   func (s Service) rename(ctx context.Context, tx pgx.Tx, id uuid.UUID, name string) error {
    	var before string
    	if err := tx.QueryRow(ctx, `select name from plan where id = $1 for update`, id).Scan(&before); err != nil {
    		return err
@@ -81,44 +87,44 @@ and the browser shows it with `ActivityList`.
    		return err
    	}
    	return activity.Append(ctx, tx, s.Clock(), id, PlanRenamed{From: before, To: name})
-   })
+   }
    ```
-3. The endpoint, with the record's read permission:
+3. The history, a query with the record's read permission, refreshed by what changes the record:
 
    ```go
-   k.Handle("GET "+BasePath+"/{id}/activities", PlansRead, func(w http.ResponseWriter, r *http.Request) error {
-   	id, err := planID(r)
-   	if err != nil {
-   		return err
-   	}
-   	req, err := api.PageRequestUnsorted(r)
-   	if err != nil {
-   		return err
-   	}
-   	out, err := svc.Activities(r.Context(), id, req) // 404 for an unknown plan, then activity.History
-   	if err != nil {
-   		return err
-   	}
-   	return api.JSON(w, http.StatusOK, out)
-   })
+   // PlanHistoryArgs name the plan whose history the planHistory query answers.
+   type PlanHistoryArgs struct {
+   	ID string `query:"id"`
+   }
+
+   cqrs.Query[PlanHistoryArgs, activity.Entry]{
+   	Name: "planHistory", Permission: PlansRead, DependsOn: []string{plansChanged},
+   	Run: func(ctx context.Context, db page.Querier, _ *authn.Principal, req page.Request, _ string, args PlanHistoryArgs) (page.Page[activity.Entry], error) {
+   		id, err := uuid.Parse(args.ID)
+   		if err != nil {
+   			return page.Page[activity.Entry]{}, problem.NotFound("")
+   		}
+   		return s.history(ctx, db, id, req) // 404 for an unknown plan, then activity.History
+   	},
+   }
    ```
 
-   with `svc.Activities` calling `activity.History(ctx, s.Pool, s.Names, id, req)` after it checked
-   the plan exists, and the module building the service with `Names: users.Service{Pool: k.Pool}.Names`.
+   with `s.history` calling `activity.History(ctx, db, s.Names, id, req)` after it checked the plan
+   exists, and the module building the service with `Names: users.Service{Pool: k.Pool}.Names`.
 4. Query key under the record: `activities: (id: string) => [...queryKeys.plans.detail(id), "activities"] as const`.
-5. Module: `export const planHistory = (id: string) => activityQuery(queryKeys.plans.activities(id), path\`plans/${id}/activities\`);`
-   (a feed: `export const activityFeed = activityQuery(queryKeys.activity.all(), "activity");`)
+5. Module: `export const planHistory = (id: string) => activityQuery(queryKeys.plans.activities(id), "queries/planHistory", { id });`
+   (a feed: `export const allowanceActivity = activityQuery(queryKeys.activity.all(), "queries/allowanceActivity");`)
 6. Page: `<ActivityList aria-label="History" query={planHistory(plan.id)} />`.
 
 ## Check
 
-Go test: after the change, `GET /api/plans/{id}/activities` has the entry's `type` and
+Go test: after the change, `GET /api/queries/planHistory?id=...` has the entry's `type` and
 `description`, and `actorName` is the person's name; an unknown id is 404. Vitest: answer with
 `pageOf([...])`; pass `now` for stable "3 days ago" text.
 
 ## Pitfalls
 
-- A history showing something only some may see (an amount) needs that permission on its endpoint.
+- A history showing something only some may see (an amount) needs that permission on its query.
 - `activity.Append` with the pool instead of the transaction: the activity stays if the change rolls
   back.
 - Turning `details` back into the app's structs: old rows have old shapes.

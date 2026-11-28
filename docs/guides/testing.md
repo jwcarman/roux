@@ -42,13 +42,14 @@ name in each test package that runs at the same time.
 ### The app: `rouxtest.New`
 
 ```go
-// setup is the labels API over a fresh schema, with Olive (OWNER) and Ada (USER) signed in.
+// setup is the labels' endpoints over a fresh schema, with Olive (OWNER) and Ada (USER) signed in.
 func setup(t *testing.T) (owner, user *authntest.Browser) {
 	t.Helper()
 	a := rouxtest.New(t, "labels")
 	a.Role("USER") // the app's own role, before labels grants to it
+	a.Migrate(cqrs.Module{}.Migrations()...)
 	a.Migrate(labels.Module{}.Migrations()...)
-	labels.Register(a.Kit(), labels.Service{Pool: a.Pool, Clock: a.Clock.Now})
+	cqrs.Mount(a.Kit(), labels.Endpoints(labels.Service{Clock: a.Clock.Now})...)
 	a.Serve()
 	return a.SignedIn(a.Person("Olive Owner", "OWNER")), a.SignedIn(a.Person("Ada Lovelace", "USER"))
 }
@@ -59,9 +60,9 @@ func setup(t *testing.T) (owner, user *authntest.Browser) {
 - `a.Role(name, permissions...)` makes a role if there is none of that name and grants it the
   permissions. `OWNER` exists already. Make the app's own roles (`USER`) **before** migrating a
   feature whose migration grants to them, as the app's `app-roles` migration does.
-- `a.Migrate(migrations...)` runs more migrations: the feature's.
-- `a.Kit()` is the kit the feature's `Register` mounts its routes on (`Kit.Handle` and the rest),
-  with the test's pool; `a.Serve()` starts the HTTP test server. Register every route before it.
+- `a.Migrate(migrations...)` runs more migrations: cqrs's (its idempotency table) and the feature's.
+- `a.Kit()` is the kit `cqrs.Mount` mounts the feature's queries and commands on, with the test's
+  pool; `a.Serve()` starts the HTTP test server. Mount every endpoint before it.
 - `a.Person(name, role)` makes a member of the team (an identity, a user named `name`, an address,
   the role) and returns their id. `a.Deactivate(id)` deactivates them and ends their sessions.
 - `a.SignedIn(id)` is a browser signed in as them; `a.Browser()` is a signed-out one.
@@ -74,9 +75,13 @@ func setup(t *testing.T) (owner, user *authntest.Browser) {
 request, as roux-web's client does:
 
 ```go
-added := owner.Post("/api/labels", map[string]any{"name": " Urgent ", "colour": "yellow"}).
-	Want(t, 201, "add").JSON(t)
+added := owner.Post("/api/commands/addLabel", map[string]any{"name": " Urgent ", "colour": "yellow"}).
+	Want(t, 200, "add").JSON(t) // {"result": {"id": ...}, "events": ["labelsChanged"]}
 ```
+
+A query is `Get("/api/queries/<name>?...")`, its args and roux's page parameters in the query
+string; a command is `Post("/api/commands/<name>", input)`, answering its result and the events it
+emitted.
 
 - `Get(path)`, `Post(path, body)`, `Put(path, body)` and `Delete(path)` send JSON;
   `Do(method, path, body, csrf)` sends one without the CSRF token, to test that refusal.
@@ -99,20 +104,20 @@ One test per behaviour, named for it, and one per refusal, asserting its status 
 ```go
 func TestTwoLabelsMayNotShareANameIgnoringCase(t *testing.T) {
 	owner, _ := setup(t)
-	owner.Post("/api/labels", map[string]any{"name": "Waiting", "colour": "yellow"}).Want(t, 201, "first")
-	got := owner.Post("/api/labels", map[string]any{"name": "WAITING", "colour": "green"}).Want(t, 400, "second").JSON(t)
+	owner.Post("/api/commands/addLabel", map[string]any{"name": "Waiting", "colour": "yellow"}).Want(t, 200, "first")
+	got := owner.Post("/api/commands/addLabel", map[string]any{"name": "WAITING", "colour": "green"}).Want(t, 400, "second").JSON(t)
 	if errs := got["errors"].([]any); errs[0].(map[string]any)["message"] != labels.NameTaken {
 		t.Fatalf("got %v", got)
 	}
 }
 ```
 
-- **Every route's permission**: a person without it gets `403`, and one signed out `401`.
+- **Every query's and command's permission**: a person without it gets `403`, and one signed out `401`.
 - **Every field the input checks**, and every refusal the service makes: `400` with the field and
   its message, `404`, `409` for a stale version.
-- **Every path that ends in a refusal, not only the happy ones**: a `GET`, `PUT` and `DELETE` of an
-  id that names nothing is `404`, and so is a path id that is not a UUID; a delete is gone afterwards
-  (its `GET` is `404`). The frontend's 100% gate forces these in TypeScript; nothing forces them in
+- **Every path that ends in a refusal, not only the happy ones**: a lookup, an edit and a delete of
+  an id that names nothing is `404`, and one that is not a UUID is refused; a delete is gone
+  afterwards (its lookup is `404`). The frontend's 100% gate forces these in TypeScript; nothing forces them in
   Go, so the feature's tests list them.
 - **What the list returns** for each filter, sort and search, and what the service stored.
 - A test of a feature's own words names its constant (`labels.NameTaken`), and of roux's words
@@ -160,13 +165,13 @@ the test if a request went unanswered. It also gives jsdom what Chakra reaches f
 
 ```ts
 import { http, HttpResponse } from "msw";
-import { server } from "@jwcarman/roux-web/testing";
+import { pageOf, server } from "@jwcarman/roux-web/testing";
 
-server.use(http.get("/api/labels", () => HttpResponse.json([{ id: "l1", name: "Errand" }])));
+server.use(http.get("/api/queries/labels", () => HttpResponse.json(pageOf([{ id: "l1", name: "Errand" }], {}))));
 ```
 
 - A request no handler answers never reaches the real network, and fails the test that sent it
-  ("No handler answered: GET /api/labels"), so a test cannot pass on a screen that silently failed to
+  ("No handler answered: GET /api/queries/labels"), so a test cannot pass on a screen that silently failed to
   load. `checkAllAnswered()` is that check, which the setup runs after each test.
 - `settle(timeout = 1000)` waits until every request in flight has its answer (the setup runs it
   after each test, so an answer never lands after the test environment is gone); a request held open
@@ -216,7 +221,7 @@ The server's refusals have fixed shapes (`contracts/problem-*.json` in roux's re
 | `serverError(errorId?)` | 500 | an unexpected failure, with the reference it logged |
 
 ```ts
-server.use(http.post("/api/labels", () => invalidFields({ name: "Another label has this name" })));
+server.use(http.post("/api/commands/addLabel", () => invalidFields({ name: "Another label has this name" })));
 ```
 
 Write field messages in the server's words (`Must not be blank`, `Another label has this name`).
@@ -258,7 +263,7 @@ describe("LabelFormDialog", () => {
 
   it("checks the fields in the server's words and sends nothing while they are wrong", async () => {
     const sent = vi.fn();
-    server.use(http.post("/api/labels", sent));
+    server.use(http.post("/api/commands/addLabel", sent));
     const { user } = await open();
 
     await user.click(screen.getByRole("button", { name: "Save" }));
@@ -270,9 +275,9 @@ describe("LabelFormDialog", () => {
   it("adds a label, toasts, refreshes the list and closes", async () => {
     let body: unknown;
     server.use(
-      http.post("/api/labels", async ({ request }) => {
+      http.post("/api/commands/addLabel", async ({ request }) => {
         body = await request.json();
-        return HttpResponse.json({ id: "l1", name: "Errand", colour: "gray", version: 0 }, { status: 201 });
+        return HttpResponse.json({ result: { id: "l1" }, events: ["labelsChanged"] });
       }),
     );
     const { user, dialog, invalidate } = await open();
@@ -288,7 +293,7 @@ describe("LabelFormDialog", () => {
   });
 
   it("puts the server's field error under the field", async () => {
-    server.use(http.put("/api/labels/l2", () => invalidFields({ name: "Another label has this name" })));
+    server.use(http.post("/api/commands/updateLabel", () => invalidFields({ name: "Another label has this name" })));
     const { user, dialog } = await open(URGENT);
 
     await user.click(screen.getByRole("button", { name: "Save" }));
@@ -298,7 +303,7 @@ describe("LabelFormDialog", () => {
   });
 
   it("says so when someone else saved the label first", async () => {
-    server.use(http.put("/api/labels/l2", () => stale()));
+    server.use(http.post("/api/commands/updateLabel", () => stale()));
     const { user } = await open(URGENT);
 
     await user.click(screen.getByRole("button", { name: "Save" }));
@@ -386,22 +391,22 @@ import { describe, expect, it } from "vitest";
 import { pageOf, server } from "@jwcarman/roux-web/testing";
 import { renderRoute } from "../testing/route";
 import { ITEMS_READ } from "../permissions.gen";
-import type { ItemRow } from "./items";
+import type { ItemRow } from "../contract.gen";
 
 const ITEMS: ItemRow[] = [
-  { id: "i1", title: "Order the venue", day: "2026-11-24", at: "10:30", done: false, assigneeNames: ["Ada"], version: 0 },
-  { id: "i2", title: "Send the invitations", day: "2026-11-25", at: null, done: true, assigneeNames: [], version: 2 },
+  { id: "i1", title: "Order the venue", day: "2026-11-24", at: "10:30", status: "Open", assigneeNames: ["Ada"], version: 0 },
+  { id: "i2", title: "Send the invitations", day: "2026-11-25", at: null, status: "Done", assigneeNames: [], version: 2 },
 ];
 
-/** `/api/items`, filtering by status, and recording each request's query string. */
+/** The items query, filtering by status, and recording each request's query string. */
 function itemsEndpoint() {
   const queries: string[] = [];
   server.use(
-    http.get("/api/items", ({ request }) => {
+    http.get("/api/queries/items", ({ request }) => {
       const url = new URL(request.url);
       queries.push(url.search);
       const status = url.searchParams.get("status");
-      const rows = status ? ITEMS.filter((item) => item.done === (status === "done")) : ITEMS;
+      const rows = status ? ITEMS.filter((item) => item.status.toLowerCase() === status) : ITEMS;
       return HttpResponse.json(pageOf(rows, { pageIndex: 0, pageSize: 25 }));
     }),
   );

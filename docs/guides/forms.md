@@ -444,7 +444,7 @@ import { date, email, phone, text } from "@jwcarman/roux-web/form";
 import { z } from "zod";
 import { queryKeys } from "../queryKeys";
 
-/** A contact as `/api/contacts/{id}` answers it. */
+/** A contact as the contact lookup answers it (in an app, the contract's `contract.gen.ts` type). */
 export interface ContactDetail {
   id: string;
   name: string;

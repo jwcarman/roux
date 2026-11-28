@@ -260,5 +260,5 @@ as a button with or without one, so the title sits in the same place on every pa
 
 - Don't mount `ChakraProvider` or Emotion's `CacheProvider` yourself next to `ThemeProvider`.
 - Don't write the theme, the nonce or the page's title into `index.html` by hand: the server does.
-- Don't call `/api/theme` from the app; `AppearanceSettings` is the only caller.
+- Don't call `/api/roux/theme` from the app; `AppearanceSettings` is the only caller.
 - Don't hand-write sign-in calls or a navigation list of strings: use the components and `defineNav`.

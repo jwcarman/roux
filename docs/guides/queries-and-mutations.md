@@ -65,22 +65,17 @@ functions, the queries and the mutations. Everything the pages and forms need is
 
 ```ts
 import { mutationOptions, queryOptions } from "@tanstack/react-query";
-import { getJson, path, sendJson } from "@jwcarman/roux-web/api";
+import { getJson, sendJson } from "@jwcarman/roux-web/api";
 import { oneOf, text } from "@jwcarman/roux-web/form";
 import { z } from "zod";
+import type { Label } from "../contract.gen";
 import { queryKeys } from "../queryKeys";
 
 /** The colours a label can have: the server's Colours (Chakra UI's palette names). */
 export const LABEL_COLOURS = ["gray", "red", "orange", "yellow", "green", "teal", "blue", "purple", "pink"] as const;
 export type LabelColour = (typeof LABEL_COLOURS)[number];
 
-/** A label as `/api/labels` answers it. */
-export interface Label {
-  id: string;
-  name: string;
-  colour: LabelColour;
-  version: number;
-}
+export type { Label };
 
 /** LabelRequest's rules (without the version), in the server's words. */
 export const labelRequestSchema = z.object({
@@ -91,20 +86,26 @@ export const labelRequestSchema = z.object({
 /** What a label form sends: the name trimmed, the colour chosen. */
 export type LabelRequest = z.output<typeof labelRequestSchema>;
 
-/** `/api/labels`: one function per endpoint. */
+/** A command's answer: what it returns, beside the events it emitted. */
+type Answer<T> = { result: T };
+
+/** The labels' queries and commands (internal/labels/cqrs.go): one function each. */
 export const labelsApi = {
-  list: (signal?: AbortSignal) => getJson<Label[]>("labels", { signal }),
-  get: (id: string, signal?: AbortSignal) => getJson<Label>(path`labels/${id}`, { signal }),
-  create: (request: LabelRequest) => sendJson<Label>("POST", "labels", request),
-  update: (id: string, request: LabelRequest & { version: number }) =>
-    sendJson<Label>("PUT", path`labels/${id}`, request),
-  remove: (id: string) => sendJson<void>("DELETE", path`labels/${id}`),
+  all: (signal?: AbortSignal) => getJson<Label[]>("queries/allLabels", { signal }),
+  get: (id: string, signal?: AbortSignal) => getJson<Label>("queries/label", { params: { id }, signal }),
+  create: async (request: LabelRequest) =>
+    (await sendJson<Answer<{ id: string }>>("POST", "commands/addLabel", request)).result,
+  update: async (id: string, request: LabelRequest & { version: number }) =>
+    (await sendJson<Answer<Label>>("POST", "commands/updateLabel", { ...request, id })).result,
+  remove: async (id: string) => {
+    await sendJson<Answer<{ id: string }>>("POST", "commands/deleteLabel", { id });
+  },
 };
 
 /** Every label, for the labels page and the label pickers. */
 export const labelsQuery = queryOptions({
   queryKey: queryKeys.labels.lists(),
-  queryFn: ({ signal }) => labelsApi.list(signal),
+  queryFn: ({ signal }) => labelsApi.all(signal),
 });
 
 /** A label, for a detail page's loader (`ensureQueryData`) and the page (`useSuspenseQuery`). */
@@ -140,8 +141,11 @@ The rules this module follows:
 - A query is a `queryOptions(...)` constant, or a function of its parameters when it has some
   (`labelQuery(id)`). The `queryFn` passes `signal` on, so a query that is no longer needed is
   cancelled.
-- A mutation is a `mutationOptions(...)` constant, or a function when it needs values the request
-  does not carry: the id in the path and the `version` the record was read at (`updateLabel(id,
+- Each API function is one cqrs endpoint: a query or lookup is `getJson("queries/<name>", { params })`,
+  a command `sendJson("POST", "commands/<name>", input)`, unwrapped to its `result`. The answers'
+  types are the contract's (`contract.gen.ts`), never written by hand.
+- A mutation is a `mutationOptions(...)` constant, or a function when it needs values the form
+  does not carry: the record's id and the `version` it was read at (`updateLabel(id,
   version)`). Its `mutationFn` takes the schema's output (`LabelRequest`), which is what
   `useSchemaForm` submits.
 - Every mutation that changes what a query shows names that query in `meta.refreshes`.

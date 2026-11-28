@@ -6,6 +6,17 @@ All notable changes to this project are documented in this file. The format foll
 
 ## [Unreleased]
 
+### Changed
+
+- **The guides and the skill show every app endpoint as a cqrs query or command.** The REST-style
+  examples (`/api/labels`, `k.Handle` for a history, a feed or a picker's options) are rewritten as
+  `queries/<name>` and `commands/<name>`. A handler is left only for what is not JSON, a file
+  download.
+- **`activityQuery(key, url, params?)`** takes the query's args beside the page, so a record's
+  history is `activityQuery(key, "queries/planHistory", { id })`.
+- **`activity.History` and `activity.Feed` read with a `page.Querier`**, the `db` a cqrs query's
+  `Run` is given (a pool or a transaction still works).
+
 ## [0.11.0] - 2026-11-28
 
 ### Added

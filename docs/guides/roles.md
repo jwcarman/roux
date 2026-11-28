@@ -1,7 +1,6 @@
 # Roles and permissions
 
-A roux app checks **permissions**, never roles: `k.Handle("GET /api/labels", labels.LabelsRead, ...)`
-on an endpoint, a `permission` on a navigation item. A **role** is a named set of permissions that
+A roux app checks **permissions**, never roles: `Permission: LabelsRead` on a query or command, a `permission` on a navigation item. A **role** is a named set of permissions that
 people hold. Permissions are constants in Go; roles and what they grant are **data**, changed by
 migrations like any schema.
 
