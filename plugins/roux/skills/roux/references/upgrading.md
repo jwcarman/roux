@@ -58,6 +58,15 @@ Template files:
 
 - `frontend/src/routes/_signedIn/-appearance.test.tsx`: the fixture's theme adds `depth: "flat"`.
 
+## 0.8.0 to 0.9.0
+
+- Packages: every `DataTable` binds `pageIndex`, `sortBy` and `sortDirection`, and its query reads
+  them. After the upgrade `npm run surfaces` names each table missing one; add it beside the others
+  (`"sortBy": {"@path": "/itemsArgs/sortBy"}`), start it in the binding's `local` (`sortBy: ""`,
+  `sortDirection: "ASC"`), pass it to the table's query, then `npm run surfaces` again. A table whose
+  query doesn't read one fails its route's test, naming the arg to pass.
+- Template files: nothing. Replace `.claude/skills/roux/` with the fresh app's copy.
+
 ## 0.7.0 to 0.8.0
 
 - Packages: nothing to change. New: `navigate(to)` and the `{ navigate: to }` step in a binding

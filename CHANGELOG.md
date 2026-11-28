@@ -6,6 +6,26 @@ All notable changes to this project are documented in this file. The format foll
 
 ## [Unreleased]
 
+## [0.9.0] - 2026-11-28
+
+### Changed
+
+- **A table can't be drawn with a pager that goes nowhere.** A `DataTable` whose `pageIndex` was not
+  bound drew a pager, and Next page did nothing; the build passed. Now:
+  - `pageIndex`, `sortBy` and `sortDirection` are required on every `DataTable` (the catalog is
+    0.3.0), and `roux-surface-types` refuses any component missing a prop the catalog requires,
+    naming it and showing the binding to add.
+  - `<Surface>` refuses, when it renders, a table whose rows are not a query's answer or whose query
+    doesn't read one of those three paths, naming the arg to pass. The route's test renders the
+    surface, so the build's tests fail.
+
+### Fixed
+
+- **A paged query with `cqrs.NoArgs` takes its page from paths.** `query("customers", { pageIndex:
+  d.customersArgs.pageIndex })` didn't compile when the query's args were `NoArgs`: NoArgs refused
+  every key. Such a query now takes `pageIndex`, `pageSize`, `sortBy`, `sortDirection` and `search`,
+  and no filters; a lookup with `NoArgs` still takes nothing.
+
 ## [0.8.0] - 2026-11-28
 
 ### Added
@@ -884,7 +904,8 @@ First release: the contracts every roux application shares, on both the Java and
 - Java 25 and Spring Boot 4.1.
 - React, Chakra UI and the TanStack libraries are peer dependencies of `@jwcarman/roux-web`.
 
-[Unreleased]: https://github.com/jwcarman/roux/compare/v0.8.0...HEAD
+[Unreleased]: https://github.com/jwcarman/roux/compare/v0.9.0...HEAD
+[0.9.0]: https://github.com/jwcarman/roux/releases/tag/v0.9.0
 [0.8.0]: https://github.com/jwcarman/roux/releases/tag/v0.8.0
 [0.7.0]: https://github.com/jwcarman/roux/releases/tag/v0.7.0
 [0.6.5]: https://github.com/jwcarman/roux/releases/tag/v0.6.5

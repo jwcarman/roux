@@ -82,6 +82,24 @@ Upgrade one release at a time, oldest first: each section assumes the one before
 | --- | --- |
 | `frontend/src/routes/_signedIn/-appearance.test.tsx` | The theme in its fixture adds `depth: "flat"`. |
 
+## 0.8.0 to 0.9.0
+
+**The packages.** Every `DataTable` binds `pageIndex`, `sortBy` and `sortDirection`, and the query
+that fills its rows reads the same paths: a table drawn without them showed a pager that went
+nowhere. After the upgrade, `npm run surfaces` names each table missing one. For each:
+
+1. Add the binding beside the others in the surface's JSON: `"sortBy": {"@path": "/itemsArgs/sortBy"}`,
+   `"sortDirection": {"@path": "/itemsArgs/sortDirection"}`.
+2. Start it in the binding's `local` (`sortBy: ""`, `sortDirection: "ASC"`), and pass it to the
+   query: `query("items", { pageIndex: d.itemsArgs.pageIndex, sortBy: d.itemsArgs.sortBy, sortDirection: d.itemsArgs.sortDirection })`.
+3. `npm run surfaces`, then the tests: a table whose query doesn't read a path fails its route's
+   test, naming the arg to pass.
+
+A paged query declared with `cqrs.NoArgs` now takes these args from paths too.
+
+**The template's files.** Nothing changes but the skill: replace `.claude/skills/roux/` with the
+fresh app's copy.
+
 ## 0.7.0 to 0.8.0
 
 **The packages.** Nothing to change. A binding can now go to another page: `navigate(to)` for an
