@@ -5,6 +5,8 @@ import { expectTypeOf } from "vitest";
 import type { ItemsSurfaceData, ItemsSurfaceEvents } from "../a2ui/testdata/items.surface.gen";
 import { surfaces, type Binding, type IsoDate, type Ref } from ".";
 import { contract, type Commands, type Queries } from "./testdata/items.contract";
+// The test router's routes type a page: /, /members, /members/$memberId, /ranks and /settings.
+import "../testing/router";
 
 const { bind } = surfaces<Queries, Commands>(contract);
 
@@ -129,6 +131,46 @@ export const attempts = [
       // @ts-expect-error there is no query named itemz
       data: { counts: t.query("counts"), items: t.query("itemz"), ...locals(t) },
       events: { addItem: t.none() },
+    })),
+  // An event goes to a page of the app, and a command's success may end by going to one.
+  () =>
+    bind<ItemsSurfaceData, ItemsSurfaceEvents>((t) => ({
+      data: { counts: t.query("counts"), items: t.query("items"), ...locals(t) },
+      events: { addItem: t.navigate("/members") },
+    })),
+  () =>
+    bind<ItemsSurfaceData, ItemsSurfaceEvents>((t) => ({
+      data: { counts: t.query("counts"), items: t.query("items"), ...locals(t) },
+      events: {
+        addItem: t.command("addItem", (item) => ({ title: item.title, day: item.day }), {
+          onSuccess: [{ reset: t.d.draft }, { toast: "Item added" }, { navigate: "/members" }],
+        }),
+      },
+    })),
+  // A page the router does not know.
+  () =>
+    bind<ItemsSurfaceData, ItemsSurfaceEvents>((t) => ({
+      data: { counts: t.query("counts"), items: t.query("items"), ...locals(t) },
+      // @ts-expect-error there is no route /nowhere
+      events: { addItem: t.navigate("/nowhere") },
+    })),
+  // A route with a param: a binding has nothing to fill it with.
+  () =>
+    bind<ItemsSurfaceData, ItemsSurfaceEvents>((t) => ({
+      data: { counts: t.query("counts"), items: t.query("items"), ...locals(t) },
+      // @ts-expect-error /members/$memberId needs a memberId
+      events: { addItem: t.navigate("/members/$memberId") },
+    })),
+  // Going to another page ends a command's success: nothing comes after it.
+  () =>
+    bind<ItemsSurfaceData, ItemsSurfaceEvents>((t) => ({
+      data: { counts: t.query("counts"), items: t.query("items"), ...locals(t) },
+      events: {
+        addItem: t.command("addItem", (item) => ({ title: item.title, day: item.day }), {
+          // @ts-expect-error the toast would never show: navigate comes last
+          onSuccess: [{ navigate: "/members" }, { toast: "Item added" }],
+        }),
+      },
     })),
   // A set step's value must fit its path.
   () =>

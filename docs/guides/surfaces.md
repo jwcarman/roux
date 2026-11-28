@@ -182,11 +182,43 @@ export const itemsBinding = bind<ItemsSurfaceData, ItemsSurfaceEvents>(({ d, que
 - `data` names every top-level path. `query(name, args)` fills it from a query or lookup; each arg
   is a value, or a path the arg is read from. `local(initial)` is a value the surface keeps itself.
 - `events` names every event. `command(name, build, { errors, onSuccess })` runs the command with
-  the input `build` makes from what the event carries; `none()` leaves an event for later, and
-  clicking it says it isn't bound yet.
+  the input `build` makes from what the event carries; `navigate(to)` goes to another page of the
+  app, with no command; `none()` leaves an event for later, and clicking it says it isn't bound yet.
 - `errors` is the path field problems go under (`/errors/title`). `onSuccess` steps run in order:
   `{ reset: d.draft }` puts a path back to its `local` value, `{ set: d.x, value }` sets one,
-  `{ toast: "..." }` tells the person.
+  `{ toast: "..." }` tells the person, and `{ navigate: to }`, last if it is there at all, goes to
+  another page.
+
+## Moving between screens
+
+A drawing of several screens is several surfaces, each on its own route, and the bindings move
+between them. A list with an "Add customer" button and a form with Cancel and Save:
+
+```ts
+export const customersBinding = bind<CustomersSurfaceData, CustomersSurfaceEvents>(({ query, navigate }) => ({
+  data: { customers: query("customers") },
+  events: { openNewCustomer: navigate("/customers/new") },
+}));
+
+export const newCustomerBinding = bind<NewCustomerSurfaceData, NewCustomerSurfaceEvents>(
+  ({ d, local, command, navigate }) => ({
+    data: { draft: local(emptyCustomer), errors: local(emptyCustomer) },
+    events: {
+      cancelNewCustomer: navigate("/customers"),
+      saveCustomer: command("addCustomer", (customer) => customer, {
+        errors: d.errors,
+        onSuccess: [{ toast: "Customer saved" }, { navigate: "/customers" }],
+      }),
+    },
+  }),
+);
+```
+
+`to` is checked against the app's routes, as a navigation entry's is: a route that doesn't exist
+fails to compile, naming it. A route with a `$param` isn't accepted either, since a binding has no
+param to fill it with (detail screens come later), and nothing may follow `{ navigate }` in
+`onSuccess`, since it would run on a page that no longer shows the surface. A toast before it still
+shows on the next page. A refused command stays where it is.
 
 It does not compile when a path or an event is left out, when a query's answer lacks a field the
 surface shows, when an arg isn't one the query takes, or when a command's input misses a member: the

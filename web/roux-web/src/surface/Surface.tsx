@@ -1,9 +1,11 @@
-// A surface drawn from its A2UI JSON and made live by its binding: queries fill its paths, its events run commands.
+// A surface drawn from its A2UI JSON and made live by its binding: queries fill its paths, its events run commands or
+// go to other pages.
 // Nothing in here knows any one surface.
 import { A2uiSurface } from "@a2ui/react";
 import { DataModel, MessageProcessor, type ActionPayload } from "@a2ui/web_core";
 import { Button, Skeleton, Stack } from "@chakra-ui/react";
 import { keepPreviousData, useQueries, useQueryClient, type QueryClient } from "@tanstack/react-query";
+import { useNavigate } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { CATALOG_ID, type SurfaceJson } from "../a2ui";
 import { ApiError, getJson, isSessionLost, sendJson } from "../api/client";
@@ -11,7 +13,7 @@ import { refusalToast } from "../api/serverAction";
 import { useWidePage } from "../navigation/AppShell";
 import { ErrorMessage } from "../feedback/ErrorMessage";
 import { notify } from "../feedback/notify";
-import { wiringOf, type Arg, type Binding, type EventWiring, type Port, type Wiring } from "./bind";
+import { wiringOf, type Arg, type Binding, type CommandWiring, type Port, type Wiring } from "./bind";
 import { surfaceComponents } from "./components";
 
 type Write = (path: string, value: unknown) => void;
@@ -63,13 +65,14 @@ function Answer({ data, path, write }: Readonly<{ data: unknown; path: string; w
 }
 
 /**
- * Renders `surface` (its JSON, as drawn) live: `binding` (from `bind`) fills its paths from queries and runs a command
- * for each event. A skeleton shows until every query's first answer; a failed query shows an inline error with Retry.
+ * Renders `surface` (its JSON, as drawn) live: `binding` (from `bind`) fills its paths from queries, and each event runs
+ * a command or goes to another page. It renders inside the app's router. A skeleton shows until every query's first answer; a failed query shows an inline error with Retry.
  */
 export function Surface({ surface, binding }: Readonly<{ surface: SurfaceJson; binding: Binding }>) {
   useWidePage();
   const wiring = wiringOf(binding);
   const client = useQueryClient();
+  const navigate = useNavigate();
   const live = useMemo(() => start(surface, wiring), [surface, wiring]);
   const { model, read, write, first } = live;
 
@@ -110,6 +113,10 @@ export function Surface({ surface, binding }: Readonly<{ surface: SurfaceJson; b
       notify.error(`"${action.name}" is not bound to a command yet`);
       return;
     }
+    if ("navigate" in event) {
+      void navigate({ to: event.navigate });
+      return;
+    }
     if (busy.current.has(action.name)) return;
     busy.current.add(action.name);
     void run(action, event).finally(() => busy.current.delete(action.name));
@@ -119,7 +126,7 @@ export function Surface({ surface, binding }: Readonly<{ surface: SurfaceJson; b
     return () => subscription.unsubscribe();
   });
 
-  async function run(action: ActionPayload, event: EventWiring) {
+  async function run(action: ActionPayload, event: CommandWiring) {
     const { errors } = event;
     if (errors !== undefined) write(errors, first.get(errors));
     const key = keys.current.get(action.name) ?? crypto.randomUUID();
@@ -145,7 +152,8 @@ export function Surface({ surface, binding }: Readonly<{ surface: SurfaceJson; b
     for (const step of event.onSuccess) {
       if ("reset" in step) write(step.reset, first.get(step.reset));
       else if ("set" in step) write(step.set, step.value);
-      else notify.success(step.toast);
+      else if ("toast" in step) notify.success(step.toast);
+      else await navigate({ to: step.navigate });
     }
   }
 

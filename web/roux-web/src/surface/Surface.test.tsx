@@ -13,6 +13,7 @@ import { Toaster, toaster } from "../feedback/toaster";
 import { invalidFields, serverError, stale } from "../testing/problems";
 import { pageOf } from "../testing/pages";
 import { renderWithProviders } from "../testing/render";
+import { renderInRouter } from "../testing/router";
 import { server } from "../testing/server";
 import { surfaces, type Binding } from "./bind";
 import type { Pagination } from "./values";
@@ -595,6 +596,90 @@ describe("Surface", () => {
     await userEvent.click(screen.getByRole("button", { name: "Save supplier" }));
 
     expect(await screen.findAllByText('"saveSupplier" is not bound to a command yet')).toHaveLength(1);
+  });
+
+  describe("navigation", () => {
+    function navigatingBinding(onSuccess: "navigate" | "stay"): Binding {
+      return bind<ItemsData, ItemsEvents>(({ d, query, local, command, navigate }) => ({
+        data: {
+          counts: query("counts"),
+          items: query("items", { pageSize: 2 }),
+          itemsArgs: local({ search: "", status: "open", pageIndex: 0, sortBy: "", sortDirection: "" }),
+          draft: local(emptyDraft),
+          errors: local(noErrors),
+        },
+        events: {
+          addItem: command("addItem", (item) => item, {
+            errors: d.errors,
+            onSuccess: onSuccess === "navigate" ? [{ toast: "Item added" }, { navigate: "/members" }] : [],
+          }),
+          saveSupplier: navigate("/ranks"),
+        },
+      }));
+    }
+
+    function renderRouted(binding: Binding) {
+      return renderInRouter(
+        <>
+          <Surface surface={items} binding={binding} />
+          <Toaster />
+        </>,
+      );
+    }
+
+    it("anEventGoesToItsPageWithoutACommand", async () => {
+      answerQueries();
+      renderRouted(navigatingBinding("navigate"));
+      await screen.findByText("Apples");
+      expect(screen.getByText("Home page")).toBeInTheDocument();
+
+      await userEvent.click(screen.getByRole("button", { name: "Save supplier" }));
+
+      expect(await screen.findByText("Ranks page")).toBeInTheDocument();
+      expect(screen.queryByText(/is not bound/)).not.toBeInTheDocument();
+    });
+
+    it("aCommandsSuccessEndsOnItsPageAfterTheStepsBefore", async () => {
+      answerQueries();
+      server.use(http.post("/api/commands/addItem", () => HttpResponse.json({ result: { id: "i1" }, events: [] })));
+      renderRouted(navigatingBinding("navigate"));
+      await screen.findByText("Apples");
+
+      await userEvent.click(screen.getByRole("button", { name: "Add item" }));
+
+      expect(await screen.findByText("Members page")).toBeInTheDocument();
+      expect(screen.getByText("Item added")).toBeInTheDocument();
+    });
+
+    it("aRefusedCommandStaysOnThePage", async () => {
+      answerQueries();
+      server.use(http.post("/api/commands/addItem", () => stale()));
+      renderRouted(navigatingBinding("navigate"));
+      await screen.findByText("Apples");
+
+      await userEvent.click(screen.getByRole("button", { name: "Add item" }));
+
+      expect(await screen.findByText("Could not save")).toBeInTheDocument();
+      expect(screen.getByText("Home page")).toBeInTheDocument();
+    });
+
+    it("aSuccessWithNoNavigateStaysOnThePage", async () => {
+      answerQueries();
+      let added = false;
+      server.use(
+        http.post("/api/commands/addItem", () => {
+          added = true;
+          return HttpResponse.json({ result: { id: "i1" }, events: [] });
+        }),
+      );
+      renderRouted(navigatingBinding("stay"));
+      await screen.findByText("Apples");
+
+      await userEvent.click(screen.getByRole("button", { name: "Add item" }));
+
+      await waitFor(() => expect(added).toBe(true));
+      expect(screen.getByText("Home page")).toBeInTheDocument();
+    });
   });
 
   it("aQueryWithoutAPageIndexRefetchesWhenAFilterChanges", async () => {

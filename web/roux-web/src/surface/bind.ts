@@ -1,7 +1,9 @@
 // Binds a surface (its A2UI JSON) to the app's typed queries and commands. The surface's generated types say what each
 // top-level path holds and what each event carries; the app's contract says what each query answers and each command
 // takes. The compiler checks one against the other: every path is bound, a query's answer has every field the surface
-// shows, every event is bound or left for later with none(), a command's input is built from what its event carries.
+// shows, every event is bound (to a command or a page) or left for later with none(), a command's input is built from
+// what its event carries, and a page is a route of the app.
+import type { LinkProps } from "@tanstack/react-router";
 import type { Pagination } from "./values";
 
 /** The runtime half of the app's generated contract (`contract` in contract.gen.ts): what to refetch after a command. */
@@ -69,7 +71,13 @@ export type QuerySource<R> = { query: string; args: Record<string, unknown>; rea
 /** A path the surface keeps itself, starting at `value`. */
 export type LocalSource<V> = { value: V };
 
-// ---- Events: a command, or nothing yet ----
+// ---- Events: a command, a page to go to, or nothing yet ----
+
+/**
+ * A page of the app to go to: a route the app's router knows (a typo does not compile). A route with a `$param` is not
+ * one: a binding has no params to fill it with.
+ */
+type Page = Exclude<LinkProps["to"], `${string}$${string}` | undefined>;
 
 /** What follows a command's success, in order: a path back to its first value, a path set, a success toast. */
 export type Step =
@@ -78,18 +86,24 @@ export type Step =
   | { set: Ref<string>; value: string }
   | { set: Ref<boolean>; value: boolean }
   | { toast: string };
+/** The last thing after a command's success, if any: going to another page. */
+export type NavigateStep = { navigate: Page };
 
 /** An event bound to a command; `X` is what the event carries, which the command's input is built from. */
 export type CommandBinding<X> = {
   command: string;
   build: (context: X) => unknown;
   errors?: Ref<unknown>;
-  onSuccess?: Step[];
+  onSuccess?: Steps;
 };
+/** The steps after a command's success: a navigate, if there is one, comes last. */
+export type Steps = Step[] | [...Step[], NavigateStep];
+/** An event that goes to another page. */
+export type NavigateBinding = { navigate: Page };
 /** An event left for later: running it says it is not bound yet. */
 export type Unbound = Record<string, never>;
 
-/** What a binding is written with: `d` (the surface's data as typed paths), `query`, `local`, `command` and `none`. */
+/** What a binding is written with: `d` (the surface's data as typed paths), `query`, `local`, `command`, `navigate` and `none`. */
 export type Tools<D, Q, C> = {
   /** The surface's data, as typed paths. */
   d: Ref<D>;
@@ -104,16 +118,18 @@ export type Tools<D, Q, C> = {
   command: <N extends keyof C & string, X>(
     name: N,
     build: (context: X) => InputOf<C, N>,
-    then?: { errors?: Ref<unknown>; onSuccess?: Step[] },
+    then?: { errors?: Ref<unknown>; onSuccess?: Steps },
   ) => CommandBinding<X>;
+  /** Goes to the page `to`, a route of the app. */
+  navigate: (to: Page) => NavigateBinding;
   /** Leaves an event for later. */
   none: () => Unbound;
 };
 
-/** A surface's binding: a source for every top-level path of `D`, a command or none() for every event of `E`. */
+/** A surface's binding: a source for every top-level path of `D`, a command, navigate or none() for every event of `E`. */
 export type BindingSpec<D, E> = {
   data: { [K in keyof D]-?: QuerySource<D[K]> | LocalSource<D[K]> };
-  events: { [K in keyof E]-?: CommandBinding<E[K]> | Unbound };
+  events: { [K in keyof E]-?: CommandBinding<E[K]> | NavigateBinding | Unbound };
 };
 
 // ---- What the runtime interprets ----
@@ -125,13 +141,14 @@ export type Binding = { readonly [BINDING]: true };
 /** An arg read from a path, or written. */
 export type Arg = { path: string } | { value: unknown };
 export type Port = { path: string; query: string; args: Record<string, Arg> };
-export type Effect = { reset: string } | { set: string; value: unknown } | { toast: string };
-export type EventWiring = {
+export type Effect = { reset: string } | { set: string; value: unknown } | { toast: string } | { navigate: string };
+export type CommandWiring = {
   command: string;
   build: (context: Record<string, unknown>) => unknown;
   errors?: string;
   onSuccess: Effect[];
 };
+export type EventWiring = CommandWiring | { navigate: string };
 export type Wiring = {
   contract: ContractEvents;
   ports: Port[];
@@ -141,7 +158,7 @@ export type Wiring = {
 
 export const wiringOf = (binding: Binding): Wiring => binding as unknown as Wiring;
 
-function effectOf(step: Step): Effect {
+function effectOf(step: Step | NavigateStep): Effect {
   if ("reset" in step) return { reset: pathOf(step.reset) };
   if ("set" in step) return { set: pathOf(step.set), value: step.value };
   return step;
@@ -153,6 +170,7 @@ function bindWith<D, E, Q, C>(contract: ContractEvents, spec: (tools: Tools<D, Q
     query: (name, args) => ({ query: name, args: { ...args } }),
     local: (value) => ({ value }),
     command: (name, build, then) => ({ command: name, build, ...then }),
+    navigate: (to) => ({ navigate: to }),
     none: () => ({}),
   };
   const { data, events } = spec(tools);
@@ -173,9 +191,11 @@ function bindWith<D, E, Q, C>(contract: ContractEvents, spec: (tools: Tools<D, Q
     }
   }
   for (const [name, binding] of Object.entries(
-    events as Record<string, CommandBinding<Record<string, unknown>> | Unbound>,
+    events as Record<string, CommandBinding<Record<string, unknown>> | NavigateBinding | Unbound>,
   )) {
-    if ("command" in binding) {
+    if ("navigate" in binding) {
+      wiring.events[name] = { navigate: binding.navigate };
+    } else if ("command" in binding) {
       wiring.events[name] = {
         command: binding.command,
         build: binding.build,
@@ -189,7 +209,7 @@ function bindWith<D, E, Q, C>(contract: ContractEvents, spec: (tools: Tools<D, Q
 
 /**
  * The binder for the app's surfaces: `const { bind } = surfaces<Queries, Commands>(contract)`, once, with the app's
- * generated contract. `bind<ItemsSurfaceData, ItemsSurfaceEvents>(({ d, query, local, command, none }) => ({ data,
+ * generated contract. `bind<ItemsSurfaceData, ItemsSurfaceEvents>(({ d, query, local, command, navigate, none }) => ({ data,
  * events }))` binds one surface.
  */
 export function surfaces<Q extends { [N in keyof Q]: QueryContract }, C extends { [N in keyof C]: CommandContract }>(

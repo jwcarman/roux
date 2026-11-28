@@ -2,9 +2,10 @@
 
 An app's feature screens are **surfaces**: A2UI JSON drawn only from roux's catalog
 (`<id>.surface.json`), its types generated from it (`<id>.surface.gen.ts`), and a binding written
-in TypeScript (`<id>.binding.ts`) that fills each path from a `cqrs` query or a local value and runs
-a `cqrs` command for each event. `<Surface>` renders it. React is written only for catalog
-primitives and roux's built-in pages. The recipe (`feature.md` steps 0 and 7 to 10) builds one.
+in TypeScript (`<id>.binding.ts`) that fills each path from a `cqrs` query or a local value and, for
+each event, runs a `cqrs` command or goes to another page. `<Surface>` renders it. React is written
+only for catalog primitives and roux's built-in pages. The recipe (`feature.md` steps 7 to 10) builds
+one.
 
 ## Rules
 
@@ -22,6 +23,9 @@ primitives and roux's built-in pages. The recipe (`feature.md` steps 0 and 7 to 
   `{componentId, path}` template is an error).
 - A field's client check (`@checks`) uses roux's word for the rule (`Must not be blank`), and the
   command's `Validate` checks the same rule.
+- Moving between screens is in the binding, never in React: an event that only goes somewhere is
+  `navigate("/route")`; a command that ends somewhere ends `onSuccess` with `{ navigate: "/route" }`.
+  Each screen of a drawing is its own surface on its own route.
 - A surface lives at `frontend/src/<feature>/<id>.surface.json` (the scripts' glob is
   `src/**/*.surface.json`, one folder down).
 
@@ -31,15 +35,18 @@ primitives and roux's built-in pages. The recipe (`feature.md` steps 0 and 7 to 
   - `surfaces<Queries, Commands>(contract)` → `{ bind }`, made once in `src/surfaces.ts` from
     `contract.gen.ts` (`contract` is a `ContractEvents`: each query's `kind` and `dependsOn`, each
     command's `emits`).
-  - `bind<XSurfaceData, XSurfaceEvents>(({ d, query, local, command, none }) => ({ data, events }))`
+  - `bind<XSurfaceData, XSurfaceEvents>(({ d, query, local, command, navigate, none }) => ({ data, events }))`
     → a `Binding`. `d` is the surface's data as typed paths (a `Ref`): `d.labelsArgs.colour` is
     `/labelsArgs/colour`.
   - `data`: every top-level path is `query(name, args?)` (args are values or `d` paths) or
     `local(initial)`.
-  - `events`: every event is `command(name, (context) => input, { errors?, onSuccess? })` or
-    `none()` (bound later; clicking it says so). `errors` is a `d` path: each field problem the
-    server answers is written to `<errors>/<field>`. `onSuccess` steps, in order: `{ reset: d.x }`
-    (back to its `local` value), `{ set: d.x, value }`, `{ toast: "..." }`.
+  - `events`: every event is `command(name, (context) => input, { errors?, onSuccess? })`,
+    `navigate(to)` (goes to that page; no command) or `none()` (bound later; clicking it says so).
+    `errors` is a `d` path: each field problem the server answers is written to `<errors>/<field>`.
+    `onSuccess` steps, in order: `{ reset: d.x }` (back to its `local` value), `{ set: d.x, value }`,
+    `{ toast: "..." }`, and last, if at all, `{ navigate: to }`.
+  - `to` is a route of the app's router, without `$params` (`"/customers"`, `"/customers/new"`): a
+    route that doesn't exist, one with a `$param`, or a step after `navigate` doesn't compile.
   - `<Surface surface={json} binding={binding} />`: renders it, in a route's `component`.
   - `IsoDate`, `Money`, `Pagination`: the value types the generated files name.
   - `surfaceComponents`: the catalog's React implementation (`Catalog<ReactCatalogComponent>`).
@@ -79,12 +86,36 @@ context is what the event carries to its command's `build`.
 - On success: the queries whose `DependsOn` meets the command's events refetch, then `onSuccess`
   runs. A `problem.Validation` writes each message under `errors` by field; any other refusal, or a
   field with no place under `errors`, is roux's error toast. The draft keeps what was typed.
+- `navigate` goes through the app's TanStack Router. After a command it runs last, once the other
+  steps have (a toast before it still shows on the next page); a refused command stays on the page.
+
+Example: a list whose "Add customer" button opens a form, and the form's Cancel and Save:
+
+```ts
+export const customersBinding = bind<CustomersSurfaceData, CustomersSurfaceEvents>(({ query, navigate }) => ({
+  data: { customers: query("customers") },
+  events: { openNewCustomer: navigate("/customers/new") },
+}));
+
+export const newCustomerBinding = bind<NewCustomerSurfaceData, NewCustomerSurfaceEvents>(
+  ({ d, local, command, navigate }) => ({
+    data: { draft: local(emptyCustomer), errors: local(emptyCustomer) },
+    events: {
+      cancelNewCustomer: navigate("/customers"),
+      saveCustomer: command("addCustomer", (customer) => customer, {
+        errors: d.errors,
+        onSuccess: [{ toast: "Customer saved" }, { navigate: "/customers" }],
+      }),
+    },
+  }),
+);
+```
 
 ## Known limits (this round)
 
 - No permission gating of parts of a surface: a user without the write permission sees the form,
   and the server refuses it (`403`, toasted). Guard the whole route with `requirePermission`.
-- No detail surfaces (route parameters), modals, tabs or composites. A `DataTable` column may link
+- No detail surfaces (route parameters; `navigate` takes no params), modals, tabs or composites. A `DataTable` column may link
   to a route (`link`).
 - Client checks show on blur but don't block a submit: the server's `Validate` is the gate.
 
