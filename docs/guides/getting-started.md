@@ -196,7 +196,7 @@ has a unit (`30s`).
 | `FRONTEND_DIR` | Serve the front end from this directory (`frontend/dist`) instead of the one in the binary. The page is read once, at startup: restart the server after rebuilding the front end. |
 | `LOG_FORMAT` | `json` (the default) or `text`. |
 | `SHUTDOWN_DELAY` | How long to keep serving after readiness fails, with a unit: `5s`. |
-| `OTEL_EXPORTER_OTLP_ENDPOINT` and the other `OTEL_*` | Where traces, metrics and logs go (`compose.yaml`'s `otel` profile runs a collector and Grafana). |
+| `OTEL_EXPORTER_OTLP_ENDPOINT` and the other `OTEL_*` | Where traces, metrics and logs go: an OpenTelemetry Collector (`compose.yaml`'s `otel` profile runs one, with Grafana). See [Telemetry](telemetry.md). |
 
 #### Where settings come from
 

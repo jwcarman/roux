@@ -31,7 +31,7 @@ name anything wrong. The TypeScript language server may not start (TypeScript 7 
 
 ## First, look at the project
 
-- **Versions:** this skill covers roux **0.9.0**, the Go server. `github.com/jwcarman/roux` in
+- **Versions:** this skill covers roux **0.10.0**, the Go server. `github.com/jwcarman/roux` in
   `go.mod` and `@jwcarman/roux-web` in `frontend/package.json` must be that or newer; roux 0.3.0
   and earlier were Spring Boot. If not, tell the user before anything else.
 - **The nearest feature:** in a grown app, find the existing feature most like the task and copy its
@@ -83,12 +83,13 @@ name anything wrong. The TypeScript language server may not start (TypeScript 7 
 | Toasts, confirmations, a button that runs a mutation, a control that saves on change, error pages | `references/feedback.md` (~1,300 tokens) |
 | `rouxtest`, browsers and the clock in Go tests, MSW answers, route tests, Playwright | `references/tests.md` (~1,900 tokens) |
 | A new app, modules, environment settings, `main.tsx`, the session and guards, navigation, theme, sign-in, CSP | `references/app-setup.md` (~2,800 tokens) |
+| Telemetry: where it goes (the collector), tagging everything (`solution.id`), what each query and command records, what never leaves the app | `references/telemetry.md` (~520 tokens) |
 | Money | `references/money.md` (~1,100 tokens) |
 | Today, the organization's zone and week, dates and times in columns, a date in the URL, formatting | `references/dates.md` (~1,500 tokens) |
 | A record's history, an activity feed | `references/activity-log.md` (~1,500 tokens) |
 | The emails roux sends, rewording one, SMTP settings | `references/email.md` (~1,100 tokens) |
 | roux's A2UI catalog: defining a component, its types and props, translating for the A2UI SDK, `surfaceComponents` | `references/a2ui-catalog.md` (~1,100 tokens) |
-| Upgrading the app to a new roux release | `references/upgrading.md` (~1420 tokens) |
+| Upgrading the app to a new roux release | `references/upgrading.md` (~1,840 tokens) |
 
 ## Before you finish
 

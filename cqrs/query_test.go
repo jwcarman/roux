@@ -1,8 +1,13 @@
 package cqrs_test
 
 import (
+	"maps"
 	"net/http"
+	"net/http/httptest"
 	"testing"
+
+	sdktrace "go.opentelemetry.io/otel/sdk/trace"
+	"go.opentelemetry.io/otel/sdk/trace/tracetest"
 
 	"github.com/jwcarman/roux/authn/authntest"
 )
@@ -81,5 +86,31 @@ func TestLookupAnswersItsValue(t *testing.T) {
 	r := w.ada.Get("/api/queries/counts").Want(t, http.StatusOK, "counts")
 	if string(r.Body) != `{"open":2}`+"\n" && string(r.Body) != `{"open":2}` {
 		t.Fatalf("body: %s", r.Body)
+	}
+}
+
+func TestAQuerysSpanCarriesItsPageAndSortButNeverItsSearch(t *testing.T) {
+	w := setup(t)
+	spans := tracetest.NewSpanRecorder()
+	tracer := sdktrace.NewTracerProvider(sdktrace.WithSpanProcessor(spans)).Tracer("test")
+	// A server span on every request, as telemetry.HTTP gives it.
+	w.Server = httptest.NewServer(http.HandlerFunc(func(rw http.ResponseWriter, r *http.Request) {
+		ctx, span := tracer.Start(r.Context(), r.URL.Path)
+		defer span.End()
+		w.Mux.ServeHTTP(rw, r.WithContext(ctx))
+	}))
+	t.Cleanup(w.Server.Close)
+	w.SignedIn(w.Person("Bea", "USER")).Get("/api/queries/things?pageIndex=1&sortBy=ID&search=555-0100").
+		Want(t, http.StatusOK, "page two, searched")
+	got := map[string]string{}
+	for _, a := range spans.Ended()[0].Attributes() {
+		got[string(a.Key)] = a.Value.String()
+	}
+	want := map[string]string{
+		"roux.kind": "query", "roux.name": "things", "roux.outcome": "done", "roux.role": "USER",
+		"roux.page.index": "1", "roux.sort.by": "ID",
+	}
+	if !maps.Equal(got, want) {
+		t.Errorf("span = %v, want %v (and no search)", got, want)
 	}
 }

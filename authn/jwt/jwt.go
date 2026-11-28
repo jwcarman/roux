@@ -197,11 +197,14 @@ func (m *Method) authenticate(r *http.Request, value string) (*authn.Principal, 
 	if res != authn.Resolved {
 		return refuse("no active identity", nil)
 	}
-	perms, err := m.host.PermissionsOf(ctx, identity)
+	access, err := m.host.AccessOf(ctx, identity)
 	if err != nil {
 		return nil, err
 	}
-	p := &authn.Principal{IdentityID: identity, CredentialID: cred, Permissions: perms, Method: authn.MethodJWT}
+	p := &authn.Principal{
+		IdentityID: identity, CredentialID: cred, Roles: access.Roles, Permissions: access.Permissions,
+		Method: authn.MethodJWT,
+	}
 	if claims.AuthTime != nil {
 		// A sign-in cannot follow the token it brought: one later than the token's issue time
 		// (beyond clock skew) is not believed, so the token counts as having none.

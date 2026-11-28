@@ -62,6 +62,9 @@ if !caller.Has(ItemsDeleteAny) && caller.IdentityID != author {
 }
 ```
 
+`Principal.Roles` names the caller's roles, sorted. Telemetry reports them as `roux.role`. Decide
+what a caller may do by their permissions, never their roles: a role's permissions can change.
+
 `Principal.Has(permission)` answers from the permissions the caller held when the request began;
 `Principal.IdentityID` is who they are. See
 [Tables and paging](tables-and-paging.md#a-column-only-some-people-see).

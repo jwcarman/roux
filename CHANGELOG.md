@@ -6,6 +6,28 @@ All notable changes to this project are documented in this file. The format foll
 
 ## [Unreleased]
 
+## [0.10.0] - 2026-11-28
+
+### Added
+
+- **Every query and command is counted, and tagged with what people do.** `cqrs` mounts each
+  endpoint with `app.Kit.HandleOperation`. It counts the `roux.operations` metric and tags the
+  request's span with `roux.kind`, `roux.name`, `roux.outcome` (`done`, `refused`, `denied`,
+  `failed`), `roux.role` and, when refused, `roux.refusal.fields`. A paged query's span also
+  carries `roux.page.index` and `roux.sort.by`. Only names leave the app: never a value, an id, a
+  search or a refusal's message. Nothing to write per feature. See the Telemetry guide.
+- `authn.Principal.Roles`: the caller's role names, sorted.
+- The template's `compose.yaml` passes `OTEL_EXPORTER_OTLP_ENDPOINT` and `OTEL_RESOURCE_ATTRIBUTES`
+  to the app container, so `make up` can send to a collector and tag everything it sends
+  (`solution.id=...`).
+
+### Changed
+
+- **`authn.Config.Permissions` is `authn.Config.Access`**: an `authn.AccessFunc` returning an
+  `authn.Access` (roles and permissions), from one query, `authz.Service.AccessOf`.
+  `authz.Service.PermissionsOf` and `authn.Host.PermissionsOf` are `AccessOf`. Apps built with
+  `app.Run` set none of these.
+
 ## [0.9.0] - 2026-11-28
 
 ### Changed
@@ -907,7 +929,8 @@ First release: the contracts every roux application shares, on both the Java and
 - Java 25 and Spring Boot 4.1.
 - React, Chakra UI and the TanStack libraries are peer dependencies of `@jwcarman/roux-web`.
 
-[Unreleased]: https://github.com/jwcarman/roux/compare/v0.9.0...HEAD
+[Unreleased]: https://github.com/jwcarman/roux/compare/v0.10.0...HEAD
+[0.10.0]: https://github.com/jwcarman/roux/releases/tag/v0.10.0
 [0.9.0]: https://github.com/jwcarman/roux/releases/tag/v0.9.0
 [0.8.0]: https://github.com/jwcarman/roux/releases/tag/v0.8.0
 [0.7.0]: https://github.com/jwcarman/roux/releases/tag/v0.7.0

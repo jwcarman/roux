@@ -18,6 +18,7 @@
 - [Feedback](feedback.md)
 - [The shell: theme, sign-in and navigation](shell.md)
 - [Email](email.md)
+- [Telemetry](telemetry.md)
 - [Testing](testing.md)
 - [The A2UI catalog](a2ui-catalog.md)
 - [Upgrading](upgrading.md)

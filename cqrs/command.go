@@ -47,7 +47,7 @@ func (c Command[I, O]) Describe() Description {
 const IdempotencyKey = "Idempotency-Key"
 
 func (c Command[I, O]) register(k *app.Kit) {
-	k.Handle("POST /api/commands/"+c.Name, c.Permission, func(w http.ResponseWriter, r *http.Request) error {
+	k.HandleOperation(app.Operation{Kind: "command", Name: c.Name}, "POST /api/commands/"+c.Name, c.Permission, func(w http.ResponseWriter, r *http.Request) error {
 		var raw I
 		if err := api.Decode(r, &raw); err != nil {
 			return err

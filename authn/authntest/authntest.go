@@ -77,7 +77,7 @@ func NewWithConfig(t *testing.T, schema string, clk *Clock, tune func(*authn.Con
 		t.Fatal(err)
 	}
 	mux := api.NewMux()
-	cfg := authn.Config{Pool: pool, Clock: clk.Now, Permissions: authz.Service{Pool: pool}.PermissionsOf}
+	cfg := authn.Config{Pool: pool, Clock: clk.Now, Access: authz.Service{Pool: pool}.AccessOf}
 	if tune != nil {
 		tune(&cfg)
 	}

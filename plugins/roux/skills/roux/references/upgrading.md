@@ -58,6 +58,15 @@ Template files:
 
 - `frontend/src/routes/_signedIn/-appearance.test.tsx`: the fixture's theme adds `depth: "flat"`.
 
+## 0.9.0 to 0.10.0
+
+- Packages: nothing to change in a template-made app. Code that built `authn.Config` itself sets
+  `Access: authz.Service{Pool: pool}.AccessOf` (was `Permissions: ...PermissionsOf`); code that
+  called `PermissionsOf` calls `AccessOf(...)` and reads `.Permissions`.
+- Template files: `compose.yaml`'s `app` service gains `OTEL_EXPORTER_OTLP_ENDPOINT:
+  ${OTEL_EXPORTER_OTLP_ENDPOINT:-}` and `OTEL_RESOURCE_ATTRIBUTES: ${OTEL_RESOURCE_ATTRIBUTES:-}`.
+  Copy those two lines in. Replace `.claude/skills/roux/` with the fresh app's copy.
+
 ## 0.8.0 to 0.9.0
 
 - Packages: every `DataTable` binds `pageIndex`, `sortBy` and `sortDirection`, and its query reads

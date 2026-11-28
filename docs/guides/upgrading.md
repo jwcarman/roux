@@ -82,6 +82,24 @@ Upgrade one release at a time, oldest first: each section assumes the one before
 | --- | --- |
 | `frontend/src/routes/_signedIn/-appearance.test.tsx` | The theme in its fixture adds `depth: "flat"`. |
 
+## 0.9.0 to 0.10.0
+
+**The packages.** Every query and command is now counted in `roux.operations` and tagged on its span
+(see [Telemetry](telemetry.md)), with nothing to change in a template-made app. Code that builds
+`authn.Config` itself sets `Access: authz.Service{Pool: pool}.AccessOf`, in place of
+`Permissions: ...PermissionsOf`. Code that called `PermissionsOf` calls `AccessOf` and reads
+`.Permissions`: one query now returns the caller's roles too.
+
+**The template's files.** `compose.yaml`'s `app` service passes telemetry's settings through, so
+`make up` can send to a collector. Add these two lines to its `environment`:
+
+```yaml
+      OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}
+      OTEL_RESOURCE_ATTRIBUTES: ${OTEL_RESOURCE_ATTRIBUTES:-}
+```
+
+Then replace `.claude/skills/roux/` with the fresh app's copy.
+
 ## 0.8.0 to 0.9.0
 
 **The packages.** Every `DataTable` binds `pageIndex`, `sortBy` and `sortDirection`, and the query

@@ -47,22 +47,42 @@ type Role struct {
 // Service reads and changes roles.
 type Service struct{ Pool *pgxpool.Pool }
 
-// PermissionsOf is authn.Config.Permissions: the sorted union of the permissions of
-// the identity's roles.
-func (s Service) PermissionsOf(ctx context.Context, identityID uuid.UUID) ([]string, error) {
+// AccessOf is authn.Config.Access: the names of the identity's roles and the union of their
+// permissions, each sorted, in one query (it runs on every request).
+func (s Service) AccessOf(ctx context.Context, identityID uuid.UUID) (authn.Access, error) {
 	rows, err := s.Pool.Query(ctx, `
-		select distinct rp.permission
+		select r.name, rp.permission
 		  from roux_identity_role ir
-		  join roux_role_permission rp on rp.role_id = ir.role_id
-		 where ir.identity_id = $1
-		 order by rp.permission`, identityID)
+		  join roux_role r on r.id = ir.role_id
+		  left join roux_role_permission rp on rp.role_id = ir.role_id
+		 where ir.identity_id = $1`, identityID)
 	if err != nil {
-		return nil, err
+		return authn.Access{}, err
 	}
-	return pgx.CollectRows(rows, pgx.RowTo[string])
+	type grant struct {
+		role       string
+		permission *string
+	}
+	grants, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (grant, error) {
+		var g grant
+		return g, row.Scan(&g.role, &g.permission)
+	})
+	if err != nil {
+		return authn.Access{}, err
+	}
+	roles, perms := []string{}, []string{}
+	for _, g := range grants {
+		roles = append(roles, g.role)
+		if g.permission != nil {
+			perms = append(perms, *g.permission)
+		}
+	}
+	slices.Sort(roles)
+	slices.Sort(perms)
+	return authn.Access{Roles: slices.Compact(roles), Permissions: slices.Compact(perms)}, nil
 }
 
-var _ authn.PermissionsFunc = Service{}.PermissionsOf
+var _ authn.AccessFunc = Service{}.AccessOf
 
 // FindRole finds a role by name.
 func FindRole(ctx context.Context, db authn.DBTX, name string) (Role, bool, error) {

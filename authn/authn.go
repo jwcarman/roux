@@ -56,9 +56,9 @@ type Config struct {
 	RecentSignIn time.Duration
 	// Clock is the time source; default time.Now.
 	Clock func() time.Time
-	// Permissions says what an identity may do (see package rbac). Without it
-	// nobody holds any permission.
-	Permissions PermissionsFunc
+	// Access says which roles an identity holds and what they may do (authz.Service.AccessOf).
+	// Without it nobody holds any role or permission.
+	Access AccessFunc
 	// SecureCookies marks every cookie Secure whatever the request looks like. Set it when the
 	// app is served over HTTPS (so, behind a load balancer or ingress that ends TLS, where the
 	// server itself sees plain HTTP). Left false, a cookie is Secure only when the request
@@ -66,8 +66,15 @@ type Config struct {
 	SecureCookies bool
 }
 
-// PermissionsFunc returns the permissions an identity holds right now.
-type PermissionsFunc func(ctx context.Context, identityID uuid.UUID) ([]string, error)
+// Access is what an identity holds right now: its roles' names, and the union of those roles'
+// permissions. Both are sorted and never nil.
+type Access struct {
+	Roles       []string
+	Permissions []string
+}
+
+// AccessFunc returns the roles and permissions an identity holds right now, in one lookup.
+type AccessFunc func(ctx context.Context, identityID uuid.UUID) (Access, error)
 
 // Provider is a sign-in provider the page should draw a button for.
 type Provider struct {
@@ -102,7 +109,7 @@ type Host struct {
 	sessionTimeout  time.Duration
 	sessionLifetime time.Duration
 	recentSignIn    time.Duration
-	permissions     PermissionsFunc
+	access          AccessFunc
 	counters        []Counter
 	authenticators  []headerAuthenticator
 	onSignedIn      []func(ctx context.Context, identityID uuid.UUID, at time.Time) error
@@ -147,7 +154,7 @@ func Register(mux *api.Mux, cfg Config, methods ...Method) (*Host, error) {
 		sessionTimeout:  cfg.SessionTimeout,
 		sessionLifetime: cfg.SessionLifetime,
 		recentSignIn:    cfg.RecentSignIn,
-		permissions:     cfg.Permissions,
+		access:          cfg.Access,
 	}
 	if h.clock == nil {
 		h.clock = time.Now

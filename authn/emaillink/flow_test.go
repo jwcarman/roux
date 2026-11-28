@@ -131,7 +131,7 @@ func setup(t *testing.T, mutate ...func(*emaillink.Config)) *env {
 		t.Fatal(err)
 	}
 	mux := api.NewMux()
-	host, err := authn.Register(mux, authn.Config{Pool: pool, Clock: clk.Now, Permissions: authz.Service{Pool: pool}.PermissionsOf}, method)
+	host, err := authn.Register(mux, authn.Config{Pool: pool, Clock: clk.Now, Access: authz.Service{Pool: pool}.AccessOf}, method)
 	if err != nil {
 		t.Fatal(err)
 	}

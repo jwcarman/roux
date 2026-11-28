@@ -67,18 +67,23 @@ func (h *Host) authenticateHeader(r *http.Request) (*Principal, error) {
 	return nil, nil
 }
 
-// PermissionsOf is what the identity may do right now, sorted. A key's scopes are
-// intersected with it at every request, so taking a role from the owner takes the
-// permission from every key they hold at once.
-func (h *Host) PermissionsOf(ctx context.Context, identityID uuid.UUID) ([]string, error) {
-	if h.permissions == nil {
-		return []string{}, nil
+// AccessOf is the roles the identity holds and what it may do right now, each sorted and never
+// nil. A key's scopes are intersected with the permissions at every request, so taking a role
+// from the owner takes the permission from every key they hold at once.
+func (h *Host) AccessOf(ctx context.Context, identityID uuid.UUID) (Access, error) {
+	if h.access == nil {
+		return Access{Roles: []string{}, Permissions: []string{}}, nil
 	}
-	perms, err := h.permissions(ctx, identityID)
+	a, err := h.access(ctx, identityID)
 	if err != nil {
-		return nil, err
+		return Access{}, err
 	}
-	perms = append([]string{}, perms...)
-	sort.Strings(perms)
-	return perms, nil
+	return Access{Roles: sorted(a.Roles), Permissions: sorted(a.Permissions)}, nil
+}
+
+// sorted is a sorted copy, never nil: an AccessFunc's slices are its own.
+func sorted(names []string) []string {
+	out := append([]string{}, names...)
+	sort.Strings(out)
+	return out
 }

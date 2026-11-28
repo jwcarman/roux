@@ -28,6 +28,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
+	"go.opentelemetry.io/otel/metric"
 
 	"github.com/jwcarman/roux/api"
 	"github.com/jwcarman/roux/authn"
@@ -91,8 +92,13 @@ type Kit struct {
 	// before any other module mounts; an application without the users module has UTC and en-US.
 	Organization func() organization.Context
 
-	modules []Module
-	routes  []guardedRoute // what Handle mounted, checked against the grants once every module has
+	// MeterProvider counts roux.operations (HandleOperation); nil is OpenTelemetry's global
+	// provider, which telemetry.Setup sets.
+	MeterProvider metric.MeterProvider
+
+	modules    []Module
+	routes     []guardedRoute // what Handle mounted, checked against the grants once every module has
+	operations *operations
 }
 
 // guardedRoute is a route Kit.Handle mounted and the permission it needs.
@@ -106,11 +112,16 @@ type guardedRoute struct{ pattern, permission string }
 // a permission no role holds once the migrations have run: a misspelling would answer 403 to
 // everyone.
 func (k *Kit) Handle(pattern, permission string, fn api.HandlerFunc) {
+	k.guard(pattern, permission)
+	k.Mux.HandleGuarded(pattern, k.Host.Guard(permission, fn))
+}
+
+// guard notes a route's permission for checkRoutes, refusing none.
+func (k *Kit) guard(pattern, permission string) {
 	if permission == "" {
 		panic(fmt.Sprintf("app: route %q names no permission: use HandleSignedIn or HandlePublic", pattern))
 	}
 	k.routes = append(k.routes, guardedRoute{pattern, permission})
-	k.Mux.HandleGuarded(pattern, k.Host.Guard(permission, fn))
 }
 
 // checkRoutes refuses a route whose permission no role holds. OWNER holds every permission the
@@ -180,7 +191,7 @@ func Assemble(ctx context.Context, k *Kit, modules ...Module) error {
 		return err
 	}
 	host, err := authn.Register(k.Mux, authn.Config{
-		Pool: k.Pool, Permissions: authz.Service{Pool: k.Pool}.PermissionsOf, SecureCookies: k.SecureCookies,
+		Pool: k.Pool, Access: authz.Service{Pool: k.Pool}.AccessOf, SecureCookies: k.SecureCookies,
 	}, methods...)
 	if err != nil {
 		return err

@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"net/http"
 	"slices"
-	"sort"
 	"time"
 
 	"github.com/google/uuid"
@@ -22,6 +21,8 @@ type Principal struct {
 	CredentialID uuid.UUID
 	// SessionID is roux's id for the session (not the cookie): what the account endpoints show.
 	SessionID uuid.UUID
+	// Roles is the names of the roles held, sorted and never nil: what telemetry reports as roux.role.
+	Roles []string
 	// Permissions is sorted, and never nil.
 	Permissions []string
 	// Method is how this session signed in ("email-link", "email-code").
@@ -62,17 +63,13 @@ func (h *Host) principal(r *http.Request) (*Principal, error) {
 	if sess == nil {
 		return h.authenticateHeader(r)
 	}
-	perms := []string{}
-	if h.permissions != nil {
-		if perms, err = h.permissions(r.Context(), sess.IdentityID); err != nil {
-			return nil, err
-		}
-		perms = append([]string{}, perms...)
-		sort.Strings(perms)
+	access, err := h.AccessOf(r.Context(), sess.IdentityID)
+	if err != nil {
+		return nil, err
 	}
 	return &Principal{
 		IdentityID: sess.IdentityID, CredentialID: sess.CredentialID, SessionID: sess.ID,
-		Permissions: perms, Method: sess.Method, SignedInAt: sess.SignedInAt,
+		Roles: access.Roles, Permissions: access.Permissions, Method: sess.Method, SignedInAt: sess.SignedInAt,
 		Browser: !h.carriesHeaderBesideSession(r),
 	}, nil
 }

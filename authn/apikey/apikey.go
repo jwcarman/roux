@@ -179,12 +179,12 @@ func (m *Method) authenticate(r *http.Request, key string) (*authn.Principal, er
 	case status != authn.StatusActive:
 		return refuse("inactive identity")
 	}
-	held, err := m.host.PermissionsOf(ctx, identity)
+	held, err := m.host.AccessOf(ctx, identity)
 	if err != nil {
 		return nil, err
 	}
 	perms := []string{}
-	for _, p := range held {
+	for _, p := range held.Permissions {
 		if slices.Contains(scopes, p) {
 			perms = append(perms, p)
 		}
@@ -198,5 +198,7 @@ func (m *Method) authenticate(r *http.Request, key string) (*authn.Principal, er
 			slog.WarnContext(ctx, "could not record an API key's last use", "err", err)
 		}
 	}
-	return &authn.Principal{IdentityID: identity, CredentialID: id, Permissions: perms, Method: authn.MethodAPIKey}, nil
+	return &authn.Principal{
+		IdentityID: identity, CredentialID: id, Roles: held.Roles, Permissions: perms, Method: authn.MethodAPIKey,
+	}, nil
 }

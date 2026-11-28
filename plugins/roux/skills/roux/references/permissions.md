@@ -39,7 +39,7 @@ permission is `feature.md` steps 1, 2 and 6; this card covers the rest.
   module does it).
 - `OWNER_EMAIL`, `OWNER_NAME` (both or neither): while no active identity holds `OWNER`, the users
   module creates one at startup.
-- `authn.PrincipalFrom(r.Context())` is the caller: `Has(permission)`, `IdentityID`,
+- `authn.PrincipalFrom(r.Context())` is the caller: `Has(permission)`, `Roles` (names, for telemetry; check permissions, never roles), `IdentityID`,
   `Permissions`. For part of a response only some callers see (`lists.md`).
 - `authz.FindRole`, `authz.RolesOf`, `authz.Assign`, `authz.Remove`, `authz.EnsureAdmin`,
   `authz.ErrLastAdmin`, `authz.LastAdminProblem()` (409, code `last-admin`, "The team needs someone

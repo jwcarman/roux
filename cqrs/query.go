@@ -9,6 +9,9 @@ import (
 	"sort"
 	"strings"
 
+	"go.opentelemetry.io/otel/attribute"
+	"go.opentelemetry.io/otel/trace"
+
 	"github.com/jwcarman/roux/api"
 	"github.com/jwcarman/roux/app"
 	"github.com/jwcarman/roux/authn"
@@ -34,11 +37,15 @@ func (q Query[A, R]) Describe() Description {
 }
 
 func (q Query[A, R]) register(k *app.Kit) {
-	k.Handle("GET /api/queries/"+q.Name, q.Permission, func(w http.ResponseWriter, r *http.Request) error {
+	k.HandleOperation(app.Operation{Kind: "query", Name: q.Name}, "GET /api/queries/"+q.Name, q.Permission, func(w http.ResponseWriter, r *http.Request) error {
 		req, err := api.PageRequest(r, q.Paging)
 		if err != nil {
 			return err
 		}
+		// Whether people page and sort at all: the page's number and the sort's name (one of the
+		// query's Sort values), never the search or an arg.
+		trace.SpanFromContext(r.Context()).SetAttributes(
+			attribute.Int("roux.page.index", req.Index), attribute.String("roux.sort.by", req.SortBy))
 		args, err := argsOf[A](r.URL.Query(), "pageIndex", "pageSize", "sortBy", "sortDirection", "search")
 		if err != nil {
 			return err
@@ -65,7 +72,7 @@ func (l Lookup[A, R]) Describe() Description {
 }
 
 func (l Lookup[A, R]) register(k *app.Kit) {
-	k.Handle("GET /api/queries/"+l.Name, l.Permission, func(w http.ResponseWriter, r *http.Request) error {
+	k.HandleOperation(app.Operation{Kind: "query", Name: l.Name}, "GET /api/queries/"+l.Name, l.Permission, func(w http.ResponseWriter, r *http.Request) error {
 		args, err := argsOf[A](r.URL.Query())
 		if err != nil {
 			return err

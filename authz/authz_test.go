@@ -61,21 +61,22 @@ func TestOwnerIsSeededWithTheIdentityPermissions(t *testing.T) {
 	if err := authz.Assign(context.Background(), pool, id, owner.ID); err != nil {
 		t.Fatal(err)
 	}
-	got, err := svc.PermissionsOf(context.Background(), id)
-	if err != nil || !slices.Equal(got, []string{"roux.admin"}) {
-		t.Fatalf("OWNER permissions: %v %v", got, err)
+	got, err := svc.AccessOf(context.Background(), id)
+	if err != nil || !slices.Equal(got.Permissions, []string{"roux.admin"}) || !slices.Equal(got.Roles, []string{"OWNER"}) {
+		t.Fatalf("OWNER access: %+v %v", got, err)
 	}
 	if _, found, _ := authz.FindRole(context.Background(), pool, "NOBODY"); found {
 		t.Fatal("found a role that does not exist")
 	}
 }
 
-func TestPermissionsAreTheSortedUnionOfTheRoles(t *testing.T) {
+func TestAccessIsTheRolesAndTheSortedUnionOfTheirPermissions(t *testing.T) {
 	pool, svc := setup(t)
 	ctx := context.Background()
 	id := identity(t, pool)
-	if got, err := svc.PermissionsOf(ctx, id); err != nil || got == nil || len(got) != 0 {
-		t.Fatalf("no roles: %v %v (want empty, not nil)", got, err)
+	if got, err := svc.AccessOf(ctx, id); err != nil || got.Roles == nil || got.Permissions == nil ||
+		len(got.Roles)+len(got.Permissions) != 0 {
+		t.Fatalf("no roles: %+v %v (want empty, not nil)", got, err)
 	}
 	a := role(t, pool, "a", "x.read", "z.use")
 	b := role(t, pool, "b", "x.read", "m.use")
@@ -87,18 +88,28 @@ func TestPermissionsAreTheSortedUnionOfTheRoles(t *testing.T) {
 	if err := authz.Assign(ctx, pool, id, a.ID); err != nil { // assigning twice is harmless
 		t.Fatal(err)
 	}
-	if got, _ := svc.PermissionsOf(ctx, id); !slices.Equal(got, []string{"m.use", "x.read", "z.use"}) {
-		t.Fatalf("union = %v", got)
+	if got, _ := svc.AccessOf(ctx, id); !slices.Equal(got.Permissions, []string{"m.use", "x.read", "z.use"}) ||
+		!slices.Equal(got.Roles, []string{"a", "b"}) {
+		t.Fatalf("access = %+v", got)
+	}
+	// A role that grants nothing is still held, and named.
+	empty := role(t, pool, "c")
+	if err := authz.Assign(ctx, pool, id, empty.ID); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := svc.AccessOf(ctx, id); !slices.Equal(got.Roles, []string{"a", "b", "c"}) ||
+		!slices.Equal(got.Permissions, []string{"m.use", "x.read", "z.use"}) {
+		t.Fatalf("with a role granting nothing: %+v", got)
 	}
 	roles, err := authz.RolesOf(ctx, pool, id)
-	if err != nil || len(roles) != 2 || roles[0].Name != "a" || roles[1].Name != "b" {
+	if err != nil || len(roles) != 3 || roles[0].Name != "a" || roles[1].Name != "b" || roles[2].Name != "c" {
 		t.Fatalf("roles: %+v %v", roles, err)
 	}
 	if err := authz.Remove(ctx, pool, id, a.ID); err != nil {
 		t.Fatal(err)
 	}
-	if got, _ := svc.PermissionsOf(ctx, id); !slices.Equal(got, []string{"m.use", "x.read"}) {
-		t.Fatalf("after removing a role: %v", got)
+	if got, _ := svc.AccessOf(ctx, id); !slices.Equal(got.Permissions, []string{"m.use", "x.read"}) {
+		t.Fatalf("after removing a role: %+v", got)
 	}
 }
 
