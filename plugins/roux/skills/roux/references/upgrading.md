@@ -62,7 +62,11 @@ Template files:
 
 - Packages: nothing to change. New: `navigate(to)` and the `{ navigate: to }` step in a binding
   (`surfaces.md`).
-- Template files: nothing. Replace `.claude/skills/roux/` with the fresh app's copy.
+- Template files: take the fresh app's `Makefile` (golangci-lint downloaded once per machine;
+  `verify` and `build` install and build the front end only when it changed) and `e2e/run.sh`
+  (installs its packages only when their lock changed), keeping any target or server setting the
+  app added. Then delete the old `bin/golangci-lint-*`. Replace `.claude/skills/roux/` with the
+  fresh app's copy.
 
 ## 0.6.5 to 0.7.0
 

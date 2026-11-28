@@ -1,10 +1,19 @@
 # Everyday targets. `make check` runs the Go checks, fastest first, stopping at the first
 # failure; `make build` makes the release binary: one file, with the front end inside.
 
-# golangci-lint, exactly this version, built into bin/ the first time `make lint` needs it, so the
-# lint never depends on what a machine has installed. Raise the version here.
+# golangci-lint, exactly this version, downloaded the first time `make lint` needs it, so the lint
+# never depends on what a machine has installed. It is fetched once per machine, not per app: into
+# Go's bin directory, named for its version, where every app on the machine finds it. The release is
+# checked against its SHA-256 below, from the release's golangci-lint-<version>-checksums.txt: raise
+# the version and the four sums together.
 GOLANGCI_LINT_VERSION := v2.15.0
-GOLANGCI_LINT := bin/golangci-lint-$(GOLANGCI_LINT_VERSION)
+GOLANGCI_LINT_SHA256_darwin_amd64 := 767b899a28285e88ded2823d5dcc4bc5ef681173eb2d80f029a7b17ee4ece3b8
+GOLANGCI_LINT_SHA256_darwin_arm64 := d1e409481a8ca846c4bc97e781eb5cb1bd5c23353a0b3977a1cbda1b1b6447d5
+GOLANGCI_LINT_SHA256_linux_amd64 := 9b7fe6a6bf6334b98decf8d86b11415ea7889afdabdd1959fdce23af2a9ebcea
+GOLANGCI_LINT_SHA256_linux_arm64 := b4d8f17068b35ee6060cc2f69a16fb48740d706fbba81661c318649c114a6998
+GOLANGCI_LINT_PLATFORM := $(shell go env GOOS)_$(shell go env GOARCH)
+GOBIN_DIR := $(or $(shell go env GOBIN),$(shell go env GOPATH)/bin)
+GOLANGCI_LINT := $(GOBIN_DIR)/golangci-lint-$(GOLANGCI_LINT_VERSION)
 
 .PHONY: check verify services dev up down e2e fmt lint build web build-dev image test vet clean
 
@@ -13,11 +22,12 @@ check: fmt vet lint test
 # make verify is every check an app has, fastest first, stopping at the first failure, so a slip
 # shows in seconds: the static checks, then the tests, then the release build, then the slowest and
 # most brittle, the Playwright suite. Its exit status alone says whether the app is good. It starts
-# nothing (see make services).
+# nothing (see make services). It does no work twice: the front end installs when its lock changed
+# and builds when a source did.
 verify: ## every check, fastest first: static checks, the tests, the release build, the Playwright suite
 	@echo "verify: static checks"
-	$(MAKE) --no-print-directory fmt vet lint
-	cd frontend && npm ci && npm run format:check && npm run lint && npm run typecheck
+	$(MAKE) --no-print-directory fmt vet lint frontend/node_modules/.package-lock.json
+	cd frontend && npm run format:check && npm run lint && npm run typecheck
 	@echo "verify: tests"
 	$(MAKE) --no-print-directory test
 	cd frontend && npm run coverage
@@ -55,11 +65,29 @@ fmt:
 lint: $(GOLANGCI_LINT)
 	$(GOLANGCI_LINT) run ./...
 
+# Fetched into a directory of its own and checked there; only a release whose SHA-256 matches is
+# moved into place, so a failed or tampered download leaves nothing behind.
 $(GOLANGCI_LINT):
-	GOBIN=$(CURDIR)/bin go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@$(GOLANGCI_LINT_VERSION)
-	mv bin/golangci-lint $@
+	@want='$(GOLANGCI_LINT_SHA256_$(GOLANGCI_LINT_PLATFORM))'; \
+	if [ -z "$$want" ]; then \
+		echo "make lint: no golangci-lint SHA-256 for $(GOLANGCI_LINT_PLATFORM): add GOLANGCI_LINT_SHA256_$(GOLANGCI_LINT_PLATFORM) to the Makefile, from the release's checksums.txt" >&2; \
+		exit 1; \
+	fi; \
+	name="golangci-lint-$(GOLANGCI_LINT_VERSION:v%=%)-$(subst _,-,$(GOLANGCI_LINT_PLATFORM))"; \
+	tmp="$$(mktemp -d)"; trap 'rm -rf "$$tmp"' EXIT; \
+	echo "make lint: downloading golangci-lint $(GOLANGCI_LINT_VERSION)" >&2; \
+	url="https://github.com/golangci/golangci-lint/releases/download/$(GOLANGCI_LINT_VERSION)/$$name.tar.gz"; \
+	curl -fsSL -o "$$tmp/lint.tar.gz" "$$url" \
+		|| { echo "make lint: could not download $$url: check the network (or a proxy), then run make lint again" >&2; exit 1; }; \
+	got="$$( (sha256sum "$$tmp/lint.tar.gz" 2>/dev/null || shasum -a 256 "$$tmp/lint.tar.gz") | cut -d' ' -f1)"; \
+	if [ "$$got" != "$$want" ]; then \
+		echo "make lint: the golangci-lint download's SHA-256 is $$got, not the Makefile's $$want: nothing was installed" >&2; \
+		exit 1; \
+	fi; \
+	tar -xzf "$$tmp/lint.tar.gz" -C "$$tmp" "$$name/golangci-lint" \
+		&& mkdir -p "$(GOBIN_DIR)" && mv "$$tmp/$$name/golangci-lint" $@
 
-build: web ## one self-contained binary (bin/roux-app): front end embedded, stripped
+build: frontend/dist/index.html ## one self-contained binary (bin/roux-app): front end embedded, stripped
 	go build -tags embedweb -ldflags='-s -w' -trimpath -o bin/roux-app ./cmd/server
 
 # The front end's build, remade whenever anything it is built from is newer than it, so make e2e

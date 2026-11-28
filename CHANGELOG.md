@@ -16,6 +16,18 @@ All notable changes to this project are documented in this file. The format foll
   app's routes as a navigation entry's is: a route that doesn't exist, one with a `$param`, or a step
   after `navigate` doesn't compile. A refused command stays on its page.
 
+### Changed
+
+- **`make verify` does no work twice.** The front end installs only when its lock changed and builds
+  only when a source did (it ran `npm ci` twice and built twice), and `e2e/run.sh` installs the
+  Playwright suite's packages only when their lock changed. In a fresh app it went from 45s to 32s,
+  28s on a repeat run.
+- **golangci-lint is downloaded, once per machine.** `make lint` fetches the pinned release into
+  Go's bin directory (`golangci-lint-v2.15.0`), checked against its SHA-256 in the Makefile, instead
+  of building it from source into each app's `bin/`: about 1.5s instead of up to a minute, and every
+  app on the machine shares it. A platform without a pinned sum, or a download that doesn't match,
+  fails naming the fix.
+
 ## [0.7.0] - 2026-11-28
 
 ### Added

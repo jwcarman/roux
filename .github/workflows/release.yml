@@ -131,7 +131,8 @@ jobs:
       - name: Install web dependencies
         run: npm ci --ignore-scripts
         working-directory: web
-      # The registry can take a minute to serve the roux-web the npm job published.
+      # The registry can take a minute to serve the roux-web the npm job published: asked every few
+      # seconds, and the template bundled once it does (again, should an install not see it yet).
       - name: Bundle the template
         env:
           RELEASE_TAG: ${{ github.event.release.tag_name }}
@@ -140,12 +141,14 @@ jobs:
         run: |
           version="${RELEASE_TAG#v}"
           npm version "$version" --no-git-tag-version --allow-same-version -w @jwcarman/create-roux-app
-          for _ in 1 2 3 4 5 6; do
-            if create-roux-app/bundle-template.sh --locks "$version"; then
+          for _ in $(seq 1 60); do
+            if [[ "$(npm view "@jwcarman/roux-web@$version" version 2>/dev/null)" == "$version" ]] \
+              && create-roux-app/bundle-template.sh --locks "$version"; then
               exit 0
             fi
-            sleep 30
+            sleep 5
           done
+          echo "::error::npm did not serve @jwcarman/roux-web@$version within 5 minutes; re-run this job"
           exit 1
         working-directory: web
       # The app it ships must build against the published roux before anyone can make one.

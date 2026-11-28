@@ -7,7 +7,7 @@
 #      cmd/server/modules.go, and the contract test (when there is one) rewrites
 #      frontend/src/contract.gen.ts from the cqrs endpoints (the frontend fails to compile against a
 #      stale one); each runs twice, since the run that rewrites its file fails.
-#   3. go vet, then golangci-lint (`make lint`: the app's pinned version, built into bin/ the first time).
+#   3. go vet, then golangci-lint (`make lint`: the app's pinned version, downloaded once per machine).
 #   4. The Go tests, when a database is reachable: TEST_DATABASE_URL, or Docker for a container.
 #   5. The frontend: npm ci when node_modules is missing, Prettier (writing) if it has it, the
 #      surfaces' types (npm run surfaces, writing) if it has surfaces, its tests with the 100%

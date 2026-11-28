@@ -53,10 +53,13 @@ Vitest), then the release build (`make build`), then the Playwright suite (`make
 `make services` (Postgres and Mailpit in Docker) first, or give it the addresses of ones already
 running, `DATABASE_URL`, `SMTP_ADDR`, `E2E_MAILPIT_URL` and `TEST_DATABASE_URL` ([Testing](testing.md#playwright)).
 
-`make check` runs the Go checks (gofmt, `go vet`, golangci-lint, the tests; `make lint` builds the
-Makefile's pinned golangci-lint into `bin/` the first time, so nothing needs installing); in `frontend/`,
-`npm run format` (Prettier), `npm run lint` (ESLint, type-aware), `npm run coverage` (Vitest, 100%
-of lines and branches), `npm run build` and `npm run mutate` run the browser's. ESLint and Prettier
+`make verify` does no work twice: the front end installs only when its lock changed and builds only
+when a source did, and the Playwright suite's packages install only when theirs did.
+
+`make check` runs the Go checks (gofmt, `go vet`, golangci-lint, the tests; `make lint` downloads the
+Makefile's pinned golangci-lint once per machine, checked against its SHA-256, into Go's bin
+directory, so nothing needs installing); in `frontend/`, `npm run format` (Prettier), `npm run lint`
+(ESLint, type-aware), `npm run coverage` (Vitest, 100% of lines and branches), `npm run build` and `npm run mutate` run the browser's. ESLint and Prettier
 live in `frontend/lint-tools/`, with an install of their own, which `npm run lint`, `format` and
 `format:check` make when it is missing: typescript-eslint does not yet support TypeScript 7, the
 app's compiler. `make build` makes the release binary, one file with the front end inside, and

@@ -87,8 +87,14 @@ Upgrade one release at a time, oldest first: each section assumes the one before
 **The packages.** Nothing to change. A binding can now go to another page: `navigate(to)` for an
 event, `{ navigate: to }` as a command's last `onSuccess` step ([Surfaces](surfaces.md#moving-between-screens)).
 
-**The template's files.** Nothing changes but the skill: replace `.claude/skills/roux/` with the
-fresh app's copy.
+**The template's files.** Optional, and faster: `make verify` does no work twice, and golangci-lint
+is downloaded once per machine instead of built in each app.
+
+| File | What to do |
+| --- | --- |
+| `Makefile` | Take the template's, keeping any target the app added; then delete `bin/golangci-lint-*`. |
+| `e2e/run.sh` | Take the template's, keeping any settings your app adds to the server's line. |
+| `.claude/skills/roux/` | Replace with the fresh app's copy. |
 
 ## 0.6.5 to 0.7.0
 

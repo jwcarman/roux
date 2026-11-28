@@ -20,7 +20,11 @@ services="$(go run ./cmd/e2eservices)"
 eval "$services"
 make --no-print-directory frontend/dist/index.html
 go build -o bin/e2e-server ./cmd/server
-(cd e2e && npm ci --ignore-scripts --no-audit --no-fund >/dev/null && node_modules/.bin/playwright install chromium >/dev/null)
+# The suite's packages install when its lock changed (npm ci writes node_modules/.package-lock.json).
+if [[ ! e2e/node_modules/.package-lock.json -nt e2e/package-lock.json ]]; then
+  (cd e2e && npm ci --ignore-scripts --no-audit --no-fund >/dev/null)
+fi
+(cd e2e && node_modules/.bin/playwright install chromium >/dev/null)
 
 CODE_SECRET=e2e-only-code-secret-not-for-anything-else \
   DATABASE_URL="$E2E_DATABASE_URL" SMTP_ALLOW_PLAINTEXT=true \
