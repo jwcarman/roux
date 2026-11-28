@@ -62,8 +62,13 @@ type PageArgs = {
   sortDirection?: ArgValue<"ASC" | "DESC">;
   search?: ArgValue<string>;
 };
+// A query or lookup's own args. NoArgs (Record<string, never>) has none: mapped, its index signature would refuse
+// every key, a paged query's pageIndex among them, so a query with NoArgs takes only the page's args.
+type FiltersOf<A> = string extends keyof A ? unknown : { [Arg in keyof A]?: ArgValue<A[Arg]> };
 type ArgsOf<Q, N extends keyof Q> = Q[N] extends { kind: infer K; args: infer A }
-  ? { [K in keyof A]?: ArgValue<A[K]> } & (K extends "query" ? PageArgs : object)
+  ? K extends "query"
+    ? FiltersOf<A> & PageArgs
+    : { [Arg in keyof A]?: ArgValue<A[Arg]> }
   : never;
 
 /** A path filled from a query; `R` is what the query answers, so it must have what the surface shows. */

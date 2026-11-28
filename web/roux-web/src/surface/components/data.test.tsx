@@ -30,10 +30,14 @@ const names = [
   { id: "9", name: "Cy Fox", at: "16:00", crew: ["Ed"] },
 ];
 
+// Every table binds the paths its pager and headers write (the catalog requires them).
+const pagingPaths = { pageIndex: { "@path": "/page" }, sortBy: { "@path": "/by" }, sortDirection: { "@path": "/dir" } };
+
 const table = (extra: Record<string, unknown> = {}) => [
   {
     id: "root",
     component: "DataTable",
+    ...pagingPaths,
     rows: { "@path": "/jobs" },
     columns: [
       { header: "Name", field: "name", sort: "byName" },
@@ -61,9 +65,20 @@ describe("DataTable", () => {
       ];
     };
     const render = (emptyText?: string) =>
-      renderSurface([{ id: "root", component: "DataTable", rows: { "@path": "/rows" }, columns: columns(emptyText) }], {
-        rows: pageOf(rows, {}),
-      });
+      renderSurface(
+        [
+          {
+            id: "root",
+            component: "DataTable",
+            ...pagingPaths,
+            rows: { "@path": "/rows" },
+            columns: columns(emptyText),
+          },
+        ],
+        {
+          rows: pageOf(rows, {}),
+        },
+      );
 
     it("shows the text muted for a missing value, in any format", () => {
       render("None");
@@ -95,6 +110,7 @@ describe("DataTable", () => {
         {
           id: "root",
           component: "DataTable",
+          ...pagingPaths,
           rows: { "@path": "/jobs" },
           columns: [
             { header: "Customer", field: "customer" },
@@ -118,6 +134,7 @@ describe("DataTable", () => {
         {
           id: "root",
           component: "DataTable",
+          ...pagingPaths,
           rows: { "@path": "/jobs" },
           columns: [{ header: "Status", field: "status", format: "badge" }],
         },
@@ -170,12 +187,6 @@ describe("DataTable", () => {
     expect(surface.read("/page")).toBe(1);
   });
 
-  it("paging without a bound pageIndex writes nothing and does not fail", async () => {
-    const surface = renderSurface(table(), { jobs: pageOf(names, { pageIndex: 0, pageSize: 2 }) });
-    await userEvent.click(screen.getByLabelText("Next page"));
-    expect(surface.read("/page")).toBeUndefined();
-  });
-
   it("a sortable header writes sortBy and flips sortDirection", async () => {
     const surface = renderSurface(table({ sortBy: { "@path": "/by" }, sortDirection: { "@path": "/dir" } }), {
       jobs: pageOf(names, {}),
@@ -212,12 +223,6 @@ describe("DataTable", () => {
   it("sorts ascending when sortDirection is not given", () => {
     renderSurface(table({ sortBy: "byName" }), { jobs: pageOf(names, {}) });
     expect(screen.getByRole("columnheader", { name: "Name" }).getAttribute("aria-sort")).toBe("ascending");
-  });
-
-  it("sorting with nothing bound writes nothing and does not fail", async () => {
-    renderSurface(table(), { jobs: pageOf(names, {}) });
-    await userEvent.click(screen.getByRole("button", { name: "Name" }));
-    expect(screen.getByText("Ann Lee")).toBeTruthy();
   });
 
   it("a link column links to the route with the row's params", async () => {

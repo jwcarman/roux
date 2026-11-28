@@ -35,8 +35,13 @@ const table = (id: string, columns: unknown[], rows = "/rows"): SurfaceComponent
   id,
   component: "DataTable",
   rows: at(rows),
+  pageIndex: at(`${rows}Args/pageIndex`),
+  sortBy: at(`${rows}Args/sortBy`),
+  sortDirection: at(`${rows}Args/sortDirection`),
   columns,
 });
+const without = (component: SurfaceComponent, prop: string): SurfaceComponent =>
+  Object.fromEntries(Object.entries(component).filter(([key]) => key !== prop)) as SurfaceComponent;
 const surface = (...components: SurfaceComponent[]): SurfaceJson => ({ id: "demo", components });
 const types = (...components: SurfaceComponent[]) => surfaceTypes(surface(...components), PRIMITIVES);
 const rowsOf = (columns: unknown[]) => types(column("root", ["t"]), table("t", columns));
@@ -400,6 +405,29 @@ describe("surfaceTypes", () => {
     expect(out).toContain("  x: {\n    y: Record<string, {\n      a: string;\n    }>;\n  };\n");
   });
 
+  it("aTableWithoutItsPagingPathsIsAnError", () => {
+    // The pager and the sortable headers write these: without them Next page does nothing.
+    const unpaged = without(table("t", [{ header: "Name", field: "name" }], "/customers"), "pageIndex");
+    expect(() => types(column("root", ["t"]), unpaged)).toThrow(
+      't has no pageIndex, which a DataTable always needs; bind it, e.g. "pageIndex": {"@path": "/customersArgs/pageIndex"}.',
+    );
+    const unsorted = without(table("t", [{ header: "Name", field: "name", sort: "NAME" }], "/customers"), "sortBy");
+    expect(() => types(column("root", ["t"]), unsorted)).toThrow(
+      't has no sortBy, which a DataTable always needs; bind it, e.g. "sortBy": {"@path": "/customersArgs/sortBy"}.',
+    );
+    // With nothing bound to name its args after, the example is named after the component.
+    const literal = { id: "t", component: "DataTable", rows: { data: [], pagination: {} }, columns: [] };
+    expect(() => types(column("root", ["t"]), literal)).toThrow('"pageIndex": {"@path": "/tArgs/pageIndex"}.');
+  });
+
+  it("aMissingRequiredPropIsAnErrorAndAnOptionalOneIsNot", () => {
+    const noColumns = without(table("t", [], "/rows"), "columns");
+    expect(() => types(column("root", ["t"]), noColumns)).toThrow("t has no columns, which a DataTable always needs.");
+    const bare = { id: "b", component: "Button", label: "Go" };
+    expect(() => types(column("root", ["b"]), bare)).toThrow("b has no action, which a Button always needs.");
+    expect(types(column("root", ["b"]), { ...bare, action: { event: { name: "go" } } })).toContain("go:");
+  });
+
   it("twoBoundMapsAndArraysMergeAndClash", () => {
     const probe = component("Probe")
       .prop("m", bindable(map(text)))
@@ -409,8 +437,9 @@ describe("surfaceTypes", () => {
       .prop("t", optional(bindable(text)))
       .describe("Same paths.")
       .build();
+    const filled = { m: at("/m"), n: at("/n"), a: at("/a"), b: at("/b") };
     const make = (props: Record<string, unknown>) =>
-      surfaceTypes({ id: "demo", components: [{ id: "root", component: "Probe", ...props }] }, [probe]);
+      surfaceTypes({ id: "demo", components: [{ id: "root", component: "Probe", ...filled, ...props }] }, [probe]);
     const same = make({ m: at("/p"), n: at("/p"), a: at("/q"), b: at("/q") });
     expect(same).toContain("  p: Record<string, string>;\n  q: IsoDate[];\n");
     expect(() => make({ m: at("/p"), n: at("/p/k") })).toThrow(

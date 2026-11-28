@@ -62,7 +62,7 @@ one.
 Components (`a2ui-catalog.md` has their definitions): `Column`, `Row` (`children`, `gap`, `justify`,
 `align`; a child's `weight`), `Heading` (`text`, `size`), `Text` (`text`, `muted`), `Card` (`title`,
 `tone`, `children`), `Stat` (`label`, `value`, `format` `number`/`money`), `Button` (`label`,
-`action`, `variant`, `disabled`), `DataTable` (`rows`, `columns`, `pageIndex`, `sortBy`,
+`action`, `variant`, `disabled`), `DataTable` (`rows`, `columns`, and always `pageIndex`, `sortBy`,
 `sortDirection`, `emptyText`: `lists.md`), `CardList` (`rows`, `title`, `lines`, `badge`,
 `emptyText`), `Form` (`children`), `InputField` (`label`, `value`, `type` text/email/tel/date/time,
 `required`, `helperText`, `serverError`, `@checks`), `SelectField` (`label`, `value`, `options`
@@ -138,3 +138,6 @@ so `surfaceComponents` has it), tests to roux-web's 100% coverage and mutation s
 - A misspelled prop name passes A2UI's validation and draws nothing: copy props from this card.
 - Two fields with one label on a surface: tests that find by label fail; give each its own.
 - A `link` column outside the app's router: render surfaces in routes.
+- A `DataTable` whose paging paths are missing, or that its query doesn't read: refused, never a dead
+  pager (`lists.md`, Pitfalls). A missing prop the catalog requires: `npm run surfaces` refuses,
+  naming the component and the prop.

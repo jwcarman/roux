@@ -209,6 +209,12 @@ function childIds(def: ComponentDef, component: SurfaceComponent): string[] {
   return ids;
 }
 
+/** Where a component's args would go in an example: beside the first path it binds (`/customers` → `customersArgs`). */
+function argsOf(component: SurfaceComponent): string {
+  const bound = Object.values(component).find(isBinding);
+  return `${bound?.["@path"].split("/").find(Boolean) ?? component.id}Args`;
+}
+
 /** The surface's components in first-use order: the tree from `root`, then any component nothing reaches. */
 function inTreeOrder(components: SurfaceComponent[], byName: Map<string, ComponentDef>): SurfaceComponent[] {
   const byId = new Map(components.map((component) => [component.id, component]));
@@ -254,6 +260,12 @@ export function surfaceTypes(surface: SurfaceJson, defs: readonly ComponentDef[]
     const def = byName.get(component.component) as ComponentDef;
     for (const [name, prop] of Object.entries(def.props)) {
       const value = component[name];
+      if (!prop.optional && value === undefined) {
+        throw new Error(
+          `${component.id} has no ${name}, which a ${component.component} always needs` +
+            (prop.kind === "bindable" ? `; bind it, e.g. "${name}": {"@path": "/${argsOf(component)}/${name}"}.` : "."),
+        );
+      }
       if (prop.kind === "bindable" && isBinding(value)) {
         const keys = absoluteKeys(value["@path"], `${component.id}.${name}`);
         const last = keys.pop();

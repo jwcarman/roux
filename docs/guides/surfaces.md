@@ -70,6 +70,8 @@ JSON diff.
       "component": "DataTable",
       "rows": { "@path": "/items" },
       "pageIndex": { "@path": "/itemsArgs/pageIndex" },
+      "sortBy": { "@path": "/itemsArgs/sortBy" },
+      "sortDirection": { "@path": "/itemsArgs/sortDirection" },
       "columns": [
         { "header": "Day", "field": "day", "format": "date", "sort": "DAY" },
         { "header": "Title", "field": "title", "link": { "to": "/items/$itemId", "params": { "itemId": "id" } } }
@@ -127,7 +129,7 @@ import type { IsoDate, Pagination } from "@jwcarman/roux-web/surface";
 
 export interface ItemsSurfaceData {
   counts: { open: number };
-  itemsArgs: { pageIndex: number };
+  itemsArgs: { pageIndex: number; sortBy: string; sortDirection: "ASC" | "DESC" };
   items: { data: { day: IsoDate | null; title: string | null; id: string }[]; pagination: Pagination };
   draft: { title: string };
   errors: { title: string };
@@ -162,9 +164,13 @@ import type { ItemsSurfaceData, ItemsSurfaceEvents } from "./items.surface.gen";
 
 export const itemsBinding = bind<ItemsSurfaceData, ItemsSurfaceEvents>(({ d, query, local, command, none }) => ({
   data: {
-    items: query("items", { pageIndex: d.itemsArgs.pageIndex }),
+    items: query("items", {
+      pageIndex: d.itemsArgs.pageIndex,
+      sortBy: d.itemsArgs.sortBy,
+      sortDirection: d.itemsArgs.sortDirection,
+    }),
     counts: query("itemCounts"),
-    itemsArgs: local({ pageIndex: 0 }),
+    itemsArgs: local({ pageIndex: 0, sortBy: "DAY", sortDirection: "ASC" }),
     draft: local({ title: "" }),
     errors: local({ title: "" }),
   },
@@ -179,6 +185,9 @@ export const itemsBinding = bind<ItemsSurfaceData, ItemsSurfaceEvents>(({ d, que
 
 - `d` is the surface's data as typed paths: `d.itemsArgs.pageIndex` is a `Ref` to
   `/itemsArgs/pageIndex`.
+- A table's `pageIndex`, `sortBy` and `sortDirection` are the paths its pager and sortable headers
+  write, and its query reads the same paths: that is how Next page reaches the server. A query
+  declared with `cqrs.NoArgs` still takes these (and `pageSize`, `search`); it takes no filters.
 - `data` names every top-level path. `query(name, args)` fills it from a query or lookup; each arg
   is a value, or a path the arg is read from. `local(initial)` is a value the surface keeps itself.
 - `events` names every event. `command(name, build, { errors, onSuccess })` runs the command with
@@ -219,6 +228,15 @@ fails to compile, naming it. A route with a `$param` isn't accepted either, sinc
 param to fill it with (detail screens come later), and nothing may follow `{ navigate }` in
 `onSuccess`, since it would run on a page that no longer shows the surface. A toast before it still
 shows on the next page. A refused command stays where it is.
+
+A table that can't reach its next page is refused, never drawn with a dead pager. `npm run
+surfaces` refuses a `DataTable` without `pageIndex`, `sortBy` or `sortDirection` (*"t has no
+pageIndex, which a DataTable always needs; bind it, e.g. "pageIndex": {"@path":
+"/customersArgs/pageIndex"}"*). `<Surface>` refuses, when it renders, a table whose rows are not a
+query's answer, or whose query doesn't read one of those paths (*"table writes pageIndex to
+/customersArgs/pageIndex, but the customers query doesn't read it, so the table's pager would do
+nothing: pass pageIndex: d.customersArgs.pageIndex to query("customers", ...) in the binding"*). The
+route's test renders the surface, so either fails the build's tests.
 
 It does not compile when a path or an event is left out, when a query's answer lacks a field the
 surface shows, when an arg isn't one the query takes, or when a command's input misses a member: the

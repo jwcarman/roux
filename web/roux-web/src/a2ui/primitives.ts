@@ -24,7 +24,7 @@ import {
 import { toA2ui } from "./translate";
 
 export const CATALOG_ID = "https://jwcarman.github.io/roux/a2ui/catalog-v1.json";
-export const CATALOG_VERSION = "0.2.0";
+export const CATALOG_VERSION = "0.3.0";
 
 const tone = oneOf(["neutral", "info", "success", "warning", "danger"]);
 const justify = optional(
@@ -122,13 +122,14 @@ const DataTable = component("DataTable")
     ),
   )
   .prop("rows", bindable(list(TableRow)))
-  .prop("pageIndex", optional(bindable(integer)))
-  .prop("sortBy", optional(bindable(text)))
-  .prop("sortDirection", optional(bindable(oneOf(["ASC", "DESC"]))))
+  .prop("pageIndex", bindable(integer))
+  .prop("sortBy", bindable(text))
+  .prop("sortDirection", bindable(oneOf(["ASC", "DESC"])))
   .prop("emptyText", optional(literal(text)))
   .rule("a column's format fits its field's type: money for a money field, date for a date field")
   .describe(
     "A paged, sortable table of records. rows binds to a page of records in the data model; paging writes pageIndex. " +
+      "pageIndex, sortBy and sortDirection are always bound to paths (the query's args read them): without them its pager and headers would do nothing. " +
       "Each column shows one field; a column with sort is sortable: clicking its header writes sortBy (the column's sort) and sortDirection. " +
       'link makes the column\'s cells links to an app route whose $params are row fields: {to: "/jobs/$id", params: {id: "id"}}. ' +
       "format: date for ISO dates (yyyy-mm-dd), time for a time of day as HH:mm (10:30), money for {minorUnits, currency}, " +

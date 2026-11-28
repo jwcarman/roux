@@ -29,7 +29,7 @@ const prompt = rouxCatalog.promptEntries;        // each component's description
   `schema`). A renderer passes it to `createComponentImplementation`; the schema's type is the props it receives.
 - `rouxCatalog.componentApis` — the same APIs, in order.
 - `rouxCatalog.catalog()` — a new web_core `Catalog` of the components and A2UI v1.0's check functions, under
-  `CATALOG_ID` (`https://jwcarman.github.io/roux/a2ui/catalog-v1.json`). `CATALOG_VERSION` (`0.2.0`) is the catalog's
+  `CATALOG_ID` (`https://jwcarman.github.io/roux/a2ui/catalog-v1.json`). `CATALOG_VERSION` (`0.3.0`) is the catalog's
   version.
 - `rouxCatalog.document` — the A2UI catalog document (JSON), with the typed definitions under
   `metadata.extensions.roux`.
@@ -140,7 +140,8 @@ The full typing is kept in the document's `metadata.extensions.roux`.
 drawn with Chakra, as a `Catalog<ReactCatalogComponent>` with `rouxCatalog`'s id and A2UI v1.0's check functions.
 It needs `@a2ui/react` and `@a2ui/web_core` (optional peers). A `DataTable` shows the page its `rows` is bound
 to, writes `pageIndex` when the person pages, and writes `sortBy` and `sortDirection` when they click a sortable
-header; its `link` columns are TanStack Router links, so render it inside the app's router.
+header. All three are required props, bound to paths the rows' query reads; `<Surface>` refuses a table whose
+query doesn't read them, rather than draw a pager that can't reach the next page; its `link` columns are TanStack Router links, so render it inside the app's router.
 
 ## Surfaces
 

@@ -10,6 +10,9 @@ import { rulesFor } from "../../testing/css";
 import { renderSurface, startSurface } from "../testSurface";
 import { ThemeProvider } from "../../theme";
 
+// Every table binds the paths its pager and headers write (the catalog requires them).
+const pagingPaths = { pageIndex: { "@path": "/page" }, sortBy: { "@path": "/by" }, sortDirection: { "@path": "/dir" } };
+
 const jobs = pageOf([{ customer: "Ann Lee", job: "Leaky tap" }], {});
 
 function bookAJob() {
@@ -22,6 +25,7 @@ function bookAJob() {
       {
         id: "room",
         component: "DataTable",
+        ...pagingPaths,
         rows: { "@path": "/jobs" },
         columns: [
           { header: "Customer", field: "customer" },
@@ -150,6 +154,7 @@ describe("a DataTable alone in a Card", () => {
     {
       id: "table",
       component: "DataTable",
+      ...pagingPaths,
       rows: { "@path": "/rows" },
       columns: [{ header: "Name", field: "name" }],
     },
@@ -216,7 +221,13 @@ describe("a DataTable alone in a Card", () => {
 describe("a DataTable straight in a Column", () => {
   const surface = (rowsPath: string) => [
     { id: "root", component: "Column", children: ["table"] },
-    { id: "table", component: "DataTable", rows: { "@path": rowsPath }, columns: [{ header: "Name", field: "name" }] },
+    {
+      id: "table",
+      component: "DataTable",
+      ...pagingPaths,
+      rows: { "@path": rowsPath },
+      columns: [{ header: "Name", field: "name" }],
+    },
   ];
 
   it("keeps its footer flush with the page edge", () => {

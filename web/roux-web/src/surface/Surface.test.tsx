@@ -15,7 +15,7 @@ import { pageOf } from "../testing/pages";
 import { renderWithProviders } from "../testing/render";
 import { renderInRouter } from "../testing/router";
 import { server } from "../testing/server";
-import { surfaces, type Binding } from "./bind";
+import { surfaces, type Binding, type Ref } from "./bind";
 import type { Pagination } from "./values";
 import { Surface } from "./Surface";
 import { contract, type Commands, type ItemRow, type Queries } from "./testdata/items.contract";
@@ -87,6 +87,33 @@ const bind: ReturnType<typeof surfaces<Queries, Commands>>["bind"] = (spec) =>
 
 const emptyDraft = { title: "", day: "" };
 const noErrors = { title: "", day: "", period: { from: "" } };
+
+/** The table's paging paths, which its query must read (else Surface refuses the binding). */
+const paged = (d: Ref<ItemsData>) => ({
+  pageIndex: d.itemsArgs.pageIndex,
+  sortBy: d.itemsArgs.sortBy,
+  sortDirection: d.itemsArgs.sortDirection,
+});
+
+// The items, as cards: a query that fills no table may page however it likes.
+const cards: SurfaceJson = {
+  id: "cards",
+  components: [
+    { id: "root", component: "Column", children: ["filters", "list"] },
+    { id: "filters", component: "Form", children: ["status"] },
+    {
+      id: "status",
+      component: "SelectField",
+      label: "Status",
+      value: at("/itemsArgs/status"),
+      options: [
+        { value: "open", label: "Open" },
+        { value: "done", label: "Done" },
+      ],
+    },
+    { id: "list", component: "CardList", rows: at("/items"), title: "title", lines: [] },
+  ],
+};
 
 function itemsBinding(options: { errors?: boolean; draft?: { title: string; day: string } } = {}): Binding {
   return bind<ItemsData, ItemsEvents>(({ d, query, local, command, none }) => ({
@@ -246,8 +273,8 @@ describe("Surface", () => {
       },
       events: { addItem: command("addItem", (item) => item), saveSupplier: none() },
     }));
-    renderItems(binding);
-    expect(await screen.findByText("Cheese")).toBeInTheDocument();
+    renderWithProviders(<Surface surface={cards} binding={binding} />);
+    await waitFor(() => expect(asked.at(-1)?.get("pageIndex")).toBe("1"));
 
     await userEvent.selectOptions(screen.getByLabelText("Status"), "done");
 
@@ -445,7 +472,7 @@ describe("Surface", () => {
       ({ d, query, local, command, none }) => ({
         data: {
           counts: query("counts"),
-          items: query("items", { pageSize: 2 }),
+          items: query("items", { ...paged(d), pageSize: 2 }),
           itemsArgs: local({ search: "", status: "open", pageIndex: 0, sortBy: "", sortDirection: "" }),
           draft: local(emptyDraft),
           errors: local(noErrors),
@@ -598,12 +625,103 @@ describe("Surface", () => {
     expect(await screen.findAllByText('"saveSupplier" is not bound to a command yet')).toHaveLength(1);
   });
 
+  describe("a table's paging", () => {
+    // A table's pager and headers write its paging paths; the query must read them, or Next page does nothing.
+    function tableBinding(items: (d: Ref<ItemsData>) => Record<string, unknown>, rowsFromQuery = true): Binding {
+      return bind<ItemsData, ItemsEvents>(({ d, query, local, none }) => ({
+        data: {
+          counts: query("counts"),
+          items: rowsFromQuery ? query("items", items(d)) : local<ItemsData["items"]>(pageOf([], { pageSize: 2 })),
+          itemsArgs: local({ search: "", status: "open", pageIndex: 0, sortBy: "", sortDirection: "" }),
+          draft: local(emptyDraft),
+          errors: local(noErrors),
+        },
+        events: { addItem: none(), saveSupplier: none() },
+      }));
+    }
+    const quiet = () => vi.spyOn(console, "error").mockImplementation(() => undefined);
+
+    it("aQueryThatDoesNotReadThePageIndexIsRefused", () => {
+      quiet();
+      const binding = tableBinding((d) => ({ sortBy: d.itemsArgs.sortBy, sortDirection: d.itemsArgs.sortDirection }));
+      expect(() => renderItems(binding)).toThrow(
+        "table writes pageIndex to /itemsArgs/pageIndex, but the items query doesn't read it, so the table's pager would do nothing: pass pageIndex: d.itemsArgs.pageIndex to query(\"items\", ...) in the binding.",
+      );
+    });
+
+    it("aQueryThatReadsThePageIndexFromAnotherPathIsRefused", () => {
+      quiet();
+      const binding = tableBinding((d) => ({ ...paged(d), pageIndex: d.draft.day }));
+      expect(() => renderItems(binding)).toThrow("table writes pageIndex to /itemsArgs/pageIndex, but the items query");
+    });
+
+    it("aQueryThatDoesNotReadTheSortIsRefused", () => {
+      quiet();
+      const binding = tableBinding((d) => ({ ...paged(d), sortDirection: "ASC" }));
+      expect(() => renderItems(binding)).toThrow(
+        "table writes sortDirection to /itemsArgs/sortDirection, but the items query doesn't read it, so the table's sortable headers would do nothing",
+      );
+    });
+
+    it("rowsThatAreNoQuerysAnswerAreRefused", () => {
+      quiet();
+      expect(() => renderItems(tableBinding(paged, false))).toThrow(
+        "table's rows are not a query's answer, so its pages can't be fetched: bind them to a path and fill it with query(...) in the binding.",
+      );
+    });
+
+    it("aPagingPropThatIsNotAPathIsRefused", () => {
+      quiet();
+      const fixed: SurfaceJson = {
+        ...items,
+        components: items.components.map((c) => (c.id === "table" ? { ...c, pageIndex: 0 } : c)),
+      };
+      expect(() => renderWithProviders(<Surface surface={fixed} binding={tableBinding(paged)} />)).toThrow(
+        'table\'s pageIndex is not a path, so its pager would do nothing: bind it, e.g. "pageIndex": {"@path": "/itemsArgs/pageIndex"}, and pass that path to query("items", ...).',
+      );
+    });
+
+    it("aMissingPagingPropIsRefusedBeforeTheSdkSeesIt", () => {
+      quiet();
+      const unpaged: SurfaceJson = {
+        ...items,
+        components: items.components.map((c) =>
+          c.id === "table" ? Object.fromEntries(Object.entries(c).filter(([key]) => key !== "sortBy")) : c,
+        ) as SurfaceJson["components"],
+      };
+      expect(() => renderWithProviders(<Surface surface={unpaged} binding={tableBinding(paged)} />)).toThrow(
+        "table's sortBy is not a path, so its sortable headers would do nothing",
+      );
+    });
+
+    it("literalRowsAreRefused", () => {
+      quiet();
+      const fixed: SurfaceJson = {
+        ...items,
+        components: items.components.map((c) => (c.id === "table" ? { ...c, rows: pageOf([], {}) } : c)),
+      };
+      expect(() => renderWithProviders(<Surface surface={fixed} binding={tableBinding(paged)} />)).toThrow(
+        "table's rows are not a query's answer",
+      );
+    });
+
+    it("aTableWithItsPagingBoundReachesItsLastPage", async () => {
+      const asked = answerQueries();
+      renderItems(tableBinding((d) => ({ ...paged(d), status: d.itemsArgs.status, pageSize: 2 })));
+      await screen.findByText("Apples");
+      await userEvent.click(screen.getByLabelText("Next page"));
+      await userEvent.click(screen.getByLabelText("Next page"));
+      expect(await screen.findByText("Eggs")).toBeInTheDocument();
+      expect(asked.at(-1)?.get("pageIndex")).toBe("2");
+    });
+  });
+
   describe("navigation", () => {
     function navigatingBinding(onSuccess: "navigate" | "stay"): Binding {
       return bind<ItemsData, ItemsEvents>(({ d, query, local, command, navigate }) => ({
         data: {
           counts: query("counts"),
-          items: query("items", { pageSize: 2 }),
+          items: query("items", { ...paged(d), pageSize: 2 }),
           itemsArgs: local({ search: "", status: "open", pageIndex: 0, sortBy: "", sortDirection: "" }),
           draft: local(emptyDraft),
           errors: local(noErrors),
@@ -694,8 +812,8 @@ describe("Surface", () => {
       },
       events: { addItem: none(), saveSupplier: none() },
     }));
-    renderItems(binding);
-    await screen.findByText("Apples");
+    renderWithProviders(<Surface surface={cards} binding={binding} />);
+    await waitFor(() => expect(asked).toHaveLength(1));
 
     await userEvent.selectOptions(screen.getByLabelText("Status"), "done");
 

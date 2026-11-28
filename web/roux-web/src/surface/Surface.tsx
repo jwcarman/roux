@@ -40,6 +40,47 @@ function start(surface: SurfaceJson, wiring: Wiring) {
 }
 
 const isPath = (arg: Arg): arg is { path: string } => "path" in arg;
+
+/** The paths a table writes, each read by its query's arg of the same name: else its pager or headers do nothing. */
+const PAGING = ["pageIndex", "sortBy", "sortDirection"] as const;
+
+/**
+ * Throws, naming the fix, when a DataTable's paging can't reach the server: its rows are not a query's answer, or the
+ * query doesn't read a path the table writes. Without this, Next page and the sortable headers would do nothing.
+ */
+function checkPaging(surface: SurfaceJson, wiring: Wiring): void {
+  for (const component of surface.components) {
+    if (component.component !== "DataTable") continue;
+    const rows = pathOf(component.rows);
+    const port = wiring.ports.find((p) => p.path === rows);
+    if (port === undefined) {
+      throw new Error(
+        `${component.id}'s rows are not a query's answer, so its pages can't be fetched: bind them to a path and fill ` +
+          `it with query(...) in the binding.`,
+      );
+    }
+    for (const name of PAGING) {
+      const what = name === "pageIndex" ? "pager" : "sortable headers";
+      const path = pathOf(component[name]);
+      if (path === undefined) {
+        throw new Error(
+          `${component.id}'s ${name} is not a path, so its ${what} would do nothing: bind it, e.g. ` +
+            `"${name}": {"@path": "${port.path}Args/${name}"}, and pass that path to query("${port.query}", ...).`,
+        );
+      }
+      const arg = port.args[name];
+      if (!(arg !== undefined && isPath(arg) && arg.path === path)) {
+        throw new Error(
+          `${component.id} writes ${name} to ${path}, but the ${port.query} query doesn't read it, so the table's ` +
+            `${what} would do nothing: pass ${name}: d${path.replaceAll("/", ".")} to query("${port.query}", ...) in the binding.`,
+        );
+      }
+    }
+  }
+}
+
+/** A prop's bound path, or undefined for a value: the A2UI SDK has checked that a binding's path is a string. */
+const pathOf = (value: unknown): string | undefined => (value as { "@path"?: string } | null | undefined)?.["@path"];
 const argsOf = (port: Port, read: (path: string) => unknown) =>
   Object.fromEntries(Object.entries(port.args).map(([name, arg]) => [name, isPath(arg) ? read(arg.path) : arg.value]));
 const argPaths = (port: Port): string[] =>
@@ -73,7 +114,10 @@ export function Surface({ surface, binding }: Readonly<{ surface: SurfaceJson; b
   const wiring = wiringOf(binding);
   const client = useQueryClient();
   const navigate = useNavigate();
-  const live = useMemo(() => start(surface, wiring), [surface, wiring]);
+  const live = useMemo(() => {
+    checkPaging(surface, wiring);
+    return start(surface, wiring);
+  }, [surface, wiring]);
   const { model, read, write, first } = live;
 
   // A query's args are read from the paths they name, and it refetches when one changes. When any of them other than

@@ -9,6 +9,10 @@ is the rules and names for the server side, the query's args, and the table.
 - Never page, sort or filter a list in the browser: the query pages it (`Paging: list.Config()`),
   and the `DataTable` writes `pageIndex`, `sortBy` and `sortDirection` to the paths its binding
   reads. Never hand-write a pager.
+- Every `DataTable` binds all three (`/<rows>Args/pageIndex`, `.../sortBy`, `.../sortDirection`),
+  `local` starts them, and its query reads the same three: `query("items", { pageIndex:
+  d.itemsArgs.pageIndex, sortBy: d.itemsArgs.sortBy, sortDirection: d.itemsArgs.sortDirection })`.
+  A query with `cqrs.NoArgs` takes them too (and `pageSize`, `search`), but no filters.
 - A column's `sort` is one of the server's `Sort` values; a column without one is not sortable.
 - Give each list a view with one row per record and every column it shows, sorts by or searches:
   joined and computed values sort and search like any column. The view also gives each column in
@@ -165,3 +169,8 @@ Vitest: the query string the surface sends after a filter changes (`feature.md` 
 - A column's `field` the query's row lacks: the binding fails to compile (the generated types want
   the field). A `format` that doesn't fit the field compiles; the cell shows the raw value.
 - A filter option spelled differently from the arg's `oneof`: choosing it is a `400`.
+- A `DataTable` without `pageIndex`, `sortBy` or `sortDirection`: `npm run surfaces` refuses it
+  ("t has no pageIndex, which a DataTable always needs; bind it, ...").
+- A table's query that doesn't read one of them (or rows that are a `local`): `<Surface>` throws on
+  render, so the route's test fails: "table writes pageIndex to /itemsArgs/pageIndex, but the items
+  query doesn't read it, ...: pass pageIndex: d.itemsArgs.pageIndex to query("items", ...)".

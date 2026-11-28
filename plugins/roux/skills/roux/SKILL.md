@@ -31,7 +31,7 @@ name anything wrong. The TypeScript language server may not start (TypeScript 7 
 
 ## First, look at the project
 
-- **Versions:** this skill covers roux **0.8.0**, the Go server. `github.com/jwcarman/roux` in
+- **Versions:** this skill covers roux **0.9.0**, the Go server. `github.com/jwcarman/roux` in
   `go.mod` and `@jwcarman/roux-web` in `frontend/package.json` must be that or newer; roux 0.3.0
   and earlier were Spring Boot. If not, tell the user before anything else.
 - **The nearest feature:** in a grown app, find the existing feature most like the task and copy its
@@ -73,7 +73,7 @@ name anything wrong. The TypeScript language server may not start (TypeScript 7 
 | The task | Read |
 | --- | --- |
 | **A new resource, list, form, screen or endpoint; adding a field to one** | `references/feature.md` (~9,100 tokens) — start here |
-| A surface: its JSON, the catalog's components and props, generated types, `bind`, `<Surface>`, loading and errors, known limits, adding a primitive | `references/surfaces.md` (~1,800 tokens) |
+| A surface: its JSON, the catalog's components and props, generated types, `bind`, `<Surface>`, loading and errors, known limits, adding a primitive | `references/surfaces.md` (~2,290 tokens) |
 | Queries, lookups and commands: `cqrs.Query`, `cqrs.Lookup`, `cqrs.Command`, args, events, the contract, idempotency, stale writes | `references/cqrs.md` (~1,600 tokens) |
 | A refusal: 404, a rule, a field, a 409, a stale save, another feature holds it, "already done"; what the browser shows | `references/errors.md` (~1,800 tokens) |
 | A form's fields on a surface, `@checks`, `Validate`'s rules and words, two fields in order, roux-web's React form layer | `references/forms.md` (~1,700 tokens) |

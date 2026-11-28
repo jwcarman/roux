@@ -15,12 +15,20 @@ const descriptions = JSON.parse(
 
 type Components = Record<string, { properties: Record<string, unknown> }>;
 
-/** The document without what the typed format added: Row and Column's justify and align, every weight. */
+/**
+ * The document without what the typed format added: Row and Column's justify and align, every weight, and a
+ * DataTable's paging paths made required.
+ */
 function withoutAdditions(document: Record<string, unknown>): Record<string, unknown> {
   const rest = Object.fromEntries(Object.entries(document).filter(([key]) => key !== "metadata"));
   const components = structuredClone(rest.components) as Components;
   for (const [name, schema] of Object.entries(components)) {
     delete schema.properties.weight;
+    if (name === "DataTable") {
+      const paging = ["pageIndex", "sortBy", "sortDirection"];
+      const required = (schema as unknown as { required: string[] }).required;
+      (schema as unknown as { required: string[] }).required = required.filter((prop) => !paging.includes(prop));
+    }
     if (name === "Row" || name === "Column") {
       delete schema.properties.justify;
       delete schema.properties.align;
@@ -33,21 +41,28 @@ const accepts = (name: string, props: unknown) =>
   (rouxCatalog.apis[name as keyof typeof rouxCatalog.apis].schema as unknown as z.ZodTypeAny).safeParse(props).success;
 
 describe("roux's primitives", () => {
-  it("are tasting's catalog, plus Row and Column's layout and a child's weight", () => {
+  it("are tasting's catalog, plus Row and Column's layout, a child's weight and a DataTable's required paging", () => {
     expect(withoutAdditions(rouxCatalog.document)).toEqual(golden);
   });
 
   it("are listed in the prompt's order", () => {
     expect(PRIMITIVES.map((def) => def.name)).toEqual(Object.keys(golden.components));
     expect(rouxCatalog.catalog().id).toBe(CATALOG_ID);
-    expect(CATALOG_VERSION).toBe("0.2.0");
+    expect(CATALOG_VERSION).toBe("0.3.0");
   });
 
-  it("keep tasting's descriptions, with Row and Column's layout and a Form's Enter explained", () => {
+  it("keep tasting's descriptions, with Row and Column's layout, a Form's Enter and a DataTable's paging explained", () => {
     const described = Object.fromEntries(rouxCatalog.promptEntries.map((entry) => [entry.name, entry.description]));
-    expect({ ...described, Row: descriptions.Row, Column: descriptions.Column, Form: descriptions.Form }).toEqual(
-      descriptions,
-    );
+    const paging =
+      "pageIndex, sortBy and sortDirection are always bound to paths (the query's args read them): without them its pager and headers would do nothing. ";
+    expect({
+      ...described,
+      Row: descriptions.Row,
+      Column: descriptions.Column,
+      Form: descriptions.Form,
+      DataTable: described.DataTable?.replace(paging, ""),
+    }).toEqual(descriptions);
+    expect(described.DataTable).toContain(paging);
     expect(described.Form).toBe(
       "Holds input fields and the button that saves them. Every InputField must be inside a Form. " +
         "Its one solid Button is its submit: a click or Enter in a field checks every field, then runs the action only if all pass. " +
@@ -126,12 +141,16 @@ describe("roux's primitives", () => {
     const roux = (rouxCatalog.document.metadata as { extensions: { roux: { components: typeof PRIMITIVES } } })
       .extensions.roux;
     const props = roux.components.find((def) => def.name === "DataTable")?.props;
-    expect(props?.pageIndex).toEqual({ kind: "bindable", type: { kind: "scalar", scalar: "integer" }, optional: true });
-    expect(props?.sortBy).toEqual({ kind: "bindable", type: { kind: "scalar", scalar: "text" }, optional: true });
+    expect(props?.pageIndex).toEqual({
+      kind: "bindable",
+      type: { kind: "scalar", scalar: "integer" },
+      optional: false,
+    });
+    expect(props?.sortBy).toEqual({ kind: "bindable", type: { kind: "scalar", scalar: "text" }, optional: false });
     expect(props?.sortDirection).toEqual({
       kind: "bindable",
       type: { kind: "oneOf", values: ["ASC", "DESC"] },
-      optional: true,
+      optional: false,
     });
     const columns = JSON.stringify(props?.columns);
     expect(columns).toContain('"values":["text","money","date","time","badge","list"]');
@@ -142,7 +161,13 @@ describe("roux's primitives", () => {
 
   it("lower a DataTable's paging, sorting and column link", () => {
     const column = { header: "Name", field: "name", sort: "name", link: { to: "/jobs/$id", params: { id: "id" } } };
-    const table = { rows: { "@path": "/jobs" }, columns: [column], pageIndex: { "@path": "/page" } };
+    const table = {
+      rows: { "@path": "/jobs" },
+      columns: [column],
+      pageIndex: { "@path": "/page" },
+      sortBy: { "@path": "/sortBy" },
+      sortDirection: { "@path": "/sortDirection" },
+    };
     expect(accepts("DataTable", table)).toBe(true);
     expect(accepts("DataTable", { ...table, pageIndex: 2 })).toBe(true);
     expect(accepts("DataTable", { ...table, sortBy: "name", sortDirection: "DESC" })).toBe(true);

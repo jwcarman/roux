@@ -61,7 +61,8 @@ A bindable text-like type, `oneOf` or `fieldOf` → `DynamicString`; `number`/`i
 
 `surfaceComponents` (`@jwcarman/roux-web/surface`) is the catalog's Chakra implementation: a
 `Catalog<ReactCatalogComponent>` with `rouxCatalog`'s id. Needs `@a2ui/react` and `@a2ui/web_core`. `DataTable`
-shows the page `rows` is bound to; paging writes `pageIndex`, a sortable header writes `sortBy`/`sortDirection`;
+shows the page `rows` is bound to; paging writes `pageIndex`, a sortable header writes `sortBy`/`sortDirection`
+(all three required, read by the rows' query; `<Surface>` refuses a table whose query doesn't read them);
 `link` columns are TanStack Router links, so render inside the app's router.
 
 ## Surfaces

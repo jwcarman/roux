@@ -147,6 +147,28 @@ export const attempts = [
         }),
       },
     })),
+  // A paged query with NoArgs takes the page's args from paths, and no filters.
+  () =>
+    bind<ItemsSurfaceData, ItemsSurfaceEvents>((t) => ({
+      data: {
+        counts: t.query("counts"),
+        items: t.query("recent", {
+          pageIndex: t.d.itemsArgs.pageIndex,
+          sortBy: t.d.itemsArgs.sortBy,
+          sortDirection: t.d.itemsArgs.sortDirection,
+          search: t.d.itemsArgs.search,
+          pageSize: 25,
+        }),
+        ...locals(t),
+      },
+      events: { addItem: t.none() },
+    })),
+  () =>
+    bind<ItemsSurfaceData, ItemsSurfaceEvents>((t) => ({
+      // @ts-expect-error recent takes no filters: its args are NoArgs
+      data: { counts: t.query("counts"), items: t.query("recent", { status: "open" }), ...locals(t) },
+      events: { addItem: t.none() },
+    })),
   // A page the router does not know.
   () =>
     bind<ItemsSurfaceData, ItemsSurfaceEvents>((t) => ({

@@ -36,6 +36,7 @@ export interface Queries {
   items: { kind: "query"; args: ItemsArgs; row: ItemRow; dependsOn: ["ItemAdded"] };
   itemsWithoutStatus: { kind: "query"; args: ItemsArgs; row: Omit<ItemRow, "status">; dependsOn: [] };
   counts: { kind: "lookup"; args: NoArgs; row: Counts; dependsOn: ["ItemAdded", "ItemDone"] };
+  recent: { kind: "query"; args: NoArgs; row: ItemRow; dependsOn: ["ItemAdded"] };
 }
 
 export interface Commands {
@@ -47,6 +48,7 @@ export const contract = {
     items: { kind: "query", dependsOn: ["ItemAdded"] },
     itemsWithoutStatus: { kind: "query", dependsOn: [] },
     counts: { kind: "lookup", dependsOn: ["ItemAdded", "ItemDone"] },
+    recent: { kind: "query", dependsOn: ["ItemAdded"] },
   },
   commands: {
     addItem: { emits: ["ItemAdded"] },
