@@ -42,7 +42,7 @@ func (m Module) Mount(_ context.Context, k *app.Kit) error {
 	return nil
 }
 
-// list is the items list: item_list (migrations/004_list_is_the_row.sql), by day unless asked
+// list is the items list: item_list (migrations/001_items.sql), by day unless asked
 // otherwise. Its test runs list.Check.
 var list = page.New(page.ListConfig[ItemsSort, ItemRow]{
 	From: "item_list",

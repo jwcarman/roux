@@ -24,20 +24,25 @@ create table item_assignee (
 create index item_assignee_user on item_assignee (user_id);
 create index item_day on item (day);
 
--- The items list reads this. Assignees are by name (then id), so the first is the one the list
--- sorts by. It names its columns, and shows names only: never an email address.
+-- The items list reads this: ItemRow's columns in the form the row answers them (the day as
+-- 2026-11-24, the time as 10:30 or null all day, the status Open or Done), then what the filters,
+-- sorts and search use. Assignees are by name (then id), so the first is the one the list sorts
+-- by. It names its columns, and shows names only: never an email address.
 create view item_list as
 select i.id,
        i.title,
-       i.notes,
-       i.day,
-       i.at_time,
-       i.done,
+       to_char(i.day, 'YYYY-MM-DD')                 as day,
+       to_char(i.at_time, 'HH24:MI')                as at,
+       coalesce(a.names, '{}')                      as assignee_names,
+       case when i.done then 'Done' else 'Open' end as status,
        i.version,
+       i.notes,
+       i.done,
        i.created_by,
-       coalesce(a.ids, '{}')   as assignee_ids,
-       coalesce(a.names, '{}') as assignee_names,
-       a.names[1]              as first_assignee_name
+       i.day                                        as day_date,
+       i.at_time,
+       coalesce(a.ids, '{}')                        as assignee_ids,
+       a.names[1]                                   as first_assignee_name
   from item i
   left join lateral (
         select array_agg(u.id order by lower(u.display_name), u.id)           as ids,
