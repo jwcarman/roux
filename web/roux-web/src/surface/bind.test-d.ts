@@ -4,7 +4,8 @@
 import { expectTypeOf } from "vitest";
 import type { ItemsSurfaceData, ItemsSurfaceEvents } from "../a2ui/testdata/items.surface.gen";
 import { surfaces, type Binding, type IsoDate, type Ref } from ".";
-import { contract, type Commands, type Queries } from "./testdata/items.contract";
+import type { z } from "zod";
+import { commandSchemas, contract, type AddItem, type Commands, type Queries } from "./testdata/items.contract";
 // The test router's routes type a page: /, /members, /members/$memberId, /ranks and /settings.
 import "../testing/router";
 
@@ -241,3 +242,6 @@ export const urlAttempts = [
       events: {},
     })),
 ];
+
+// A command's schema parses to what its input type says: the generated schema and the generated interface agree.
+expectTypeOf<z.output<typeof commandSchemas.addItem>>().toExtend<AddItem>();

@@ -64,3 +64,49 @@ func TestTypeScriptRefusesATypeNameTwoFeaturesShare(t *testing.T) {
 		t.Fatalf("error = %v", err)
 	}
 }
+
+func TestTypeScriptWritesCommandSchemas(t *testing.T) {
+	set, err := contract.Load("proof")
+	if err != nil {
+		t.Fatal(err)
+	}
+	ts, err := contract.TypeScriptFile(set)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{
+		"import { z } from \"zod\";\n",
+		"import { boolean, date, id, integer, list, moment, number, oneOf, text, time } from \"@jwcarman/roux-web/form\";\n",
+		"export const commandSchemas = {\n",
+		"  noteThing: z.object({\n    title: text().max(5),\n    note: text().max(5).optional(),\n    ids: list(id()).min(1).max(2),\n    count: integer().min(1),\n    weight: number().max(10),\n  }),\n",
+		"    size: oneOf([\"small\", \"large\"]),\n",
+		"    at: time().optional(),\n",
+		"    flag: boolean(),\n",
+		"    when: moment(),\n",
+		"    tags: list(text()),\n",
+		"    addThing: { emits: [\"thingsChanged\", \"activityRecorded\"], input: commandSchemas.addThing },\n",
+	} {
+		if !strings.Contains(string(ts), want) {
+			t.Errorf("contract.gen.ts lacks %q", want)
+		}
+	}
+	if strings.Index(string(ts), "export const commandSchemas") > strings.Index(string(ts), "export const contract") {
+		t.Error("commandSchemas must come before contract, which names them")
+	}
+}
+
+func TestTypeScriptWithoutCommandsImportsNothing(t *testing.T) {
+	root := t.TempDir()
+	feature(t, root, "internal/things", `{"types": {"Thing": {"id": "id"}}}`)
+	set, err := contract.Load(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ts, err := contract.TypeScriptFile(set)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(ts), "import") || strings.Contains(string(ts), "commandSchemas") {
+		t.Errorf("contract.gen.ts imports or declares schemas with no commands:\n%s", ts)
+	}
+}

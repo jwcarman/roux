@@ -1,5 +1,8 @@
 // Generated from the contract files by roux generate. Do not edit.
 
+import { z } from "zod";
+import { boolean, date, id, integer, list, text, time } from "@jwcarman/roux-web/form";
+
 export interface AddItem {
   title: string;
   day?: string | null;
@@ -91,7 +94,29 @@ export interface Commands {
   updateItem: { input: UpdateItem; result: Detail; emits: ["itemsChanged"] };
 }
 
-/** Each query's events and each command's, for the runtime (the types above are for the compiler). */
+/** Each command's input rules, the contract's, in the server's words: a form validates with them. */
+export const commandSchemas = {
+  addItem: z.object({
+    title: text().max(120),
+    day: date().optional(),
+    at: time().optional(),
+  }),
+  deleteItem: z.object({
+    id: id(),
+  }),
+  updateItem: z.object({
+    id: id(),
+    title: text().max(120),
+    notes: text().max(2000).optional(),
+    day: date(),
+    at: time().optional(),
+    assigneeIds: list(id()).min(1).max(50),
+    done: boolean().optional(),
+    version: integer(),
+  }),
+} as const;
+
+/** Each query's events and each command's events and input rules, for the runtime (the types above are for the compiler). */
 export const contract = {
   queries: {
     item: { kind: "lookup", dependsOn: ["itemsChanged"] },
@@ -99,8 +124,8 @@ export const contract = {
     items: { kind: "query", dependsOn: ["itemsChanged"] },
   },
   commands: {
-    addItem: { emits: ["itemsChanged"] },
-    deleteItem: { emits: ["itemsChanged"] },
-    updateItem: { emits: ["itemsChanged"] },
+    addItem: { emits: ["itemsChanged"], input: commandSchemas.addItem },
+    deleteItem: { emits: ["itemsChanged"], input: commandSchemas.deleteItem },
+    updateItem: { emits: ["itemsChanged"], input: commandSchemas.updateItem },
   },
 } as const;

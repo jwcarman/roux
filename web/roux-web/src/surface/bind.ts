@@ -4,12 +4,16 @@
 // shows, every event is bound (to a command or a page) or left for later with none(), a command's input is built from
 // what its event carries, and a page is a route of the app.
 import type { LinkProps } from "@tanstack/react-router";
+import type { z } from "zod";
 import type { Pagination } from "./values";
 
-/** The runtime half of the app's generated contract (`contract` in contract.gen.ts): what to refetch after a command. */
+/**
+ * The runtime half of the app's generated contract (`contract` in contract.gen.ts): what to refetch after a command,
+ * and each command's input rules (`commandSchemas`), which its form's fields take.
+ */
 export type ContractEvents = {
   queries: Record<string, { kind: "query" | "lookup"; dependsOn: readonly string[] }>;
-  commands: Record<string, { emits: readonly string[] }>;
+  commands: Record<string, { emits: readonly string[]; input: z.ZodObject }>;
 };
 
 type QueryContract = { kind: "query" | "lookup"; args: object; row: unknown };

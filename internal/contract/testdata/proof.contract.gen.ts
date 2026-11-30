@@ -1,5 +1,8 @@
 // Generated from the contract files by roux generate. Do not edit.
 
+import { z } from "zod";
+import { boolean, date, id, integer, list, moment, number, oneOf, text, time } from "@jwcarman/roux-web/form";
+
 export interface ActivityEntry {
   id: string;
   occurredAt: string;
@@ -85,7 +88,37 @@ export interface Commands {
   shapeThing: { input: ShapeThing; result: Added; emits: ["thingsChanged"] };
 }
 
-/** Each query's events and each command's, for the runtime (the types above are for the compiler). */
+/** Each command's input rules, the contract's, in the server's words: a form validates with them. */
+export const commandSchemas = {
+  addThing: z.object({
+    name: text(),
+    size: oneOf(["small", "large"]),
+    madeOn: date(),
+    at: time().optional(),
+    tags: list(text()),
+    ownerIds: list(id()),
+  }),
+  noteThing: z.object({
+    title: text().max(5),
+    note: text().max(5).optional(),
+    ids: list(id()).min(1).max(2),
+    count: integer().min(1),
+    weight: number().max(10),
+  }),
+  shapeThing: z.object({
+    day: date(),
+    at: time(),
+    count: integer(),
+    weight: number(),
+    flag: boolean(),
+    owner: id(),
+    when: moment(),
+    size: oneOf(["small", "large"]),
+    label: text(),
+  }),
+} as const;
+
+/** Each query's events and each command's events and input rules, for the runtime (the types above are for the compiler). */
 export const contract = {
   queries: {
     thing: { kind: "lookup", dependsOn: ["thingsChanged"] },
@@ -94,8 +127,8 @@ export const contract = {
     things: { kind: "query", dependsOn: ["thingsChanged"] },
   },
   commands: {
-    addThing: { emits: ["thingsChanged", "activityRecorded"] },
-    noteThing: { emits: ["thingsChanged"] },
-    shapeThing: { emits: ["thingsChanged"] },
+    addThing: { emits: ["thingsChanged", "activityRecorded"], input: commandSchemas.addThing },
+    noteThing: { emits: ["thingsChanged"], input: commandSchemas.noteThing },
+    shapeThing: { emits: ["thingsChanged"], input: commandSchemas.shapeThing },
   },
 } as const;

@@ -49,7 +49,8 @@ func TypeScriptFile(s Set) ([]byte, error) {
 		}
 		owner[name], types[name] = f.Path, text
 	}
-	var queries, commands, qTable, cTable []string
+	var queries, commands, qTable, cTable, schemas []string
+	rules := map[string]bool{}
 	noArgs := false
 	for _, f := range s.Features {
 		for _, t := range f.Types {
@@ -87,7 +88,8 @@ func TypeScriptFile(s Set) ([]byte, error) {
 				emits = append(slices.Clone(emits), "activityRecorded")
 			}
 			commands = append(commands, fmt.Sprintf("  %s: { input: %s; result: %s; emits: %s };\n", c.Name, in, c.Result, tsList(emits)))
-			cTable = append(cTable, fmt.Sprintf("    %s: { emits: %s },\n", c.Name, tsList(emits)))
+			cTable = append(cTable, fmt.Sprintf("    %s: { emits: %s, input: commandSchemas.%s },\n", c.Name, tsList(emits), c.Name))
+			schemas = append(schemas, tsSchema(c, rules))
 		}
 	}
 	if len(problems) > 0 {
@@ -96,7 +98,7 @@ func TypeScriptFile(s Set) ([]byte, error) {
 	if noArgs {
 		types["NoArgs"] = "export type NoArgs = Record<string, never>;\n"
 	}
-	for _, rows := range [][]string{queries, commands, qTable, cTable} {
+	for _, rows := range [][]string{queries, commands, qTable, cTable, schemas} {
 		sort.Strings(rows)
 	}
 	names := make([]string, 0, len(types))
@@ -107,14 +109,80 @@ func TypeScriptFile(s Set) ([]byte, error) {
 
 	var b strings.Builder
 	b.WriteString("// Generated from the contract files by roux generate. Do not edit.\n\n")
+	if len(schemas) > 0 {
+		used := make([]string, 0, len(rules))
+		for r := range rules {
+			used = append(used, r)
+		}
+		sort.Strings(used)
+		b.WriteString("import { z } from \"zod\";\n")
+		b.WriteString("import { " + strings.Join(used, ", ") + " } from \"@jwcarman/roux-web/form\";\n\n")
+	}
 	for _, n := range names {
 		b.WriteString(types[n] + "\n")
 	}
 	b.WriteString(tsTable("Queries", strings.Join(queries, "")))
 	b.WriteString(tsTable("Commands", strings.Join(commands, "")))
-	b.WriteString("/** Each query's events and each command's, for the runtime (the types above are for the compiler). */\n")
+	if len(schemas) > 0 {
+		b.WriteString("/** Each command's input rules, the contract's, in the server's words: a form validates with them. */\n")
+		b.WriteString("export const commandSchemas = {\n" + strings.Join(schemas, "") + "} as const;\n\n")
+	}
+	b.WriteString("/** Each query's events and each command's events and input rules, for the runtime (the types above are for the compiler). */\n")
 	b.WriteString("export const contract = {\n  queries: {\n" + strings.Join(qTable, "") + "  },\n  commands: {\n" + strings.Join(cTable, "") + "  },\n} as const;\n")
 	return []byte(b.String()), nil
+}
+
+// tsSchema is a command's input as a Zod object of roux-web's rules, noting each rule it uses.
+func tsSchema(c Command, rules map[string]bool) string {
+	var b strings.Builder
+	fmt.Fprintf(&b, "  %s: z.object({\n", c.Name)
+	for _, fl := range c.Input {
+		fmt.Fprintf(&b, "    %s: %s,\n", fl.Name, tsRule(fl.Type, rules))
+	}
+	b.WriteString("  }),\n")
+	return b.String()
+}
+
+// tsRule is one field's rule: the kind's rule, its limits, then optional; a list wraps its item's rule.
+func tsRule(t TypeRef, rules map[string]bool) string {
+	call := func(name, args string) string {
+		rules[name] = true
+		return name + "(" + args + ")"
+	}
+	var r string
+	switch t.Kind {
+	case Text:
+		r = call("text", "")
+	case Integer:
+		r = call("integer", "")
+	case Number:
+		r = call("number", "")
+	case Boolean:
+		r = call("boolean", "")
+	case Date:
+		r = call("date", "")
+	case Time:
+		r = call("time", "")
+	case Moment:
+		r = call("moment", "")
+	case Choice:
+		r = call("oneOf", "["+strings.ReplaceAll(tsChoice(t.Choice), " | ", ", ")+"]")
+	default:
+		r = call("id", "")
+	}
+	if t.List {
+		r = call("list", r)
+	}
+	if t.Min != nil {
+		r += fmt.Sprintf(".min(%d)", *t.Min)
+	}
+	if t.Max != nil {
+		r += fmt.Sprintf(".max(%d)", *t.Max)
+	}
+	if t.Optional {
+		r += ".optional()"
+	}
+	return r
 }
 
 // tsTable is the Queries or Commands interface; with no members it is Record<never, never>, since
