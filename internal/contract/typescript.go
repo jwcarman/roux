@@ -1,0 +1,218 @@
+package contract
+
+import (
+	"errors"
+	"fmt"
+	"slices"
+	"sort"
+	"strings"
+
+	"github.com/jwcarman/roux/app"
+)
+
+// rouxTS is the TypeScript of roux's types a contract may name.
+var rouxTS = map[string]string{
+	"Member": "export interface Member {\n  id: string;\n  name: string;\n  active: boolean;\n}\n",
+}
+
+// TypeScriptFile is the app's frontend/src/contract.gen.ts: every contract's types, the Queries
+// and Commands a surface's bindings are typed by, and the events the runtime refetches on. Names
+// share one namespace in TypeScript, so two features with a type of one name are refused.
+func TypeScriptFile(s Set) ([]byte, error) {
+	types := map[string]string{}
+	owner := map[string]string{}
+	var problems []string
+	add := func(f Feature, name, text string) {
+		if prior, ok := owner[name]; ok && prior != f.Path {
+			problems = append(problems, fmt.Sprintf("%s and %s both have a type named %s, and the front end's contract has one namespace: rename one", prior, f.Path, name))
+			return
+		}
+		owner[name], types[name] = f.Path, text
+	}
+	var queries, commands, qTable, cTable []string
+	noArgs := false
+	for _, f := range s.Features {
+		for _, t := range f.Types {
+			add(f, t.Name, tsInterface(t.Name, t.Fields, tsResult))
+		}
+		args := func(name string, fields []Field) string {
+			if len(fields) == 0 {
+				noArgs = true
+				return "NoArgs"
+			}
+			n := exported(name) + "Args"
+			add(f, n, tsInterface(n, fields, tsArgs))
+			return n
+		}
+		for _, q := range f.Queries {
+			a := args(q.Name, q.Args)
+			queries = append(queries, fmt.Sprintf("  %s: { kind: \"query\"; args: %s; row: %s; dependsOn: %s };\n", q.Name, a, q.Row, tsList(q.DependsOn)))
+			qTable = append(qTable, fmt.Sprintf("    %s: { kind: \"query\", dependsOn: %s },\n", q.Name, tsList(q.DependsOn)))
+		}
+		for _, l := range f.Lookups {
+			a := args(l.Name, l.Args)
+			queries = append(queries, fmt.Sprintf("  %s: { kind: \"lookup\"; args: %s; row: %s; dependsOn: %s };\n", l.Name, a, tsRef(l.Result), tsList(l.DependsOn)))
+			qTable = append(qTable, fmt.Sprintf("    %s: { kind: \"lookup\", dependsOn: %s },\n", l.Name, tsList(l.DependsOn)))
+			if l.Result.Package != "" {
+				types[l.Result.Name] = rouxTS[l.Result.Name]
+			}
+		}
+		for _, t := range f.Types {
+			for _, fl := range t.Fields {
+				if fl.Type.Package != "" {
+					types[fl.Type.Name] = rouxTS[fl.Type.Name]
+				}
+			}
+		}
+		for _, c := range f.Commands {
+			in := exported(c.Name)
+			add(f, in, tsInterface(in, c.Input, tsInput))
+			emits := c.Emits
+			if c.Activity != nil {
+				emits = append(slices.Clone(emits), "activityRecorded")
+			}
+			commands = append(commands, fmt.Sprintf("  %s: { input: %s; result: %s; emits: %s };\n", c.Name, in, c.Result, tsList(emits)))
+			cTable = append(cTable, fmt.Sprintf("    %s: { emits: %s },\n", c.Name, tsList(emits)))
+		}
+	}
+	if len(problems) > 0 {
+		return nil, errors.New("contract: " + strings.Join(problems, "\n"))
+	}
+	if noArgs {
+		types["NoArgs"] = "export type NoArgs = Record<string, never>;\n"
+	}
+	for _, rows := range [][]string{queries, commands, qTable, cTable} {
+		sort.Strings(rows)
+	}
+	names := make([]string, 0, len(types))
+	for n := range types {
+		names = append(names, n)
+	}
+	sort.Strings(names)
+
+	var b strings.Builder
+	b.WriteString("// Generated from the contract files by roux generate. Do not edit.\n\n")
+	for _, n := range names {
+		b.WriteString(types[n] + "\n")
+	}
+	b.WriteString(tsTable("Queries", strings.Join(queries, "")))
+	b.WriteString(tsTable("Commands", strings.Join(commands, "")))
+	b.WriteString("/** Each query's events and each command's, for the runtime (the types above are for the compiler). */\n")
+	b.WriteString("export const contract = {\n  queries: {\n" + strings.Join(qTable, "") + "  },\n  commands: {\n" + strings.Join(cTable, "") + "  },\n} as const;\n")
+	return []byte(b.String()), nil
+}
+
+// tsTable is the Queries or Commands interface; with no members it is Record<never, never>, since
+// an empty interface accepts any value and the app's lint refuses it.
+func tsTable(name, members string) string {
+	if members == "" {
+		return "export type " + name + " = Record<never, never>;\n\n"
+	}
+	return "export interface " + name + " {\n" + members + "}\n\n"
+}
+
+func tsList(names []string) string {
+	q := make([]string, len(names))
+	for i, n := range names {
+		q[i] = fmt.Sprintf("%q", n)
+	}
+	return "[" + strings.Join(q, ", ") + "]"
+}
+
+// tsRef is a type's TypeScript, nullable when optional.
+func tsRef(t TypeRef) string {
+	var base string
+	switch t.Kind {
+	case Integer, Number:
+		base = "number"
+	case Boolean:
+		base = "boolean"
+	case Choice:
+		base = `"` + strings.Join(t.Choice, `" | "`) + `"`
+	case Named:
+		base = t.Name
+	default:
+		base = "string"
+	}
+	switch {
+	case t.List && t.Kind == Choice:
+		return "(" + base + ")[]"
+	case t.List:
+		return base + "[]"
+	case t.Optional:
+		return base + " | null"
+	}
+	return base
+}
+
+// tsSide is which side of an endpoint an interface is.
+type tsSide int
+
+const (
+	tsResult tsSide = iota // what the server answers
+	tsArgs                 // a read's args, sent as query strings
+	tsInput                // a command's input, sent as JSON
+)
+
+// tsInterface is a type, an endpoint's args or a command's input. Args arrive as query strings:
+// each is text (or a choice's words), optional when the contract says so. An input's optional
+// field may be left out or null; a list may be left out.
+func tsInterface(name string, fields []Field, side tsSide) string {
+	if len(fields) == 0 {
+		return "export type " + name + " = Record<string, never>;\n"
+	}
+	var b strings.Builder
+	b.WriteString("export interface " + name + " {\n")
+	for _, fl := range fields {
+		typ, mark := tsRef(fl.Type), ""
+		if side != tsResult && (fl.Type.Optional || fl.Type.List) {
+			mark = "?"
+		}
+		if side == tsArgs {
+			typ = "string"
+			if fl.Type.Kind == Choice {
+				typ = `"` + strings.Join(fl.Type.Choice, `" | "`) + `"`
+			}
+		}
+		fmt.Fprintf(&b, "  %s%s: %s;\n", fl.Name, mark, typ)
+	}
+	b.WriteString("}\n")
+	return b.String()
+}
+
+// tsPermission is a permission's constant: upper case, dots as underscores, roux's prefix dropped.
+func tsPermission(permission string) string {
+	return strings.ToUpper(strings.ReplaceAll(strings.TrimPrefix(permission, "roux."), ".", "_"))
+}
+
+// PermissionsFile is the app's frontend/src/permissions.gen.ts: roux's permissions, then each
+// contract's, each a constant named after it (items.delete.any is ITEMS_DELETE_ANY; roux.admin is
+// ADMIN), and PERMISSIONS, every one, for the navigation.
+func PermissionsFile(s Set) []byte {
+	permissions := app.RouxPermissions()
+	for _, f := range s.Features {
+		for _, p := range f.Permissions {
+			permissions = append(permissions, p.Name)
+		}
+	}
+	var b strings.Builder
+	b.WriteString("// Generated from the contract files by roux generate. Do not edit.\n\n")
+	names := make([]string, len(permissions))
+	for i, p := range permissions {
+		names[i] = tsPermission(p)
+		fmt.Fprintf(&b, "export const %s = %q;\n", names[i], p)
+	}
+	b.WriteString("\n/** Every permission there is: what the navigation's items may need. */\n")
+	list := strings.Join(names, ", ")
+	if len("export const PERMISSIONS = [")+len(list)+len("] as const;") <= 80 {
+		fmt.Fprintf(&b, "export const PERMISSIONS = [%s] as const;\n", list)
+	} else {
+		b.WriteString("export const PERMISSIONS = [\n")
+		for _, n := range names {
+			fmt.Fprintf(&b, "  %s,\n", n)
+		}
+		b.WriteString("] as const;\n")
+	}
+	b.WriteString("\nexport type Permission = (typeof PERMISSIONS)[number];\n")
+	return []byte(b.String())
+}
