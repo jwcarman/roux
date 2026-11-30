@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { byHour } from "./hours";
+import { byHour, hourOf } from "./hours";
 
 type Item = { title: string; t: string | null };
 const hours = (items: Item[]) =>
@@ -30,5 +30,23 @@ describe("byHour", () => {
 
   it("leaves out an item with no time", () => {
     expect(hours([{ title: "all day", t: null }])).toEqual({});
+  });
+});
+
+describe("hourOf", () => {
+  it("reads the hour of an HH:mm time, seconds or not", () => {
+    expect(["00:00", "09:30", "23:59:30"].map(hourOf)).toEqual([0, 9, 23]);
+  });
+
+  it("finds no hour in a time that is not HH:mm, so its item is all day", () => {
+    expect(["9:00", "25:00", "-1:00", "ab", "", "at 09:00"].map(hourOf)).toEqual([
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+    ]);
+    expect(hours([{ title: "odd", t: "9:00" }])).toEqual({});
   });
 });

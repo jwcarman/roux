@@ -651,6 +651,14 @@ describe("the time grid", () => {
     expect(hours.scrollTop).toBe(240);
   });
 
+  it("puts an item whose time is not HH:mm in the all-day strip, and still opens at 08:00", async () => {
+    grid({ items: [item("1", "2026-12-02", "9:00", "Odd time"), item("2", "2026-12-02", "25:00", "No such hour")] });
+    const strip = await screen.findByRole("group", { name: "All day" });
+    expect(within(strip).getByText("Odd time")).toBeInTheDocument();
+    expect(within(strip).getByText("No such hour")).toBeInTheDocument();
+    expect(screen.getByRole("group", { name: "Hours" }).scrollTop).toBe(320);
+  });
+
   it("draws one column for Day", async () => {
     grid({ view: "day" });
     await screen.findByRole("group", { name: "Hours" });

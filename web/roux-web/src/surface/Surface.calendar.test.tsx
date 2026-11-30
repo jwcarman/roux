@@ -232,6 +232,57 @@ describe("a path kept in the URL", () => {
     expect(await screen.findByRole("heading", { name: "Jun 21 – 27, 2026" })).toBeInTheDocument();
   });
 
+  it("keeps both paths when one click writes two, as opening a day does", async () => {
+    answer();
+    const { router } = renderInRouter(
+      <Surface surface={week({ views: ["week", "day"] })} binding={urlBinding()} />,
+      "/?week=2026-06-24",
+    );
+    await screen.findByRole("heading", { name: "Jun 21 – 27, 2026" });
+    await userEvent.click(screen.getByRole("button", { name: "Thursday, June 25" }));
+    expect(await screen.findByRole("heading", { name: "Thursday, June 25, 2026" })).toBeInTheDocument();
+    await waitFor(() => expect(search(router)).toEqual({ week: "2026-06-25", view: "day" }));
+    expect(screen.getByRole("heading", { name: "Thursday, June 25, 2026" })).toBeInTheDocument();
+  });
+
+  it("goes Back without loading the route again", async () => {
+    answer();
+    const { router } = show();
+    await screen.findByRole("heading", { name: "Jun 14 – 20, 2026" });
+    await userEvent.click(screen.getByRole("button", { name: "Next" }));
+    await waitFor(() => expect(search(router)).toEqual({ week: "2026-06-22" }));
+    let loads = 0;
+    router.subscribe("onBeforeLoad", () => (loads += 1));
+    router.history.back();
+    expect(await screen.findByRole("heading", { name: "Jun 14 – 20, 2026" })).toBeInTheDocument();
+    await waitFor(() => expect(loads).toBe(1));
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(loads).toBe(1);
+  });
+
+  it("leaves its paths alone once the page is left", async () => {
+    const asked = answer();
+    const { router } = show("/?view=month");
+    await screen.findByRole("heading", { name: "June 2026" });
+    const fetched = asked.length;
+    await router.navigate({ to: "/members" });
+    expect(await screen.findByRole("heading", { name: "Members page" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "June 2026" })).toBeInTheDocument();
+    expect(asked).toHaveLength(fetched);
+    expect(router.state.location.pathname).toBe("/members");
+  });
+
+  it("writes nothing to another page's URL", async () => {
+    answer();
+    const { router } = show();
+    await screen.findByRole("heading", { name: "Jun 14 – 20, 2026" });
+    await router.navigate({ to: "/members" });
+    await screen.findByRole("heading", { name: "Members page" });
+    await userEvent.click(screen.getByRole("button", { name: "Next" }));
+    expect(await screen.findByRole("heading", { name: "Jun 21 – 27, 2026" })).toBeInTheDocument();
+    expect(router.state.location.href).toBe("/members");
+  });
+
   it("leaves a path at its first value out of the URL", async () => {
     answer();
     const { router } = show("/?view=month");

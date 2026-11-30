@@ -324,25 +324,35 @@ export function Surface({ surface, binding }: Readonly<{ surface: SurfaceJson; b
 function UrlSync({ urls, live }: Readonly<{ urls: UrlPath[]; live: ReturnType<typeof start> }>) {
   const navigate = useNavigate();
   const router = useRouter();
-  const search = useRouterState({ select: (state) => state.location.search as Search });
+  const location = useRouterState({ select: (state) => state.location });
+  // The page the surface is on: once the router has moved elsewhere (a link away, before this page unmounts), the
+  // URL's parameters are another page's and the paths are left as they are.
+  const [page] = useState(location.pathname);
+  const here = location.pathname === page;
+  const search = location.search as Search;
 
   useEffect(() => {
+    if (!here) return;
     // A path already at the URL's value is left alone: the data model ignores a write of the same value.
     for (const url of urls) live.write(url.path, fromSearch(search, url.param) ?? url.initial);
-  }, [search, urls, live]);
+  }, [here, search, urls, live]);
 
   useEffect(() => {
     const subscriptions = urls.map((url) =>
       live.model.dataModel.subscribe(url.path, (value) => {
-        const current = router.state.location.search as Search;
+        // The latest location, not the last one loaded: two paths written in one click each see the other's change.
+        const latest = router.latestLocation;
+        if (latest.pathname !== page) return;
+        const current = latest.search as Search;
         // At its first value the parameter is left out (the router drops an undefined one from the URL).
         const wanted = value === url.initial ? undefined : String(value);
-        // A change that came from the URL (Back, a link) is already there, and the router adds no entry for it.
+        // A change that came from the URL (Back, a link) is there already: navigating to it would load the route again.
+        if (fromSearch(current, url.param) === wanted) return;
         void navigate({ search: { ...current, [url.param]: wanted } as never });
       }),
     );
     return () => subscriptions.forEach((subscription) => subscription.unsubscribe());
-  }, [urls, live, navigate, router]);
+  }, [urls, live, navigate, router, page]);
   return null;
 }
 

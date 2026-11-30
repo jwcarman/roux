@@ -5,7 +5,7 @@ import { useLayoutEffect, useRef } from "react";
 import { CalendarItem, type CalendarItemOf } from "./CalendarItem";
 import { DayHeading, DayLabel, dayName, isWeekend } from "./DayHeading";
 import type { DaysProps } from "./StackedDays";
-import { byHour } from "./hours";
+import { byHour, hourOf } from "./hours";
 
 const HOURS = Array.from({ length: 24 }, (_, hour) => hour);
 /** The hour the grid opens at, unless an item shown starts earlier. */
@@ -17,7 +17,11 @@ export function TimeGrid({ days, items, today, onOpenDay }: Readonly<DaysProps>)
   const columns = `3.5rem repeat(${days.length}, minmax(0, 1fr))`;
   const shown = days.map((day) => {
     const list = items.get(day) ?? [];
-    return { day, allDay: list.filter((item) => item.time == null), hours: byHour(list, (item) => item.time) };
+    return {
+      day,
+      allDay: list.filter((item) => hourOf(item.time) === undefined),
+      hours: byHour(list, (item) => item.time),
+    };
   });
   const opensAt = Math.min(OPENS_AT, ...shown.flatMap(({ hours }) => [...hours.keys()]));
   const scroller = useRef<HTMLDivElement>(null);
