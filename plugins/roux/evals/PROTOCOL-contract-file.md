@@ -63,3 +63,22 @@ Found while preparing the run, in both versions: `npm run surfaces` fails on a n
 surface yet (`src/**/*.surface.json: file not found`), so the skill's `check.sh` fails on an
 untouched app. The fixture's preflight failed on it; both arms add a surface, so the runs were not
 affected.
+
+## Second case: a change to an existing feature (written before its run, 2026-11-30)
+
+The first case measured a new feature, where both ways write about the same lines. The contract
+file's claimed gain is in a change: one edit to the contract reaches the Go types, the TypeScript
+types and the permissions, where 0.12.0 changes each by hand. This case measures that.
+
+- **Case:** `rtd-item-priority`: Roux The Day (roux's example app) gets a priority on every item
+  (low, normal, high), in the list (sortable, in rank order), the lookup, and both commands. The
+  prompt pins the API; 8 hidden API tests check it.
+- **Arms:** Roux The Day as it was at each commit, with that commit's roux and plugin
+  (`eval-fixture.sh --example roux-the-day`): `v0.12.0` (8287f66; hand-written `cqrs.go`, row,
+  input) and main (0286696; `items.contract.json`). Each arm's app is its own version's: that
+  difference is what is measured.
+- **Model, runs, scoring, and what would support the claim:** as for the first case. Sonnet, 3 runs
+  per arm; success is all 8 acceptance tests and `build`; the claim is supported when main succeeds
+  at least as often at a lower mean cost and a lower mean number of turns.
+- **Caveat beyond the first case's:** sorting an enum in rank order needs SQL either way, so part of
+  the work is the same in both arms.

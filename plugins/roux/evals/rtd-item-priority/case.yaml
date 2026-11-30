@@ -1,0 +1,13 @@
+schema_version: "1.1"
+name: rtd-item-priority
+expected_outcome: |
+  On Roux The Day (roux's example app, at the arm's commit): every item gets a priority (low, normal
+  or high; normal when not given). The items list shows it and sorts by it in rank order; adding and
+  editing an item set it; an edit that leaves it out keeps it; a value outside the three is a 400 on
+  the priority field. A change to an existing feature, where 0.12.0 and main differ most: one contract
+  edit against the Go types, the TypeScript types and the hand-written row each changed by hand.
+  Scored by script after the run, not by the graders here: eval-acceptance.sh runs the case's hidden
+  acceptance tests (acceptance/e2e: the API the prompt pins, over HTTP against the running app), and
+  check-roux-way.sh runs the app's own gates. The one grader here says whether the skill fired.
+context:
+  scaffold_script: place-app.sh

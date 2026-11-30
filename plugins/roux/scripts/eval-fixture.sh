@@ -27,8 +27,18 @@
 # The sandbox has no network and no Docker: the app's database tests cannot run there; the scoring
 # after a run (check-roux-way.sh, eval-acceptance.sh) runs them.
 #
-# Prints <dir>. Usage: eval-fixture.sh <commit> <dir>
+# With --example <name>, the app is roux's example app examples/<name> at <commit> (Roux The Day:
+# a case that changes an app that already has features) in place of a new one; its .claude/ goes too,
+# its replace of roux by ../.. and its roux-web from ../../../web give way to <commit>'s, as above.
+#
+# Prints <dir>. Usage: eval-fixture.sh [--example <name>] <commit> <dir>
 set -euo pipefail
+
+example=""
+if [ "${1:-}" = "--example" ]; then
+  example="${2:?--example needs a name, as in examples/<name>}"
+  shift 2
+fi
 
 # The toolchain the sandbox runs: any Go 1.27 other than the one installed (go switches only to a
 # different version). The app's go.mod says go 1.27, so any 1.27.x builds it.
@@ -36,7 +46,7 @@ EVAL_GO=go1.27.3
 GOLANGCI_LINT_VERSION=v2.15.0
 
 if [ "$#" -ne 2 ]; then
-  echo "usage: $(basename "$0") <commit> <dir>" >&2
+  echo "usage: $(basename "$0") [--example <name>] <commit> <dir>" >&2
   exit 2
 fi
 
@@ -81,7 +91,13 @@ git -C "$root" archive "$commit" | tar -x -C "$work/roux"
 git -C "$work/roux" init -q
 git -C "$work/roux" add -A
 git -C "$work/roux" -c user.name=eval-fixture -c user.email=eval-fixture@example.invalid commit -q -m roux
-"$work/roux/scripts/export-app-template.sh" --from "$work/roux/template" 0.0.0 "$app" >&2
+if [ -n "$example" ]; then
+  [ -d "$work/roux/examples/$example" ] || { echo "eval-fixture: no examples/$example at ${commit:0:7}" >&2; exit 2; }
+  cp -R "$work/roux/examples/$example" "$app"
+  (cd "$app" && go mod edit -dropreplace=github.com/jwcarman/roux)
+else
+  "$work/roux/scripts/export-app-template.sh" --from "$work/roux/template" 0.0.0 "$app" >&2
+fi
 rm -rf "$app/.claude"
 
 # Go: every module into the home's module cache, through the eval's toolchain.
@@ -153,7 +169,7 @@ sed -i '' 's/npm ci/npm install/g' "$app/Makefile"
 git -C "$app" init -q -b main
 git -C "$app" add -A
 git -C "$app" -c user.name=eval-fixture -c user.email=eval-fixture@example.invalid \
-  commit -q -m "A new app at roux ${commit:0:7}"
+  commit -q -m "${example:-A new app} at roux ${commit:0:7}"
 
 # The commit, for run-evals.sh: the plugin runs at the same commit as the app's roux.
 echo "$commit" >"$dir/commit"
