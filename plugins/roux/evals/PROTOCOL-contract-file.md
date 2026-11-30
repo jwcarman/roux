@@ -82,3 +82,27 @@ types and the permissions, where 0.12.0 changes each by hand. This case measures
   at least as often at a lower mean cost and a lower mean number of turns.
 - **Caveat beyond the first case's:** sorting an enum in rank order needs SQL either way, so part of
   the work is the same in both arms.
+
+### Result of the second case (2026-11-30)
+
+Fixtures: Roux The Day at `v0.12.0` (8287f66) and at main (0286696), each with its own plugin;
+Sonnet, 3 runs each.
+
+| Arm | Successes | Turns (mean, range) | Time (mean, range) | Cost (mean, range) |
+|---|---|---|---|---|
+| 0.12.0 | 3 of 3 (8/8 accept, build) | 32.3 (25–41) | 197 s (143–272) | $0.688 ($0.649–0.728) |
+| main | 3 of 3 (8/8 accept, build) | 33.0 (29–39) | 161 s (143–172) | $0.662 ($0.609–0.714) |
+
+0.12.0's first run is recorded by `claude plugin eval` as 1 turn and $0.687: the session ended,
+then took one more turn to answer a background task's notice. Its trace has both results: 40 turns
+and 270 s, then 1 turn and 2 s; the table counts 41 turns and 272 s.
+
+**The claim is not supported.** Main is 4% cheaper and 18% faster on average, but takes as many
+turns (33.0 against 32.3), and the ranges overlap: inside the noise of 3 runs.
+
+The endpoints' code did shrink. 0.12.0's runs wrote 29 to 42 lines into `cqrs.go` and `input.go`;
+main's wrote 15 or 16 into `items.contract.json`, `handlers.go` and `input.go`. But that is a small
+part of a run: both arms wrote the same migration (about 30 lines), the same surface and binding
+changes, and the same edit to the hand-written front-end client (`items.ts`, 8 or 9 lines), and main's
+runs wrote more Go tests (94 to 98 lines against 58 to 66). Hand-written lines per run, generated
+files left out: 232 on 0.12.0, 250 on main.
