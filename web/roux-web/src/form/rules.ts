@@ -28,6 +28,7 @@ const NOT_IN_FUTURE = "Must not be in the future";
 const NOT_AN_AMOUNT = "Must be an amount";
 const NOT_NEGATIVE = "Must not be negative";
 const NOT_POSITIVE = "Must be more than 0";
+const INVALID_VALUE = "Invalid value";
 
 /** What a field's schema says about the field, for the field to show (an asterisk, a `maxLength`). */
 export interface FieldRule {
@@ -50,6 +51,13 @@ function rule<S extends z.ZodType, Methods extends object>(schema: S, meta: Fiel
   return Object.assign(schema, methods);
 }
 
+/** `schema`, refused with the message `problem` gives for a value, when it gives one. */
+function checked<S extends z.ZodType>(schema: S, problem: (value: z.output<S>) => string | undefined) {
+  return schema.refine((value) => problem(value) === undefined, {
+    error: (issue) => problem(issue.input as z.output<S>),
+  });
+}
+
 /** Its output's `""` as `null`: an optional field the user left empty. */
 function emptyAsNull<S extends z.ZodType<string, string>>(schema: S) {
   return schema.transform((value) => (value === "" ? null : value));
@@ -65,6 +73,7 @@ interface TextFormat {
 
 interface TextState {
   required: boolean;
+  min?: number;
   max?: number;
   format?: TextFormat;
 }
@@ -74,23 +83,34 @@ export type TextRule<Out extends string | null = string> = Rule<
   Out,
   string,
   {
-    /** At most `n` characters once trimmed: `Must be between 0 and {n} characters`. */
+    /** At most `n` characters once trimmed: `Must be between 1 and {n} characters` (0 once optional). */
     max(n: number): TextRule<Out>;
+    /** With `max`, at least `n` characters once trimmed: `Must be between {n} and {max} characters`. */
+    min(n: number): TextRule<Out>;
     /** May be left blank, which gives `null`. */
     optional(): TextRule<string | null>;
   }
 >;
 
 /** The checks on trimmed text that `state` asks for. */
-function textSchema(state: TextState): z.ZodString {
+function textSchema(state: TextState): z.ZodType<string, string> {
   let schema = z.string().trim();
   if (state.required) {
     // `abort`: a blank value reports only that it is blank; the schema's own refinements (a match,
     // a minimum length) do not run on it.
     schema = schema.min(1, { error: NOT_BLANK, abort: true });
   }
-  if (state.max !== undefined) {
-    schema = schema.max(state.max, { error: `Must be between 0 and ${state.max} characters` });
+  const { max } = state;
+  if (max !== undefined) {
+    // Characters as the server counts them (Unicode code points), not UTF-16 units: an emoji is one.
+    const least = state.min ?? (state.required ? 1 : 0);
+    schema = schema.refine(
+      (value) => {
+        const length = [...value].length;
+        return value === "" || (length >= least && length <= max);
+      },
+      { error: `Must be between ${least} and ${max} characters` },
+    );
   }
   const { format } = state;
   if (format !== undefined) {
@@ -108,6 +128,7 @@ function requiredText(state: Omit<TextState, "required">): TextRule<string> {
   const required = { ...state, required: true };
   return rule(textSchema(required), textMeta(required), {
     max: (n: number) => requiredText({ ...state, max: n }),
+    min: (n: number) => requiredText({ ...state, min: n }),
     optional: () => optionalText(state),
   });
 }
@@ -116,6 +137,7 @@ function optionalText(state: Omit<TextState, "required">): TextRule<string | nul
   const optional = { ...state, required: false };
   return rule(emptyAsNull(textSchema(optional)), textMeta(optional), {
     max: (n: number) => optionalText({ ...state, max: n }),
+    min: (n: number) => optionalText({ ...state, min: n }),
     optional: () => optionalText(state),
   });
 }
@@ -366,6 +388,112 @@ export function id(): ChoiceRule<string> {
 
 function optionalId(): ChoiceRule<string, string | null> {
   return rule(emptyAsNull(z.string()), { required: false }, { optional: optionalId });
+}
+
+// --- list ---------------------------------------------------------------------------------------
+
+interface ListState {
+  min?: number;
+  max?: number;
+}
+
+/** A list of one rule's values, as a contract's `id[]` is: `T[]`. */
+export type ListRule<Out, In> = Rule<
+  Out[],
+  In[],
+  {
+    /** At least `n` items: `Must not be empty` when it has none, else `Must be at least {n}`. */
+    min(n: number): ListRule<Out, In>;
+    /** At most `n` items: `Must be at most {n}`. */
+    max(n: number): ListRule<Out, In>;
+  }
+>;
+
+/** The one problem with a list's length under `state`, if any. */
+function listProblem(items: readonly unknown[], { min = 0, max = Infinity }: ListState): string | undefined {
+  if (items.length < min) {
+    return items.length === 0 ? NOT_EMPTY : `Must be at least ${min}`;
+  }
+  return items.length > max ? `Must be at most ${max}` : undefined;
+}
+
+function listOf<Out, In>(item: z.core.$ZodType<Out, In>, state: ListState): ListRule<Out, In> {
+  const schema = checked(z.array(item, { error: INVALID_VALUE }), (items) => listProblem(items, state));
+  return rule(
+    schema,
+    { required: (state.min ?? 0) > 0 },
+    {
+      min: (n: number) => listOf(item, { ...state, min: n }),
+      max: (n: number) => listOf(item, { ...state, max: n }),
+    },
+  );
+}
+
+/** A list of `item`'s values (`list(id())`), empty allowed until `.min(n)`: `Invalid value` for anything but a list. */
+export function list<Out, In>(item: z.core.$ZodType<Out, In>): ListRule<Out, In> {
+  return listOf(item, {});
+}
+
+// --- boolean ------------------------------------------------------------------------------------
+
+/** A yes or no: `boolean`, or `boolean | null` once optional. */
+export type BooleanRule<Out extends boolean | null = boolean> = Rule<
+  Out,
+  boolean | undefined,
+  {
+    /** May be left unset, which gives `null`. */
+    optional(): BooleanRule<boolean | null>;
+  }
+>;
+
+/** A yes or no, a fresh schema each time (rule() adds its methods to the one it is given): unset is `Must not be empty`, anything else `Invalid value`. */
+const yesOrNo = () => z.boolean({ error: (issue) => (issue.input === undefined ? NOT_EMPTY : INVALID_VALUE) });
+
+/** A required yes or no: `Must not be empty` when unset. */
+export function boolean(): BooleanRule {
+  return rule(yesOrNo(), { required: true }, { optional: optionalBoolean });
+}
+
+function optionalBoolean(): BooleanRule<boolean | null> {
+  return rule(
+    yesOrNo()
+      .optional()
+      .transform((value) => value ?? null),
+    { required: false },
+    { optional: optionalBoolean },
+  );
+}
+
+// --- moment -------------------------------------------------------------------------------------
+
+/** An instant, ISO 8601 with its offset (`2026-11-30T09:00:00Z`): `string`, or `string | null` once optional. */
+export type MomentRule<Out extends string | null = string> = Rule<
+  Out,
+  string,
+  {
+    /** May be left empty, which gives `null`. */
+    optional(): MomentRule<string | null>;
+  }
+>;
+
+const isoMoment = z.iso.datetime({ offset: true });
+
+function momentSchema(required: boolean): z.ZodType<string, string> {
+  return checked(z.string({ error: NOT_EMPTY }), (value) => {
+    if (value === "") {
+      return required ? NOT_EMPTY : undefined;
+    }
+    return isoMoment.safeParse(value).success ? undefined : INVALID_VALUE;
+  });
+}
+
+/** A required instant, ISO 8601 with its offset: `Must not be empty`, `Invalid value`. */
+export function moment(): MomentRule {
+  return rule(momentSchema(true), { required: true }, { optional: optionalMoment });
+}
+
+function optionalMoment(): MomentRule<string | null> {
+  return rule(emptyAsNull(momentSchema(false)), { required: false }, { optional: optionalMoment });
 }
 
 // --- across fields ----------------------------------------------------------------------------------

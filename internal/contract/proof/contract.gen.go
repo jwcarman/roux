@@ -105,7 +105,7 @@ func (w thingsArgsWire) parse() (ThingsArgs, error) {
 	}
 	if s := strings.TrimSpace(w.From); s != "" {
 		if v, err := time.Parse(time.DateOnly, s); err != nil {
-			bad = append(bad, problem.Violation{Field: "from", Message: problem.InvalidValue})
+			bad = append(bad, problem.Violation{Field: "from", Message: problem.BadFormat})
 		} else {
 			a.From = &v
 		}
@@ -143,7 +143,7 @@ func (w thingHistoryArgsWire) parse() (ThingHistoryArgs, error) {
 	var a ThingHistoryArgs
 	var bad []problem.Violation
 	if s := strings.TrimSpace(w.ID); s == "" {
-		bad = append(bad, problem.Violation{Field: "id", Message: problem.MustNotBeBlank})
+		bad = append(bad, problem.Violation{Field: "id", Message: problem.MustNotBeEmpty})
 	} else {
 		if v, err := uuid.Parse(s); err != nil {
 			bad = append(bad, problem.Violation{Field: "id", Message: problem.InvalidValue})
@@ -170,7 +170,7 @@ func (w thingArgsWire) parse() (ThingArgs, error) {
 	var a ThingArgs
 	var bad []problem.Violation
 	if s := strings.TrimSpace(w.ID); s == "" {
-		bad = append(bad, problem.Violation{Field: "id", Message: problem.MustNotBeBlank})
+		bad = append(bad, problem.Violation{Field: "id", Message: problem.MustNotBeEmpty})
 	} else {
 		if v, err := uuid.Parse(s); err != nil {
 			bad = append(bad, problem.Violation{Field: "id", Message: problem.InvalidValue})
@@ -227,7 +227,7 @@ func (w addThingWire) Validate() (addThingWire, error) {
 		bad = append(bad, problem.Violation{Field: "name", Message: problem.MustNotBeBlank})
 	}
 	if s := strings.TrimSpace(contractString(w.Size)); s == "" {
-		bad = append(bad, problem.Violation{Field: "size", Message: problem.MustNotBeBlank})
+		bad = append(bad, problem.Violation{Field: "size", Message: problem.MustNotBeEmpty})
 	} else {
 		if v := AddThingSize(s); !slices.Contains([]AddThingSize{AddThingSizeSmall, AddThingSizeLarge}, v) {
 			bad = append(bad, problem.Violation{Field: "size", Message: "Must be one of small, large"})
@@ -236,17 +236,17 @@ func (w addThingWire) Validate() (addThingWire, error) {
 		}
 	}
 	if s := strings.TrimSpace(contractString(w.MadeOn)); s == "" {
-		bad = append(bad, problem.Violation{Field: "madeOn", Message: problem.MustNotBeBlank})
+		bad = append(bad, problem.Violation{Field: "madeOn", Message: problem.MustNotBeEmpty})
 	} else {
 		if v, err := time.Parse(time.DateOnly, s); err != nil {
-			bad = append(bad, problem.Violation{Field: "madeOn", Message: problem.InvalidValue})
+			bad = append(bad, problem.Violation{Field: "madeOn", Message: problem.BadFormat})
 		} else {
 			in.MadeOn = v
 		}
 	}
 	if s := strings.TrimSpace(contractString(w.At)); s != "" {
 		if !contractTimeOfDay.MatchString(s) {
-			bad = append(bad, problem.Violation{Field: "at", Message: problem.InvalidValue})
+			bad = append(bad, problem.Violation{Field: "at", Message: problem.BadFormat})
 		} else {
 			v := s
 			in.At = &v
@@ -273,7 +273,7 @@ func (w addThingWire) Validate() (addThingWire, error) {
 		var one uuid.UUID
 		before := len(bad)
 		if s := strings.TrimSpace(s); s == "" {
-			bad = append(bad, problem.Violation{Field: "ownerIds", Message: problem.MustNotBeBlank})
+			bad = append(bad, problem.Violation{Field: "ownerIds", Message: problem.MustNotBeEmpty})
 		} else {
 			if v, err := uuid.Parse(s); err != nil {
 				bad = append(bad, problem.Violation{Field: "ownerIds", Message: problem.InvalidValue})
@@ -360,7 +360,7 @@ func (w noteThingWire) Validate() (noteThingWire, error) {
 		var one uuid.UUID
 		before := len(bad)
 		if s := strings.TrimSpace(s); s == "" {
-			bad = append(bad, problem.Violation{Field: "ids", Message: problem.MustNotBeBlank})
+			bad = append(bad, problem.Violation{Field: "ids", Message: problem.MustNotBeEmpty})
 		} else {
 			if v, err := uuid.Parse(s); err != nil {
 				bad = append(bad, problem.Violation{Field: "ids", Message: problem.InvalidValue})
@@ -381,7 +381,7 @@ func (w noteThingWire) Validate() (noteThingWire, error) {
 		bad = append(bad, problem.Violation{Field: "ids", Message: m})
 	}
 	if w.Count == nil {
-		bad = append(bad, problem.Violation{Field: "count", Message: problem.MustNotBeBlank})
+		bad = append(bad, problem.Violation{Field: "count", Message: problem.MustNotBeEmpty})
 	} else {
 		in.Count = *w.Count
 	}
@@ -391,7 +391,7 @@ func (w noteThingWire) Validate() (noteThingWire, error) {
 		}
 	}
 	if w.Weight == nil {
-		bad = append(bad, problem.Violation{Field: "weight", Message: problem.MustNotBeBlank})
+		bad = append(bad, problem.Violation{Field: "weight", Message: problem.MustNotBeEmpty})
 	} else {
 		in.Weight = *w.Weight
 	}
@@ -399,6 +399,125 @@ func (w noteThingWire) Validate() (noteThingWire, error) {
 		if m := problem.Range(float64(*w.Weight), nil, new(int64(10))); m != "" {
 			bad = append(bad, problem.Violation{Field: "weight", Message: m})
 		}
+	}
+	if len(bad) > 0 {
+		return w, problem.Validation(bad...)
+	}
+	clean, err := in.Validate()
+	if err != nil {
+		return w, err
+	}
+	w.clean = clean
+	return w, nil
+}
+
+// ShapeThingSize is ShapeThing's size: one of small, large.
+type ShapeThingSize string
+
+const (
+	ShapeThingSizeSmall ShapeThingSize = "small"
+	ShapeThingSizeLarge ShapeThingSize = "large"
+)
+
+// ShapeThing is the shapeThing command's input, its shape checked. Its Validate, written beside the
+// handlers, checks the rest (a length, a range) and answers the clean input Run is given.
+type ShapeThing struct {
+	Day    time.Time
+	At     string
+	Count  int64
+	Weight float64
+	Flag   bool
+	Owner  uuid.UUID
+	When   time.Time
+	Size   ShapeThingSize
+	Label  string
+}
+
+// shapeThingWire is the shapeThing command's input as JSON brings it.
+type shapeThingWire struct {
+	Day    *string  `json:"day"`
+	At     *string  `json:"at"`
+	Count  *int64   `json:"count"`
+	Weight *float64 `json:"weight"`
+	Flag   *bool    `json:"flag"`
+	Owner  *string  `json:"owner"`
+	When   *string  `json:"when"`
+	Size   *string  `json:"size"`
+	Label  *string  `json:"label"`
+	clean  ShapeThing
+}
+
+// Validate checks the input's shape, every field at once, then ShapeThing's own rules.
+func (w shapeThingWire) Validate() (shapeThingWire, error) {
+	var in ShapeThing
+	var bad []problem.Violation
+	if s := strings.TrimSpace(contractString(w.Day)); s == "" {
+		bad = append(bad, problem.Violation{Field: "day", Message: problem.MustNotBeEmpty})
+	} else {
+		if v, err := time.Parse(time.DateOnly, s); err != nil {
+			bad = append(bad, problem.Violation{Field: "day", Message: problem.BadFormat})
+		} else {
+			in.Day = v
+		}
+	}
+	if s := strings.TrimSpace(contractString(w.At)); s == "" {
+		bad = append(bad, problem.Violation{Field: "at", Message: problem.MustNotBeEmpty})
+	} else {
+		if !contractTimeOfDay.MatchString(s) {
+			bad = append(bad, problem.Violation{Field: "at", Message: problem.BadFormat})
+		} else {
+			in.At = s
+		}
+	}
+	if w.Count == nil {
+		bad = append(bad, problem.Violation{Field: "count", Message: problem.MustNotBeEmpty})
+	} else {
+		in.Count = *w.Count
+	}
+	if w.Weight == nil {
+		bad = append(bad, problem.Violation{Field: "weight", Message: problem.MustNotBeEmpty})
+	} else {
+		in.Weight = *w.Weight
+	}
+	if w.Flag == nil {
+		bad = append(bad, problem.Violation{Field: "flag", Message: problem.MustNotBeEmpty})
+	} else {
+		in.Flag = *w.Flag
+	}
+	if s := strings.TrimSpace(contractString(w.Owner)); s == "" {
+		bad = append(bad, problem.Violation{Field: "owner", Message: problem.MustNotBeEmpty})
+	} else {
+		if v, err := uuid.Parse(s); err != nil {
+			bad = append(bad, problem.Violation{Field: "owner", Message: problem.InvalidValue})
+		} else {
+			in.Owner = v
+		}
+	}
+	if s := strings.TrimSpace(contractString(w.When)); s == "" {
+		bad = append(bad, problem.Violation{Field: "when", Message: problem.MustNotBeEmpty})
+	} else {
+		if v, err := time.Parse(time.RFC3339Nano, s); err != nil {
+			bad = append(bad, problem.Violation{Field: "when", Message: problem.InvalidValue})
+		} else {
+			in.When = v
+		}
+	}
+	if s := strings.TrimSpace(contractString(w.Size)); s == "" {
+		bad = append(bad, problem.Violation{Field: "size", Message: problem.MustNotBeEmpty})
+	} else {
+		if v := ShapeThingSize(s); !slices.Contains([]ShapeThingSize{ShapeThingSizeSmall, ShapeThingSizeLarge}, v) {
+			bad = append(bad, problem.Violation{Field: "size", Message: "Must be one of small, large"})
+		} else {
+			in.Size = v
+		}
+	}
+	if w.Label != nil {
+		if s := strings.TrimSpace(*w.Label); s != "" {
+			in.Label = s
+		}
+	}
+	if in.Label == "" {
+		bad = append(bad, problem.Violation{Field: "label", Message: problem.MustNotBeBlank})
 	}
 	if len(bad) > 0 {
 		return w, problem.Validation(bad...)
@@ -420,6 +539,7 @@ type Handlers interface {
 	ThingCount(ctx context.Context, db page.Querier, caller *authn.Principal) (Added, error)
 	AddThing(ctx context.Context, tx pgx.Tx, caller *authn.Principal, in AddThing) (Added, error)
 	NoteThing(ctx context.Context, tx pgx.Tx, caller *authn.Principal, in NoteThing) (Added, error)
+	ShapeThing(ctx context.Context, tx pgx.Tx, caller *authn.Principal, in ShapeThing) (Added, error)
 	// Now is the moment an activity is recorded at.
 	Now() time.Time
 }
@@ -487,6 +607,12 @@ func Endpoints(h Handlers) []cqrs.Endpoint {
 			Name: "noteThing", Permission: "things.write", Emits: []string{"thingsChanged"},
 			Run: func(ctx context.Context, tx pgx.Tx, caller *authn.Principal, w noteThingWire) (Added, error) {
 				return h.NoteThing(ctx, tx, caller, w.clean)
+			},
+		},
+		cqrs.Command[shapeThingWire, Added]{
+			Name: "shapeThing", Permission: "things.write", Emits: []string{"thingsChanged"},
+			Run: func(ctx context.Context, tx pgx.Tx, caller *authn.Principal, w shapeThingWire) (Added, error) {
+				return h.ShapeThing(ctx, tx, caller, w.clean)
 			},
 		},
 	}

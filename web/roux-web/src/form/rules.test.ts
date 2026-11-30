@@ -1,7 +1,24 @@
 import { describe, expect, expectTypeOf, it, vi } from "vitest";
 import { clearOrganization, setOrganization, testOrganization } from "../organization/organization";
 import { z } from "zod";
-import { after, date, email, fieldRules, id, integer, money, number, oneOf, phone, text, time, url } from "./rules";
+import {
+  after,
+  boolean,
+  date,
+  email,
+  fieldRules,
+  id,
+  integer,
+  list,
+  moment,
+  money,
+  number,
+  oneOf,
+  phone,
+  text,
+  time,
+  url,
+} from "./rules";
 
 /** The messages a failed parse reports, in order. */
 function messagesOf(result: { success: boolean; error?: z.ZodError }): string[] {
@@ -27,7 +44,7 @@ describe("rules", () => {
     });
 
     it("limits the length of the trimmed value", () => {
-      expect(messagesOf(text().max(3).safeParse("Anna"))).toEqual(["Must be between 0 and 3 characters"]);
+      expect(messagesOf(text().max(3).safeParse("Anna"))).toEqual(["Must be between 1 and 3 characters"]);
       expect(text().max(3).safeParse(" Ann ")).toEqual({ success: true, data: "Ann" });
       expect(fieldRules.get(text().max(3))).toEqual({ required: true, maxLength: 3 });
     });
@@ -554,5 +571,77 @@ describe("money()", () => {
     ] as const) {
       expect(rule.safeParse(text).error?.issues[0]?.code).toBe("custom");
     }
+  });
+});
+
+describe("text().min", () => {
+  it("names both limits", () => {
+    expect(messagesOf(text().min(3).max(5).safeParse("ab"))).toEqual(["Must be between 3 and 5 characters"]);
+    expect(text().min(3).max(5).safeParse(" abc ")).toEqual({ success: true, data: "abc" });
+    expect(messagesOf(text().max(5).min(3).optional().safeParse("ab"))).toEqual(["Must be between 3 and 5 characters"]);
+    expect(messagesOf(text().optional().max(5).min(3).safeParse("ab"))).toEqual(["Must be between 3 and 5 characters"]);
+    expect(text().optional().max(5).min(3).safeParse("")).toEqual({ success: true, data: null });
+  });
+
+  it("counts characters, not UTF-16 units", () => {
+    expect(text().max(2).safeParse("😀😀").success).toBe(true);
+    expect(messagesOf(text().max(2).safeParse("😀😀😀"))).toEqual(["Must be between 1 and 2 characters"]);
+  });
+});
+
+describe("list", () => {
+  it("takes items of its rule", () => {
+    expect(list(id()).safeParse(["a", "b"])).toEqual({ success: true, data: ["a", "b"] });
+    expect(list(id()).safeParse([])).toEqual({ success: true, data: [] });
+  });
+
+  it("has a min and a max", () => {
+    expect(messagesOf(list(id()).min(1).safeParse([]))).toEqual(["Must not be empty"]);
+    expect(messagesOf(list(id()).min(2).safeParse(["a"]))).toEqual(["Must be at least 2"]);
+    expect(messagesOf(list(id()).max(1).safeParse(["a", "b"]))).toEqual(["Must be at most 1"]);
+    expect(list(id()).min(1).max(2).safeParse(["a", "b"]).success).toBe(true);
+    expect(list(id()).min(2).safeParse(["a", "b"]).success).toBe(true);
+    expect(list(id()).max(2).safeParse(["a", "b"]).success).toBe(true);
+    expect(messagesOf(list(id()).max(2).min(1).safeParse([]))).toEqual(["Must not be empty"]);
+  });
+
+  it("is required once it has a min", () => {
+    expect(fieldRules.get(list(id()).min(1))).toEqual({ required: true });
+    expect(fieldRules.get(list(id()))).toEqual({ required: false });
+    expect(fieldRules.get(list(id()).max(3))).toEqual({ required: false });
+  });
+
+  it("refuses something that is not a list", () => {
+    expect(messagesOf(list(id()).safeParse("a"))).toEqual(["Invalid value"]);
+  });
+});
+
+describe("boolean", () => {
+  it("is required, and may be optional", () => {
+    expect(boolean().safeParse(true)).toEqual({ success: true, data: true });
+    expect(messagesOf(boolean().safeParse(undefined))).toEqual(["Must not be empty"]);
+    expect(boolean().optional().safeParse(undefined)).toEqual({ success: true, data: null });
+    expect(boolean().optional().safeParse(false)).toEqual({ success: true, data: false });
+    expect(messagesOf(boolean().safeParse("yes"))).toEqual(["Invalid value"]);
+    expect(messagesOf(boolean().optional().safeParse("yes"))).toEqual(["Invalid value"]);
+    expect(boolean().optional().optional().safeParse(undefined)).toEqual({ success: true, data: null });
+    expect(fieldRules.get(boolean())).toEqual({ required: true });
+    expect(fieldRules.get(boolean().optional())).toEqual({ required: false });
+  });
+});
+
+describe("moment", () => {
+  it("is an ISO 8601 date-time with its offset", () => {
+    expect(moment().safeParse("2026-11-30T09:00:00Z")).toEqual({ success: true, data: "2026-11-30T09:00:00Z" });
+    expect(moment().safeParse("2026-11-30T09:00:00-05:00").success).toBe(true);
+    expect(messagesOf(moment().safeParse("tomorrow"))).toEqual(["Invalid value"]);
+    expect(messagesOf(moment().safeParse(""))).toEqual(["Must not be empty"]);
+    expect(moment().optional().safeParse("")).toEqual({ success: true, data: null });
+    expect(fieldRules.get(moment())).toEqual({ required: true });
+    expect(fieldRules.get(moment().optional())).toEqual({ required: false });
+    expect(moment().optional().optional().safeParse("")).toEqual({ success: true, data: null });
+    expect(fieldRules.get(moment().optional().optional())).toEqual({ required: false });
+    expect(messagesOf(moment().safeParse(undefined))).toEqual(["Must not be empty"]);
+    expect(messagesOf(moment().optional().safeParse("noon"))).toEqual(["Invalid value"]);
   });
 });

@@ -100,8 +100,8 @@ func TestACommandReportsEveryShapeProblemAtOnce(t *testing.T) {
 	got := wren.Post("/api/commands/addThing", map[string]any{"size": "huge", "madeOn": "Tuesday", "at": "25:00", "ownerIds": []string{"x"}}).
 		Want(t, 400, "bad shape").JSON(t)
 	want := map[string]string{
-		"name": problem.MustNotBeBlank, "size": "Must be one of small, large", "madeOn": problem.InvalidValue,
-		"at": problem.InvalidValue, "ownerIds": problem.InvalidValue,
+		"name": problem.MustNotBeBlank, "size": "Must be one of small, large", "madeOn": problem.BadFormat,
+		"at": problem.BadFormat, "ownerIds": problem.InvalidValue,
 	}
 	if v := violations(t, got); !maps.Equal(v, want) {
 		t.Errorf("violations = %v, want %v", v, want)
@@ -143,7 +143,7 @@ func TestAQueryParsesItsArgs(t *testing.T) {
 func TestALookupRefusesAMissingRequiredArg(t *testing.T) {
 	_, wren := setup(t)
 	got := wren.Get("/api/queries/thing").Want(t, 400, "no id").JSON(t)
-	if v := violations(t, got); v["id"] != problem.MustNotBeBlank {
+	if v := violations(t, got); v["id"] != problem.MustNotBeEmpty {
 		t.Errorf("violations = %v", v)
 	}
 	wren.Get("/api/queries/thingCount").Want(t, 200, "a lookup with no args")
@@ -250,4 +250,43 @@ func TestACommandHandsItsHandlerTrimmedTextAndNilForBlank(t *testing.T) {
 	if len(notes) != 2 || notes[0].Title != "ab" || notes[0].Note != nil || notes[1].Title != "😀😀😀😀😀" || *notes[1].Note != "x" {
 		t.Errorf("notes = %+v", notes)
 	}
+}
+
+// Each kind's missing and malformed value is refused in the browser's words (contracts/shapes.json;
+// web/roux-web/src/form/rules.contract.test.ts reads the same file).
+func TestShapeMessagesMatchTheFixture(t *testing.T) {
+	_, wren := setupWith(t)
+	data, err := os.ReadFile("../../../contracts/shapes.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var fixture struct {
+		Cases []struct {
+			Name, Kind, Message string
+			Value               *string
+		}
+	}
+	if err := json.Unmarshal(data, &fixture); err != nil {
+		t.Fatal(err)
+	}
+	field := map[string]string{"date": "day", "time": "at", "integer": "count", "number": "weight", "boolean": "flag",
+		"id": "owner", "moment": "when", "choice": "size", "text": "label"}
+	for _, c := range fixture.Cases {
+		t.Run(c.Name, func(t *testing.T) {
+			body := map[string]any{"day": "2026-11-30", "at": "09:00", "count": 1, "weight": 1.5, "flag": true,
+				"owner": uuid.NewString(), "when": "2026-11-30T09:00:00Z", "size": "small", "label": "Mug"}
+			name := field[c.Kind]
+			if c.Value == nil {
+				delete(body, name)
+			} else {
+				body[name] = *c.Value
+			}
+			got := wren.Post("/api/commands/shapeThing", body).Want(t, 400, c.Name).JSON(t)
+			if v := violations(t, got); v[name] != c.Message || len(v) != 1 {
+				t.Errorf("violations = %v, want %s: %q", v, name, c.Message)
+			}
+		})
+	}
+	wren.Post("/api/commands/shapeThing", map[string]any{"day": "2026-11-30", "at": "09:00", "count": 1, "weight": 1.5,
+		"flag": true, "owner": uuid.NewString(), "when": "2026-11-30T09:00:00Z", "size": "small", "label": "Mug"}).Want(t, 200, "whole")
 }

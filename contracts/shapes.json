@@ -1,0 +1,16 @@
+{
+  "cases": [
+    { "name": "a missing date", "kind": "date", "value": null, "message": "Must not be empty" },
+    { "name": "a malformed date", "kind": "date", "value": "Tuesday", "message": "Is not in the expected format" },
+    { "name": "a missing time", "kind": "time", "value": null, "message": "Must not be empty" },
+    { "name": "a malformed time", "kind": "time", "value": "25:00", "message": "Is not in the expected format" },
+    { "name": "a missing integer", "kind": "integer", "value": null, "message": "Must not be empty" },
+    { "name": "a missing number", "kind": "number", "value": null, "message": "Must not be empty" },
+    { "name": "a missing yes or no", "kind": "boolean", "value": null, "message": "Must not be empty" },
+    { "name": "a missing id", "kind": "id", "value": null, "message": "Must not be empty" },
+    { "name": "a missing moment", "kind": "moment", "value": null, "message": "Must not be empty" },
+    { "name": "a malformed moment", "kind": "moment", "value": "noon", "message": "Invalid value" },
+    { "name": "a missing choice", "kind": "choice", "value": null, "message": "Must not be empty" },
+    { "name": "blank text", "kind": "text", "value": "  ", "message": "Must not be blank" }
+  ]
+}

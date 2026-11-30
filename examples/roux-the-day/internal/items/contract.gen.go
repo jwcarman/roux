@@ -181,14 +181,14 @@ func (w itemsArgsWire) parse() (ItemsArgs, error) {
 	}
 	if s := strings.TrimSpace(w.From); s != "" {
 		if v, err := time.Parse(time.DateOnly, s); err != nil {
-			bad = append(bad, problem.Violation{Field: "from", Message: problem.InvalidValue})
+			bad = append(bad, problem.Violation{Field: "from", Message: problem.BadFormat})
 		} else {
 			a.From = &v
 		}
 	}
 	if s := strings.TrimSpace(w.To); s != "" {
 		if v, err := time.Parse(time.DateOnly, s); err != nil {
-			bad = append(bad, problem.Violation{Field: "to", Message: problem.InvalidValue})
+			bad = append(bad, problem.Violation{Field: "to", Message: problem.BadFormat})
 		} else {
 			a.To = &v
 		}
@@ -221,7 +221,7 @@ func (w itemArgsWire) parse() (ItemArgs, error) {
 	var a ItemArgs
 	var bad []problem.Violation
 	if s := strings.TrimSpace(w.ID); s == "" {
-		bad = append(bad, problem.Violation{Field: "id", Message: problem.MustNotBeBlank})
+		bad = append(bad, problem.Violation{Field: "id", Message: problem.MustNotBeEmpty})
 	} else {
 		if v, err := uuid.Parse(s); err != nil {
 			bad = append(bad, problem.Violation{Field: "id", Message: problem.InvalidValue})
@@ -268,14 +268,14 @@ func (w addItemWire) Validate() (addItemWire, error) {
 	}
 	if s := strings.TrimSpace(contractString(w.Day)); s != "" {
 		if v, err := time.Parse(time.DateOnly, s); err != nil {
-			bad = append(bad, problem.Violation{Field: "day", Message: problem.InvalidValue})
+			bad = append(bad, problem.Violation{Field: "day", Message: problem.BadFormat})
 		} else {
 			in.Day = &v
 		}
 	}
 	if s := strings.TrimSpace(contractString(w.At)); s != "" {
 		if !contractTimeOfDay.MatchString(s) {
-			bad = append(bad, problem.Violation{Field: "at", Message: problem.InvalidValue})
+			bad = append(bad, problem.Violation{Field: "at", Message: problem.BadFormat})
 		} else {
 			v := s
 			in.At = &v
@@ -323,7 +323,7 @@ func (w updateItemWire) Validate() (updateItemWire, error) {
 	var in UpdateItem
 	var bad []problem.Violation
 	if s := strings.TrimSpace(contractString(w.ID)); s == "" {
-		bad = append(bad, problem.Violation{Field: "id", Message: problem.MustNotBeBlank})
+		bad = append(bad, problem.Violation{Field: "id", Message: problem.MustNotBeEmpty})
 	} else {
 		if v, err := uuid.Parse(s); err != nil {
 			bad = append(bad, problem.Violation{Field: "id", Message: problem.InvalidValue})
@@ -351,17 +351,17 @@ func (w updateItemWire) Validate() (updateItemWire, error) {
 		}
 	}
 	if s := strings.TrimSpace(contractString(w.Day)); s == "" {
-		bad = append(bad, problem.Violation{Field: "day", Message: problem.MustNotBeBlank})
+		bad = append(bad, problem.Violation{Field: "day", Message: problem.MustNotBeEmpty})
 	} else {
 		if v, err := time.Parse(time.DateOnly, s); err != nil {
-			bad = append(bad, problem.Violation{Field: "day", Message: problem.InvalidValue})
+			bad = append(bad, problem.Violation{Field: "day", Message: problem.BadFormat})
 		} else {
 			in.Day = v
 		}
 	}
 	if s := strings.TrimSpace(contractString(w.At)); s != "" {
 		if !contractTimeOfDay.MatchString(s) {
-			bad = append(bad, problem.Violation{Field: "at", Message: problem.InvalidValue})
+			bad = append(bad, problem.Violation{Field: "at", Message: problem.BadFormat})
 		} else {
 			v := s
 			in.At = &v
@@ -372,7 +372,7 @@ func (w updateItemWire) Validate() (updateItemWire, error) {
 		var one uuid.UUID
 		before := len(bad)
 		if s := strings.TrimSpace(s); s == "" {
-			bad = append(bad, problem.Violation{Field: "assigneeIds", Message: problem.MustNotBeBlank})
+			bad = append(bad, problem.Violation{Field: "assigneeIds", Message: problem.MustNotBeEmpty})
 		} else {
 			if v, err := uuid.Parse(s); err != nil {
 				bad = append(bad, problem.Violation{Field: "assigneeIds", Message: problem.InvalidValue})
@@ -394,7 +394,7 @@ func (w updateItemWire) Validate() (updateItemWire, error) {
 	}
 	in.Done = w.Done
 	if w.Version == nil {
-		bad = append(bad, problem.Violation{Field: "version", Message: problem.MustNotBeBlank})
+		bad = append(bad, problem.Violation{Field: "version", Message: problem.MustNotBeEmpty})
 	} else {
 		in.Version = *w.Version
 	}
@@ -426,7 +426,7 @@ func (w deleteItemWire) Validate() (deleteItemWire, error) {
 	var in DeleteItem
 	var bad []problem.Violation
 	if s := strings.TrimSpace(contractString(w.ID)); s == "" {
-		bad = append(bad, problem.Violation{Field: "id", Message: problem.MustNotBeBlank})
+		bad = append(bad, problem.Violation{Field: "id", Message: problem.MustNotBeEmpty})
 	} else {
 		if v, err := uuid.Parse(s); err != nil {
 			bad = append(bad, problem.Violation{Field: "id", Message: problem.InvalidValue})

@@ -100,3 +100,11 @@ func (s *Service) Notes() []NoteThing {
 
 // Validate is noteThing's own rule: none; the contract's limits are all it has.
 func (in NoteThing) Validate() (NoteThing, error) { return in, nil }
+
+// ShapeThing takes one of every kind, to prove each kind's messages (contracts/shapes.json).
+func (s *Service) ShapeThing(context.Context, pgx.Tx, *authn.Principal, ShapeThing) (Added, error) {
+	return Added{ID: uuid.New()}, nil
+}
+
+// Validate is shapeThing's own rule: none.
+func (in ShapeThing) Validate() (ShapeThing, error) { return in, nil }

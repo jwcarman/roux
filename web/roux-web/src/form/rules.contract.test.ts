@@ -3,7 +3,24 @@ import { setOrganization, testOrganization } from "../organization/organization"
 import { validationMessage } from "../testing/validationMessages";
 import { contract } from "../testing/contracts";
 import { z } from "zod";
-import { after, date, email, id, money, number, oneOf, PHONE_PATTERN, phone, text, time, url } from "./rules";
+import {
+  boolean,
+  moment,
+  after,
+  date,
+  email,
+  id,
+  integer,
+  list,
+  money,
+  number,
+  oneOf,
+  PHONE_PATTERN,
+  phone,
+  text,
+  time,
+  url,
+} from "./rules";
 
 /** The single message a failed parse reports. */
 function messageOf(result: { success: boolean; error?: z.ZodError }): string | undefined {
@@ -15,7 +32,7 @@ function messageOf(result: { success: boolean; error?: z.ZodError }): string | u
 describe("rules say what the server says", () => {
   it.each([
     ["blank text", () => text().safeParse(" "), "NotBlank", {}],
-    ["text over its limit", () => text().max(100).safeParse("x".repeat(101)), "Size", { min: 0, max: 100 }],
+    ["text over its limit", () => text().max(100).safeParse("x".repeat(101)), "Size", { min: 1, max: 100 }],
     ["a malformed email", () => email().safeParse("ann@"), "Email", {}],
     ["an unset choice", () => oneOf(["LEAD"] as const).safeParse(""), "NotNull", {}],
     ["an unset id", () => id().safeParse(""), "NotNull", {}],
@@ -161,5 +178,74 @@ describe("money() is the server's money", () => {
     const rule = c.positive ? money().positive() : money();
     const result = rule.safeParse(text);
     expect(result.success ? null : messageOf(result)).toBe(c.message);
+  });
+});
+
+// The contract's limits (contracts/limits.json): the generated Go checks the same cases (problem/limits_test.go).
+describe("rules match the limits fixture", () => {
+  type LimitCase = {
+    name: string;
+    kind: "text" | "integer" | "number" | "list";
+    optional: boolean;
+    min?: number;
+    max?: number;
+    value: unknown;
+    message: string | null;
+  };
+  const { cases } = contract<{ cases: LimitCase[] }>("limits.json");
+
+  function ruleFor(c: LimitCase): { safeParse: (value: unknown) => z.ZodSafeParseResult<unknown> } {
+    if (c.kind === "text") {
+      let rule = c.max === undefined ? text() : text().max(c.max);
+      if (c.min !== undefined) rule = rule.min(c.min);
+      return c.optional ? rule.optional() : rule;
+    }
+    if (c.kind === "list") {
+      let rule = list(id());
+      if (c.min !== undefined) rule = rule.min(c.min);
+      if (c.max !== undefined) rule = rule.max(c.max);
+      return rule;
+    }
+    let rule = c.kind === "integer" ? integer() : number();
+    if (c.min !== undefined) rule = rule.min(c.min);
+    if (c.max !== undefined) rule = rule.max(c.max);
+    return rule;
+  }
+
+  it.each(cases.map((c) => [c.name, c] as const))("%s", (_, c) => {
+    const result = ruleFor(c).safeParse(c.value);
+    if (c.message === null) {
+      expect(result.success).toBe(true);
+    } else {
+      expect(messageOf(result)).toBe(c.message);
+    }
+  });
+
+  it("makes blank optional text null", () => {
+    expect(text().max(5).optional().safeParse("   ")).toEqual({ success: true, data: null });
+  });
+});
+
+// Each kind's missing and malformed value (contracts/shapes.json): the generated Go answers the same
+// (internal/contract/proof's TestShapeMessagesMatchTheFixture).
+describe("rules match the shapes fixture", () => {
+  type ShapeCase = { name: string; kind: string; value: string | null; message: string };
+  const { cases } = contract<{ cases: ShapeCase[] }>("shapes.json");
+  const rules: Record<string, () => { safeParse: (value: unknown) => z.ZodSafeParseResult<unknown> }> = {
+    date: () => date(),
+    time: () => time(),
+    integer: () => integer(),
+    number: () => number(),
+    boolean: () => boolean(),
+    id: () => id(),
+    moment: () => moment(),
+    choice: () => oneOf(["small", "large"] as const),
+    text: () => text(),
+  };
+  // A form holds "" for an empty text-like field and undefined for an empty number or yes-or-no.
+  const empty = (kind: string) => (["integer", "number", "boolean"].includes(kind) ? undefined : "");
+
+  it.each(cases.map((c) => [c.name, c] as const))("%s", (_, c) => {
+    expect(messageOf(rules[c.kind]().safeParse(c.value ?? empty(c.kind)))).toBe(c.message);
   });
 });

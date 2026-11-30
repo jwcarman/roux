@@ -33,6 +33,18 @@ export interface NoteThing {
   weight: number;
 }
 
+export interface ShapeThing {
+  day: string;
+  at: string;
+  count: number;
+  weight: number;
+  flag: boolean;
+  owner: string;
+  when: string;
+  size: string;
+  label: string;
+}
+
 export interface ThingArgs {
   id: string;
 }
@@ -70,6 +82,7 @@ export interface Queries {
 export interface Commands {
   addThing: { input: AddThing; result: Added; emits: ["thingsChanged", "activityRecorded"] };
   noteThing: { input: NoteThing; result: Added; emits: ["thingsChanged"] };
+  shapeThing: { input: ShapeThing; result: Added; emits: ["thingsChanged"] };
 }
 
 /** Each query's events and each command's, for the runtime (the types above are for the compiler). */
@@ -83,5 +96,6 @@ export const contract = {
   commands: {
     addThing: { emits: ["thingsChanged", "activityRecorded"] },
     noteThing: { emits: ["thingsChanged"] },
+    shapeThing: { emits: ["thingsChanged"] },
   },
 } as const;

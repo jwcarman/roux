@@ -383,7 +383,7 @@ func (g *goGen) scalar(src, dst string, fl Field, owner string) {
 		g.p("if s := strings.TrimSpace(%s); s != \"\" {", src)
 	} else {
 		g.p("if s := strings.TrimSpace(%s); s == \"\" {", src)
-		g.p("bad = append(bad, problem.Violation{Field: %q, Message: problem.MustNotBeBlank})", fl.Name)
+		g.p("bad = append(bad, problem.Violation{Field: %q, Message: %s})", fl.Name, missing(t))
 		g.p("} else {")
 	}
 	set := func(expr string) {
@@ -398,6 +398,8 @@ func (g *goGen) scalar(src, dst string, fl Field, owner string) {
 		}
 	}
 	invalid := fmt.Sprintf("bad = append(bad, problem.Violation{Field: %q, Message: problem.InvalidValue})", fl.Name)
+	// A date or time a person types reads as the browser's rule says (contracts/shapes.json).
+	badFormat := fmt.Sprintf("bad = append(bad, problem.Violation{Field: %q, Message: problem.BadFormat})", fl.Name)
 	parsed := func(call string) {
 		g.p("if v, err := %s; err != nil { %s } else {", call, invalid)
 		set("v")
@@ -415,11 +417,13 @@ func (g *goGen) scalar(src, dst string, fl Field, owner string) {
 	case ID:
 		parsed("uuid.Parse(s)")
 	case Date:
-		parsed("time.Parse(time.DateOnly, s)")
+		g.p("if v, err := time.Parse(time.DateOnly, s); err != nil { %s } else {", badFormat)
+		set("v")
+		g.p("}")
 	case Moment:
 		parsed("time.Parse(time.RFC3339Nano, s)")
 	case Time:
-		g.p("if !contractTimeOfDay.MatchString(s) { %s } else {", invalid)
+		g.p("if !contractTimeOfDay.MatchString(s) { %s } else {", badFormat)
 		set("s")
 		g.p("}")
 	case Choice:
@@ -539,7 +543,7 @@ func (g *goGen) inputField(fl Field, owner string) {
 		if t.Optional {
 			g.p("in.%s = w.%s", field, field)
 		} else {
-			g.p("if w.%s == nil { bad = append(bad, problem.Violation{Field: %q, Message: problem.MustNotBeBlank}) } else { in.%s = *w.%s }", field, fl.Name, field, field)
+			g.p("if w.%s == nil { bad = append(bad, problem.Violation{Field: %q, Message: problem.MustNotBeEmpty}) } else { in.%s = *w.%s }", field, fl.Name, field, field)
 		}
 		if t.Min != nil || t.Max != nil {
 			g.p("if w.%s != nil {", field)
@@ -573,6 +577,15 @@ func (g *goGen) inputField(fl Field, owner string) {
 	default:
 		g.scalar("contractString(w."+field+")", "in."+field, fl, owner)
 	}
+}
+
+// missing is the message for a value left out: text is blank, anything else is empty, in the browser's words
+// (contracts/shapes.json).
+func missing(t TypeRef) string {
+	if t.Kind == Text {
+		return "problem.MustNotBeBlank"
+	}
+	return "problem.MustNotBeEmpty"
 }
 
 // listLimits writes a list's length check: empty with a min is MustNotBeEmpty, else problem.Range.
