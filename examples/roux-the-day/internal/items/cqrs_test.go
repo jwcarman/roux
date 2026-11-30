@@ -105,6 +105,28 @@ func TestAddItemWithoutADayIsForTheTeamsToday(t *testing.T) {
 	}
 }
 
+func TestAddItemKeepsItsTimeAndBlankIsAllDay(t *testing.T) {
+	f := setup(t)
+	for name, c := range map[string]struct {
+		body item
+		at   any
+	}{
+		"a time":     {item{"title": "Standup", "day": "2026-11-25", "at": "09:30"}, "09:30"},
+		"no time":    {item{"title": "All day", "day": "2026-11-25"}, nil},
+		"blank time": {item{"title": "Blank", "day": "2026-11-25", "at": " "}, nil},
+	} {
+		var out struct {
+			Result struct {
+				ID uuid.UUID `json:"id"`
+			} `json:"result"`
+		}
+		f.asG.Post("/api/commands/addItem", c.body).Want(t, 200, name).Decode(t, &out)
+		if got := f.detail(f.asG, out.Result.ID.String()).Want(t, 200, name).JSON(t); got["at"] != c.at {
+			t.Errorf("%s: at %v", name, got["at"])
+		}
+	}
+}
+
 func TestAddItemValidates(t *testing.T) {
 	f := setup(t)
 	for name, c := range map[string]struct {
@@ -115,6 +137,7 @@ func TestAddItemValidates(t *testing.T) {
 		"no title":    {item{"day": "2026-11-25"}, "title"},
 		"long title":  {item{"title": strings.Repeat("x", 121), "day": "2026-11-25"}, "title"},
 		"day format":  {item{"title": "X", "day": "24-11-2026"}, "day"},
+		"time format": {item{"title": "X", "day": "2026-11-25", "at": "9.30am"}, "at"},
 	} {
 		r := f.asAda.Post("/api/commands/addItem", c.body).Want(t, 400, name)
 		if !strings.Contains(string(r.Body), `"field":"`+c.field+`"`) {

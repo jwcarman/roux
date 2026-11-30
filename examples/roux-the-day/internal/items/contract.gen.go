@@ -240,12 +240,14 @@ func (w itemArgsWire) parse() (ItemArgs, error) {
 type AddItem struct {
 	Title string
 	Day   *time.Time
+	At    *string
 }
 
 // addItemWire is the addItem command's input as JSON brings it.
 type addItemWire struct {
 	Title *string `json:"title"`
 	Day   *string `json:"day"`
+	At    *string `json:"at"`
 	clean AddItem
 }
 
@@ -263,6 +265,14 @@ func (w addItemWire) Validate() (addItemWire, error) {
 			bad = append(bad, problem.Violation{Field: "day", Message: problem.InvalidValue})
 		} else {
 			in.Day = &v
+		}
+	}
+	if s := strings.TrimSpace(contractString(w.At)); s != "" {
+		if !contractTimeOfDay.MatchString(s) {
+			bad = append(bad, problem.Violation{Field: "at", Message: problem.InvalidValue})
+		} else {
+			v := s
+			in.At = &v
 		}
 	}
 	if len(bad) > 0 {

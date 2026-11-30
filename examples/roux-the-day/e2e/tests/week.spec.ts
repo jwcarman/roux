@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { ownerEmail, signInByLink } from "./helpers";
 
-test("an item added for today is on today in Week, its grid, Agenda and Month, and a link to the item", async ({
+test("an item added for today is on today in Week, its grid, Agenda and a day opened from Month, and a link to the item", async ({
   page,
   request,
 }) => {
@@ -38,9 +38,16 @@ test("an item added for today is on today in Week, its grid, Agenda and Month, a
   await views.getByRole("button", { name: "Agenda" }).click();
   await expect(today.getByRole("link", { name: title })).toBeVisible();
 
+  // Today's month cell may show "+N more" (other tests add items for today): open the day from its heading.
   await views.getByRole("button", { name: "Month" }).click();
-  await expect(today.getByRole("link", { name: title })).toBeVisible();
-  await today.getByRole("link", { name: title }).click();
+  await today.getByRole("button").first().click();
+  await expect(views.getByRole("button", { name: "Day" })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  // Day shows today alone, on the grid chosen above.
+  await expect(page.getByRole("link", { name: title })).toBeVisible();
+  await page.getByRole("link", { name: title }).click();
   await expect(page.getByRole("heading", { name: title })).toBeVisible();
 });
 
@@ -76,4 +83,36 @@ test("the week shown and the view stay through a reload", async ({
 
   await page.getByRole("button", { name: "Previous" }).click();
   await expect(range).toHaveText(thisWeek ?? "");
+});
+
+test("an item added at a time of day is in that hour on the time grid", async ({
+  page,
+  request,
+}) => {
+  const title = `Stand up ${Date.now()}`;
+
+  await page.goto("/");
+  await signInByLink(page, request, ownerEmail);
+  const nav = page.getByRole("navigation", { name: "Main" });
+  await nav.getByRole("link", { name: "Items" }).click();
+  await page.getByRole("textbox", { name: "New item" }).fill(title);
+  await page.getByLabel("Time").fill("09:30");
+  await page.getByRole("button", { name: "Add item" }).click();
+  await expect(
+    page.getByRole("status").filter({ hasText: "Item added" }),
+  ).toBeVisible();
+
+  await nav.getByRole("link", { name: "Week" }).click();
+  await page
+    .getByRole("group", { name: "Layout" })
+    .getByRole("button", { name: "Grid" })
+    .click();
+  await expect(
+    page.locator('[data-hour="9"]').getByRole("link", { name: title }),
+  ).toBeVisible();
+  await expect(
+    page
+      .getByRole("group", { name: "All day" })
+      .getByRole("link", { name: title }),
+  ).toHaveCount(0);
 });

@@ -11,10 +11,12 @@ export interface ItemsSurfaceData {
   draft: {
     title: string;
     day: string;
+    at: string;
   };
   errors: {
     title: string;
     day: string;
+    at: string;
   };
   itemsArgs: {
     search: string;
@@ -43,5 +45,6 @@ export interface ItemsSurfaceEvents {
   addItem: {
     title: string;
     day: string;
+    at: string;
   };
 }

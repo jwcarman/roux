@@ -93,10 +93,22 @@ describe("the items surface", () => {
     await userEvent.click(screen.getByRole("button", { name: "Add item" }));
 
     expect(await screen.findByRole("link", { name: "Order the venue" })).toBeInTheDocument();
-    expect(added).toEqual([{ title: "Order the venue", day: "" }]);
+    expect(added).toEqual([{ title: "Order the venue", day: "", at: "" }]);
     expect(openCount()).toBe("2");
     expect(await screen.findByText("Item added")).toBeInTheDocument();
     expect(screen.getByLabelText<HTMLInputElement>(/^New item/).value).toBe("");
+  });
+
+  it("adds an item at a time of day, and the time clears with the draft", async () => {
+    open();
+    await screen.findByRole("table", {}, { timeout: 5000 });
+    await userEvent.type(screen.getByLabelText(/^New item/), "Standup");
+    await userEvent.type(screen.getByLabelText(/^Time/), "09:30");
+    await userEvent.click(screen.getByRole("button", { name: "Add item" }));
+
+    expect(await screen.findByText("Item added")).toBeInTheDocument();
+    expect(added).toEqual([{ title: "Standup", day: "", at: "09:30" }]);
+    expect(screen.getByLabelText<HTMLInputElement>(/^Time/).value).toBe("");
   });
 
   it("shows the server's word on a field under that field", async () => {
@@ -105,7 +117,7 @@ describe("the items surface", () => {
     await userEvent.type(screen.getByLabelText(/New item/), "Taken");
     await userEvent.click(screen.getByRole("button", { name: "Add item" }));
     expect(await screen.findByText("Another item has that title")).toBeInTheDocument();
-    expect(added).toEqual([{ title: "Taken", day: "" }]);
+    expect(added).toEqual([{ title: "Taken", day: "", at: "" }]);
   });
 
   it("sends nothing while a field's check fails, and says what is wrong", async () => {

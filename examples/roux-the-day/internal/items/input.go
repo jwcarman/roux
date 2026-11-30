@@ -94,11 +94,17 @@ func (u UpdateItem) input() Input {
 	if u.Notes != nil {
 		in.Notes = *u.Notes
 	}
-	if u.At != nil {
-		at, _ := time.Parse("15:04", *u.At) // the contract checked it is HH:mm
-		in.At = pgtype.Time{Microseconds: int64(at.Hour()*3600+at.Minute()*60) * 1_000_000, Valid: true}
-	}
+	in.At = timeOfDay(u.At)
 	return in
+}
+
+// timeOfDay is a time the contract checked is HH:mm, as stored; none is all day.
+func timeOfDay(at *string) pgtype.Time {
+	if at == nil {
+		return pgtype.Time{}
+	}
+	t, _ := time.Parse("15:04", *at) // the contract checked it is HH:mm
+	return pgtype.Time{Microseconds: int64(t.Hour()*3600+t.Minute()*60) * 1_000_000, Valid: true}
 }
 
 // Validate is deleteItem's rule: the contract's id is all it needs.

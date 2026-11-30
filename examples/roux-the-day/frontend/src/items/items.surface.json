@@ -177,7 +177,7 @@
     {
       "id": "addRow",
       "component": "Row",
-      "children": ["draftTitle", "draftDay", "add"]
+      "children": ["draftTitle", "draftDay", "draftAt", "add"]
     },
     {
       "id": "draftTitle",
@@ -218,6 +218,14 @@
       }
     },
     {
+      "id": "draftAt",
+      "component": "InputField",
+      "label": "Time",
+      "type": "time",
+      "value": { "@path": "/draft/at" },
+      "serverError": { "@path": "/errors/at" }
+    },
+    {
       "id": "add",
       "component": "Button",
       "label": "Add item",
@@ -230,7 +238,8 @@
             },
             "day": {
               "@path": "/draft/day"
-            }
+            },
+            "at": { "@path": "/draft/at" }
           }
         }
       }
@@ -238,7 +247,7 @@
     {
       "id": "addHint",
       "component": "Text",
-      "text": "Leave the day blank for today.",
+      "text": "Leave the day blank for today, and the time blank for all day.",
       "muted": true
     },
     {

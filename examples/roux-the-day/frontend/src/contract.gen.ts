@@ -3,6 +3,7 @@
 export interface AddItem {
   title: string;
   day?: string | null;
+  at?: string | null;
 }
 
 export interface Added {

@@ -56,7 +56,7 @@
     "addItem": {
       "permission": "items.write",
       "emits": ["itemsChanged"],
-      "input": { "title": "text", "day": "date?" },
+      "input": { "title": "text", "day": "date?", "at": "time?" },
       "result": "Added"
     },
     "updateItem": {

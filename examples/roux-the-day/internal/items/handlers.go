@@ -5,7 +5,6 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgtype"
 
 	"github.com/google/uuid"
 
@@ -51,7 +50,7 @@ func (s Service) Item(ctx context.Context, db page.Querier, caller *authn.Princi
 	return get(ctx, db, caller, args.ID)
 }
 
-// AddItem is a quick add, all day, for the caller. No day is today, in the team's zone.
+// AddItem is a quick add for the caller. No day is today, in the team's zone; no time is all day.
 func (s Service) AddItem(ctx context.Context, tx pgx.Tx, caller *authn.Principal, in AddItem) (Added, error) {
 	var day time.Time
 	if in.Day != nil {
@@ -63,7 +62,7 @@ func (s Service) AddItem(ctx context.Context, tx pgx.Tx, caller *authn.Principal
 		}
 		day = today
 	}
-	d, err := s.create(ctx, tx, caller, Input{Title: in.Title, Day: day, At: pgtype.Time{}, Assignees: []uuid.UUID{caller.IdentityID}})
+	d, err := s.create(ctx, tx, caller, Input{Title: in.Title, Day: day, At: timeOfDay(in.At), Assignees: []uuid.UUID{caller.IdentityID}})
 	return Added{ID: d.ID}, err
 }
 
