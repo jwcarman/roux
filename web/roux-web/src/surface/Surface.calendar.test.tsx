@@ -174,3 +174,66 @@ describe("a Calendar on a surface", () => {
     });
   });
 });
+
+const urlBinding = () =>
+  surfaces<Queries, Commands>(contract).bind<WeekData, WeekEvents>(({ d, query, local, url, none }) => ({
+    data: {
+      items: query("items", { from: d.itemsArgs.from, to: d.itemsArgs.to }),
+      itemsArgs: local({ from: "", to: "" }),
+      week: url("week", ""),
+      view: url("view", "week"),
+      layout: local("stacked"),
+    },
+    events: { addItem: none() },
+  }));
+
+describe("a path kept in the URL", () => {
+  beforeEach(() => setOrganization(testOrganization({ today: "2026-06-15" })));
+
+  const show = (path = "/") => renderInRouter(<Surface surface={week()} binding={urlBinding()} />, path);
+  const search = (router: ReturnType<typeof show>["router"]) => router.state.location.search as Record<string, unknown>;
+
+  it("starts from the URL's value", async () => {
+    const asked = answer();
+    show("/?week=2026-06-24");
+    expect(await screen.findByRole("heading", { name: "Jun 21 – 27, 2026" })).toBeInTheDocument();
+    expect(asked.map(range)).toEqual([["2026-06-21", "2026-06-27", "100"]]);
+  });
+
+  it("starts from the binding's value without one", async () => {
+    answer();
+    show();
+    expect(await screen.findByRole("heading", { name: "Jun 14 – 20, 2026" })).toBeInTheDocument();
+  });
+
+  it("writes a change to the URL, keeping its other parameters, and Back undoes it", async () => {
+    answer();
+    const { router } = show("/?whose=me");
+    await screen.findByRole("heading", { name: "Jun 14 – 20, 2026" });
+    await userEvent.click(screen.getByRole("button", { name: "Next" }));
+    await waitFor(() => expect(search(router)).toEqual({ whose: "me", week: "2026-06-22" }));
+    router.history.back();
+    expect(await screen.findByRole("heading", { name: "Jun 14 – 20, 2026" })).toBeInTheDocument();
+    expect(search(router)).toEqual({ whose: "me" });
+  });
+
+  it("leaves a path at its first value out of the URL", async () => {
+    answer();
+    const { router } = show("/?view=month");
+    await screen.findByRole("heading", { name: "June 2026" });
+    await userEvent.click(screen.getByRole("button", { name: "Week" }));
+    await waitFor(() => expect(search(router)).toEqual({}));
+  });
+
+  it("reads a boolean in the URL as text, and an object as nothing", async () => {
+    answer();
+    show(`/?week=true&view=${encodeURIComponent(JSON.stringify({ a: 1 }))}`);
+    expect(await screen.findByRole("heading", { name: "Jun 14 – 20, 2026" })).toBeInTheDocument();
+  });
+
+  it("reads a number in the URL as text", async () => {
+    answer();
+    show("/?week=20260624");
+    expect(await screen.findByRole("heading", { name: "Jun 14 – 20, 2026" })).toBeInTheDocument();
+  });
+});

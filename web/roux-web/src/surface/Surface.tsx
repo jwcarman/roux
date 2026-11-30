@@ -5,7 +5,7 @@ import { A2uiSurface } from "@a2ui/react";
 import { DataModel, MessageProcessor, type ActionPayload } from "@a2ui/web_core";
 import { Button, Skeleton, Stack } from "@chakra-ui/react";
 import { keepPreviousData, useQueries, useQueryClient, type QueryClient } from "@tanstack/react-query";
-import { useNavigate } from "@tanstack/react-router";
+import { useNavigate, useRouter, useRouterState } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { CATALOG_ID, type SurfaceJson } from "../a2ui";
 import { rangeOf, validDate, type CalendarViewName } from "../calendar/range";
@@ -16,18 +16,39 @@ import { useWidePage } from "../navigation/AppShell";
 import { ErrorMessage } from "../feedback/ErrorMessage";
 import { notify } from "../feedback/notify";
 import { fetchRange } from "./allPages";
-import { wiringOf, type Arg, type Binding, type CommandWiring, type Port, type Wiring } from "./bind";
+import { wiringOf, type Arg, type Binding, type CommandWiring, type Port, type UrlPath, type Wiring } from "./bind";
 import { surfaceComponents } from "./components";
 
 type Write = (path: string, value: unknown) => void;
 
 /** A surface's model (what A2uiSurface renders), reads and writes of its data, and its first values. */
-function start(surface: SurfaceJson, wiring: Wiring) {
+type Search = Record<string, unknown>;
+
+/**
+ * A url path's value in `search`: its parameter as text (the router reads `?n=3` as a number and `?b=true` as a
+ * boolean), or undefined when the URL has none, or holds an object, which is no path's text.
+ */
+function fromSearch(search: Search, param: string): string | undefined {
+  const value = search[param];
+  if (typeof value === "string") return value;
+  if (typeof value === "number" || typeof value === "boolean") return String(value);
+  return undefined;
+}
+
+/** The first values: the binding's, with each url path's from the URL where it has one. */
+function initialOf(wiring: Wiring, search: Search): Record<string, unknown> {
+  const initial = { ...wiring.initial };
+  for (const { path, param } of wiring.urls)
+    initial[path.slice(1)] = fromSearch(search, param) ?? initial[path.slice(1)];
+  return initial;
+}
+
+function start(surface: SurfaceJson, wiring: Wiring, search: Search) {
   const processor = new MessageProcessor([surfaceComponents]);
   processor.processMessages([
     { version: "1.0", createSurface: { surfaceId: surface.id, catalogId: CATALOG_ID } },
     { version: "1.0", updateComponents: { surfaceId: surface.id, components: surface.components } },
-    { version: "1.0", updateDataModel: { surfaceId: surface.id, value: wiring.initial } },
+    { version: "1.0", updateDataModel: { surfaceId: surface.id, value: initialOf(wiring, search) } },
   ]);
   // createSurface above made it: processMessages throws rather than leave it out.
   const surfaces = processor.model.surfacesMap;
@@ -176,11 +197,14 @@ export function Surface({ surface, binding }: Readonly<{ surface: SurfaceJson; b
   const wiring = wiringOf(binding);
   const client = useQueryClient();
   const navigate = useNavigate();
+  // Read once, when the surface starts: a surface outside a router (a test of its own) keeps nothing in the URL.
+  const router = useRouter({ warn: false }) as ReturnType<typeof useRouter> | undefined;
+  const [startSearch] = useState<Search>(() => (router?.state.location.search ?? {}) as Search);
   const live = useMemo(() => {
     checkPaging(surface, wiring);
     checkCalendars(surface, wiring);
-    return start(surface, wiring);
-  }, [surface, wiring]);
+    return start(surface, wiring, startSearch);
+  }, [surface, wiring, startSearch]);
   const { model, read, write, first } = live;
 
   // A query's args are read from the paths they name, and it refetches when one changes. When any of them other than
@@ -277,6 +301,7 @@ export function Surface({ surface, binding }: Readonly<{ surface: SurfaceJson; b
       {results.map((result, i) => (
         <Answer key={wiring.ports[i].path} data={result.data} path={wiring.ports[i].path} write={write} />
       ))}
+      {wiring.urls.length > 0 && <UrlSync urls={wiring.urls} initial={wiring.initial} live={live} />}
       {failure && (
         <Stack gap="2" align="start">
           <ErrorMessage title="Could not load this">{failure.message}</ErrorMessage>
@@ -291,6 +316,42 @@ export function Surface({ surface, binding }: Readonly<{ surface: SurfaceJson; b
       {ready ? <A2uiSurface surface={model} /> : !failure && <Loading />}
     </Stack>
   );
+}
+
+/**
+ * Keeps each url path and its search parameter in step: a change to the path goes into the URL as a new history entry
+ * (at its first value, the parameter is left out), and a change to the URL (Back, a link) goes into the path.
+ */
+function UrlSync({
+  urls,
+  initial,
+  live,
+}: Readonly<{ urls: UrlPath[]; initial: Record<string, unknown>; live: ReturnType<typeof start> }>) {
+  const navigate = useNavigate();
+  const router = useRouter();
+  const search = useRouterState({ select: (state) => state.location.search as Search });
+
+  useEffect(() => {
+    for (const { path, param } of urls) {
+      const value = fromSearch(search, param) ?? initial[path.slice(1)];
+      if (live.read(path) !== value) live.write(path, value);
+    }
+  }, [search, urls, initial, live]);
+
+  useEffect(() => {
+    const subscriptions = urls.map(({ path, param }) =>
+      live.model.dataModel.subscribe(path, (value) => {
+        const current = router.state.location.search as Search;
+        const wanted = value === initial[path.slice(1)] ? undefined : String(value);
+        if (fromSearch(current, param) === wanted) return;
+        const next: Search = { ...current, [param]: wanted };
+        if (wanted === undefined) delete next[param];
+        void navigate({ to: ".", search: next as never });
+      }),
+    );
+    return () => subscriptions.forEach((subscription) => subscription.unsubscribe());
+  }, [urls, initial, live, navigate, router]);
+  return null;
 }
 
 function Loading() {

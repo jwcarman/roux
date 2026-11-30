@@ -213,3 +213,31 @@ expectTypeOf(d.draft.title).toEqualTypeOf<Ref<string>>();
 expectTypeOf(d.draft).not.toHaveProperty("notes");
 
 expectTypeOf<IsoDate>().toEqualTypeOf<string>();
+
+// url keeps a top-level path in the URL: text only, a word of the path's own words.
+interface WeekData {
+  items: ItemsSurfaceData["items"];
+  week: IsoDate;
+  view: "week" | "month";
+  count: number;
+}
+const weekBinding = bind<WeekData, Record<string, never>>(({ query, local, url }) => ({
+  data: { items: query("items"), week: url("week", ""), view: url("view", "week"), count: local(0) },
+  events: {},
+}));
+expectTypeOf(weekBinding).toEqualTypeOf<Binding>();
+
+export const urlAttempts = [
+  () =>
+    bind<WeekData, Record<string, never>>(({ query, url }) => ({
+      // @ts-expect-error a URL holds text, not a number
+      data: { items: query("items"), week: url("week", ""), view: url("view", "week"), count: url("count", 3) },
+      events: {},
+    })),
+  () =>
+    bind<WeekData, Record<string, never>>(({ query, local, url }) => ({
+      // @ts-expect-error year is not one of the view's words
+      data: { items: query("items"), week: url("week", ""), view: url("view", "year"), count: local(0) },
+      events: {},
+    })),
+];

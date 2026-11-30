@@ -75,6 +75,8 @@ type ArgsOf<Q, N extends keyof Q> = Q[N] extends { kind: infer K; args: infer A 
 export type QuerySource<R> = { query: string; args: Record<string, unknown>; readonly [ANSWER]?: R };
 /** A path the surface keeps itself, starting at `value`. */
 export type LocalSource<V> = { value: V };
+/** A path kept in the URL's search parameter `url`, starting at `value` when the URL has none. */
+export type UrlSource<V> = { url: string; value: V };
 
 // ---- Events: a command, a page to go to, or nothing yet ----
 
@@ -108,7 +110,7 @@ export type NavigateBinding = { navigate: Page };
 /** An event left for later: running it says it is not bound yet. */
 export type Unbound = Record<string, never>;
 
-/** What a binding is written with: `d` (the surface's data as typed paths), `query`, `local`, `command`, `navigate` and `none`. */
+/** What a binding is written with: `d` (the surface's data as typed paths), `query`, `local`, `url`, `command`, `navigate` and `none`. */
 export type Tools<D, Q, C> = {
   /** The surface's data, as typed paths. */
   d: Ref<D>;
@@ -116,6 +118,12 @@ export type Tools<D, Q, C> = {
   query: <N extends keyof Q & string>(name: N, args?: ArgsOf<Q, N>) => QuerySource<Answer<Q, N>>;
   /** A path the surface keeps itself, starting at `initial`. */
   local: <V>(initial: V) => LocalSource<V>;
+  /**
+   * A path kept in the URL's search parameter `param`, so a refresh or a shared link keeps it: it starts from the URL,
+   * or `initial` when the URL has none; a change goes into the URL (a new history entry, so Back undoes it), and Back
+   * or a link changes it. At `initial` it is left out of the URL. Text only: the URL holds text.
+   */
+  url: <V extends string>(param: string, initial: V) => UrlSource<V>;
   /**
    * Runs the command `name` with the input `build` makes from what the event carries. Field problems are written
    * under `errors` (`<errors>/<field>`); `onSuccess` runs after the queries the command affects are refetched.
@@ -133,7 +141,7 @@ export type Tools<D, Q, C> = {
 
 /** A surface's binding: a source for every top-level path of `D`, a command, navigate or none() for every event of `E`. */
 export type BindingSpec<D, E> = {
-  data: { [K in keyof D]-?: QuerySource<D[K]> | LocalSource<D[K]> };
+  data: { [K in keyof D]-?: QuerySource<D[K]> | LocalSource<D[K]> | UrlSource<D[K] & string> };
   events: { [K in keyof E]-?: CommandBinding<E[K]> | NavigateBinding | Unbound };
 };
 
@@ -154,9 +162,12 @@ export type CommandWiring = {
   onSuccess: Effect[];
 };
 export type EventWiring = CommandWiring | { navigate: string };
+/** A top-level path kept in the URL's search parameter `param`. */
+export type UrlPath = { path: string; param: string };
 export type Wiring = {
   contract: ContractEvents;
   ports: Port[];
+  urls: UrlPath[];
   initial: Record<string, unknown>;
   events: Record<string, EventWiring>;
 };
@@ -174,14 +185,18 @@ function bindWith<D, E, Q, C>(contract: ContractEvents, spec: (tools: Tools<D, Q
     d: ref<D>(""),
     query: (name, args) => ({ query: name, args: { ...args } }),
     local: (value) => ({ value }),
+    url: (param, value) => ({ url: param, value }),
     command: (name, build, then) => ({ command: name, build, ...then }),
     navigate: (to) => ({ navigate: to }),
     none: () => ({}),
   };
   const { data, events } = spec(tools);
-  const wiring: Wiring = { contract, ports: [], initial: {}, events: {} };
-  for (const [name, source] of Object.entries<QuerySource<unknown> | LocalSource<unknown>>(data)) {
-    if ("value" in source) {
+  const wiring: Wiring = { contract, ports: [], urls: [], initial: {}, events: {} };
+  for (const [name, source] of Object.entries<QuerySource<unknown> | LocalSource<unknown> | UrlSource<string>>(data)) {
+    if ("url" in source) {
+      wiring.initial[name] = source.value;
+      wiring.urls.push({ path: `/${name}`, param: source.url });
+    } else if ("value" in source) {
       wiring.initial[name] = source.value;
     } else {
       const args = Object.entries(source.args).map(([arg, value]) => [
