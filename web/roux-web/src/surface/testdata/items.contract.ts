@@ -22,6 +22,8 @@ export interface ItemsArgs {
   when?: "all" | "overdue" | "today" | "week";
   status?: "open" | "done";
   assignee?: "anyone" | "me";
+  from?: string;
+  to?: string;
 }
 
 export interface Counts {

@@ -1,0 +1,176 @@
+// @vitest-environment jsdom
+import { screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { http, HttpResponse } from "msw";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { SurfaceJson } from "../a2ui";
+import { setOrganization, testOrganization } from "../organization/organization";
+import { pageOf } from "../testing/pages";
+import { renderWithProviders } from "../testing/render";
+import { renderInRouter } from "../testing/router";
+import { server } from "../testing/server";
+import { surfaces, type Ref } from "./bind";
+import { Surface } from "./Surface";
+import type { Pagination } from "./values";
+import { contract, type Commands, type Queries } from "./testdata/items.contract";
+
+const at = (path: string) => ({ "@path": path });
+
+// Today is Monday 2026-06-15; weeks start on Sunday.
+const ROWS = [
+  { id: "1", day: "2026-06-15", at: "09:00", title: "Standup", assigneeNames: [], status: "open" },
+  { id: "2", day: "2026-06-16", at: null, title: "Offsite", assigneeNames: [], status: "open" },
+];
+
+const week = (extra: Record<string, unknown> = {}): SurfaceJson => ({
+  id: "week",
+  components: [
+    { id: "root", component: "Column", children: ["calendar", "add"] },
+    {
+      id: "calendar",
+      component: "Calendar",
+      rows: at("/items"),
+      views: ["week", "month"],
+      date: at("/week"),
+      view: at("/view"),
+      from: at("/itemsArgs/from"),
+      to: at("/itemsArgs/to"),
+      fields: { day: "day", time: "at", title: "title" },
+      ...extra,
+    },
+    { id: "add", component: "Button", label: "Add", action: { event: { name: "addItem" } } },
+  ],
+});
+
+interface WeekData {
+  items: { data: { day: string | null; at: string | null; title: string | null }[]; pagination: Pagination };
+  itemsArgs: { from: string; to: string };
+  week: string;
+  view: string;
+  layout: string;
+}
+interface WeekEvents {
+  addItem: Record<string, never>;
+}
+
+type Args = (d: Ref<WeekData>) => { from?: Ref<string>; to?: Ref<string> };
+const reads: Args = (d) => ({ from: d.itemsArgs.from, to: d.itemsArgs.to });
+
+const binding = (args: Args = reads, rows: "query" | "local" = "query") =>
+  surfaces<Queries, Commands>(contract).bind<WeekData, WeekEvents>(({ d, query, local, command }) => ({
+    data: {
+      items: rows === "query" ? query("items", args(d)) : local({ data: [], pagination: pageOf([], {}).pagination }),
+      itemsArgs: local({ from: "", to: "" }),
+      week: local(""),
+      view: local("week"),
+      layout: local("stacked"),
+    },
+    events: { addItem: command("addItem", () => ({ title: "New", day: "2026-06-15" })) },
+  }));
+
+/** Answers the items query from ROWS, recording each request's params; addItem succeeds. */
+function answer() {
+  const asked: URLSearchParams[] = [];
+  server.use(
+    http.get("/api/queries/items", ({ request }) => {
+      const params = new URL(request.url).searchParams;
+      asked.push(params);
+      return HttpResponse.json(pageOf(ROWS, { pageIndex: 0, pageSize: 100 }));
+    }),
+    http.post("/api/commands/addItem", () => HttpResponse.json({ result: { id: "3" }, events: ["ItemAdded"] })),
+  );
+  return asked;
+}
+
+const range = (params: URLSearchParams) => [params.get("from"), params.get("to"), params.get("pageSize")];
+
+describe("a Calendar on a surface", () => {
+  beforeEach(() => {
+    document.cookie = "XSRF-TOKEN=t";
+    setOrganization(testOrganization({ today: "2026-06-15" }));
+  });
+
+  it("fetches its range only once it knows it, every page of it", async () => {
+    const asked = answer();
+    renderInRouter(<Surface surface={week()} binding={binding()} />);
+    expect(await screen.findByText("Standup")).toBeInTheDocument();
+    expect(asked.map(range)).toEqual([["2026-06-14", "2026-06-20", "100"]]);
+  });
+
+  it("fetches the next range when it moves", async () => {
+    const asked = answer();
+    renderInRouter(<Surface surface={week()} binding={binding()} />);
+    await screen.findByText("Standup");
+    await userEvent.click(screen.getByRole("button", { name: "Next" }));
+    await waitFor(() => expect(asked.map(range).at(-1)).toEqual(["2026-06-21", "2026-06-27", "100"]));
+  });
+
+  it("fetches the range again after a command its query depends on", async () => {
+    const asked = answer();
+    renderInRouter(<Surface surface={week()} binding={binding()} />);
+    await screen.findByText("Standup");
+    await userEvent.click(screen.getByRole("button", { name: "Add" }));
+    await waitFor(() => expect(asked).toHaveLength(2));
+    expect(range(asked[1])).toEqual(["2026-06-14", "2026-06-20", "100"]);
+  });
+
+  describe("refuses a binding that can't work", () => {
+    const quiet = () => vi.spyOn(console, "error").mockImplementation(() => undefined);
+    // Without a router, as Surface's own refusal tests: a router would catch the throw in its error boundary.
+    const show =
+      (surface: SurfaceJson, bound = binding()) =>
+      () =>
+        renderWithProviders(<Surface surface={surface} binding={bound} />);
+
+    it("rows that aren't a query's answer", () => {
+      quiet();
+      expect(show(week(), binding(reads, "local"))).toThrow(
+        "calendar's rows are not a query's answer, so its range can't be fetched: bind them to a path and fill it with query(...) in the binding.",
+      );
+    });
+
+    it("a query that doesn't read from", () => {
+      quiet();
+      expect(
+        show(
+          week(),
+          binding((d) => ({ to: d.itemsArgs.to })),
+        ),
+      ).toThrow(
+        'calendar writes from to /itemsArgs/from, but the items query doesn\'t read it, so the calendar would show the wrong days: pass from: d.itemsArgs.from to query("items", ...) in the binding.',
+      );
+    });
+
+    it("a query that doesn't read to", () => {
+      quiet();
+      expect(
+        show(
+          week(),
+          binding((d) => ({ from: d.itemsArgs.from })),
+        ),
+      ).toThrow("calendar writes to to /itemsArgs/to, but the items query doesn't read it");
+    });
+
+    it("a view switch with no path to write", () => {
+      quiet();
+      expect(show(week({ view: undefined }))).toThrow(
+        'calendar offers 2 views, but its view is not a path, so its switch would do nothing: bind it, e.g. "view": {"@path": "/view"}.',
+      );
+    });
+
+    it("a layout switch with no path to write", () => {
+      quiet();
+      expect(show(week({ layouts: ["stacked", "timeGrid"] }))).toThrow(
+        'calendar offers 2 layouts, but its layout is not a path, so its switch would do nothing: bind it, e.g. "layout": {"@path": "/layout"}.',
+      );
+    });
+
+    it("but not one view or one layout left unbound", async () => {
+      answer();
+      renderInRouter(
+        <Surface surface={week({ views: ["week"], view: undefined, layouts: ["stacked"] })} binding={binding()} />,
+      );
+      expect(await screen.findByText("Standup")).toBeInTheDocument();
+    });
+  });
+});

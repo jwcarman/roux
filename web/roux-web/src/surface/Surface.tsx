@@ -8,11 +8,14 @@ import { keepPreviousData, useQueries, useQueryClient, type QueryClient } from "
 import { useNavigate } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { CATALOG_ID, type SurfaceJson } from "../a2ui";
+import { rangeOf, validDate, type CalendarViewName } from "../calendar/range";
+import { today } from "../organization/organization";
 import { ApiError, getJson, isSessionLost, sendJson } from "../api/client";
 import { refusalToast } from "../api/serverAction";
 import { useWidePage } from "../navigation/AppShell";
 import { ErrorMessage } from "../feedback/ErrorMessage";
 import { notify } from "../feedback/notify";
+import { fetchRange } from "./allPages";
 import { wiringOf, type Arg, type Binding, type CommandWiring, type Port, type Wiring } from "./bind";
 import { surfaceComponents } from "./components";
 
@@ -31,6 +34,19 @@ function start(surface: SurfaceJson, wiring: Wiring) {
   const model = surfaces.get(surface.id) as NonNullable<ReturnType<typeof surfaces.get>>;
   const write: Write = (path, value) =>
     processor.processMessages([{ version: "1.0", updateDataModel: { surfaceId: surface.id, path, value } }]);
+  // A Calendar's query must never run over an unset range: its first range is written before any query reads it.
+  for (const calendar of calendarsOf(surface)) {
+    const read = (prop: unknown): unknown => {
+      const path = pathOf(prop);
+      return path === undefined ? prop : model.dataModel.get<unknown>(path);
+    };
+    const views = calendar.views as CalendarViewName[];
+    const view = read(calendar.view) as CalendarViewName;
+    const shown = views.includes(view) ? view : views[0];
+    const { from, to } = rangeOf(shown, validDate(read(calendar.date), today()));
+    write(pathOf(calendar.from) as string, from);
+    write(pathOf(calendar.to) as string, to);
+  }
   return {
     model,
     read: (path: string): unknown => model.dataModel.get(path),
@@ -79,6 +95,52 @@ function checkPaging(surface: SurfaceJson, wiring: Wiring): void {
   }
 }
 
+const calendarsOf = (surface: SurfaceJson) =>
+  surface.components.filter((component) => component.component === "Calendar");
+
+/** The ports whose answers fill a Calendar's rows: fetched whole, every page, since a calendar has no pager. */
+const calendarPorts = (surface: SurfaceJson): Set<string> =>
+  new Set(calendarsOf(surface).map((calendar) => pathOf(calendar.rows) as string));
+
+/**
+ * Throws, naming the fix, when a Calendar can't work: its rows are not a query's answer, its query doesn't read the
+ * from and to it writes, or it offers a switch (two views or layouts) with no path to write the choice to.
+ */
+function checkCalendars(surface: SurfaceJson, wiring: Wiring): void {
+  for (const calendar of calendarsOf(surface)) {
+    const port = wiring.ports.find((p) => p.path === pathOf(calendar.rows));
+    if (port === undefined) {
+      throw new Error(
+        `${calendar.id}'s rows are not a query's answer, so its range can't be fetched: bind them to a path and fill ` +
+          `it with query(...) in the binding.`,
+      );
+    }
+    for (const name of ["from", "to"] as const) {
+      // The generator refuses a Calendar whose from or to is not bound: each is a path here.
+      const path = pathOf(calendar[name]) as string;
+      const arg = port.args[name];
+      if (!(arg !== undefined && isPath(arg) && arg.path === path)) {
+        throw new Error(
+          `${calendar.id} writes ${name} to ${path}, but the ${port.query} query doesn't read it, so the calendar ` +
+            `would show the wrong days: pass ${name}: d${path.replaceAll("/", ".")} to query("${port.query}", ...) in the binding.`,
+        );
+      }
+    }
+    for (const [list, name] of [
+      ["views", "view"],
+      ["layouts", "layout"],
+    ] as const) {
+      const offered = (calendar[list] as unknown[] | undefined) ?? [];
+      if (offered.length > 1 && pathOf(calendar[name]) === undefined) {
+        throw new Error(
+          `${calendar.id} offers ${offered.length} ${list}, but its ${name} is not a path, so its switch would do ` +
+            `nothing: bind it, e.g. "${name}": {"@path": "/${name}"}.`,
+        );
+      }
+    }
+  }
+}
+
 /** A prop's bound path, or undefined for a value: the A2UI SDK has checked that a binding's path is a string. */
 const pathOf = (value: unknown): string | undefined => (value as { "@path"?: string } | null | undefined)?.["@path"];
 const argsOf = (port: Port, read: (path: string) => unknown) =>
@@ -116,6 +178,7 @@ export function Surface({ surface, binding }: Readonly<{ surface: SurfaceJson; b
   const navigate = useNavigate();
   const live = useMemo(() => {
     checkPaging(surface, wiring);
+    checkCalendars(surface, wiring);
     return start(surface, wiring);
   }, [surface, wiring]);
   const { model, read, write, first } = live;
@@ -136,12 +199,16 @@ export function Surface({ surface, binding }: Readonly<{ surface: SurfaceJson; b
     return () => subscriptions.forEach((subscription) => subscription.unsubscribe());
   }, [live, wiring]);
 
+  const whole = useMemo(() => calendarPorts(surface), [surface]);
   const results = useQueries({
     queries: wiring.ports.map((port) => {
       const params = argsOf(port, read);
       return {
         queryKey: ["queries", port.query, params],
-        queryFn: ({ signal }: { signal: AbortSignal }) => getJson<unknown>(`queries/${port.query}`, { params, signal }),
+        queryFn: ({ signal }: { signal: AbortSignal }) =>
+          whole.has(port.path)
+            ? fetchRange(port.query, params, signal)
+            : getJson<unknown>(`queries/${port.query}`, { params, signal }),
         placeholderData: keepPreviousData,
       };
     }),
