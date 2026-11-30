@@ -107,20 +107,25 @@ writes the SQL particular to it: the view, and each filter.
 Give each list a view shaped for it: one row per record, with every column the list shows, sorts
 by or searches, and an `id`. Joined and computed values (a person's name, the first of several
 assignees, a count) are columns of the view, so sorting and searching by them is no different
-from any other column. A column the row answers in another form than the database keeps it is
-the view's work too: a date as `2026-11-24` is `to_char(day, 'YYYY-MM-DD')`, a time of day as
-`10:30` is `to_char(at_time, 'HH24:MI')`, beside the `date` and `time` columns the filters and
-sorts use:
+from any other column. The view's columns are the contract row's fields, in snake_case and in the
+form the row answers them, so the page is the row with nothing to map: a date as `2026-11-24` is
+`to_char(day, 'YYYY-MM-DD')`, a time of day as `10:30` is `to_char(at_time, 'HH24:MI')`, a choice
+is a `case`. The `date` and `time` columns the filters and sorts use sit beside them under names
+of their own:
 
 ```sql
--- The items list reads this: the item, and its assignees' names, the first of them to sort by.
+-- The items list reads this: ItemRow's columns, then what the filters, sorts and search use.
 create view item_list as
-select i.id, i.title, i.notes, i.day, i.at_time, i.done, i.version,
-       coalesce(a.ids, '{}')   as assignee_ids,
-       coalesce(a.names, '{}') as assignee_names,
-       a.names[1]              as first_assignee_name,
-       to_char(i.day, 'YYYY-MM-DD')  as day_text,
-       to_char(i.at_time, 'HH24:MI') as at_text
+select i.id, i.title,
+       to_char(i.day, 'YYYY-MM-DD')                 as day,
+       to_char(i.at_time, 'HH24:MI')                as at,
+       coalesce(a.names, '{}')                      as assignee_names,
+       case when i.done then 'Done' else 'Open' end as status,
+       i.version, i.notes, i.done,
+       i.day                                        as day_date,
+       i.at_time,
+       coalesce(a.ids, '{}')                        as assignee_ids,
+       a.names[1]                                   as first_assignee_name
   from item i
   left join lateral (
         select array_agg(u.id order by lower(u.display_name), u.id)           as ids,
@@ -136,50 +141,30 @@ cannot change or drop one; a changed view is `drop view` and `create view` in a 
 ### The list
 
 ```go
-// Sort is how the list may be sorted: the sortBy values a client sends.
-type Sort string
-
-const (
-	ByDay      Sort = "DAY"
-	ByTitle    Sort = "TITLE"
-	ByAssignee Sort = "ASSIGNEE"
-)
-
 // list is the items list: item_list, by day unless asked otherwise.
-var list = page.New(page.ListConfig[Sort, Row]{
+var list = page.New(page.ListConfig[ItemsSort, ItemRow]{
 	From: "item_list",
-	Sorts: map[Sort][]page.Term{
-		ByDay:      {page.By("day"), page.By("at_time").NullsFirst()},
-		ByTitle:    {page.By("lower(title)")},
-		ByAssignee: {page.By("lower(first_assignee_name)")},
+	Sorts: map[ItemsSort][]page.Term{
+		ItemsSortDay:      {page.By("day_date"), page.By("at_time").NullsFirst()},
+		ItemsSortTitle:    {page.By("lower(title)")},
+		ItemsSortAssignee: {page.By("lower(first_assignee_name)")},
 	},
-	DefaultSort:     ByDay,
-	DefaultPageSize: 25,
-	Search:          []page.Field{page.Contains("title"), page.Contains("notes")},
+	DefaultSort: ItemsSortDay,
+	Search:      []page.Field{page.Contains("title"), page.Contains("notes")},
 })
-
-// Row is an item as the list shows it: each db tag names a column of the view.
-type Row struct {
-	ID            uuid.UUID `json:"id" db:"id"`
-	Title         string    `json:"title" db:"title"`
-	Day           string    `json:"day" db:"day_text"` // 2026-11-24
-	At            *string   `json:"at" db:"at_text"`   // 10:30, or null for all day
-	Done          bool      `json:"done" db:"done"`
-	AssigneeNames []string  `json:"assigneeNames" db:"assignee_names"`
-	Version       int64     `json:"version" db:"version"`
-}
 ```
 
-- **The row is the select list.** Each field's `db` tag names its column, and pgx fills the row by
-  name, so there is no scan code to keep in step. `db:"-"` leaves a field out; an embedded struct
-  contributes its own tagged fields. A field without a tag, or a tag that is not a plain column
-  name, makes `page.New` panic, naming the field and the tag to write.
-
-- **The sort type is a string type** whose constants are the `sortBy` values; each maps to the
-  terms it orders by. The request's direction applies to every term; `NullsFirst()` puts rows with
-  no value first (they come last otherwise, ascending): here an all-day item leads its day.
-- **`DefaultPageSize: 25`** matches the browser's `DEFAULT_PAGE_SIZE` (without it, 20); the
-  maximum is `page.DefaultMaxSize` (100) unless `MaxPageSize` says otherwise.
+- **The row is the contract's, and it is the select list.** `ItemRow` and `ItemsSort` are generated
+  from the contract (`make generate`); each field's `db` tag names its column, and pgx fills the
+  row by name, so there is no row type or scan code of the app's own. A field without a tag, or a
+  tag that is not a plain column name, makes `page.New` panic, naming the field and the tag to
+  write.
+- **The sort keys are the contract query's `sorts`**; each maps to the terms it orders by. The
+  request's direction applies to every term; `NullsFirst()` puts rows with no value first (they
+  come last otherwise, ascending): here an all-day item leads its day.
+- **The page sizes are the contract query's** (`pageSize`, `maxPageSize`; 20 and 100 when left
+  out; 100 is `page.DefaultMaxSize`). `DefaultPageSize` and `MaxPageSize` are for a list no
+  contract query serves (roux's own pages); behind a query they do nothing.
 - `page.New` returns a `*page.Paginator`; its `Page` takes a `page.Querier` (the pool, or a
   transaction). The direction is `page.Asc` or `page.Desc` (a `page.Direction`); a request's offset
   stops at `page.MaxOffset`, and a search term at `page.MaxSearchLength` characters. The answer is
@@ -214,10 +199,10 @@ type Row struct {
 
 ```go
 // List is a page of items.
-func (s Service) List(ctx context.Context, req page.Request, f Filter) (page.Page[Row], error) {
+func (s Service) List(ctx context.Context, req page.Request, f Filter) (page.Page[ItemRow], error) {
 	filters := []page.Filter{
 		page.WhereIf(f.Done != nil, "done = ?", f.Done),
-		page.WhereIf(f.From != nil, "day >= ?", f.From),
+		page.WhereIf(f.From != nil, "day_date >= ?", f.From),
 	}
 	if f.Assignee != nil {
 		filters = append(filters, page.Where("assignee_ids && ?", []uuid.UUID{*f.Assignee}))
@@ -267,8 +252,7 @@ The query reads `pageIndex`, `pageSize`, `sortBy` and `sortDirection` with the c
 answering a bad one with the `400` above, and its args (a choice, a date, an id) refuse a value
 they don't know as a `400` on that parameter, never ignoring it
 ([Queries and commands](cqrs.md#queries-and-lookups)). The handler turns the args into the service's
-filter and asks for the page; a mapping from the list's row to the type the screen shows goes there
-too. The paginator's sort keys are the contract's (`page.ListConfig[ItemsSort, ItemRow]`, a term
+filter and asks for the page, which is already the contract's row. The paginator's sort keys are the contract's (`page.ListConfig[ItemsSort, ItemRow]`, a term
 for each); its page sizes are the contract's, not `page.New`'s.
 
 A hand-written handler (one of roux's own pages, or an endpoint that is not a query) reads the same

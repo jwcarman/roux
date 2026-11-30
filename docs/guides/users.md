@@ -163,24 +163,31 @@ select d.id, d.display_name, d.email, d.status, p.team
   join roux_user_directory d on d.id = p.id;
 ```
 
+Its contract declares the row and the query:
+
+```json
+"types": {
+  "ProfileRow": { "id": "id", "displayName": "text", "email": "text?", "team": "text" }
+},
+"queries": {
+  "profiles": { "permission": "profiles.read", "row": "ProfileRow",
+    "sorts": ["NAME", "EMAIL", "TEAM"], "defaultSort": "NAME", "search": true }
+}
+```
+
+and the paginator pages the view straight into the generated row:
+
 ```go
-var list = page.New(page.ListConfig[Sort, Row]{
+var list = page.New(page.ListConfig[ProfilesSort, ProfileRow]{
 	From: "profile_list",
-	Sorts: map[Sort][]page.Term{
-		ByName:  {page.By("lower(display_name)")},
-		ByEmail: {page.By("lower(email)")},
-		ByTeam:  {page.By("lower(team)")},
+	Sorts: map[ProfilesSort][]page.Term{
+		ProfilesSortName:  {page.By("lower(display_name)")},
+		ProfilesSortEmail: {page.By("lower(email)")},
+		ProfilesSortTeam:  {page.By("lower(team)")},
 	},
-	DefaultSort: ByName,
+	DefaultSort: ProfilesSortName,
 	Search:      []page.Field{page.Contains("display_name"), page.Contains("email")},
 })
-
-type Row struct {
-	ID          uuid.UUID `json:"id" db:"id"`
-	DisplayName string    `json:"displayName" db:"display_name"`
-	Email       *string   `json:"email" db:"email"`
-	Team        string    `json:"team" db:"team"`
-}
 ```
 
 with `page.Where("status = ?", users.StatusActive)` as a filter (`users.StatusDeactivated` for

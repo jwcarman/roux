@@ -110,7 +110,8 @@ COLOUR, CREATED_BY, NAME").
 ## Names
 
 - Go, `page`: `page.New`, `page.ListConfig[S, T]` (`From`, `Sorts`, `DefaultSort`,
-  `DefaultPageSize`, `MaxPageSize`, `Search`; `T` a struct with a `db` tag per field), `page.Term`,
+  `DefaultPageSize` and `MaxPageSize` (for a list no contract query serves), `Search`; `T` a struct
+  with a `db` tag per field, the contract's row), `page.Term`,
   `page.By(...)` and `.NullsFirst()`, `page.Field`: `page.Contains`, `page.Prefix`, `page.Exact`;
   `page.Filter`: `page.Where(fragment, args...)`, `page.WhereIf(cond, fragment, args...)` (a slice is
   one argument: `assignee_ids && ?`); `list.Page(ctx, db, req, search, filters...)`,
@@ -162,7 +163,10 @@ Vitest: the query string the surface sends after a filter changes (`feature.md` 
 
 ## Pitfalls
 
-- `page.New` without `DefaultPageSize: 25`: the server's default differs from the table's.
+- A page size set on `page.New` (`DefaultPageSize`) for a contract query: it does nothing; the
+  contract's `pageSize` is the default.
+- A row type of the feature's own, mapped to the contract's: page into the contract's row, with the
+  view's columns named after its fields.
 - A `?` count in `page.Where` that differs from the arguments: it panics the first time it runs.
 - `cannot use ... as page.sqlText value`: `From`, `page.By`, the search fields and `page.Where`
   take string literals only. Write the SQL out; a value goes in as an argument.

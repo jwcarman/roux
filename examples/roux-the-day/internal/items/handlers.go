@@ -17,14 +17,6 @@ import (
 // The items' endpoints (items.contract.json): Service implements the generated Handlers. Each is
 // thin; the work is the service's.
 
-func itemRow(r Row) ItemRow {
-	status := ItemRowStatusOpen
-	if r.Done {
-		status = ItemRowStatusDone
-	}
-	return ItemRow{ID: r.ID, Title: r.Title, Day: r.Day, At: r.At, AssigneeNames: r.AssigneeNames, Status: status, Version: r.Version}
-}
-
 // filter is the list's filter for the args, as the caller asks; a To before From is a 400 on to.
 func (a ItemsArgs) filter(caller *authn.Principal, search string) (Filter, error) {
 	f := Filter{Search: search, From: a.From, To: a.To}
@@ -48,15 +40,7 @@ func (s Service) Items(ctx context.Context, db page.Querier, caller *authn.Princ
 	if err != nil {
 		return page.Page[ItemRow]{}, err
 	}
-	pg, err := s.list(ctx, db, req, f)
-	if err != nil {
-		return page.Page[ItemRow]{}, err
-	}
-	rows := make([]ItemRow, len(pg.Data))
-	for i, r := range pg.Data {
-		rows[i] = itemRow(r)
-	}
-	return page.Page[ItemRow]{Data: rows, Pagination: pg.Pagination}, nil
+	return s.list(ctx, db, req, f)
 }
 
 func (s Service) ItemCounts(ctx context.Context, db page.Querier, _ *authn.Principal) (ItemCounts, error) {

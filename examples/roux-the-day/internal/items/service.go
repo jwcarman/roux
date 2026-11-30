@@ -51,16 +51,16 @@ func (s Service) today() (time.Time, error) {
 	return time.Date(y, m, d, 0, 0, 0, 0, time.UTC), nil
 }
 
-func (s Service) list(ctx context.Context, db page.Querier, req page.Request, f Filter) (page.Page[Row], error) {
+func (s Service) list(ctx context.Context, db page.Querier, req page.Request, f Filter) (page.Page[ItemRow], error) {
 	today, err := s.today()
 	if err != nil {
-		return page.Page[Row]{}, err
+		return page.Page[ItemRow]{}, err
 	}
 	monday := today.AddDate(0, 0, -(int(today.Weekday())+6)%7)
 	filters := []page.Filter{
-		page.WhereIf(f.When == Overdue, "not done and day < ?", today),
-		page.WhereIf(f.When == Today, "day = ?", today),
-		page.WhereIf(f.When == ThisWeek, "day between ? and ?", monday, monday.AddDate(0, 0, 6)),
+		page.WhereIf(f.When == Overdue, "not done and day_date < ?", today),
+		page.WhereIf(f.When == Today, "day_date = ?", today),
+		page.WhereIf(f.When == ThisWeek, "day_date between ? and ?", monday, monday.AddDate(0, 0, 6)),
 	}
 	if f.Assignee != nil {
 		filters = append(filters, page.Where("assignee_ids && ?", []uuid.UUID{*f.Assignee}))
@@ -69,17 +69,18 @@ func (s Service) list(ctx context.Context, db page.Querier, req page.Request, f 
 		filters = append(filters, page.Where("done = ?", *f.Done))
 	}
 	if f.From != nil {
-		filters = append(filters, page.Where("day >= ?", *f.From))
+		filters = append(filters, page.Where("day_date >= ?", *f.From))
 	}
 	if f.To != nil {
-		filters = append(filters, page.Where("day <= ?", *f.To))
+		filters = append(filters, page.Where("day_date <= ?", *f.To))
 	}
 	return list.Page(ctx, db, req, f.Search, filters...)
 }
 
 // detailRow is an item as item_list has it, for its Detail.
 type detailRow struct {
-	Row
+	ItemRow
+	Done      bool      `db:"done"`
 	Notes     string    `db:"notes"`
 	CreatedBy uuid.UUID `db:"created_by"`
 }
@@ -88,7 +89,7 @@ func notFound() error { return problem.NotFound("") }
 
 func get(ctx context.Context, db page.Querier, caller *authn.Principal, id uuid.UUID) (Detail, error) {
 	rows, err := db.Query(ctx, `
-		select id, title, day_text, at_text, done, assignee_names, version, notes, created_by
+		select id, title, day, at, assignee_names, status, version, done, notes, created_by
 		  from item_list where id = $1`, id)
 	if err != nil {
 		return Detail{}, err
@@ -151,8 +152,8 @@ func (s Service) Counts(ctx context.Context, db page.Querier) (ItemCounts, error
 	var c ItemCounts
 	rows, err := db.Query(ctx, `
 		select count(*) filter (where not done),
-		       count(*) filter (where not done and day < $1),
-		       count(*) filter (where not done and day = $1)
+		       count(*) filter (where not done and day_date < $1),
+		       count(*) filter (where not done and day_date = $1)
 		  from item_list`, today)
 	if err != nil {
 		return c, err

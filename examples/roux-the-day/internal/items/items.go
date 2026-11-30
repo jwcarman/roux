@@ -8,8 +8,6 @@ import (
 	"embed"
 	"time"
 
-	"github.com/google/uuid"
-
 	"github.com/jwcarman/roux/app"
 	"github.com/jwcarman/roux/cqrs"
 	"github.com/jwcarman/roux/page"
@@ -44,26 +42,15 @@ func (m Module) Mount(_ context.Context, k *app.Kit) error {
 	return nil
 }
 
-// list is the items list: item_list (migrations/003_list_wire_form.sql), by day unless asked
+// list is the items list: item_list (migrations/004_list_is_the_row.sql), by day unless asked
 // otherwise. Its test runs list.Check.
-var list = page.New(page.ListConfig[ItemsSort, Row]{
+var list = page.New(page.ListConfig[ItemsSort, ItemRow]{
 	From: "item_list",
 	Sorts: map[ItemsSort][]page.Term{
-		ItemsSortDay:      {page.By("day"), page.By("at_time").NullsFirst()},
+		ItemsSortDay:      {page.By("day_date"), page.By("at_time").NullsFirst()},
 		ItemsSortTitle:    {page.By("lower(title)")},
 		ItemsSortAssignee: {page.By("lower(first_assignee_name)")},
 	},
 	DefaultSort: ItemsSortDay,
 	Search:      []page.Field{page.Contains("title"), page.Contains("notes")},
 })
-
-// Row is an item as the list shows it.
-type Row struct {
-	ID            uuid.UUID `json:"id" db:"id"`
-	Title         string    `json:"title" db:"title"`
-	Day           string    `json:"day" db:"day_text"` // 2026-11-24
-	At            *string   `json:"at" db:"at_text"`   // 10:30, or null for all day
-	Done          bool      `json:"done" db:"done"`
-	AssigneeNames []string  `json:"assigneeNames" db:"assignee_names"`
-	Version       int64     `json:"version" db:"version"`
-}
