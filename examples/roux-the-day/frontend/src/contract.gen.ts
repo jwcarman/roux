@@ -1,7 +1,7 @@
-// Generated from the Go queries and commands. Do not edit.
+// Generated from the contract files by roux generate. Do not edit.
 
 export interface AddItem {
-  title?: string | null;
+  title: string;
   day?: string | null;
 }
 
@@ -10,7 +10,7 @@ export interface Added {
 }
 
 export interface DeleteItem {
-  id?: string | null;
+  id: string;
 }
 
 export interface Deleted {
@@ -32,7 +32,7 @@ export interface Detail {
 }
 
 export interface ItemArgs {
-  id?: string;
+  id: string;
 }
 
 export interface ItemCounts {
@@ -47,7 +47,7 @@ export interface ItemRow {
   day: string;
   at: string | null;
   assigneeNames: string[];
-  status: string;
+  status: "Open" | "Done";
   version: number;
 }
 
@@ -68,14 +68,14 @@ export interface Member {
 export type NoArgs = Record<string, never>;
 
 export interface UpdateItem {
-  id?: string | null;
-  title?: string | null;
+  id: string;
+  title: string;
   notes?: string | null;
-  day?: string | null;
+  day: string;
   at?: string | null;
-  assigneeIds: string[];
+  assigneeIds?: string[];
   done?: boolean | null;
-  version?: number | null;
+  version: number;
 }
 
 export interface Queries {

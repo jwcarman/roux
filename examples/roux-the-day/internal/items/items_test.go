@@ -293,7 +293,7 @@ func TestOnlyTheAuthorOrAnOwnerMayDelete(t *testing.T) {
 	if got := f.detail(f.asOlive, first).Want(t, 404, "gone").JSON(t); got["status"] != float64(404) {
 		t.Errorf("%v", got)
 	}
-	f.detail(f.asOlive, "nope").Want(t, 404, "not an id")
+	f.detail(f.asOlive, "nope").Want(t, 400, "not an id")
 }
 
 func TestTheListMatchesTheDatabase(t *testing.T) {

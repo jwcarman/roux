@@ -15,7 +15,7 @@ GOLANGCI_LINT_PLATFORM := $(shell go env GOOS)_$(shell go env GOARCH)
 GOBIN_DIR := $(or $(shell go env GOBIN),$(shell go env GOPATH)/bin)
 GOLANGCI_LINT := $(GOBIN_DIR)/golangci-lint-$(GOLANGCI_LINT_VERSION)
 
-.PHONY: check verify services dev up down e2e fmt lint build web build-dev image test vet clean
+.PHONY: check verify services dev up down e2e generate fmt lint build web build-dev image test vet clean
 
 check: fmt vet lint test
 
@@ -58,6 +58,9 @@ down: ## stop everything docker compose started; the database keeps its data
 
 e2e: ## the Playwright suite against a fresh copy of the app on port 8099 (its own database; make services first); ARGS go to Playwright
 	e2e/run.sh $(ARGS)
+
+generate: ## write the code the contract files make (*.contract.json): each feature's contract.gen.go, the front end's contract.gen.ts and permissions.gen.ts
+	go tool roux generate
 
 fmt:
 	@out="$$(gofmt -l $$(go list -f '{{.Dir}}' ./...))"; if [ -n "$$out" ]; then echo "gofmt needed:"; echo "$$out"; exit 1; fi

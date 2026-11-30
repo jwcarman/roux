@@ -16,16 +16,6 @@ import (
 	"github.com/jwcarman/roux/pgdb"
 )
 
-// The items' permissions (migrations/002_permissions.sql grants them).
-const (
-	ItemsRead      = "items.read"
-	ItemsWrite     = "items.write"
-	ItemsDeleteAny = "items.delete.any" // delete an item someone else wrote
-)
-
-// Permissions is every permission items checks, for the app's list of them.
-var Permissions = []string{ItemsRead, ItemsWrite, ItemsDeleteAny}
-
 //go:embed migrations/*.sql
 var migrations embed.FS
 
@@ -54,25 +44,16 @@ func (m Module) Mount(_ context.Context, k *app.Kit) error {
 	return nil
 }
 
-// Sort is how the list may be sorted: the sortBy values a client sends.
-type Sort string
-
-const (
-	ByDay      Sort = "DAY"
-	ByTitle    Sort = "TITLE"
-	ByAssignee Sort = "ASSIGNEE"
-)
-
 // list is the items list: item_list (migrations/003_list_wire_form.sql), by day unless asked
 // otherwise. Its test runs list.Check.
-var list = page.New(page.ListConfig[Sort, Row]{
+var list = page.New(page.ListConfig[ItemsSort, Row]{
 	From: "item_list",
-	Sorts: map[Sort][]page.Term{
-		ByDay:      {page.By("day"), page.By("at_time").NullsFirst()},
-		ByTitle:    {page.By("lower(title)")},
-		ByAssignee: {page.By("lower(first_assignee_name)")},
+	Sorts: map[ItemsSort][]page.Term{
+		ItemsSortDay:      {page.By("day"), page.By("at_time").NullsFirst()},
+		ItemsSortTitle:    {page.By("lower(title)")},
+		ItemsSortAssignee: {page.By("lower(first_assignee_name)")},
 	},
-	DefaultSort: ByDay,
+	DefaultSort: ItemsSortDay,
 	Search:      []page.Field{page.Contains("title"), page.Contains("notes")},
 })
 

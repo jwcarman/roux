@@ -1,7 +1,6 @@
 package items
 
 import (
-	"regexp"
 	"slices"
 	"strings"
 	"time"
@@ -20,18 +19,7 @@ const (
 	MaxAssignees = 50
 )
 
-// body is an edit as it arrives (UpdateItem's fields); pointers tell "missing" from empty.
-type body struct {
-	Title       *string  `json:"title"`
-	Notes       *string  `json:"notes"`
-	Day         *string  `json:"day"`
-	At          *string  `json:"at"`
-	AssigneeIDs []string `json:"assigneeIds"`
-	Done        *bool    `json:"done"`
-	Version     *int64   `json:"version"`
-}
-
-// Input is a valid write.
+// Input is a valid write, as the service stores it.
 type Input struct {
 	Title, Notes string
 	Day          time.Time   // a date, at midnight UTC
@@ -40,81 +28,78 @@ type Input struct {
 	Done         bool
 }
 
-var hhmm = regexp.MustCompile(`^([01]\d|2[0-3]):[0-5]\d$`)
-
-func (b body) validate() (Input, error) {
-	var in Input
-	var v []problem.Violation
-	bad := func(field, message string) { v = append(v, problem.Violation{Field: field, Message: message}) }
-
-	in.Title = strings.TrimSpace(deref(b.Title))
-	switch n := utf8.RuneCountInString(in.Title); {
+// title is a title's rule: trimmed, 1 to MaxTitle characters.
+func title(s string, bad func(field, message string)) string {
+	t := strings.TrimSpace(s)
+	switch n := utf8.RuneCountInString(t); {
 	case n == 0:
 		bad("title", problem.MustNotBeBlank)
 	case n > MaxTitle:
 		bad("title", problem.MustBeBetween(1, MaxTitle))
 	}
-	in.Notes = strings.TrimSpace(deref(b.Notes))
-	if utf8.RuneCountInString(in.Notes) > MaxNotes {
-		bad("notes", problem.MustBeBetween(0, MaxNotes))
-	}
-
-	day := strings.TrimSpace(deref(b.Day))
-	if d, err := time.Parse(time.DateOnly, day); day == "" {
-		bad("day", problem.MustNotBeBlank)
-	} else if err != nil {
-		bad("day", problem.InvalidValue)
-	} else {
-		in.Day = d
-	}
-
-	if b.At != nil {
-		at, err := time.Parse("15:04", *b.At)
-		if !hhmm.MatchString(*b.At) || err != nil {
-			bad("at", problem.InvalidValue)
-		} else {
-			in.At = pgtype.Time{Microseconds: int64(at.Hour()*3600+at.Minute()*60) * 1_000_000, Valid: true}
-		}
-	}
-
-	var why string
-	if in.Assignees, why = assignees(b.AssigneeIDs); why != "" {
-		bad("assigneeIds", why)
-	}
-	in.Done = b.Done != nil && *b.Done
-	if b.Version == nil {
-		bad("version", problem.MustNotBeEmpty)
-	}
-	if len(v) > 0 {
-		return Input{}, problem.Validation(v...)
-	}
-	return in, nil
+	return t
 }
 
-// assignees parses and dedupes the people an item is assigned to, or says what is wrong.
-func assignees(ids []string) ([]uuid.UUID, string) {
-	var out []uuid.UUID
-	for _, s := range ids {
-		id, err := uuid.Parse(s)
-		if err != nil {
-			return nil, problem.InvalidValue
+// violations collects what Validate refuses.
+type violations []problem.Violation
+
+func (v *violations) add(field, message string) {
+	*v = append(*v, problem.Violation{Field: field, Message: message})
+}
+
+func (v violations) err() error {
+	if len(v) == 0 {
+		return nil
+	}
+	return problem.Validation(v...)
+}
+
+// Validate is addItem's rule: a title.
+func (a AddItem) Validate() (AddItem, error) {
+	var v violations
+	a.Title = title(a.Title, v.add)
+	return a, v.err()
+}
+
+// Validate is updateItem's rules: a title, notes of at most MaxNotes, 1 to MaxAssignees people.
+func (u UpdateItem) Validate() (UpdateItem, error) {
+	var v violations
+	u.Title = title(u.Title, v.add)
+	if u.Notes != nil {
+		notes := strings.TrimSpace(*u.Notes)
+		if utf8.RuneCountInString(notes) > MaxNotes {
+			v.add("notes", problem.MustBeBetween(0, MaxNotes))
 		}
-		if !slices.Contains(out, id) {
-			out = append(out, id)
+		u.Notes = &notes
+	}
+	var distinct []uuid.UUID
+	for _, id := range u.AssigneeIDs {
+		if !slices.Contains(distinct, id) {
+			distinct = append(distinct, id)
 		}
 	}
 	switch {
-	case len(out) == 0:
-		return nil, problem.MustNotBeEmpty
-	case len(out) > MaxAssignees:
-		return nil, problem.MustBeBetween(1, MaxAssignees)
+	case len(distinct) == 0:
+		v.add("assigneeIds", problem.MustNotBeEmpty)
+	case len(distinct) > MaxAssignees:
+		v.add("assigneeIds", problem.MustBeBetween(1, MaxAssignees))
 	}
-	return out, ""
+	u.AssigneeIDs = distinct
+	return u, v.err()
 }
 
-func deref(s *string) string {
-	if s == nil {
-		return ""
+// input is the edit as the service stores it.
+func (u UpdateItem) input() Input {
+	in := Input{Title: u.Title, Day: u.Day, Assignees: u.AssigneeIDs, Done: u.Done != nil && *u.Done}
+	if u.Notes != nil {
+		in.Notes = *u.Notes
 	}
-	return *s
+	if u.At != nil {
+		at, _ := time.Parse("15:04", *u.At) // the contract checked it is HH:mm
+		in.At = pgtype.Time{Microseconds: int64(at.Hour()*3600+at.Minute()*60) * 1_000_000, Valid: true}
+	}
+	return in
 }
+
+// Validate is deleteItem's rule: the contract's id is all it needs.
+func (d DeleteItem) Validate() (DeleteItem, error) { return d, nil }

@@ -77,14 +77,11 @@ func (s Service) list(ctx context.Context, db page.Querier, req page.Request, f 
 	return list.Page(ctx, db, req, f.Search, filters...)
 }
 
-// Detail is an item as its dialog shows it.
-type Detail struct {
+// detailRow is an item as item_list has it, for its Detail.
+type detailRow struct {
 	Row
-	Notes     string         `json:"notes" db:"notes"`
-	Assignees []users.Member `json:"assignees" db:"-"` // a deactivated one must be replaced to save the item
-	CreatedBy uuid.UUID      `json:"createdBy" db:"created_by"`
-	// CanDelete is whether the caller may delete it: its author, or an owner.
-	CanDelete bool `json:"canDelete" db:"-"`
+	Notes     string    `db:"notes"`
+	CreatedBy uuid.UUID `db:"created_by"`
 }
 
 func notFound() error { return problem.NotFound("") }
@@ -96,7 +93,7 @@ func get(ctx context.Context, db page.Querier, caller *authn.Principal, id uuid.
 	if err != nil {
 		return Detail{}, err
 	}
-	d, err := pgx.CollectExactlyOneRow(rows, pgx.RowToStructByName[Detail])
+	r, err := pgx.CollectExactlyOneRow(rows, pgx.RowToStructByName[detailRow])
 	if errors.Is(err, pgx.ErrNoRows) {
 		return Detail{}, notFound()
 	}
@@ -111,10 +108,12 @@ func get(ctx context.Context, db page.Querier, caller *authn.Principal, id uuid.
 	if err != nil {
 		return Detail{}, err
 	}
+	d := Detail{ID: r.ID, Title: r.Title, Day: r.Day, At: r.At, Done: r.Done, AssigneeNames: r.AssigneeNames,
+		Version: r.Version, Notes: r.Notes, CreatedBy: r.CreatedBy, CanDelete: mayDelete(caller, r.CreatedBy)}
+	// A deactivated assignee is shown, and must be replaced to save the item.
 	if d.Assignees, err = users.Members(ctx, db, assignees); err != nil {
 		return Detail{}, err
 	}
-	d.CanDelete = mayDelete(caller, d.CreatedBy)
 	return d, nil
 }
 
@@ -141,16 +140,9 @@ func (s Service) create(ctx context.Context, tx pgx.Tx, caller *authn.Principal,
 	return get(ctx, tx, caller, id)
 }
 
-// ItemCounts is what the day's summary shows.
-type ItemCounts struct {
-	Open    int `json:"open"`    // not done
-	Overdue int `json:"overdue"` // open, and before today
-	// Today is a to-do count: open, and today. It differs from the items query's when=today,
-	// which lists today's done items too.
-	Today int `json:"today"`
-}
-
-// Counts is how many items are open, overdue and due today, in the team's zone.
+// Counts is how many items are open (not done), overdue (open, before today) and due today, in
+// the team's zone. Today is a to-do count: open, and today. It differs from the items query's
+// when=today, which lists today's done items too.
 func (s Service) Counts(ctx context.Context, db page.Querier) (ItemCounts, error) {
 	today, err := s.today()
 	if err != nil {

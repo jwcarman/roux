@@ -1,0 +1,84 @@
+{
+  "permissions": {
+    "items.read": "See the team's items",
+    "items.write": "Add items, and change or delete their own",
+    "items.delete.any": "Delete an item someone else wrote"
+  },
+  "types": {
+    "ItemRow": {
+      "id": "id",
+      "title": "text",
+      "day": "date",
+      "at": "time?",
+      "assigneeNames": "text[]",
+      "status": { "choice": ["Open", "Done"] },
+      "version": "integer"
+    },
+    "Detail": {
+      "id": "id",
+      "title": "text",
+      "day": "date",
+      "at": "time?",
+      "done": "boolean",
+      "assigneeNames": "text[]",
+      "version": "integer",
+      "notes": "text",
+      "assignees": "users.Member[]",
+      "createdBy": "id",
+      "canDelete": "boolean"
+    },
+    "ItemCounts": { "open": "integer", "overdue": "integer", "today": "integer" },
+    "Added": { "id": "id" },
+    "Deleted": { "id": "id" }
+  },
+  "queries": {
+    "items": {
+      "permission": "items.read",
+      "dependsOn": ["itemsChanged"],
+      "args": {
+        "when": { "choice": ["all", "overdue", "today", "week"], "optional": true },
+        "status": { "choice": ["open", "done"], "optional": true },
+        "assignee": { "choice": ["anyone", "me"], "optional": true },
+        "from": "date?",
+        "to": "date?"
+      },
+      "row": "ItemRow",
+      "sorts": ["DAY", "TITLE", "ASSIGNEE"],
+      "defaultSort": "DAY",
+      "search": true
+    }
+  },
+  "lookups": {
+    "itemCounts": { "permission": "items.read", "dependsOn": ["itemsChanged"], "result": "ItemCounts" },
+    "item": { "permission": "items.read", "dependsOn": ["itemsChanged"], "args": { "id": "id" }, "result": "Detail" }
+  },
+  "commands": {
+    "addItem": {
+      "permission": "items.write",
+      "emits": ["itemsChanged"],
+      "input": { "title": "text", "day": "date?" },
+      "result": "Added"
+    },
+    "updateItem": {
+      "permission": "items.write",
+      "emits": ["itemsChanged"],
+      "input": {
+        "id": "id",
+        "title": "text",
+        "notes": "text?",
+        "day": "date",
+        "at": "time?",
+        "assigneeIds": "id[]",
+        "done": "boolean?",
+        "version": "integer"
+      },
+      "result": "Detail"
+    },
+    "deleteItem": {
+      "permission": "items.write",
+      "emits": ["itemsChanged"],
+      "input": { "id": "id" },
+      "result": "Deleted"
+    }
+  }
+}
