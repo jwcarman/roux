@@ -1,0 +1,137 @@
+package contract_test
+
+import (
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/jwcarman/roux/internal/contract"
+)
+
+// feature writes a contract for the package in dir, beside a Go file naming the package.
+func feature(t *testing.T, root, dir, text string) {
+	t.Helper()
+	full := filepath.Join(root, dir)
+	if err := os.MkdirAll(full, 0o750); err != nil {
+		t.Fatal(err)
+	}
+	pkg := filepath.Base(dir)
+	if err := os.WriteFile(filepath.Join(full, pkg+".go"), []byte("package "+pkg+"\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(full, pkg+".contract.json"), []byte(text), 0o600); err != nil {
+		t.Fatal(err)
+	}
+}
+
+const items = `{
+  "permissions": { "items.read": "See items", "items.write": "Change items" },
+  "types": {
+    "ItemRow": { "id": "id", "title": "text", "at": "time?", "names": "text[]", "status": { "choice": ["Open", "Done"] } },
+    "Added": { "id": "id" }
+  },
+  "queries": {
+    "items": { "permission": "items.read", "dependsOn": ["itemsChanged"], "args": { "from": "date?" },
+      "row": "ItemRow", "sorts": ["DAY", "TITLE"], "defaultSort": "DAY", "search": true }
+  },
+  "lookups": {
+    "assignees": { "permission": "users.read", "result": "users.Member[]" }
+  },
+  "commands": {
+    "addItem": { "permission": "items.write", "emits": ["itemsChanged"], "input": { "title": "text" }, "result": "Added",
+      "activity": { "type": "item.added", "text": "Added {input.title}", "anchor": "result.id" } }
+  }
+}`
+
+func TestLoadReadsAFeature(t *testing.T) {
+	root := t.TempDir()
+	feature(t, root, "internal/items", items)
+	set, err := contract.Load(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(set.Features) != 1 {
+		t.Fatalf("features = %d", len(set.Features))
+	}
+	f := set.Features[0]
+	if f.Package != "items" || f.Dir != filepath.Join("internal", "items") {
+		t.Errorf("package %q dir %q", f.Package, f.Dir)
+	}
+	var fields []string
+	for _, fl := range f.Types[0].Fields {
+		fields = append(fields, fl.Name)
+	}
+	if f.Types[0].Name != "ItemRow" || !slices.Equal(fields, []string{"id", "title", "at", "names", "status"}) {
+		t.Errorf("first type %s %v, want ItemRow in the file's order", f.Types[0].Name, fields)
+	}
+	at := f.Types[0].Fields[2].Type
+	if at.Kind != contract.Time || !at.Optional || at.List {
+		t.Errorf("at = %+v, want an optional time", at)
+	}
+	if status := f.Types[0].Fields[4].Type; status.Kind != contract.Choice || !slices.Equal(status.Choice, []string{"Open", "Done"}) {
+		t.Errorf("status = %+v", status)
+	}
+	q := f.Queries[0]
+	if q.Name != "items" || !slices.Equal(q.Sorts, []string{"DAY", "TITLE"}) || !q.Search || q.Row != "ItemRow" {
+		t.Errorf("query %+v", q)
+	}
+	if r := f.Lookups[0].Result; r.Kind != contract.Named || r.Package != "users" || r.Name != "Member" || !r.List {
+		t.Errorf("lookup result %+v", r)
+	}
+	a := f.Commands[0].Activity
+	if a == nil || !slices.Equal(a.Placeholders, []contract.Path{{Source: "input", Field: "title"}}) || a.Anchor != (contract.Path{Source: "result", Field: "id"}) {
+		t.Errorf("activity %+v", a)
+	}
+}
+
+func TestLoadRefuses(t *testing.T) {
+	cases := []struct{ name, text, want string }{
+		{"an unknown key", `{"queries": {"items": {"permission": "users.read", "dependOn": [], "row": "R", "sorts": ["A"], "defaultSort": "A"}}, "types": {"R": {"id": "id"}}}`, `unknown key "dependOn"`},
+		{"an unknown type word", `{"types": {"R": {"id": "uuid"}}}`, `"uuid" is not a type`},
+		{"a missing named type", `{"lookups": {"thing": {"permission": "users.read", "result": "Thing"}}}`, `no type named Thing`},
+		{"a lower-case type name", `{"types": {"row": {"id": "id"}}}`, `type names are PascalCase`},
+		{"an inline object", `{"types": {"R": {"inner": {"a": "text"}}}}`, `name the object in "types"`},
+		{"a permission no one declares", `{"lookups": {"thing": {"permission": "things.read", "result": "users.Member"}}}`, `permission "things.read" is not declared`},
+		{"a default sort outside the sorts", `{"types": {"R": {"id": "id"}}, "queries": {"rows": {"permission": "users.read", "row": "R", "sorts": ["A"], "defaultSort": "B"}}}`, `defaultSort "B" is not one of its sorts`},
+		{"a lower-case sort", `{"types": {"R": {"id": "id"}}, "queries": {"rows": {"permission": "users.read", "row": "R", "sorts": ["a"], "defaultSort": "a"}}}`, `sorts are UPPER_CASE`},
+		{"a list arg", `{"lookups": {"thing": {"permission": "users.read", "args": {"ids": "id[]"}, "result": "users.Member"}}}`, `args are single values`},
+		{"an event not camelCase", `{"types": {"R": {"id": "id"}}, "commands": {"add": {"permission": "users.read", "emits": ["Changed"], "input": {}, "result": "R"}}}`, `events are camelCase`},
+		{"a placeholder naming no field", `{"types": {"R": {"id": "id"}}, "commands": {"add": {"permission": "users.read", "input": {}, "result": "R", "activity": {"type": "thing.added", "text": "Added {input.name}", "anchor": "result.id"}}}}`, `{input.name} is not a field`},
+		{"an anchor that is not an id", `{"types": {"R": {"id": "id", "name": "text"}}, "commands": {"add": {"permission": "users.read", "input": {}, "result": "R", "activity": {"type": "thing.added", "text": "Added", "anchor": "result.name"}}}}`, `the anchor must be an id field`},
+		{"an activity type not dotted", `{"types": {"R": {"id": "id"}}, "commands": {"add": {"permission": "users.read", "input": {}, "result": "R", "activity": {"type": "Added", "text": "Added", "anchor": "result.id"}}}}`, `activity type "Added" must be lower case and dotted`},
+		{"an endpoint not camelCase", `{"lookups": {"Thing": {"permission": "users.read", "result": "users.Member"}}}`, `endpoint names are camelCase`},
+		{"a roux type it doesn't know", `{"lookups": {"thing": {"permission": "users.read", "result": "users.Person"}}}`, `users.Member is the only roux type`},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			root := t.TempDir()
+			feature(t, root, "things", c.text)
+			_, err := contract.Load(root)
+			if err == nil || !strings.Contains(err.Error(), c.want) || !strings.Contains(err.Error(), "things.contract.json") {
+				t.Fatalf("error = %v, want one naming things.contract.json and %q", err, c.want)
+			}
+		})
+	}
+}
+
+func TestLoadRefusesANameTwoFeaturesShare(t *testing.T) {
+	root := t.TempDir()
+	one := `{"lookups": {"thing": {"permission": "users.read", "result": "users.Member"}}}`
+	feature(t, root, "a", one)
+	feature(t, root, "b", one)
+	if _, err := contract.Load(root); err == nil || !strings.Contains(err.Error(), `"thing" is also an endpoint of a`) {
+		t.Fatalf("error = %v", err)
+	}
+}
+
+func TestLoadRefusesAContractWithNoGoBesideIt(t *testing.T) {
+	root := t.TempDir()
+	if err := os.WriteFile(filepath.Join(root, "lone.contract.json"), []byte(`{}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := contract.Load(root); err == nil || !strings.Contains(err.Error(), "no Go package") {
+		t.Fatalf("error = %v", err)
+	}
+}
