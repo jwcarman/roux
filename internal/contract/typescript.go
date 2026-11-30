@@ -10,9 +10,22 @@ import (
 	"github.com/jwcarman/roux/app"
 )
 
-// rouxTS is the TypeScript of roux's types a contract may name.
-var rouxTS = map[string]string{
-	"Member": "export interface Member {\n  id: string;\n  name: string;\n  active: boolean;\n}\n",
+// rouxTS is the TypeScript of roux's types a contract may name, by their Go name: its name in
+// contract.gen.ts, and its text.
+var rouxTS = map[string]struct{ name, text string }{
+	"users.Member": {"Member", "export interface Member {\n  id: string;\n  name: string;\n  active: boolean;\n}\n"},
+	"activity.Entry": {"ActivityEntry", "export interface ActivityEntry {\n  id: string;\n  occurredAt: string;\n  type: string;\n" +
+		"  description: string;\n  actorId: string | null;\n  actorName: string;\n  details: unknown;\n}\n"},
+}
+
+// tsNamed is a named type's name in contract.gen.ts, adding a roux type's text to types.
+func tsNamed(pkg, name string, types map[string]string) string {
+	if pkg == "" {
+		return name
+	}
+	r := rouxTS[pkg+"."+name]
+	types[r.name] = r.text
+	return r.name
 }
 
 // TypeScriptFile is the app's frontend/src/contract.gen.ts: every contract's types, the Queries
@@ -33,7 +46,7 @@ func TypeScriptFile(s Set) ([]byte, error) {
 	noArgs := false
 	for _, f := range s.Features {
 		for _, t := range f.Types {
-			add(f, t.Name, tsInterface(t.Name, t.Fields, tsResult))
+			add(f, t.Name, tsInterface(t.Name, t.Fields, tsResult, types))
 		}
 		args := func(name string, fields []Field) string {
 			if len(fields) == 0 {
@@ -41,32 +54,27 @@ func TypeScriptFile(s Set) ([]byte, error) {
 				return "NoArgs"
 			}
 			n := exported(name) + "Args"
-			add(f, n, tsInterface(n, fields, tsArgs))
+			add(f, n, tsInterface(n, fields, tsArgs, types))
 			return n
 		}
 		for _, q := range f.Queries {
 			a := args(q.Name, q.Args)
-			queries = append(queries, fmt.Sprintf("  %s: { kind: \"query\"; args: %s; row: %s; dependsOn: %s };\n", q.Name, a, q.Row, tsList(q.DependsOn)))
+			pkg, name, ok := strings.Cut(q.Row, ".")
+			if !ok {
+				pkg, name = "", q.Row
+			}
+			row := tsNamed(pkg, name, types)
+			queries = append(queries, fmt.Sprintf("  %s: { kind: \"query\"; args: %s; row: %s; dependsOn: %s };\n", q.Name, a, row, tsList(q.DependsOn)))
 			qTable = append(qTable, fmt.Sprintf("    %s: { kind: \"query\", dependsOn: %s },\n", q.Name, tsList(q.DependsOn)))
 		}
 		for _, l := range f.Lookups {
 			a := args(l.Name, l.Args)
-			queries = append(queries, fmt.Sprintf("  %s: { kind: \"lookup\"; args: %s; row: %s; dependsOn: %s };\n", l.Name, a, tsRef(l.Result), tsList(l.DependsOn)))
+			queries = append(queries, fmt.Sprintf("  %s: { kind: \"lookup\"; args: %s; row: %s; dependsOn: %s };\n", l.Name, a, tsRef(l.Result, types), tsList(l.DependsOn)))
 			qTable = append(qTable, fmt.Sprintf("    %s: { kind: \"lookup\", dependsOn: %s },\n", l.Name, tsList(l.DependsOn)))
-			if l.Result.Package != "" {
-				types[l.Result.Name] = rouxTS[l.Result.Name]
-			}
-		}
-		for _, t := range f.Types {
-			for _, fl := range t.Fields {
-				if fl.Type.Package != "" {
-					types[fl.Type.Name] = rouxTS[fl.Type.Name]
-				}
-			}
 		}
 		for _, c := range f.Commands {
 			in := exported(c.Name)
-			add(f, in, tsInterface(in, c.Input, tsInput))
+			add(f, in, tsInterface(in, c.Input, tsInput, types))
 			emits := c.Emits
 			if c.Activity != nil {
 				emits = append(slices.Clone(emits), "activityRecorded")
@@ -120,7 +128,7 @@ func tsList(names []string) string {
 }
 
 // tsRef is a type's TypeScript, nullable when optional.
-func tsRef(t TypeRef) string {
+func tsRef(t TypeRef, types map[string]string) string {
 	var base string
 	switch t.Kind {
 	case Integer, Number:
@@ -130,7 +138,7 @@ func tsRef(t TypeRef) string {
 	case Choice:
 		base = tsChoice(t.Choice)
 	case Named:
-		base = t.Name
+		base = tsNamed(t.Package, t.Name, types)
 	default:
 		base = "string"
 	}
@@ -162,14 +170,14 @@ const (
 // tsInterface is a type, an endpoint's args or a command's input. Args arrive as query strings:
 // each is text (or a choice's words), optional when the contract says so. An input's optional
 // field may be left out or null; a list may be left out.
-func tsInterface(name string, fields []Field, side tsSide) string {
+func tsInterface(name string, fields []Field, side tsSide, types map[string]string) string {
 	if len(fields) == 0 {
 		return "export type " + name + " = Record<string, never>;\n"
 	}
 	var b strings.Builder
 	b.WriteString("export interface " + name + " {\n")
 	for _, fl := range fields {
-		typ, mark := tsRef(fl.Type), ""
+		typ, mark := tsRef(fl.Type, types), ""
 		if side != tsResult && (fl.Type.Optional || fl.Type.List) {
 			mark = "?"
 		}

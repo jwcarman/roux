@@ -40,6 +40,8 @@ func TestTheProofsTypeScript(t *testing.T) {
 		"  size: \"small\" | \"large\";\n",
 		"export interface ThingsArgs {\n  size?: \"small\" | \"large\";\n",
 		"export type NoArgs = Record<string, never>;",
+		"export interface ActivityEntry {\n  id: string;\n  occurredAt: string;\n",
+		"thingHistory: { kind: \"query\"; args: ThingHistoryArgs; row: ActivityEntry; dependsOn: [\"thingsChanged\"] };",
 		"thingCount: { kind: \"lookup\"; args: NoArgs; row: Added; dependsOn: [\"thingsChanged\"] };",
 		"addThing: { input: AddThing; result: Added; emits: [\"thingsChanged\", \"activityRecorded\"] };",
 	} {

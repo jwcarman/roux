@@ -13,6 +13,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
+	"github.com/jwcarman/roux/activity"
 	"github.com/jwcarman/roux/authn"
 	"github.com/jwcarman/roux/page"
 	"github.com/jwcarman/roux/problem"
@@ -74,4 +75,9 @@ func (in AddThing) Validate() (AddThing, error) {
 		return in, problem.Validation(problem.Violation{Field: "name", Message: problem.MustNotBeBlank})
 	}
 	return in, nil
+}
+
+// ThingHistory is a thing's activity, newest first: a query with no sorts.
+func (s *Service) ThingHistory(ctx context.Context, db page.Querier, _ *authn.Principal, req page.Request, args ThingHistoryArgs) (page.Page[activity.Entry], error) {
+	return activity.History(ctx, db, nil, args.ID, req)
 }

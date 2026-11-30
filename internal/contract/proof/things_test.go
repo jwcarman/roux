@@ -174,3 +174,17 @@ func TestATypeIsAPaginatorsRowItsColumnsSnakeCase(t *testing.T) {
 		t.Errorf("AddedAt's column = %q, want added_at", got)
 	}
 }
+
+func TestAQueryWithNoSortsIsInAFixedOrderAndMayAnswerActivity(t *testing.T) {
+	_, wren := setup(t)
+	got := wren.Post("/api/commands/addThing", kettle(uuid.New())).Want(t, 200, "add").JSON(t)
+	id := got["result"].(map[string]any)["id"].(string)
+	var pg struct {
+		Data []activity.Entry `json:"data"`
+	}
+	wren.Get("/api/queries/thingHistory?id="+id).Want(t, 200, "history").Decode(t, &pg)
+	if len(pg.Data) != 1 || pg.Data[0].Description != "Added Kettle" {
+		t.Errorf("history = %+v", pg.Data)
+	}
+	wren.Get("/api/queries/thingHistory?id="+id+"&sortBy=NAME").Want(t, 400, "a sort it does not take")
+}

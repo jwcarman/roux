@@ -16,7 +16,7 @@ import (
 )
 
 // rouxTypes are roux's own types a contract may name, by package.
-var rouxTypes = map[string][]string{"users": {"Member"}}
+var rouxTypes = map[string][]string{"activity": {"Entry"}, "users": {"Member"}}
 
 // packageOf is the package name of the Go files in dir (tests aside).
 func packageOf(dir string) (string, error) {
@@ -138,7 +138,7 @@ func (r *reader) typeRef(where, word string) TypeRef {
 	ref.Kind = Named
 	if pkg, name, ok := strings.Cut(w, "."); ok {
 		if !slices.Contains(rouxTypes[pkg], name) {
-			r.bad(where, "%q is not a type roux provides: users.Member is the only roux type a contract may name", w)
+			r.bad(where, "%q is not a type roux provides: the roux types a contract may name are activity.Entry and users.Member", w)
 		}
 		ref.Package, ref.Name = pkg, name
 		return ref
@@ -184,16 +184,21 @@ func (r *reader) check(f *Feature) {
 		where := "query " + q.Name
 		args(where, q.Args)
 		events(where, q.DependsOn)
-		ref(where+" row", TypeRef{Kind: Named, Name: q.Row})
-		if len(q.Sorts) == 0 {
-			r.bad(where, "a query needs sorts, the sortBy words its paginator orders by")
+		if row := r.typeRef(where+" row", q.Row); row.Kind != Named || row.List || row.Optional {
+			r.bad(where+" row", "a row is one type's name (ItemRow, activity.Entry), not %q", q.Row)
+		} else {
+			ref(where+" row", row)
 		}
+		// No sorts is a query in a fixed order (a history, newest first): it takes no sortBy.
 		for _, s := range q.Sorts {
 			if !upper.MatchString(s) {
 				r.bad(where, "sorts are UPPER_CASE (DAY, TITLE), not %q", s)
 			}
 		}
-		if !slices.Contains(q.Sorts, q.DefaultSort) {
+		switch {
+		case len(q.Sorts) == 0 && q.DefaultSort != "":
+			r.bad(where, "defaultSort %q needs sorts, the sortBy words its paginator orders by; a query in a fixed order has neither", q.DefaultSort)
+		case len(q.Sorts) > 0 && !slices.Contains(q.Sorts, q.DefaultSort):
 			r.bad(where, "defaultSort %q is not one of its sorts %v", q.DefaultSort, q.Sorts)
 		}
 	}

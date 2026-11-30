@@ -27,6 +27,12 @@
       "sorts": ["NAME"],
       "defaultSort": "NAME",
       "search": true
+    },
+    "thingHistory": {
+      "permission": "things.read",
+      "dependsOn": ["thingsChanged"],
+      "args": { "id": "id" },
+      "row": "activity.Entry"
     }
   },
   "lookups": {

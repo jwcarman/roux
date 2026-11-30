@@ -397,6 +397,9 @@ func choiceList(name string, words []string) string {
 
 func (g *goGen) query(q Query) {
 	g.argsTypes(q.Name, q.Args)
+	if len(q.Sorts) == 0 {
+		return
+	}
 	sort := exported(q.Name) + "Sort"
 	g.p("// %s is how the %s query may be sorted: the sortBy words a client sends.", sort, q.Name)
 	g.p("type %s string", sort)

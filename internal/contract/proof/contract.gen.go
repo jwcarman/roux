@@ -130,6 +130,33 @@ const (
 	ThingsSortName ThingsSort = "NAME"
 )
 
+// ThingHistoryArgs are the thingHistory endpoint's args.
+type ThingHistoryArgs struct {
+	ID uuid.UUID
+}
+
+type thingHistoryArgsWire struct {
+	ID string `query:"id"`
+}
+
+func (w thingHistoryArgsWire) parse() (ThingHistoryArgs, error) {
+	var a ThingHistoryArgs
+	var bad []problem.Violation
+	if s := strings.TrimSpace(w.ID); s == "" {
+		bad = append(bad, problem.Violation{Field: "id", Message: problem.MustNotBeBlank})
+	} else {
+		if v, err := uuid.Parse(s); err != nil {
+			bad = append(bad, problem.Violation{Field: "id", Message: problem.InvalidValue})
+		} else {
+			a.ID = v
+		}
+	}
+	if len(bad) > 0 {
+		return a, problem.Validation(bad...)
+	}
+	return a, nil
+}
+
 // ThingArgs are the thing endpoint's args.
 type ThingArgs struct {
 	ID uuid.UUID
@@ -286,6 +313,7 @@ func init() { activity.Register[ThingAdded]() }
 // The feature's Service implements them; Endpoints serves them.
 type Handlers interface {
 	Things(ctx context.Context, db page.Querier, caller *authn.Principal, req page.Request, search string, args ThingsArgs) (page.Page[ThingRow], error)
+	ThingHistory(ctx context.Context, db page.Querier, caller *authn.Principal, req page.Request, args ThingHistoryArgs) (page.Page[activity.Entry], error)
 	Thing(ctx context.Context, db page.Querier, caller *authn.Principal, args ThingArgs) (ThingRow, error)
 	ThingCount(ctx context.Context, db page.Querier, caller *authn.Principal) (Added, error)
 	AddThing(ctx context.Context, tx pgx.Tx, caller *authn.Principal, in AddThing) (Added, error)
@@ -305,6 +333,17 @@ func Endpoints(h Handlers) []cqrs.Endpoint {
 					return page.Page[ThingRow]{}, err
 				}
 				return h.Things(ctx, db, caller, req, search, args)
+			},
+		},
+		cqrs.Query[thingHistoryArgsWire, activity.Entry]{
+			Name: "thingHistory", Permission: "things.read", DependsOn: []string{"thingsChanged"},
+			Paging: page.Config{SortFields: []string{}, DefaultSort: "", NoTiebreak: true},
+			Run: func(ctx context.Context, db page.Querier, caller *authn.Principal, req page.Request, _ string, w thingHistoryArgsWire) (page.Page[activity.Entry], error) {
+				args, err := w.parse()
+				if err != nil {
+					return page.Page[activity.Entry]{}, err
+				}
+				return h.ThingHistory(ctx, db, caller, req, args)
 			},
 		},
 		cqrs.Lookup[thingArgsWire, ThingRow]{

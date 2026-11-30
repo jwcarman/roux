@@ -102,7 +102,10 @@ func TestLoadRefuses(t *testing.T) {
 		{"an anchor that is not an id", `{"types": {"R": {"id": "id", "name": "text"}}, "commands": {"add": {"permission": "users.read", "input": {}, "result": "R", "activity": {"type": "thing.added", "text": "Added", "anchor": "result.name"}}}}`, `the anchor must be an id field`},
 		{"an activity type not dotted", `{"types": {"R": {"id": "id"}}, "commands": {"add": {"permission": "users.read", "input": {}, "result": "R", "activity": {"type": "Added", "text": "Added", "anchor": "result.id"}}}}`, `activity type "Added" must be lower case and dotted`},
 		{"an endpoint not camelCase", `{"lookups": {"Thing": {"permission": "users.read", "result": "users.Member"}}}`, `endpoint names are camelCase`},
-		{"a roux type it doesn't know", `{"lookups": {"thing": {"permission": "users.read", "result": "users.Person"}}}`, `users.Member is the only roux type`},
+		{"a roux type it doesn't know", `{"lookups": {"thing": {"permission": "users.read", "result": "users.Person"}}}`, `the roux types a contract may name are activity.Entry and users.Member`},
+		{"a roux row it doesn't know", `{"queries": {"rows": {"permission": "users.read", "row": "activity.Nope"}}}`, `the roux types a contract may name`},
+		{"a default sort with no sorts", `{"types": {"R": {"id": "id"}}, "queries": {"rows": {"permission": "users.read", "row": "R", "defaultSort": "A"}}}`, `defaultSort "A" needs sorts`},
+		{"sorts with no default", `{"types": {"R": {"id": "id"}}, "queries": {"rows": {"permission": "users.read", "row": "R", "sorts": ["A"]}}}`, `defaultSort "" is not one of its sorts`},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
