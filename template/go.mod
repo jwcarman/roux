@@ -137,4 +137,7 @@ replace github.com/jwcarman/roux => ../
 
 ignore node_modules
 
-tool github.com/air-verse/air
+tool (
+	github.com/air-verse/air
+	github.com/jwcarman/roux/cmd/roux
+)

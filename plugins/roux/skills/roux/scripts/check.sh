@@ -3,10 +3,8 @@
 # is) before you finish:  bash <this skill's directory>/scripts/check.sh
 #
 #   1. gofmt -w formats the Go (the build's format check fails on any unformatted file).
-#   2. The permissions test rewrites frontend/src/permissions.gen.ts from permissions() in
-#      cmd/server/modules.go, and the contract test (when there is one) rewrites
-#      frontend/src/contract.gen.ts from the cqrs endpoints (the frontend fails to compile against a
-#      stale one); each runs twice, since the run that rewrites its file fails.
+#   2. make generate writes what the contract files make: each feature's contract.gen.go, and the
+#      front end's contract.gen.ts and permissions.gen.ts.
 #   3. go vet, then golangci-lint (`make lint`: the app's pinned version, downloaded once per machine).
 #   4. The Go tests, when a database is reachable: TEST_DATABASE_URL, or Docker for a container.
 #   5. The frontend: npm ci when node_modules is missing, Prettier (writing) if it has it, the
@@ -50,25 +48,10 @@ go list -f '{{.Dir}}' ./... >"$log.dirs" 2>"$log" || fail "go list" "the module 
 xargs gofmt -w <"$log.dirs" >"$log" 2>&1 || fail "gofmt" "a file does not parse: fix the syntax error below"
 rm -f "$log.dirs"
 
-# 2. The permissions list.
-if [ -f cmd/server/permissions_test.go ]; then
-  step "permissions.gen.ts"
-  perms="TestTheFrontEndListsEveryPermission"
-  if ! go test ./cmd/server -run "$perms" >"$log" 2>&1; then
-    go test ./cmd/server -run "$perms" >"$log" 2>&1 \
-      || fail "permissions" "the permissions test fails twice: read it; permissions() in cmd/server/modules.go must compile and list each feature's Permissions"
-  fi
-else
-  skipped+=("permissions.gen.ts (no cmd/server/permissions_test.go)")
-fi
-if [ -f cmd/server/contract_test.go ]; then
-  step "contract.gen.ts"
-  contract="TestTheFrontEndContractIsCurrent"
-  if ! go test ./cmd/server -run "$contract" >"$log" 2>&1; then
-    go test ./cmd/server -run "$contract" >"$log" 2>&1 \
-      || fail "contract" "the contract test fails twice: read it; it must compile and list each feature's Endpoints, and every type they name needs json tags"
-  fi
-fi
+# 2. What the contracts make: each feature's contract.gen.go, contract.gen.ts, permissions.gen.ts.
+step "make generate"
+make --no-print-directory generate >"$log" 2>&1 \
+  || fail "generate" "a contract file is refused: fix each problem below (file: where: what) and run it again"
 
 # 3. Vet and lint.
 step "go vet"

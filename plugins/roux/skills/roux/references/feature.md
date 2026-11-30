@@ -19,11 +19,13 @@ the first feature adds only its own files.
 - A feature is one Go package, `internal/<feature>/`, with its SQL in `migrations/` beside it. SQL
   is constant text; values are always `$1` arguments (SQL built from what a request sent is an
   injection).
-- **Queries and commands are the feature's ports** (`cqrs.md`). `cqrs.Mount` serves them over HTTP;
-  the surface and its binding drive them from the browser. A command's `Run` is thin: its input is
-  already validated (`Validate`), so it calls the domain service, where the rules live
-  (`Service.Add`). `Run` gets the `pgx.Tx` because roux is Postgres-only and the command log must
-  commit with the change.
+- **The contract is the feature's ports** (`<feature>.contract.json`, `cqrs.md`): its permissions,
+  types, queries and commands, as data. `make generate` writes the Go (`contract.gen.go`: the types,
+  the `Handlers` interface, `Endpoints`) and the front end's types; the feature's `Service`
+  implements `Handlers`, and `cqrs.Mount` serves them. A handler is thin: its input is already
+  checked (the contract's shape, then `Validate`), so it calls the domain service, where the rules
+  live (`Service.Add`). A command's handler gets the `pgx.Tx` because roux is Postgres-only and the
+  command log must commit with the change.
 - **The screen is a surface** (`surfaces.md`): `<id>.surface.json` drawn only from roux's catalog,
   `<id>.surface.gen.ts` generated from it, `<id>.binding.ts` written. A thing the catalog can't
   draw is a new primitive (`surfaces.md`, "Adding a primitive"), never a hand-written screen.
@@ -34,8 +36,8 @@ the first feature adds only its own files.
 - Every endpoint has a permission, never a role: roles are data the owner can change. Permissions
   are granted in the feature's migration, by role name.
 - Never edit a migration that has run (roux keeps a checksum); add a new one. Never hand-edit a
-  generated file (`permissions.gen.ts`, `contract.gen.ts`, `*.surface.gen.ts`, `routeTree.gen.ts`):
-  tests, the build and `npm run surfaces` rewrite them.
+  generated file (`contract.gen.go`, `permissions.gen.ts`, `contract.gen.ts`, `*.surface.gen.ts`,
+  `routeTree.gen.ts`): `make generate`, the build and `npm run surfaces` rewrite them.
 - Time comes from the module's clock (`time.Now` when nil), today from the organization's zone
   (`dates.md`), so tests set the time.
 
@@ -83,12 +85,83 @@ on conflict do nothing;
 - The grants are by role **name**, never id. Grant to `OWNER` every permission; to `USER` (the app's
   role) what members may do.
 
-### 2. The module: `internal/labels/labels.go`
+### 2. The contract: `internal/labels/labels.contract.json`
+
+What the feature serves, as data: its permissions, the types its endpoints answer, its queries and
+its commands. `go tool roux generate` (`make generate`) writes the Go and TypeScript from it; the
+Go that implements it is checked by the compiler.
+
+<!-- file: internal/labels/labels.contract.json -->
+```json
+{
+  "permissions": {
+    "labels.read": "See the team's labels",
+    "labels.manage": "Add labels"
+  },
+  "types": {
+    "LabelRow": {
+      "id": "id",
+      "name": "text",
+      "colour": "text",
+      "createdByName": "text",
+      "version": "integer"
+    },
+    "Added": { "id": "id" }
+  },
+  "queries": {
+    "labels": {
+      "permission": "labels.read",
+      "dependsOn": ["labelsChanged"],
+      "args": { "colour": { "choice": ["gray", "red", "yellow", "green", "blue"], "optional": true } },
+      "row": "LabelRow",
+      "sorts": ["NAME", "COLOUR", "CREATED_BY"],
+      "defaultSort": "NAME",
+      "search": true
+    }
+  },
+  "commands": {
+    "addLabel": {
+      "permission": "labels.manage",
+      "emits": ["labelsChanged"],
+      "input": {
+        "name": "text",
+        "colour": { "choice": ["gray", "red", "yellow", "green", "blue"] }
+      },
+      "result": "Added"
+    }
+  }
+}
+```
+
+<!-- run: . -->
+```bash
+make generate
+```
+
+- It writes `internal/labels/contract.gen.go`: the permission constants (`LabelsRead`,
+  `LabelsManage`) and `Permissions`, the event constants (`LabelsChanged`), the types (`LabelRow`,
+  `Added`), the args (`LabelsArgs`), the sorts (`LabelsSort`, `LabelsSortName`...), each command's
+  clean input (`AddLabel`), the `Handlers` interface and `Endpoints(h Handlers)`. It also writes
+  `frontend/src/contract.gen.ts` and `frontend/src/permissions.gen.ts`. Never edit them; commit
+  them. `cmd/server`'s `rouxtest.Generated` test fails, naming the file, when one is stale.
+- Field types are `text`, `integer`, `number`, `boolean`, `id`, `date` (`2026-11-24`), `time`
+  (`14:30`), `moment` (a timestamp), a type the file names (`LabelRow`), or `users.Member`; `?` is
+  optional, `[]` a list. A choice is `{ "choice": [...] }` (`"optional": true` for an optional one),
+  and its Go type is per owner (`LabelsArgsColour`, `AddLabelColour`, with a constant per word:
+  `AddLabelColourRed`). In TypeScript a command input's choice is `string`, as a form sends it.
+  A row reports what is stored, so its colour is `text`.
+- The shape is checked before your code runs: a required member missing, a choice outside its
+  words, a date that is not one, each a `400` under its field, all at once. Args are single values;
+  input fields are single values or lists of them.
+- Names are the app's one namespace: endpoints camelCase and unique, types named after the feature
+  (`LabelRow`, not `Row`). A clash fails `make generate`, naming both files.
+
+### 3. The module and the domain service: `internal/labels/labels.go`, `internal/labels/service.go`
 
 <!-- file: internal/labels/labels.go -->
 ```go
 // Package labels is the team's labels: the tags an item can carry. Everyone may see them; only
-// an owner may add them.
+// an owner may add them. Its endpoints are labels.contract.json's.
 package labels
 
 import (
@@ -100,15 +173,6 @@ import (
 	"github.com/jwcarman/roux/cqrs"
 	"github.com/jwcarman/roux/pgdb"
 )
-
-// The labels' permissions (migrations/001_label.sql grants them).
-const (
-	LabelsRead   = "labels.read"
-	LabelsManage = "labels.manage"
-)
-
-// Permissions is every permission labels checks, for the app's list of them.
-var Permissions = []string{LabelsRead, LabelsManage}
 
 //go:embed migrations/*.sql
 var migrations embed.FS
@@ -138,10 +202,7 @@ func (m Module) Mount(_ context.Context, k *app.Kit) error {
 - `After` must name `app-roles` (the migration that creates `USER`): without it the grant to `USER`
   may run first, finds no role, and grants nothing, silently.
 
-### 3. The domain service: `internal/labels/service.go`
-
-The feature's rules, whatever drives them: the `cqrs` endpoints today, an agent's tool or a job
-later.
+The feature's rules, whatever drives them: the endpoints today, an agent's tool or a job later.
 
 <!-- file: internal/labels/service.go -->
 ```go
@@ -162,52 +223,29 @@ import (
 // MaxName is the longest name, in characters (migrations/001_label.sql checks it too).
 const MaxName = 40
 
-// Colours are the palettes a label may be shown in (Chakra UI's names).
-var Colours = []string{"gray", "red", "yellow", "green", "blue"}
-
 // NameTaken is what a clash of names says, under the name field.
 const NameTaken = "Another label has this name"
 
-// Service is the labels' operations. It takes the database it works in, so a command's
-// transaction (and the command log in it) is the one it writes in.
+// Service is the labels' operations; it implements the contract's Handlers (handlers.go). It
+// takes the database it works in, so a command's transaction (and the command log in it) is the
+// one it writes in.
 type Service struct {
 	Clock func() time.Time
 }
 
-// Sort is how the list may be sorted: the sortBy values a client sends.
-type Sort string
-
-const (
-	ByName      Sort = "NAME"
-	ByColour    Sort = "COLOUR"
-	ByCreatedBy Sort = "CREATED_BY"
-)
-
-var list = page.New(page.ListConfig[Sort, LabelRow]{
+// list is the labels query's paginator: a term for each of the contract's sorts. Each LabelRow
+// field is a column of the view (createdByName is created_by_name).
+var list = page.New(page.ListConfig[LabelsSort, LabelRow]{
 	From: "label_list",
-	Sorts: map[Sort][]page.Term{
-		ByName:      {page.By("lower(name)")},
-		ByColour:    {page.By("colour"), page.By("lower(name)")},
-		ByCreatedBy: {page.By("lower(created_by_name)")},
+	Sorts: map[LabelsSort][]page.Term{
+		LabelsSortName:      {page.By("lower(name)")},
+		LabelsSortColour:    {page.By("colour"), page.By("lower(name)")},
+		LabelsSortCreatedBy: {page.By("lower(created_by_name)")},
 	},
-	DefaultSort:     ByName,
+	DefaultSort:     LabelsSortName,
 	DefaultPageSize: 25,
 	Search:          []page.Field{page.Contains("name"), page.Contains("created_by_name")},
 })
-
-// LabelRow is a label as the list shows it: each db tag is a column of the view.
-type LabelRow struct {
-	ID            uuid.UUID `json:"id" db:"id"`
-	Name          string    `json:"name" db:"name"`
-	Colour        string    `json:"colour" db:"colour"`
-	CreatedByName string    `json:"createdByName" db:"created_by_name"`
-	Version       int64     `json:"version" db:"version"`
-}
-
-// Page is a page of labels, narrowed by a search and, unless it is empty, a colour.
-func (Service) Page(ctx context.Context, db page.Querier, req page.Request, search, colour string) (page.Page[LabelRow], error) {
-	return list.Page(ctx, db, req, search, page.WhereIf(colour != "", "colour = ?", colour))
-}
 
 // Add adds a label. Its name is the only one ignoring case: another is refused under the name.
 func (s Service) Add(ctx context.Context, tx pgx.Tx, caller *authn.Principal, name, colour string) (uuid.UUID, error) {
@@ -230,112 +268,63 @@ func (s Service) Add(ctx context.Context, tx pgx.Tx, caller *authn.Principal, na
 
 - A rule about the data (a unique name, a state an item must be in) is the service's, raised as a
   `problem`; a rule about the input alone is `Validate`'s (step 4).
-- The list is a `page.New` paginator over the view; `list.Config()` is its paging rules for the
-  query. Sorts, search and views: `lists.md`.
-- Name the row and every type an endpoint names after the feature (`LabelRow`, `AddLabel`): the
-  contract is one namespace, and two types of one name panic at start-up.
+- The list is a `page.New` paginator over the view, sorted by the contract's `LabelsSort` words; a
+  sort the contract lists and the paginator lacks is a `500` when it is asked for, so give each a
+  term. Sorts, search and views: `lists.md`.
 
-### 4. The queries and commands: `internal/labels/cqrs.go`
+### 4. The handlers: `internal/labels/handlers.go`
 
-<!-- file: internal/labels/cqrs.go -->
+<!-- file: internal/labels/handlers.go -->
 ```go
 package labels
 
 import (
 	"context"
-	"slices"
 	"strings"
 	"unicode/utf8"
 
-	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
 	"github.com/jwcarman/roux/authn"
-	"github.com/jwcarman/roux/cqrs"
 	"github.com/jwcarman/roux/page"
 	"github.com/jwcarman/roux/problem"
 )
 
-// labelsChanged is the event after which a screen showing the labels refetches them.
-const labelsChanged = "labelsChanged"
-
-// LabelsArgs are the labels query's filters; one left empty is not filtered on.
-type LabelsArgs struct {
-	Colour string `query:"colour" oneof:"gray,red,yellow,green,blue"` // Colours
+// Labels is the labels query: a page of them, narrowed by a search and, when given, a colour.
+func (Service) Labels(ctx context.Context, db page.Querier, _ *authn.Principal, req page.Request, search string, args LabelsArgs) (page.Page[LabelRow], error) {
+	return list.Page(ctx, db, req, search, page.WhereIf(args.Colour != nil, "colour = ?", args.Colour))
 }
 
-// AddLabel is the addLabel command's input as it arrives; pointers tell a missing member from an
-// empty one.
-type AddLabel struct {
-	Name   *string `json:"name"`
-	Colour *string `json:"colour"`
-}
-
-// Validate is the cqrs.Input rule: a name of 1 to MaxName characters and one of Colours. It
-// answers every mistake at once, each under its member.
+// Validate is addLabel's own rule, on the input the contract has already checked: a name of 1 to
+// MaxName characters once trimmed.
 func (a AddLabel) Validate() (AddLabel, error) {
-	var v []problem.Violation
-	name := strings.TrimSpace(deref(a.Name))
-	switch n := utf8.RuneCountInString(name); {
+	a.Name = strings.TrimSpace(a.Name)
+	switch n := utf8.RuneCountInString(a.Name); {
 	case n == 0:
-		v = append(v, problem.Violation{Field: "name", Message: problem.MustNotBeBlank})
+		return a, problem.InvalidField("name", problem.MustNotBeBlank)
 	case n > MaxName:
-		v = append(v, problem.Violation{Field: "name", Message: problem.MustBeBetween(1, MaxName)})
+		return a, problem.InvalidField("name", problem.MustBeBetween(1, MaxName))
 	}
-	colour := deref(a.Colour)
-	if !slices.Contains(Colours, colour) {
-		v = append(v, problem.Violation{Field: "colour", Message: problem.MustBeOneOf(Colours...)})
-	}
-	if len(v) > 0 {
-		return AddLabel{}, problem.Validation(v...)
-	}
-	return AddLabel{Name: &name, Colour: &colour}, nil
+	return a, nil
 }
 
-// Added is what addLabel answers.
-type Added struct {
-	ID uuid.UUID `json:"id"`
-}
-
-// Endpoints are the labels' queries and commands: the feature's ports. Each is thin; the work is
-// the Service's.
-func Endpoints(s Service) []cqrs.Endpoint {
-	return []cqrs.Endpoint{
-		cqrs.Query[LabelsArgs, LabelRow]{
-			Name: "labels", Permission: LabelsRead, DependsOn: []string{labelsChanged}, Paging: list.Config(),
-			Run: func(ctx context.Context, db page.Querier, _ *authn.Principal, req page.Request, search string, args LabelsArgs) (page.Page[LabelRow], error) {
-				return s.Page(ctx, db, req, search, args.Colour)
-			},
-		},
-		cqrs.Command[AddLabel, Added]{
-			Name: "addLabel", Permission: LabelsManage, Emits: []string{labelsChanged},
-			Run: func(ctx context.Context, tx pgx.Tx, caller *authn.Principal, in AddLabel) (Added, error) {
-				id, err := s.Add(ctx, tx, caller, *in.Name, *in.Colour)
-				return Added{ID: id}, err
-			},
-		},
-	}
-}
-
-func deref(s *string) string {
-	if s == nil {
-		return ""
-	}
-	return *s
+// AddLabel is the addLabel command: the service adds it.
+func (s Service) AddLabel(ctx context.Context, tx pgx.Tx, caller *authn.Principal, in AddLabel) (Added, error) {
+	id, err := s.Add(ctx, tx, caller, in.Name, string(in.Colour))
+	return Added{ID: id}, err
 }
 ```
 
-- A query is `GET /api/queries/<Name>` (roux's page parameters plus the args' `query` tags); a
-  command is `POST /api/commands/<Name>` answering `{result, events}`. Names are camelCase, unique
-  in the app; a command's name is a verb (`addLabel`).
-- `Validate` returns the clean input (trimmed); `Run` gets that one. Its words are roux's
-  (`problem.MustNotBeBlank`, `problem.MustBeBetween`, `problem.MustBeOneOf`), each violation's
-  `Field` the input's JSON member. Trim before checking; count characters with
+- `Service` must implement `Handlers`: a method missing, or one whose signature differs from the
+  contract, fails to compile, naming it. A handler is thin: it calls the service, where the rules
+  live.
+- Each command's input type needs `Validate() (T, error)`, the feature's own rules after the shape
+  check; it returns the clean input (trimmed), which the handler gets. Its words are roux's
+  (`problem.MustNotBeBlank`, `problem.MustBeBetween`); count characters with
   `utf8.RuneCountInString`, never `len`.
-- An arg's `oneof` is the list of values, spelled as `Colours` spells them: a value outside it is a
-  `400` on that parameter, before `Run`.
-- `DependsOn` and `Emits` name events: after a command, the screens refetch the queries that depend
-  on what it emits.
+- A query is `GET /api/queries/<name>` (roux's page parameters plus the args); a command is
+  `POST /api/commands/<name>` answering `{result, events}`. After a command, the screens refetch the
+  queries that depend on what it emits.
 
 ### 5. The Go test: `internal/labels/labels_test.go`
 
@@ -404,9 +393,18 @@ func TestOnlyAnOwnerAddsLabels(t *testing.T) {
 
 func TestALabelNeedsANameAndAColourItKnows(t *testing.T) {
 	owner, _ := setup(t)
-	got := owner.Post("/api/commands/addLabel", add(" ", "mauve")).Want(t, 400, "bad").JSON(t)
-	if errs, _ := got["errors"].([]any); len(errs) != 2 {
-		t.Fatalf("errors %v", got)
+	for _, c := range []struct {
+		why, field string
+		body       map[string]any
+	}{
+		{"a blank name (Validate's rule)", "name", add(" ", "red")},
+		{"a colour it doesn't know (the contract's choice)", "colour", add("Urgent", "mauve")},
+		{"no name (the contract's required member)", "name", map[string]any{"colour": "red"}},
+	} {
+		got := owner.Post("/api/commands/addLabel", c.body).Want(t, 400, c.why).JSON(t)
+		if errs, _ := got["errors"].([]any); len(errs) != 1 || errs[0].(map[string]any)["field"] != c.field {
+			t.Errorf("%s: errors %v", c.why, got)
+		}
 	}
 }
 
@@ -469,25 +467,16 @@ The module, at the end of the line that adds `email`, `members` and `cqrs.Module
 mods = append(mods, email, members, cqrs.Module{}, labels.Module{})
 ```
 
-Its permissions, in `permissions()`:
+Its generated permissions, in `permissions()` (the roles test checks every grant against them):
 
 <!-- fragment: permissions -->
 ```go
 return slices.Concat(app.RouxPermissions(), labels.Permissions)
 ```
 
-Its queries and commands, in `endpoints()`:
-
-<!-- fragment: endpoints -->
-```go
-return slices.Concat(labels.Endpoints(labels.Service{}))
-```
-
-Then run `go test ./cmd/server` **twice**: the first run rewrites `frontend/src/permissions.gen.ts`
-(adding `LABELS_READ` and `LABELS_MANAGE`) and `frontend/src/contract.gen.ts` (the `labels` query,
-the `addLabel` command and their types) and fails so the change is noticed; the second passes. The
-check script does this for you. A later feature adds one more argument to each of `permissions()`
-and `endpoints()`.
+A later feature adds one more argument to `permissions()`. The front end's
+`permissions.gen.ts` (`LABELS_READ`, `LABELS_MANAGE`) and `contract.gen.ts` (the `labels` query,
+the `addLabel` command and their types) were written by `make generate` in step 2.
 
 ### 7. The surface: `frontend/src/labels/labels.surface.json`
 
@@ -782,9 +771,10 @@ describe("the labels surface", () => {
 
 1. A **new** migration: `alter table label add column ...` (a `not null` column on a table with
    rows needs a `default`); `drop view` and `create view` again when the list shows it.
-2. Go: the input's member and its rule in `Validate`; the service's method and its SQL; the row's
-   field with its `db` and `json` tags.
-3. `go test ./cmd/server` twice (the contract changes).
+2. The contract: the field in the row's type and the command's input; `make generate`. Then Go:
+   its rule in `Validate`, the service's method and its SQL (a row's field is the view's column of
+   that name in snake_case).
+3. The compiler names every handler and caller the change breaks: fix each.
 4. The surface: the field (`InputField`, `SelectField`) in the form and its member in the button's
    `context`, the column in the table; `npm run surfaces`; the binding's `local` drafts and errors
    get the member.
@@ -795,8 +785,7 @@ describe("the labels surface", () => {
 
 From the app's root, run the skill's check script (`bash <skill base directory>/scripts/check.sh`)
 and fix what it reports until it ends `check: ok`. In the order the build needs, it runs `gofmt -w`,
-the permissions and contract tests (each twice: they rewrite `permissions.gen.ts` and
-`contract.gen.ts`), `go vet`, golangci-lint, the Go tests when a database is reachable, then the
+`make generate` (the contracts' Go and TypeScript), `go vet`, golangci-lint, the Go tests when a database is reachable, then the
 frontend: Prettier, `npm run surfaces` (the surfaces' types), its tests with the 100% coverage gate,
 its type-checked build (where a binding that misses something fails) and ESLint.
 
@@ -808,7 +797,9 @@ before `a.Migrate`.
 
 - A hand-written React page or form for a feature: draw it as a surface. What the catalog can't
   draw is a new primitive in roux-web (`surfaces.md`), not app React.
-- Rules in `Run`: `Run` calls the service; a rule there is lost to every other adapter.
+- Rules in a handler: it calls the service; a rule there is lost to every other adapter.
+- Go types written by hand for what the contract declares (a row, an input, a permission): the
+  contract's are generated; a second one clashes or drifts.
 - A command without `cqrs.Module{}` turned on (or turned on after the feature): the command log's
   table is missing and every command is a `500`.
 - `bind()` inside a component: the surface restarts on each render.
@@ -816,8 +807,7 @@ before `a.Migrate`.
   `*.surface.gen.ts`.
 - A migration without `After: []string{"roux-users", "app-roles"}`, or `rouxtest.New` without
   `a.Role("USER")` before `a.Migrate(...)`: the grant to `USER` silently grants nothing.
-- An enum spelled differently in `Colours`, the arg's `oneof`, and the surface's options: a `400`.
-- A type named like another feature's (`Row`, `Input`) in an endpoint: the contract panics, naming
-  both.
+- A choice spelled differently in the contract and the surface's options: a `400`.
+- A type named like another feature's (`Row`, `Input`): `make generate` refuses it, naming both.
 - Test data that breaks your own rules: read each body against `Validate`.
 - SQL built with `+` from a value: always `$n` arguments.

@@ -1,4 +1,4 @@
-// Generated from the Go queries and commands. Do not edit.
+// Generated from the contract files by roux generate. Do not edit.
 
 export type Queries = Record<never, never>;
 

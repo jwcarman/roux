@@ -1,16 +1,16 @@
 #!/usr/bin/env bash
 # Proves the skill's recipe (plugins/roux/skills/roux/references/feature.md, then the list tests of
 # references/lists.md added to the same feature): builds its `labels` feature (a migration, a domain
-# service, cqrs queries and commands, a surface and its binding) into a fresh copy of template/ and
-# runs that app's checks: gofmt, the permissions and contract tests, go vet, golangci-lint, the Go
-# tests, and the front end's format check, surface types check, tests with their 100% coverage gate,
+# service, its contract file and handlers, a surface and its binding) into a fresh copy of template/
+# and runs that app's checks: gofmt, the recipe's make generate, go vet, golangci-lint, the Go tests
+# (rouxtest.Generated among them), and the front end's format check, surface types check, tests with their 100% coverage gate,
 # build and lint.
 #
 # The recipe marks each code block it means literally:
 #   <!-- file: <path> -->     the block is that whole file, relative to the app's root;
 #   <!-- fragment: <name> --> a piece of an existing file, put in place here by name;
 #   <!-- run: <dir> -->       commands the recipe has the agent run in <dir> (relative to the app's
-#                             root); run here in the recipe's order, once the contract is generated.
+#                             root); run here in the recipe's order, once the front end is installed.
 # The copy lives at recipe-app/ (one level down, like template/) so the template's relative links
 # to roux (go.mod's replace) and to roux-web (frontend/package.json) still resolve.
 #
@@ -88,8 +88,6 @@ for kind, target, indent, body in blocks:
         replace_once(modules, "mods = append(mods, email, members, cqrs.Module{})", body.strip())
     elif target == "permissions":
         replace_once(modules, "return slices.Concat(app.RouxPermissions())", body.strip())
-    elif target == "endpoints":
-        replace_once(modules, "return slices.Concat[[]cqrs.Endpoint]()", body.strip())
     elif target == "nav":
         imports, entry = [part for part in body.split("\n\n") if part.strip()]
         nav = app / "frontend/src/shell/nav.ts"
@@ -107,11 +105,6 @@ python3 -c "$recipe" write "$app" "${recipes[@]}"
 cd "$app"
 echo "check-recipe: checking the app with the recipes' feature" >&2
 gofmt -w $(go list -f '{{.Dir}}' ./...)
-# The first run of each rewrites its generated file (permissions.gen.ts, contract.gen.ts) and fails;
-# the second must pass.
-for generated in TestTheFrontEndListsEveryPermission TestTheFrontEndContractIsCurrent; do
-  go test ./cmd/server -run "$generated" >/dev/null 2>&1 || go test ./cmd/server -run "$generated"
-done
 # The front end is installed as create-roux-app leaves it, before the recipe's commands use its bins.
 (cd frontend && npm ci --ignore-scripts --no-audit --no-fund >/dev/null \
   && npm ci --ignore-scripts --no-audit --no-fund --prefix lint-tools >/dev/null)

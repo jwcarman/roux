@@ -9,12 +9,6 @@ import (
 	"github.com/jwcarman/roux/rouxtest"
 )
 
-// The front end's list of permissions is the server's: a permission added here is rewritten into
-// frontend/src/permissions.gen.ts, and this test fails once so the change is committed.
-func TestTheFrontEndListsEveryPermission(t *testing.T) {
-	rouxtest.PermissionsFile(t, "../../frontend/src/permissions.gen.ts", permissions()...)
-}
-
 // After every migration the app runs, OWNER holds every permission and no role grants one that
 // is not declared: a forgotten grant or a typo in a migration fails here, naming it.
 func TestEveryGrantIsADeclaredPermissionAndOwnerHoldsThemAll(t *testing.T) {

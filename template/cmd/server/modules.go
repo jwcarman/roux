@@ -74,20 +74,9 @@ func (*appRoles) Migrations() []pgdb.Migration {
 	return []pgdb.Migration{{Name: "app-roles", FS: appMigrations, Dir: "migrations", After: []string{"roux-users"}}}
 }
 
-// permissions is every permission the application checks: roux's, then its own. Its permissions
-// test writes them into the front end (frontend/src/permissions.gen.ts) and checks the grants.
-//
-// Each feature adds its list as one more argument: slices.Concat(app.RouxPermissions(),
-// labels.Permissions, items.Permissions).
+// permissions is every permission the application checks: roux's, then its own, for the roles
+// test's check of the grants. Each feature's generated Permissions is one more argument:
+// slices.Concat(app.RouxPermissions(), labels.Permissions, items.Permissions).
 func permissions() []string {
 	return slices.Concat(app.RouxPermissions())
-}
-
-// endpoints is every query and command the application serves. Its contract test writes them into
-// the front end (frontend/src/contract.gen.ts), which the screens' bindings are checked against.
-//
-// Each feature adds its list as one more argument, as for permissions:
-// slices.Concat(labels.Endpoints(labels.Service{}), items.Endpoints(items.Service{})).
-func endpoints() []cqrs.Endpoint {
-	return slices.Concat[[]cqrs.Endpoint]()
 }

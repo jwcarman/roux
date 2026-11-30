@@ -6,8 +6,8 @@ import (
 	"github.com/jwcarman/roux/rouxtest"
 )
 
-// The front end's contract is the server's queries and commands: an endpoint added to endpoints()
-// is rewritten into frontend/src/contract.gen.ts, and this test fails once so the change is committed.
-func TestTheFrontEndContractIsCurrent(t *testing.T) {
-	rouxtest.ContractFile(t, "../../frontend/src/contract.gen.ts", endpoints()...)
+// What the contract files make is committed and current: each feature's contract.gen.go, and the
+// front end's contract.gen.ts and permissions.gen.ts. After a contract changes, make generate.
+func TestTheGeneratedFilesAreCurrent(t *testing.T) {
+	rouxtest.Generated(t, "../..")
 }
