@@ -2,7 +2,7 @@
 
 export interface AddThing {
   name: string;
-  size: "small" | "large";
+  size: string;
   madeOn: string;
   at?: string | null;
   tags?: string[];

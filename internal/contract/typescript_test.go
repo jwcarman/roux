@@ -35,7 +35,7 @@ func TestTheProofsTypeScript(t *testing.T) {
 	}
 	golden(t, "testdata/proof.contract.gen.ts", ts)
 	for _, want := range []string{
-		"export interface AddThing {\n  name: string;\n",
+		"export interface AddThing {\n  name: string;\n  size: string;\n",
 		"  at?: string | null;\n",
 		"  size: \"small\" | \"large\";\n",
 		"export interface ThingsArgs {\n  size?: \"small\" | \"large\";\n",

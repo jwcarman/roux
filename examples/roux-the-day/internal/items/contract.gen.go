@@ -43,15 +43,16 @@ const (
 	ItemRowStatusDone ItemRowStatus = "Done"
 )
 
-// ItemRow is a type of the contract.
+// ItemRow is a type of the contract. Each field's db tag is its column, snake_case, for a
+// paginator or a scan of a view with those columns.
 type ItemRow struct {
-	ID            uuid.UUID     `json:"id"`
-	Title         string        `json:"title"`
-	Day           string        `json:"day"`
-	At            *string       `json:"at"`
-	AssigneeNames []string      `json:"assigneeNames"`
-	Status        ItemRowStatus `json:"status"`
-	Version       int64         `json:"version"`
+	ID            uuid.UUID     `json:"id" db:"id"`
+	Title         string        `json:"title" db:"title"`
+	Day           string        `json:"day" db:"day"`
+	At            *string       `json:"at" db:"at"`
+	AssigneeNames []string      `json:"assigneeNames" db:"assignee_names"`
+	Status        ItemRowStatus `json:"status" db:"status"`
+	Version       int64         `json:"version" db:"version"`
 }
 
 // MarshalJSON writes an empty list where a list is nil: a list is never null.
@@ -63,19 +64,20 @@ func (v ItemRow) MarshalJSON() ([]byte, error) {
 	return json.Marshal(plain(v))
 }
 
-// Detail is a type of the contract.
+// Detail is a type of the contract. Each field's db tag is its column, snake_case, for a
+// paginator or a scan of a view with those columns.
 type Detail struct {
-	ID            uuid.UUID      `json:"id"`
-	Title         string         `json:"title"`
-	Day           string         `json:"day"`
-	At            *string        `json:"at"`
-	Done          bool           `json:"done"`
-	AssigneeNames []string       `json:"assigneeNames"`
-	Version       int64          `json:"version"`
-	Notes         string         `json:"notes"`
-	Assignees     []users.Member `json:"assignees"`
-	CreatedBy     uuid.UUID      `json:"createdBy"`
-	CanDelete     bool           `json:"canDelete"`
+	ID            uuid.UUID      `json:"id" db:"id"`
+	Title         string         `json:"title" db:"title"`
+	Day           string         `json:"day" db:"day"`
+	At            *string        `json:"at" db:"at"`
+	Done          bool           `json:"done" db:"done"`
+	AssigneeNames []string       `json:"assigneeNames" db:"assignee_names"`
+	Version       int64          `json:"version" db:"version"`
+	Notes         string         `json:"notes" db:"notes"`
+	Assignees     []users.Member `json:"assignees" db:"assignees"`
+	CreatedBy     uuid.UUID      `json:"createdBy" db:"created_by"`
+	CanDelete     bool           `json:"canDelete" db:"can_delete"`
 }
 
 // MarshalJSON writes an empty list where a list is nil: a list is never null.
@@ -90,21 +92,24 @@ func (v Detail) MarshalJSON() ([]byte, error) {
 	return json.Marshal(plain(v))
 }
 
-// ItemCounts is a type of the contract.
+// ItemCounts is a type of the contract. Each field's db tag is its column, snake_case, for a
+// paginator or a scan of a view with those columns.
 type ItemCounts struct {
-	Open    int64 `json:"open"`
-	Overdue int64 `json:"overdue"`
-	Today   int64 `json:"today"`
+	Open    int64 `json:"open" db:"open"`
+	Overdue int64 `json:"overdue" db:"overdue"`
+	Today   int64 `json:"today" db:"today"`
 }
 
-// Added is a type of the contract.
+// Added is a type of the contract. Each field's db tag is its column, snake_case, for a
+// paginator or a scan of a view with those columns.
 type Added struct {
-	ID uuid.UUID `json:"id"`
+	ID uuid.UUID `json:"id" db:"id"`
 }
 
-// Deleted is a type of the contract.
+// Deleted is a type of the contract. Each field's db tag is its column, snake_case, for a
+// paginator or a scan of a view with those columns.
 type Deleted struct {
-	ID uuid.UUID `json:"id"`
+	ID uuid.UUID `json:"id" db:"id"`
 }
 
 // ItemsArgsWhen is ItemsArgs's when: one of all, overdue, today, week.

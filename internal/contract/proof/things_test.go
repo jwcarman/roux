@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"maps"
 	"os"
+	"reflect"
 	"slices"
 	"testing"
 
@@ -159,5 +160,17 @@ func TestAListInAResultIsNeverNull(t *testing.T) {
 	}
 	if tags, ok := got["tags"].([]any); !ok || len(tags) != 0 {
 		t.Errorf("tags = %v in %s, want []", got["tags"], out)
+	}
+}
+
+func TestATypeIsAPaginatorsRowItsColumnsSnakeCase(t *testing.T) {
+	page.New(page.ListConfig[proof.ThingsSort, proof.ThingRow]{
+		From:        "thing_list",
+		Sorts:       map[proof.ThingsSort][]page.Term{proof.ThingsSortName: {page.By("name")}},
+		DefaultSort: proof.ThingsSortName,
+	})
+	field, _ := reflect.TypeFor[proof.ThingRow]().FieldByName("AddedAt")
+	if got := field.Tag.Get("db"); got != "added_at" {
+		t.Errorf("AddedAt's column = %q, want added_at", got)
 	}
 }

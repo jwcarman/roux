@@ -42,18 +42,19 @@ const (
 	ThingRowSizeLarge ThingRowSize = "large"
 )
 
-// ThingRow is a type of the contract.
+// ThingRow is a type of the contract. Each field's db tag is its column, snake_case, for a
+// paginator or a scan of a view with those columns.
 type ThingRow struct {
-	ID      uuid.UUID    `json:"id"`
-	Name    string       `json:"name"`
-	Size    ThingRowSize `json:"size"`
-	MadeOn  string       `json:"madeOn"`
-	At      *string      `json:"at"`
-	Tags    []string     `json:"tags"`
-	Count   int64        `json:"count"`
-	Price   float64      `json:"price"`
-	Fragile bool         `json:"fragile"`
-	AddedAt time.Time    `json:"addedAt"`
+	ID      uuid.UUID    `json:"id" db:"id"`
+	Name    string       `json:"name" db:"name"`
+	Size    ThingRowSize `json:"size" db:"size"`
+	MadeOn  string       `json:"madeOn" db:"made_on"`
+	At      *string      `json:"at" db:"at"`
+	Tags    []string     `json:"tags" db:"tags"`
+	Count   int64        `json:"count" db:"count"`
+	Price   float64      `json:"price" db:"price"`
+	Fragile bool         `json:"fragile" db:"fragile"`
+	AddedAt time.Time    `json:"addedAt" db:"added_at"`
 }
 
 // MarshalJSON writes an empty list where a list is nil: a list is never null.
@@ -65,9 +66,10 @@ func (v ThingRow) MarshalJSON() ([]byte, error) {
 	return json.Marshal(plain(v))
 }
 
-// Added is a type of the contract.
+// Added is a type of the contract. Each field's db tag is its column, snake_case, for a
+// paginator or a scan of a view with those columns.
 type Added struct {
-	ID uuid.UUID `json:"id"`
+	ID uuid.UUID `json:"id" db:"id"`
 }
 
 // ThingsArgsSize is ThingsArgs's size: one of small, large.

@@ -34,6 +34,21 @@ func (g *goGen) p(format string, args ...any) {
 
 // exported is a JSON or contract name as a Go identifier: madeOn is MadeOn, ownerIds OwnerIDs,
 // items.delete.any ItemsDeleteAny, thing.added ThingAdded, "In progress" InProgress.
+// column is a field's database column: camelCase as snake_case (createdByName is created_by_name).
+func column(name string) string {
+	var b strings.Builder
+	for i, r := range name {
+		if unicode.IsUpper(r) {
+			if i > 0 {
+				b.WriteByte('_')
+			}
+			r = unicode.ToLower(r)
+		}
+		b.WriteRune(r)
+	}
+	return b.String()
+}
+
 func exported(name string) string {
 	var b strings.Builder
 	up := true
@@ -248,10 +263,11 @@ func (g *goGen) choices(owner string, fields []Field) {
 
 func (g *goGen) typ(t Type) {
 	g.choices(t.Name, t.Fields)
-	g.p("// %s is a type of the contract.", t.Name)
+	g.p("// %s is a type of the contract. Each field's db tag is its column, snake_case, for a", t.Name)
+	g.p("// paginator or a scan of a view with those columns.")
 	g.p("type %s struct {", t.Name)
 	for _, fl := range t.Fields {
-		g.p("%s %s `json:%q`", exported(fl.Name), goType(fl.Type, t.Name, fl.Name, inResult), fl.Name)
+		g.p("%s %s `json:%q db:%q`", exported(fl.Name), goType(fl.Type, t.Name, fl.Name, inResult), fl.Name, column(fl.Name))
 	}
 	g.p("}")
 	g.p("")

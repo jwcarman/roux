@@ -128,7 +128,7 @@ func tsRef(t TypeRef) string {
 	case Boolean:
 		base = "boolean"
 	case Choice:
-		base = `"` + strings.Join(t.Choice, `" | "`) + `"`
+		base = tsChoice(t.Choice)
 	case Named:
 		base = t.Name
 	default:
@@ -143,6 +143,11 @@ func tsRef(t TypeRef) string {
 		return base + " | null"
 	}
 	return base
+}
+
+// tsChoice is a choice's words as a union.
+func tsChoice(words []string) string {
+	return `"` + strings.Join(words, `" | "`) + `"`
 }
 
 // tsSide is which side of an endpoint an interface is.
@@ -168,10 +173,16 @@ func tsInterface(name string, fields []Field, side tsSide) string {
 		if side != tsResult && (fl.Type.Optional || fl.Type.List) {
 			mark = "?"
 		}
+		if side == tsInput && fl.Type.Kind == Choice {
+			// A form's value arrives as text; the server answers a word outside the choice with a
+			// 400 under the field.
+			typ = strings.Replace(typ, tsChoice(fl.Type.Choice), "string", 1)
+			typ = strings.Replace(typ, "(string)[]", "string[]", 1)
+		}
 		if side == tsArgs {
 			typ = "string"
 			if fl.Type.Kind == Choice {
-				typ = `"` + strings.Join(fl.Type.Choice, `" | "`) + `"`
+				typ = tsChoice(fl.Type.Choice)
 			}
 		}
 		fmt.Fprintf(&b, "  %s%s: %s;\n", fl.Name, mark, typ)
