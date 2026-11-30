@@ -82,7 +82,7 @@ function Switch<T extends string>({
   onChange: (value: T) => void;
 }>) {
   return (
-    <ButtonGroup role="group" aria-label={label} size="xs" variant="outline" attached>
+    <ButtonGroup role="group" aria-label={label} size="xs" attached>
       {options.map((option) => (
         <Button
           key={option}

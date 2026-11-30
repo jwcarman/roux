@@ -32,14 +32,20 @@ type Columns = z.infer<typeof DataTableApi.schema>["columns"];
 type Column = Columns[number];
 
 /** A page of a list the server pages, as roux's page.Page answers it. */
-type ServerPage = {
+export type ServerPage = {
   data: Record[];
-  pagination: { pageIndex: number; pageSize: number; totalElementCount: number; totalPageCount: number };
+  pagination: {
+    pageIndex: number;
+    pageSize: number;
+    totalElementCount: number;
+    totalPageCount: number;
+    hasNext: boolean;
+  };
 };
-const isServerPage = (rows: unknown): rows is ServerPage =>
+export const isServerPage = (rows: unknown): rows is ServerPage =>
   Array.isArray((rows as Partial<ServerPage> | undefined)?.data);
 /** A list's rows: the records of the page it is bound to (a query's answer), none while there is no page. */
-const asRows = (rows: unknown): Record[] => (isServerPage(rows) ? rows.data : []);
+export const asRows = (rows: unknown): Record[] => (isServerPage(rows) ? rows.data : []);
 
 /** A cell with nothing to show: no value, an empty string or an empty list. */
 const isEmpty = (value: unknown): boolean =>

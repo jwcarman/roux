@@ -29,20 +29,25 @@ export function ItemTitle({ item }: Readonly<{ item: CalendarItemOf }>) {
   );
 }
 
-/** An item as a small block coloured by its tone: its time above its title, or on one line when `inline`. */
+/** The palette an item is drawn in: its tone's, or, with none, the theme's own (inherited, so not set). */
+export const paletteOf = (item: CalendarItemOf): string | undefined => item.tone && TONES[item.tone];
+
+/**
+ * An item as a small block coloured by its tone, or by the theme's palette when it has none: its time above its
+ * title, or on one line when `inline`.
+ */
 export function CalendarItem({ item, inline = false }: Readonly<{ item: CalendarItemOf; inline?: boolean }>) {
-  const tone = item.tone ?? "info";
   return (
     <Box
       as="li"
-      data-tone={tone}
-      colorPalette={TONES[tone]}
+      data-tone={item.tone}
+      colorPalette={paletteOf(item)}
       bg="colorPalette.subtle"
       borderStartWidth="3px"
       borderColor="colorPalette.solid"
       borderRadius="sm"
       px="1.5"
-      py={inline ? "0" : "1"}
+      py={inline ? undefined : "1"}
       textStyle="xs"
       display={inline ? "flex" : "block"}
       gap="1"

@@ -41,8 +41,8 @@ export function StackedDays({ days, items, today, emptyText, onOpenDay }: Readon
                 display="inline-block"
                 px={isToday ? "2" : undefined}
                 borderRadius="full"
-                bg={isToday ? "blue.solid" : undefined}
-                color={isToday ? "blue.contrast" : undefined}
+                bg={isToday ? "colorPalette.solid" : undefined}
+                color={isToday ? "colorPalette.contrast" : undefined}
               >
                 {number}
               </Text>

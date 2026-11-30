@@ -38,8 +38,7 @@ function fromSearch(search: Search, param: string): string | undefined {
 /** The first values: the binding's, with each url path's from the URL where it has one. */
 function initialOf(wiring: Wiring, search: Search): Record<string, unknown> {
   const initial = { ...wiring.initial };
-  for (const { path, param } of wiring.urls)
-    initial[path.slice(1)] = fromSearch(search, param) ?? initial[path.slice(1)];
+  for (const url of wiring.urls) initial[url.path.slice(1)] = fromSearch(search, url.param) ?? url.initial;
   return initial;
 }
 
@@ -151,8 +150,8 @@ function checkCalendars(surface: SurfaceJson, wiring: Wiring): void {
       ["views", "view"],
       ["layouts", "layout"],
     ] as const) {
-      const offered = (calendar[list] as unknown[] | undefined) ?? [];
-      if (offered.length > 1 && pathOf(calendar[name]) === undefined) {
+      const offered = calendar[list] as unknown[] | undefined;
+      if (offered !== undefined && offered.length > 1 && pathOf(calendar[name]) === undefined) {
         throw new Error(
           `${calendar.id} offers ${offered.length} ${list}, but its ${name} is not a path, so its switch would do ` +
             `nothing: bind it, e.g. "${name}": {"@path": "/${name}"}.`,
@@ -223,7 +222,7 @@ export function Surface({ surface, binding }: Readonly<{ surface: SurfaceJson; b
     return () => subscriptions.forEach((subscription) => subscription.unsubscribe());
   }, [live, wiring]);
 
-  const whole = useMemo(() => calendarPorts(surface), [surface]);
+  const whole = calendarPorts(surface);
   const results = useQueries({
     queries: wiring.ports.map((port) => {
       const params = argsOf(port, read);
@@ -301,7 +300,7 @@ export function Surface({ surface, binding }: Readonly<{ surface: SurfaceJson; b
       {results.map((result, i) => (
         <Answer key={wiring.ports[i].path} data={result.data} path={wiring.ports[i].path} write={write} />
       ))}
-      {wiring.urls.length > 0 && <UrlSync urls={wiring.urls} initial={wiring.initial} live={live} />}
+      {wiring.urls.length > 0 && <UrlSync urls={wiring.urls} live={live} />}
       {failure && (
         <Stack gap="2" align="start">
           <ErrorMessage title="Could not load this">{failure.message}</ErrorMessage>
@@ -322,35 +321,28 @@ export function Surface({ surface, binding }: Readonly<{ surface: SurfaceJson; b
  * Keeps each url path and its search parameter in step: a change to the path goes into the URL as a new history entry
  * (at its first value, the parameter is left out), and a change to the URL (Back, a link) goes into the path.
  */
-function UrlSync({
-  urls,
-  initial,
-  live,
-}: Readonly<{ urls: UrlPath[]; initial: Record<string, unknown>; live: ReturnType<typeof start> }>) {
+function UrlSync({ urls, live }: Readonly<{ urls: UrlPath[]; live: ReturnType<typeof start> }>) {
   const navigate = useNavigate();
   const router = useRouter();
   const search = useRouterState({ select: (state) => state.location.search as Search });
 
   useEffect(() => {
-    for (const { path, param } of urls) {
-      const value = fromSearch(search, param) ?? initial[path.slice(1)];
-      if (live.read(path) !== value) live.write(path, value);
-    }
-  }, [search, urls, initial, live]);
+    // A path already at the URL's value is left alone: the data model ignores a write of the same value.
+    for (const url of urls) live.write(url.path, fromSearch(search, url.param) ?? url.initial);
+  }, [search, urls, live]);
 
   useEffect(() => {
-    const subscriptions = urls.map(({ path, param }) =>
-      live.model.dataModel.subscribe(path, (value) => {
+    const subscriptions = urls.map((url) =>
+      live.model.dataModel.subscribe(url.path, (value) => {
         const current = router.state.location.search as Search;
-        const wanted = value === initial[path.slice(1)] ? undefined : String(value);
-        if (fromSearch(current, param) === wanted) return;
-        const next: Search = { ...current, [param]: wanted };
-        if (wanted === undefined) delete next[param];
-        void navigate({ to: ".", search: next as never });
+        // At its first value the parameter is left out (the router drops an undefined one from the URL).
+        const wanted = value === url.initial ? undefined : String(value);
+        // A change that came from the URL (Back, a link) is already there, and the router adds no entry for it.
+        void navigate({ search: { ...current, [url.param]: wanted } as never });
       }),
     );
     return () => subscriptions.forEach((subscription) => subscription.unsubscribe());
-  }, [urls, initial, live, navigate, router]);
+  }, [urls, live, navigate, router]);
   return null;
 }
 

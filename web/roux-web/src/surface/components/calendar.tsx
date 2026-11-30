@@ -6,6 +6,7 @@ import { rouxCatalog } from "../../a2ui";
 import { CalendarView, type CalendarItemOf } from "../../calendar/CalendarView";
 import { rangeOf, validDate, type CalendarLayout, type CalendarViewName } from "../../calendar/range";
 import { useToday } from "../../organization/useToday";
+import { asRows, isServerPage } from "./data";
 import { defineComponent, formatValue, useComponentId, type Tone } from "./layout";
 
 const { Calendar: CalendarApi } = rouxCatalog.apis;
@@ -15,23 +16,15 @@ type Fields = { day: string; time?: string; title: string };
 type Badge = { field: string; tones?: { [value: string]: Tone } };
 type Link = { to: string; params: { [param: string]: string } };
 
-const rowsOf = (rows: unknown): Row[] => {
-  const data = (rows as { data?: unknown } | null | undefined)?.data;
-  return Array.isArray(data) ? (data as Row[]) : [];
-};
-
-const cappedOf = (rows: unknown): boolean =>
-  (rows as { pagination?: { hasNext?: unknown } } | null | undefined)?.pagination?.hasNext === true;
-
-/** A row as the renderer draws it; none for a row with no day. */
-function itemOf(row: Row, fields: Fields, badge?: Badge, link?: Link): CalendarItemOf | undefined {
-  const day = row[fields.day];
-  if (typeof day !== "string") return undefined;
-  const time = fields.time === undefined ? null : row[fields.time];
+/**
+ * A row as the renderer draws it. Its id is its place in the page (it keys the item, nothing more); a row with no day
+ * is in no day the calendar shows, and one with no time (or no time field) is all day.
+ */
+function itemOf(row: Row, index: number, fields: Fields, badge?: Badge, link?: Link): CalendarItemOf {
   return {
-    id: formatValue(row.id) || `${day}-${formatValue(row[fields.title])}`,
-    day,
-    time: typeof time === "string" ? time : null,
+    id: String(index),
+    day: formatValue(row[fields.day]),
+    time: formatValue(fields.time && row[fields.time]) || null,
     title: formatValue(row[fields.title]),
     tone: badge?.tones?.[formatValue(row[badge.field])],
     to: link && {
@@ -47,20 +40,18 @@ const Calendar = defineComponent(CalendarApi, ({ props }) => {
   const view = (views.includes(props.view as CalendarViewName) ? props.view : views[0]) as CalendarViewName;
   const { from, to } = rangeOf(view, validDate(props.date, today));
   const { setFrom, setTo } = props;
-  // The query reads from and to: they follow the range shown, written only when it moves.
+  // The query reads from and to: they follow the range shown (the data model ignores a write of the same value).
   useEffect(() => {
-    if (props.from !== from) setFrom(from);
-    if (props.to !== to) setTo(to);
-  }, [from, to, props.from, props.to, setFrom, setTo]);
+    setFrom(from);
+    setTo(to);
+  }, [from, to, setFrom, setTo]);
 
-  const items = rowsOf(props.rows)
-    .map((row) => itemOf(row, props.fields, props.badge, props.link))
-    .filter((item): item is CalendarItemOf => item !== undefined);
+  const items = asRows(props.rows).map((row, index) => itemOf(row, index, props.fields, props.badge, props.link));
   return (
     <Box data-component-id={useComponentId()} width="100%" minW="0">
       <CalendarView
         items={items}
-        capped={cappedOf(props.rows)}
+        capped={isServerPage(props.rows) && props.rows.pagination.hasNext}
         views={views}
         layouts={props.layouts ?? ["stacked"]}
         date={props.date as string}

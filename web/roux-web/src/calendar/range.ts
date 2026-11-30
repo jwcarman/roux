@@ -1,7 +1,7 @@
 // The Calendar's dates: which days each view shows for a day in it, how the toolbar moves, how the range is named, and
 // a day's items in the order they are drawn. Days are ISO strings (`2026-11-30`); a week starts on the organization's
 // week start, as firstDayOfWeek's does, and a work week is always Monday to Friday.
-import { addDays as addDaysTo, addMonths, endOfMonth, format, startOfMonth } from "date-fns";
+import { addDays as addDaysTo, addMonths, addWeeks, endOfMonth, format, startOfMonth } from "date-fns";
 import { formatIsoDate, parseIsoDate } from "../dates/dates";
 import { firstDayOfWeek } from "../dates/week";
 
@@ -60,7 +60,7 @@ export function step(view: CalendarViewName, date: string, by: -1 | 1): string {
     case "month":
       return formatIsoDate(addMonths(startOfMonth(dateOf(date)), by));
     default:
-      return addDays(date, 7 * by);
+      return formatIsoDate(addWeeks(dateOf(date), by));
   }
 }
 

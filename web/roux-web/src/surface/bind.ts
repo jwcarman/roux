@@ -162,8 +162,8 @@ export type CommandWiring = {
   onSuccess: Effect[];
 };
 export type EventWiring = CommandWiring | { navigate: string };
-/** A top-level path kept in the URL's search parameter `param`. */
-export type UrlPath = { path: string; param: string };
+/** A top-level path kept in the URL's search parameter `param`; `initial` is its value when the URL has none. */
+export type UrlPath = { path: string; param: string; initial: string };
 export type Wiring = {
   contract: ContractEvents;
   ports: Port[];
@@ -195,7 +195,7 @@ function bindWith<D, E, Q, C>(contract: ContractEvents, spec: (tools: Tools<D, Q
   for (const [name, source] of Object.entries<QuerySource<unknown> | LocalSource<unknown> | UrlSource<string>>(data)) {
     if ("url" in source) {
       wiring.initial[name] = source.value;
-      wiring.urls.push({ path: `/${name}`, param: source.url });
+      wiring.urls.push({ path: `/${name}`, param: source.url, initial: source.value });
     } else if ("value" in source) {
       wiring.initial[name] = source.value;
     } else {

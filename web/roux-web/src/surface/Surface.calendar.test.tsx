@@ -1,6 +1,8 @@
 // @vitest-environment jsdom
+import { DataModel } from "@a2ui/web_core";
 import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { useState } from "react";
 import { http, HttpResponse } from "msw";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { SurfaceJson } from "../a2ui";
@@ -141,6 +143,16 @@ describe("a Calendar on a surface", () => {
       );
     });
 
+    it("a query that reads from from another path", () => {
+      quiet();
+      expect(
+        show(
+          week(),
+          binding((d) => ({ from: d.week, to: d.itemsArgs.to })),
+        ),
+      ).toThrow("calendar writes from to /itemsArgs/from, but the items query doesn't read it");
+    });
+
     it("a query that doesn't read to", () => {
       quiet();
       expect(
@@ -215,6 +227,9 @@ describe("a path kept in the URL", () => {
     router.history.back();
     expect(await screen.findByRole("heading", { name: "Jun 14 – 20, 2026" })).toBeInTheDocument();
     expect(search(router)).toEqual({ whose: "me" });
+    // Back added no entry of its own: Forward still goes to the next week.
+    router.history.forward();
+    expect(await screen.findByRole("heading", { name: "Jun 21 – 27, 2026" })).toBeInTheDocument();
   });
 
   it("leaves a path at its first value out of the URL", async () => {
@@ -222,7 +237,27 @@ describe("a path kept in the URL", () => {
     const { router } = show("/?view=month");
     await screen.findByRole("heading", { name: "June 2026" });
     await userEvent.click(screen.getByRole("button", { name: "Week" }));
-    await waitFor(() => expect(search(router)).toEqual({}));
+    await waitFor(() => expect(router.state.location.href).toBe("/"));
+  });
+
+  it("keeps the URL in step after the surface is bound again", async () => {
+    answer();
+    function Rebound() {
+      const [bound, rebind] = useState(urlBinding);
+      return (
+        <>
+          <button type="button" onClick={() => rebind(urlBinding())}>
+            Rebind
+          </button>
+          <Surface surface={week()} binding={bound} />
+        </>
+      );
+    }
+    const { router } = renderInRouter(<Rebound />);
+    await screen.findByRole("heading", { name: "Jun 14 – 20, 2026" });
+    await userEvent.click(screen.getByRole("button", { name: "Rebind" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Next" }));
+    await waitFor(() => expect(search(router)).toEqual({ week: "2026-06-22" }));
   });
 
   it("reads a boolean in the URL as text, and an object as nothing", async () => {
@@ -235,5 +270,110 @@ describe("a path kept in the URL", () => {
     answer();
     show("/?week=20260624");
     expect(await screen.findByRole("heading", { name: "Jun 14 – 20, 2026" })).toBeInTheDocument();
+  });
+});
+
+describe("a Calendar beside other queries", () => {
+  beforeEach(() => setOrganization(testOrganization({ today: "2026-06-15" })));
+
+  it("checks and fetches the query its rows are bound to, wherever it is in the binding", async () => {
+    const asked = answer();
+    server.use(http.get("/api/queries/counts", () => HttpResponse.json({ open: 2, overdue: 0, today: 0 })));
+    const surface: SurfaceJson = {
+      id: "week",
+      components: [...week().components, { id: "open", component: "Text", text: at("/counts/open") }],
+    };
+    const bound = surfaces<Queries, Commands>(contract).bind<WeekData & { counts: { open: number } }, WeekEvents>(
+      ({ d, query, local, none }) => ({
+        data: {
+          counts: query("counts"),
+          items: query("items", { from: d.itemsArgs.from, to: d.itemsArgs.to }),
+          itemsArgs: local({ from: "", to: "" }),
+          week: local(""),
+          view: local("week"),
+          layout: local("stacked"),
+        },
+        events: { addItem: none() },
+      }),
+    );
+    renderInRouter(<Surface surface={surface} binding={bound} />);
+    expect(await screen.findByText("Standup")).toBeInTheDocument();
+    expect(asked.map(range)).toEqual([["2026-06-14", "2026-06-20", "100"]]);
+  });
+});
+
+interface ChoiceData {
+  n: string;
+  flag: string;
+  shape: string;
+}
+
+describe("a URL's values, as text", () => {
+  const chips = (id: string, options: string[]) => ({
+    id,
+    component: "FilterChips",
+    label: id,
+    value: at(`/${id}`),
+    options: options.map((value) => ({ value, label: `${id} ${value}` })),
+  });
+  const choices: SurfaceJson = {
+    id: "choices",
+    components: [
+      { id: "root", component: "Column", children: ["n", "flag", "shape"] },
+      chips("n", ["1", "2"]),
+      chips("flag", ["true", "false"]),
+      chips("shape", ["round", "square"]),
+    ],
+  };
+  const bound = () =>
+    surfaces<Queries, Commands>(contract).bind<ChoiceData, Record<string, never>>(({ url }) => ({
+      data: { n: url("n", "1"), flag: url("flag", "false"), shape: url("shape", "round") },
+      events: {},
+    }));
+  const pressed = () =>
+    screen
+      .getAllByRole("button")
+      .filter((b) => b.getAttribute("aria-pressed") === "true")
+      .map((b) => b.textContent);
+
+  it("reads a number and a boolean as their text, and an object as nothing", async () => {
+    renderInRouter(
+      <Surface surface={choices} binding={bound()} />,
+      `/?n=2&flag=true&shape=${encodeURIComponent(JSON.stringify({ a: 1 }))}`,
+    );
+    await screen.findByRole("button", { name: "n 2" });
+    expect(pressed()).toEqual(["n 2", "flag true", "shape round"]);
+  });
+
+  it("starts each path at the binding's value when the URL has none", async () => {
+    renderInRouter(<Surface surface={choices} binding={bound()} />);
+    await screen.findByRole("button", { name: "n 2" });
+    expect(pressed()).toEqual(["n 1", "flag false", "shape round"]);
+  });
+
+  it("lets go of its paths when it leaves", async () => {
+    const released: string[] = [];
+    const subscribe = Object.getOwnPropertyDescriptor(DataModel.prototype, "subscribe")
+      ?.value as DataModel["subscribe"];
+    vi.spyOn(DataModel.prototype, "subscribe").mockImplementation(function (
+      this: DataModel,
+      path: string,
+      onChange: (value: unknown) => void,
+    ) {
+      const subscription = subscribe.call(this, path, onChange);
+      return {
+        get value() {
+          return subscription.value;
+        },
+        unsubscribe: () => {
+          released.push(path);
+          subscription.unsubscribe();
+        },
+      };
+    });
+    const view = renderInRouter(<Surface surface={choices} binding={bound()} />);
+    await screen.findByRole("button", { name: "n 2" });
+    view.unmount();
+    expect(released).toEqual(expect.arrayContaining(["/n", "/flag", "/shape"]));
   });
 });

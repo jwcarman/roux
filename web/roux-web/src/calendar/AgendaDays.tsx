@@ -31,7 +31,7 @@ export function AgendaDays({ days, items, today, emptyText, onOpenDay }: Readonl
                 </Text>
               </DayHeading>
               {isToday && (
-                <Badge size="xs" colorPalette="blue" alignSelf="flex-start" mt="1">
+                <Badge size="xs" alignSelf="flex-start" mt="1">
                   Today
                 </Badge>
               )}

@@ -3,7 +3,7 @@
 import { Box, Button, Flex, Grid, Stack, Text } from "@chakra-ui/react";
 import { format } from "date-fns";
 import { parseIsoDate } from "../dates/dates";
-import { CalendarItem, type CalendarItemOf } from "./CalendarItem";
+import { CalendarItem, paletteOf, type CalendarItemOf } from "./CalendarItem";
 import { dayName, dayParts } from "./DayHeading";
 import { daysOf, rangeOf } from "./range";
 
@@ -91,9 +91,9 @@ function MonthCell({
       borderStartWidth={first ? "0" : "1px"}
       bg={outside ? "bg.subtle" : undefined}
       p="1"
-      h="24"
+      minH="24"
       minW="0"
-      overflow="hidden"
+      overflowX="hidden"
     >
       <Text
         textStyle="xs"
@@ -101,8 +101,8 @@ function MonthCell({
         display="inline-block"
         px="1.5"
         borderRadius="full"
-        color={isToday ? "blue.contrast" : outside ? "fg.subtle" : undefined}
-        bg={isToday ? "blue.solid" : undefined}
+        color={isToday ? "colorPalette.contrast" : outside ? "fg.subtle" : undefined}
+        bg={isToday ? "colorPalette.solid" : undefined}
       >
         {dayParts(day).number}
       </Text>
@@ -111,7 +111,13 @@ function MonthCell({
           <Stack gap="0.5" mt="1">
             <Flex gap="1" wrap="wrap" aria-hidden>
               {items.map((item) => (
-                <Box key={item.id} boxSize="1.5" borderRadius="full" bg="blue.solid" />
+                <Box
+                  key={item.id}
+                  boxSize="1.5"
+                  borderRadius="full"
+                  colorPalette={paletteOf(item)}
+                  bg="colorPalette.solid"
+                />
               ))}
             </Flex>
             <Text textStyle="2xs" color="fg.muted">
@@ -126,7 +132,15 @@ function MonthCell({
           ))}
           {more > 0 &&
             (onOpenDay ? (
-              <Button variant="plain" size="2xs" h="auto" px="1" color="blue.fg" onClick={() => onOpenDay(day)}>
+              <Button
+                variant="plain"
+                size="2xs"
+                h="auto"
+                px="1"
+                alignSelf="flex-start"
+                color="colorPalette.fg"
+                onClick={() => onOpenDay(day)}
+              >
                 +{more} more
               </Button>
             ) : (

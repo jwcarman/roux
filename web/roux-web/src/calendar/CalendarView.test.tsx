@@ -1,8 +1,9 @@
 // @vitest-environment jsdom
-import { screen, within } from "@testing-library/react";
+import { act, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { setOrganization, testOrganization } from "../organization/organization";
+import { paletteOf, rulesFor } from "../testing/css";
 import { renderInRouter } from "../testing/router";
 import { CalendarView, type CalendarItemOf, type CalendarViewProps } from "./CalendarView";
 
@@ -201,6 +202,12 @@ describe("Month", () => {
     expect(calls.date).toHaveBeenCalledWith("2026-12-08");
   });
 
+  it("says how many more without a button when there is no day view to open", async () => {
+    show({ views: ["month"], view: "month", date: "2026-12-15", items: busy });
+    expect(await screen.findByText("+3 more")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "+3 more" })).toBeNull();
+  });
+
   it("shows every item of a day that has three", async () => {
     show({ view: "month", date: "2026-12-15", items: busy.slice(0, 3) });
     await screen.findByText("Busy 3");
@@ -246,5 +253,242 @@ describe("on a phone", () => {
     await screen.findByRole("heading", { name: "December 2026" });
     expect(screen.getByText("3 items")).toBeInTheDocument();
     expect(screen.queryByText("Dentist")).toBeNull();
+  });
+});
+
+describe("how it looks", () => {
+  const region = (name: string) => screen.getByRole("region", { name });
+
+  it("labels every view and layout", async () => {
+    show({ views: ["day", "workWeek", "week", "month", "agenda"], layouts: ["stacked", "timeGrid"] });
+    const labels = (name: string) =>
+      within(screen.getByRole("group", { name }))
+        .getAllByRole("button")
+        .map((b) => b.textContent);
+    await screen.findByRole("group", { name: "View" });
+    expect(labels("View")).toEqual(["Day", "Work week", "Week", "Month", "Agenda"]);
+    expect(labels("Layout")).toEqual(["Stacked", "Grid"]);
+  });
+
+  it("presses the view shown, solid, and leaves the others outlined", async () => {
+    show({ views: ["week", "month"] });
+    const views = await screen.findByRole("group", { name: "View" });
+    const week = within(views).getByRole("button", { name: "Week" });
+    const month = within(views).getByRole("button", { name: "Month" });
+    expect(month).toHaveAttribute("aria-pressed", "false");
+    expect(rulesFor(week)).toContain("background:var(--chakra-colors-color-palette-solid)");
+    expect(rulesFor(month)).not.toContain("background:var(--chakra-colors-color-palette-solid)");
+    expect(rulesFor(month)).toContain("--outline-color:var(--chakra-colors-color-palette-border)");
+  });
+
+  it.each(["day", "workWeek"] as const)("offers the layout switch on %s", async (view) => {
+    show({ views: ["day", "workWeek", "week"], view, layouts: ["stacked", "timeGrid"] });
+    expect(await screen.findByRole("group", { name: "Layout" })).toBeInTheDocument();
+  });
+
+  it("has no layout switch on Week with one layout", async () => {
+    show({ layouts: ["stacked"] });
+    await screen.findByRole("group", { name: "View" });
+    expect(screen.queryByRole("group", { name: "Layout" })).toBeNull();
+  });
+
+  it("heads each day with its weekday and number, today's on the theme's palette", async () => {
+    show();
+    const monday = await screen.findByRole("region", { name: "Monday, November 30" });
+    const number = within(monday).getByText("30");
+    expect(within(monday).getByText("Mon")).toBeInTheDocument();
+    expect(rulesFor(number)).toContain("background:var(--chakra-colors-color-palette-solid)");
+    expect(rulesFor(number)).toContain("color:var(--chakra-colors-color-palette-contrast)");
+    expect(rulesFor(number)).toContain("padding-inline:var(--chakra-spacing-2)");
+    const tuesday = within(region("Tuesday, December 1")).getByText("1");
+    expect(rulesFor(tuesday)).not.toContain("color-palette");
+    expect(rulesFor(tuesday)).not.toContain("padding-inline");
+  });
+
+  it("draws a column a day, divided, the weekend shaded", async () => {
+    show();
+    const monday = await screen.findByRole("region", { name: "Monday, November 30" });
+    expect(rulesFor(monday.parentElement as HTMLElement)).toContain("repeat(7, minmax(0, 1fr))");
+    expect(rulesFor(monday)).toContain("border-inline-start-width:0");
+    expect(rulesFor(region("Tuesday, December 1"))).toContain("border-inline-start-width:1px");
+    expect(rulesFor(region("Saturday, December 5"))).toContain("--chakra-colors-bg-subtle");
+    expect(rulesFor(region("Sunday, December 6"))).toContain("--chakra-colors-bg-subtle");
+    expect(rulesFor(monday)).not.toContain("--chakra-colors-bg-subtle");
+  });
+
+  it("leaves a weekend unshaded on Day", async () => {
+    show({ view: "day", date: "2026-12-05" });
+    const saturday = await screen.findByRole("region", { name: "Saturday, December 5" });
+    expect(rulesFor(saturday)).not.toContain("--chakra-colors-bg-subtle");
+  });
+
+  it("marks a day's heading as a button to hover and focus", async () => {
+    show();
+    const heading = await screen.findByRole("button", { name: "Monday, November 30" });
+    const rules = rulesFor(heading);
+    expect(rules).toMatch(/:hover[^}]*background:var\(--chakra-colors-bg-muted\)/);
+    expect(rules).toMatch(/:focus-visible[^}]*outline:2px solid/);
+    expect(rules).toMatch(/:focus-visible[^}]*outline-color:var\(--chakra-colors-color-palette-focus-ring\)/);
+  });
+
+  it("draws an item as a block, its time above its title", async () => {
+    show({ items: [item("1", "2026-12-01", "09:00", "Standup")] });
+    const block = (await screen.findByText("Standup")).closest("li") as HTMLElement;
+    expect(getComputedStyle(block).display).toBe("block");
+    expect(getComputedStyle(block).paddingTop).toBe("4px");
+    expect(getComputedStyle(block).whiteSpace).not.toBe("nowrap");
+    for (const span of within(block).getAllByText(/./, { selector: "li > span" })) {
+      expect(rulesFor(span)).toContain("display:block");
+    }
+  });
+
+  it("draws an item in a month cell on one line", async () => {
+    show({ view: "month", date: "2026-12-15", items: [item("1", "2026-12-08", "09:00", "Standup")] });
+    const line = (await screen.findByText("Standup")).closest("li") as HTMLElement;
+    expect(getComputedStyle(line).display).toBe("flex");
+    expect(getComputedStyle(line).paddingTop).toBe("0px");
+    expect(getComputedStyle(line).whiteSpace).toBe("nowrap");
+    for (const span of within(line).getAllByText(/./, { selector: "li > span" })) {
+      expect(rulesFor(span)).toContain("display:inline;");
+    }
+  });
+
+  it("shows a time to the minute", async () => {
+    show({ items: [item("1", "2026-11-30", "09:00:00", "Standup")] });
+    const standup = (await screen.findByText("Standup")).closest("li") as HTMLElement;
+    expect(standup).toHaveTextContent("09:00Standup");
+  });
+
+  it("marks today in Agenda", async () => {
+    show({ view: "agenda" });
+    expect(await screen.findByRole("region", { name: "Monday, November 30" })).toHaveAttribute("aria-current", "date");
+  });
+});
+
+describe("Month's cells", () => {
+  const month = () => show({ view: "month", date: "2026-12-15", items: [item("1", "2026-12-08", "09:00", "Standup")] });
+  const cell = (name: string) => screen.getByRole("gridcell", { name });
+
+  it("names the weekdays and draws a row a week", async () => {
+    month();
+    await screen.findByRole("heading", { name: "December 2026" });
+    expect(screen.getAllByRole("columnheader").map((h) => h.textContent)).toEqual([
+      "Mon",
+      "Tue",
+      "Wed",
+      "Thu",
+      "Fri",
+      "Sat",
+      "Sun",
+    ]);
+    expect(screen.getAllByRole("row")).toHaveLength(6);
+  });
+
+  it("divides the days, marks today and shades the other months' days", async () => {
+    month();
+    await screen.findByRole("heading", { name: "December 2026" });
+    const outside = cell("Monday, November 30");
+    expect(rulesFor(outside)).toContain("border-inline-start-width:0");
+    expect(rulesFor(cell("Tuesday, December 1"))).toContain("border-inline-start-width:1px");
+    expect(outside).toHaveAttribute("aria-current", "date");
+    expect(outside).toHaveAttribute("data-outside", "");
+    expect(cell("Tuesday, December 1")).not.toHaveAttribute("aria-current");
+    expect(rulesFor(outside)).toContain("--chakra-colors-bg-subtle");
+    expect(rulesFor(cell("Tuesday, December 1"))).not.toContain("--chakra-colors-bg-subtle");
+    const today = within(outside).getByText("30");
+    expect(rulesFor(today)).toContain("background:var(--chakra-colors-color-palette-solid)");
+    expect(rulesFor(today)).toContain("color:var(--chakra-colors-color-palette-contrast)");
+    expect(rulesFor(within(cell("Friday, January 1")).getByText("1"))).toContain("--chakra-colors-fg-subtle");
+    expect(rulesFor(within(cell("Tuesday, December 1")).getByText("1"))).not.toMatch(/color:var/);
+  });
+
+  it("lists nothing on a day with nothing", async () => {
+    month();
+    await screen.findByText("Standup");
+    expect(within(cell("Tuesday, December 1")).queryAllByRole("listitem")).toEqual([]);
+  });
+});
+
+describe("on a phone, as the screen changes", () => {
+  /** A media query whose answer the test sets, and the listeners the calendar added to it. */
+  function fakeScreen() {
+    const listeners = new Map<string, Set<() => void>>();
+    const screenState = { matches: false, asked: [] as string[] };
+    vi.spyOn(window, "matchMedia").mockImplementation((query) => {
+      screenState.asked.push(query);
+      return {
+        get matches() {
+          return screenState.matches;
+        },
+        media: query,
+        addEventListener: (type: string, listener: () => void) => {
+          listeners.set(type, (listeners.get(type) ?? new Set()).add(listener));
+        },
+        removeEventListener: (type: string, listener: () => void) => listeners.get(type)?.delete(listener),
+      } as unknown as MediaQueryList;
+    });
+    return { screenState, listeners };
+  }
+
+  it("asks whether the screen is narrower than md, and redraws when it changes", async () => {
+    const { screenState, listeners } = fakeScreen();
+    show();
+    await screen.findByRole("region", { name: "Monday, November 30" });
+    expect(screenState.asked).toContain("(max-width: 47.99em)");
+    expect(within(screen.getByRole("region", { name: "Monday, November 30" })).queryByText("Today")).toBeNull();
+    screenState.matches = true;
+    act(() => listeners.get("change")?.forEach((listener) => listener()));
+    expect(within(screen.getByRole("region", { name: "Monday, November 30" })).getByText("Today")).toBeInTheDocument();
+  });
+
+  it("stops listening when it goes", async () => {
+    const { listeners } = fakeScreen();
+    const { unmount } = renderInRouter(
+      <CalendarView
+        items={[]}
+        capped={false}
+        views={["week"]}
+        layouts={["stacked"]}
+        date={TODAY}
+        view="week"
+        layout="stacked"
+        navigation
+        emptyText="Nothing planned"
+        onDateChange={vi.fn()}
+        onViewChange={vi.fn()}
+        onLayoutChange={vi.fn()}
+      />,
+    );
+    await screen.findByRole("region", { name: "Monday, November 30" });
+    expect(listeners.get("change")?.size).toBeGreaterThan(0);
+    unmount();
+    expect(listeners.get("change")?.size).toBe(0);
+  });
+
+  it("keeps Day as a day", async () => {
+    const { screenState } = fakeScreen();
+    screenState.matches = true;
+    show({ view: "day" });
+    const monday = await screen.findByRole("region", { name: "Monday, November 30" });
+    expect(within(monday).queryByText("Today")).toBeNull();
+  });
+
+  it("shows a dot an item, in its tone, and the count, singular for one", async () => {
+    const { screenState } = fakeScreen();
+    screenState.matches = true;
+    show({
+      view: "month",
+      date: "2026-12-15",
+      items: [item("1", "2026-12-08", "09:00", "Standup", { tone: "success" }), item("2", "2026-12-09", null, "Ship")],
+    });
+    await screen.findByRole("heading", { name: "December 2026" });
+    const tuesday = screen.getByRole("gridcell", { name: "Tuesday, December 8" });
+    expect(within(tuesday).getByText("1 item")).toBeInTheDocument();
+    const dots = tuesday.querySelectorAll("[aria-hidden] > div");
+    expect(dots).toHaveLength(1);
+    expect(paletteOf(dots[0])).toBe("green");
+    expect(rulesFor(dots[0])).toContain("background:var(--chakra-colors-color-palette-solid)");
+    const empty = screen.getByRole("gridcell", { name: "Monday, December 7" });
+    expect(empty).not.toHaveTextContent("item");
   });
 });

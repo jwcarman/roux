@@ -97,6 +97,14 @@ describe("byDay", () => {
       (i) => i.t,
     );
 
+  it("compares times to the minute, so 09:00:00 and 09:00 keep their order", () => {
+    const got = group([
+      { d: "2026-12-01", t: "09:00:00", title: "first" },
+      { d: "2026-12-01", t: "09:00", title: "second" },
+    ]);
+    expect(got.get("2026-12-01")?.map((i) => i.title)).toEqual(["first", "second"]);
+  });
+
   it("groups by day, all-day first, then by time, keeping the order of equals", () => {
     const got = group([
       { d: "2026-12-01", t: "13:00", title: "c" },
