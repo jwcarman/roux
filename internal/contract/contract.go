@@ -68,6 +68,8 @@ type TypeRef struct {
 	Choice   []string // a Choice's words
 	Optional bool
 	List     bool
+	// Min and Max are a command input's limits (nil is none): a text's length, a number's value, a list's length.
+	Min, Max *int64
 }
 
 // Scalar is whether the type is a single value: not an object, not a list.

@@ -166,13 +166,13 @@ func read(path, rel string) (Feature, []string) {
 		if !pascal.MatchString(kv.key) {
 			r.bad("type "+kv.key, "type names are PascalCase (ItemRow)")
 		}
-		f.Types = append(f.Types, Type{Name: kv.key, Fields: r.fields("type "+kv.key, kv.value)})
+		f.Types = append(f.Types, Type{Name: kv.key, Fields: r.fields("type "+kv.key, kv.value, false)})
 	}
 	for _, kv := range r.object("queries", raw.Queries) {
 		var q queryJSON
 		if r.endpoint("query", kv, &q) {
 			f.Queries = append(f.Queries, Query{Name: kv.key, Permission: q.Permission, DependsOn: q.DependsOn,
-				Args: r.fields("query "+kv.key+" args", q.Args), Row: q.Row, Sorts: q.Sorts, DefaultSort: q.DefaultSort, Search: q.Search,
+				Args: r.fields("query "+kv.key+" args", q.Args, false), Row: q.Row, Sorts: q.Sorts, DefaultSort: q.DefaultSort, Search: q.Search,
 				PageSize: q.PageSize, MaxPageSize: q.MaxPageSize})
 		}
 	}
@@ -180,7 +180,7 @@ func read(path, rel string) (Feature, []string) {
 		var l lookupJSON
 		if r.endpoint("lookup", kv, &l) {
 			f.Lookups = append(f.Lookups, Lookup{Name: kv.key, Permission: l.Permission, DependsOn: l.DependsOn,
-				Args: r.fields("lookup "+kv.key+" args", l.Args), Result: r.typeRef("lookup "+kv.key+" result", l.Result)})
+				Args: r.fields("lookup "+kv.key+" args", l.Args, false), Result: r.typeRef("lookup "+kv.key+" result", l.Result)})
 		}
 	}
 	raws := map[int]activityJSON{}
@@ -190,7 +190,7 @@ func read(path, rel string) (Feature, []string) {
 			continue
 		}
 		cmd := Command{Name: kv.key, Permission: c.Permission, Emits: c.Emits,
-			Input: r.fields("command "+kv.key+" input", c.Input), Result: c.Result}
+			Input: r.fields("command "+kv.key+" input", c.Input, true), Result: c.Result}
 		if c.Activity != nil {
 			raws[len(f.Commands)] = *c.Activity
 		}

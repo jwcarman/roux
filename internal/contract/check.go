@@ -96,8 +96,8 @@ func (r *reader) endpoint(kind string, kv member, v any) bool {
 	return r.strict(where, kv.value, v)
 }
 
-// fields reads an object of field types.
-func (r *reader) fields(where string, data json.RawMessage) []Field {
+// fields reads an object of field types; limits says whether a field may carry min and max (a command's input).
+func (r *reader) fields(where string, data json.RawMessage, limits bool) []Field {
 	var out []Field
 	for _, kv := range r.object(where, data) {
 		at := where + " field " + kv.key
@@ -119,9 +119,60 @@ func (r *reader) fields(where string, data json.RawMessage) []Field {
 			}
 			continue
 		}
-		r.bad(at, "a field's type is a word (text, id, date?, ItemRow[]) or a choice; name the object in \"types\" and use its name")
+		if bytes.Contains(kv.value, []byte(`"type"`)) || bytes.Contains(kv.value, []byte(`"min"`)) || bytes.Contains(kv.value, []byte(`"max"`)) {
+			if ref, ok := r.limited(at, kv.value, limits); ok {
+				out = append(out, Field{Name: kv.key, Type: ref})
+			}
+			continue
+		}
+		r.bad(at, "a field's type is a word (text, id, date?, ItemRow[]), a choice, or {\"type\": ..., \"max\": ...}; name the object in \"types\" and use its name")
 	}
 	return out
+}
+
+// limitedJSON is a field written as an object: its type word, and its limits.
+type limitedJSON struct {
+	Type     string `json:"type"`
+	Optional bool   `json:"optional"`
+	Min      *int64 `json:"min"`
+	Max      *int64 `json:"max"`
+}
+
+// limited reads a field written as an object, {"type": "text", "max": 120}, and checks its limits.
+func (r *reader) limited(at string, data json.RawMessage, limits bool) (TypeRef, bool) {
+	var l limitedJSON
+	if !r.strict(at, data, &l) {
+		return TypeRef{}, false
+	}
+	if l.Type == "" {
+		r.bad(at, `an object field names its "type" ({"type": "text", "max": 120})`)
+		return TypeRef{}, false
+	}
+	ref := r.typeRef(at, l.Type)
+	if l.Optional && ref.Optional {
+		r.bad(at, `write optional once: %q with "optional": true, or %q`, strings.TrimSuffix(l.Type, "?"), l.Type)
+		return ref, false
+	}
+	ref.Optional = ref.Optional || l.Optional
+	ref.Min, ref.Max = l.Min, l.Max
+	if ref.Min == nil && ref.Max == nil {
+		return ref, true
+	}
+	switch {
+	case !limits:
+		r.bad(at, "limits apply to a command's input; write the type as a word (%s)", l.Type)
+	case !ref.List && ref.Kind != Text && ref.Kind != Integer && ref.Kind != Number:
+		r.bad(at, "min and max apply to text, integer, number and lists, not %s", l.Type)
+	case ref.Kind == Text && !ref.List && ref.Min != nil && ref.Max == nil:
+		r.bad(at, "text's min needs a max (its message names both: Must be between 3 and 80 characters)")
+	case ref.Kind == Text && !ref.List && ref.Max != nil && *ref.Max < 1:
+		r.bad(at, "max must be at least 1")
+	case ref.Min != nil && ref.Max != nil && *ref.Min > *ref.Max:
+		r.bad(at, "min must not be more than max")
+	default:
+		return ref, true
+	}
+	return ref, false
 }
 
 // typeRef reads a type word: a scalar or a type name, then [] for a list or ? for optional.
