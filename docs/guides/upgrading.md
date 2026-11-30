@@ -109,6 +109,26 @@ In `contract.gen.ts`, a command input's required member is required (`title: str
 choice in a row or args is a union of its words: a binding or test that left one out, or passes
 another word, now fails `npm run build`, naming it.
 
+**A form's rules come from the contract.** A command input's field may carry limits
+(`{ "type": "text", "max": 120 }`, [Limits](cqrs.md#limits)); the generated Go checks them, and
+`commandSchemas` in `contract.gen.ts` gives them to the browser. For each feature:
+
+1. Move each length, range or count `Validate` checks into the contract as a limit, and delete it
+   from `Validate` (with the `Max...` constants it used). The generated input arrives trimmed, an
+   optional text left blank as `nil`.
+2. In each surface, delete `required`, `@checks` and `serverError` from every `InputField` and
+   `SelectField`: `<Surface>` refuses them, naming each. Each field takes the rule of the input its
+   Form's submit sends it as; make sure the submit's `context` sends every field's path.
+3. In each binding, delete the `errors` option of `command(...)` and the `errors` local (and its
+   path from the surface): the server's messages show under the fields that send them. Run
+   `npm run surfaces`.
+4. A hand-written form schema for a command's input becomes `commandSchemas.<command>` (or
+   `.omit({...})` of it).
+
+Answers that change: a required member other than text, missing, is `Must not be empty` (was `Must
+not be blank`), and a malformed date or time is `Is not in the expected format` (was `Invalid
+value`). A test that matched the old words names itself. The catalog is 0.5.0.
+
 **The template's files.**
 
 | File | What to do |

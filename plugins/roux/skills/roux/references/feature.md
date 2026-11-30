@@ -80,7 +80,7 @@ on conflict do nothing;
 
 - Files run in name order, each once, in its own transaction. A later change is a new file
   (`002_label_order.sql`).
-- The `check` repeats the Go limit (`MaxName`); the unique index guards the race the service's own
+- The `check` repeats the contract's `max`; the unique index guards the race the service's own
   check cannot see (roux answers it `409`).
 - The grants are by role **name**, never id. Grant to `OWNER` every permission; to `USER` (the app's
   role) what members may do.
@@ -125,7 +125,7 @@ Go that implements it is checked by the compiler.
       "permission": "labels.manage",
       "emits": ["labelsChanged"],
       "input": {
-        "name": "text",
+        "name": { "type": "text", "max": 40 },
         "colour": { "choice": ["gray", "red", "yellow", "green", "blue"] }
       },
       "result": "Added"
@@ -151,9 +151,14 @@ make generate
   and its Go type is per owner (`LabelsArgsColour`, `AddLabelColour`, with a constant per word:
   `AddLabelColourRed`). In TypeScript a command input's choice is `string`, as a form sends it.
   A row reports what is stored, so its colour is `text`.
-- The shape is checked before your code runs: a required member missing, a choice outside its
-  words, a date that is not one, each a `400` under its field, all at once. Args are single values;
-  input fields are single values or lists of them.
+- The shape and limits are checked before your code runs: a required member missing, text blank
+  once trimmed, a choice outside its words, a date that is not one, text over its `max`, each a
+  `400` under its field, all at once. Text arrives trimmed; an optional one left blank is `nil`.
+  Args are single values; input fields are single values or lists of them.
+- A command input's field may be an object to give it limits: `{ "type": "text", "max": 40 }`
+  (`min` with a `max` for text; `min`, `max` for `integer`, `number` and lists, `"type": "id[]"`;
+  `"optional": true`). The same rules, in the same words, are the browser's: the generated
+  `commandSchemas` in `contract.gen.ts`, which a surface's form fields take.
 - Names are the app's one namespace: endpoints camelCase and unique, types named after the feature
   (`LabelRow`, not `Row`). A clash fails `make generate`, naming both files.
 
@@ -221,9 +226,6 @@ import (
 	"github.com/jwcarman/roux/problem"
 )
 
-// MaxName is the longest name, in characters (migrations/001_label.sql checks it too).
-const MaxName = 40
-
 // NameTaken is what a clash of names says, under the name field.
 const NameTaken = "Another label has this name"
 
@@ -281,14 +283,11 @@ package labels
 
 import (
 	"context"
-	"strings"
-	"unicode/utf8"
 
 	"github.com/jackc/pgx/v5"
 
 	"github.com/jwcarman/roux/authn"
 	"github.com/jwcarman/roux/page"
-	"github.com/jwcarman/roux/problem"
 )
 
 // Labels is the labels query: a page of them, narrowed by a search and, when given, a colour.
@@ -296,18 +295,9 @@ func (Service) Labels(ctx context.Context, db page.Querier, _ *authn.Principal, 
 	return list.Page(ctx, db, req, search, page.WhereIf(args.Colour != nil, "colour = ?", args.Colour))
 }
 
-// Validate is addLabel's own rule, on the input the contract has already checked: a name of 1 to
-// MaxName characters once trimmed.
-func (a AddLabel) Validate() (AddLabel, error) {
-	a.Name = strings.TrimSpace(a.Name)
-	switch n := utf8.RuneCountInString(a.Name); {
-	case n == 0:
-		return a, problem.InvalidField("name", problem.MustNotBeBlank)
-	case n > MaxName:
-		return a, problem.InvalidField("name", problem.MustBeBetween(1, MaxName))
-	}
-	return a, nil
-}
+// Validate is addLabel's own rules, after the contract's (a name of 1 to 40 characters once trimmed,
+// a colour it knows): none.
+func (a AddLabel) Validate() (AddLabel, error) { return a, nil }
 
 // AddLabel is the addLabel command: the service adds it.
 func (s Service) AddLabel(ctx context.Context, tx pgx.Tx, caller *authn.Principal, in AddLabel) (Added, error) {
@@ -319,10 +309,10 @@ func (s Service) AddLabel(ctx context.Context, tx pgx.Tx, caller *authn.Principa
 - `Service` must implement `Handlers`: a method missing, or one whose signature differs from the
   contract, fails to compile, naming it. A handler is thin: it calls the service, where the rules
   live.
-- Each command's input type needs `Validate() (T, error)`, the feature's own rules after the shape
-  check; it returns the clean input (trimmed), which the handler gets. Its words are roux's
-  (`problem.MustNotBeBlank`, `problem.MustBeBetween`); count characters with
-  `utf8.RuneCountInString`, never `len`.
+- Each command's input type needs `Validate() (T, error)`: the feature's own rules about the input,
+  after the contract's shape and limits (two fields in order, a set of ids without repeats); it
+  returns the input the handler gets. A limit is the contract's `max`, never a check here. Its words
+  are roux's (`problem.MustBeAfter`, `problem.InvalidField`).
 - A query is `GET /api/queries/<name>` (roux's page parameters plus the args); a command is
   `POST /api/commands/<name>` answering `{result, events}`. After a command, the screens refetch the
   queries that depend on what it emits.
@@ -335,6 +325,7 @@ package labels_test
 
 import (
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/jwcarman/roux/authn/authntest"
@@ -398,7 +389,8 @@ func TestALabelNeedsANameAndAColourItKnows(t *testing.T) {
 		why, field string
 		body       map[string]any
 	}{
-		{"a blank name (Validate's rule)", "name", add(" ", "red")},
+		{"a blank name (the contract's rule)", "name", add(" ", "red")},
+		{"a name over 40 characters (the contract's max)", "name", add(strings.Repeat("x", 41), "red")},
 		{"a colour it doesn't know (the contract's choice)", "colour", add("Urgent", "mauve")},
 		{"no name (the contract's required member)", "name", map[string]any{"colour": "red"}},
 	} {
@@ -523,28 +515,13 @@ The screen, drawn only from roux's catalog (`surfaces.md` lists every component 
     },
     { "id": "addCard", "component": "Card", "title": "Add a label", "children": ["addForm"] },
     { "id": "addForm", "component": "Form", "children": ["draftName", "draftColour", "add"] },
-    {
-      "id": "draftName",
-      "component": "InputField",
-      "label": "Name",
-      "required": true,
-      "value": { "@path": "/draft/name" },
-      "serverError": { "@path": "/errors/name" },
-      "@checks": [
-        {
-          "condition": { "@call": "required", "args": { "value": { "@path": "/draft/name" } } },
-          "message": "Must not be blank"
-        }
-      ]
-    },
+    { "id": "draftName", "component": "InputField", "label": "Name", "value": { "@path": "/draft/name" } },
     {
       "id": "draftColour",
       "component": "SelectField",
       "label": "Colour",
       "placeholder": "Choose a colour",
-      "required": true,
       "value": { "@path": "/draft/colour" },
-      "serverError": { "@path": "/errors/colour" },
       "options": [
         { "value": "gray", "label": "Gray" },
         { "value": "red", "label": "Red" },
@@ -569,10 +546,13 @@ The screen, drawn only from roux's catalog (`surfaces.md` lists every component 
 ```
 
 - Top-level paths are the surface's data: `/labels` (the query's page), `/labelsArgs` (its search,
-  filter, page and sort), `/draft` (the add form), `/errors` (the server's word on each field).
+  filter, page and sort), `/draft` (the add form).
+- A form's fields carry no rules: the `add` Button's `context` sends each field's path as one of
+  `addLabel`'s inputs, and each field takes that input's rule from the contract (Name is required
+  and at most 40 characters, checked on blur and before the submit; the server's message for
+  `name` shows under Name). `<Surface>` refuses a field its submit doesn't send, naming the fix.
 - A column's `sort` is one of the service's `Sort` values; its `field` a JSON member of the row.
-- An option's `value` is spelled as `Colours` spells it; a check's `message` is roux's word for the
-  rule (`problem.MustNotBeBlank` is `Must not be blank`).
+- An option's `value` is spelled as the contract's `choice` spells it.
 
 Then generate its types, `frontend/src/labels/labels.surface.gen.ts` (`LabelsSurfaceData`,
 `LabelsSurfaceEvents`), and run it again after every change to the JSON:
@@ -605,11 +585,9 @@ export const labelsBinding = bind<LabelsSurfaceData, LabelsSurfaceEvents>(({ d, 
     }),
     labelsArgs: local(FIRST_ARGS),
     draft: local({ name: "", colour: "" }),
-    errors: local({ name: "", colour: "" }),
   },
   events: {
     addLabel: command("addLabel", (label) => label, {
-      errors: d.errors,
       onSuccess: [{ reset: d.draft }, { toast: "Label added" }],
     }),
   },
@@ -617,13 +595,14 @@ export const labelsBinding = bind<LabelsSurfaceData, LabelsSurfaceEvents>(({ d, 
 ```
 
 - Every top-level path is a `query(name, args)` or a `local(initial)`; every event a
-  `command(name, build, { errors, onSuccess })` or `none()`. The compiler checks it against the
+  `command(name, build, { onSuccess })` or `none()`. The compiler checks it against the
   generated types and the contract: a path or event left out, a field the query doesn't answer, an
   input member missing, each fails `npm run build` at its line.
 - An arg read from a path (`d.labelsArgs.colour`) refetches when it changes; any change but the
   page's sends the page back to 0.
-- `errors` gets each field problem the server answers (`/errors/name`); `onSuccess` runs after the
-  queries that depend on `labelsChanged` have refetched.
+- Each value goes as its input's rule reads it (trimmed, an optional blank as `null`); a problem the
+  server answers shows under the field that sent it, any other in a toast. `onSuccess` runs after
+  the queries that depend on `labelsChanged` have refetched.
 - The binding is a module-level constant: a `bind()` inside a component makes a new binding each
   render, which restarts the surface.
 
@@ -772,13 +751,14 @@ describe("the labels surface", () => {
 
 1. A **new** migration: `alter table label add column ...` (a `not null` column on a table with
    rows needs a `default`); `drop view` and `create view` again when the list shows it.
-2. The contract: the field in the row's type and the command's input; `make generate`. Then Go:
-   its rule in `Validate`, the service's method and its SQL (a row's field is the view's column of
+2. The contract: the field in the row's type and the command's input, with its limits
+   (`{ "type": "text", "max": 200 }`); `make generate`. Then Go: a rule beyond the contract's in
+   `Validate`, the service's method and its SQL (a row's field is the view's column of
    that name in snake_case).
 3. The compiler names every handler and caller the change breaks: fix each.
 4. The surface: the field (`InputField`, `SelectField`) in the form and its member in the button's
-   `context`, the column in the table; `npm run surfaces`; the binding's `local` drafts and errors
-   get the member.
+   `context`, the column in the table; `npm run surfaces`; the binding's `local` draft gets the
+   member.
 5. Tests: the server's refusal for the new rule; the request body in the surface's test; every MSW
    answer that builds the row gets the field.
 

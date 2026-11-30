@@ -51,8 +51,9 @@ name anything wrong. The TypeScript language server may not start (TypeScript 7 
   (`internal/<feature>/<feature>.contract.json`): its permissions, types, queries (paged), lookups
   (one value) and commands (a change). `make generate` writes `contract.gen.go` (the types,
   `Handlers`, `Endpoints`) and the front end's types; the feature's service implements `Handlers`,
-  served by `cqrs.Mount`. Never write those types or endpoints by hand. A command's input
-  `Validate`s its own rules after the contract's shape check; a handler is thin and calls the
+  served by `cqrs.Mount`. Never write those types or endpoints by hand. A rule about one
+  input field (required, length, range, count) is a limit in the contract, which the generated Go
+  and the browser's forms both check; a command's input `Validate`s only what the contract can't say; a handler is thin and calls the
   domain service, where the rules live. A command's handler gets the `pgx.Tx` the command log
   shares; `cqrs.Module{}` is on before the first feature with commands.
 - Refusals are `*problem.Problem` values returned as the error (`problem.Validation`,
@@ -80,7 +81,7 @@ name anything wrong. The TypeScript language server may not start (TypeScript 7 
 | A surface: its JSON, the catalog's components and props, generated types, `bind`, `<Surface>`, loading and errors, known limits, adding a primitive | `references/surfaces.md` (~2,290 tokens) |
 | Queries, lookups and commands: the contract file, `make generate`, `Handlers`, args, events, idempotency, stale writes | `references/cqrs.md` (~2,300 tokens) |
 | A refusal: 404, a rule, a field, a 409, a stale save, another feature holds it, "already done"; what the browser shows | `references/errors.md` (~1,800 tokens) |
-| A form's fields on a surface, `@checks`, `Validate`'s rules and words, two fields in order, roux-web's React form layer | `references/forms.md` (~1,700 tokens) |
+| A form's fields on a surface, the contract's rules and limits on both sides, `Validate`'s rules, two fields in order, roux-web's React form layer | `references/forms.md` (~1,700 tokens) |
 | A list paged by the server (`page.New`), its view, args and filters, a `DataTable`'s columns, ordered rows, a column only some see | `references/lists.md` (~2,200 tokens) |
 | Permissions, roles, `permissions.gen.ts`, invitable roles, the last administrator | `references/permissions.md` (~1,300 tokens) |
 | Users, invitations, referring to people, a table per user, roux's users endpoints | `references/users.md` (~1,500 tokens) |

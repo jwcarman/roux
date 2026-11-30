@@ -18,11 +18,13 @@ one.
 - Define each binding at module level (`export const labelsBinding = bind(...)`). A `bind()` inside a
   component, or in render, is a new binding each render, which restarts the surface.
 - Top-level paths are the surface's data, one per source: the query's page (`/labels`), its args
-  (`/labelsArgs`), a form's draft (`/draft`), the server's field errors (`/errors`). Every bound path
+  (`/labelsArgs`), a form's draft (`/draft`). Every bound path
   starts with `/` (a relative `"name"` is an error); list a Column's or Row's children by id (a
   `{componentId, path}` template is an error).
-- A field's client check (`@checks`) uses roux's word for the rule (`Must not be blank`), and the
-  command's `Validate` checks the same rule.
+- A form's fields carry no rules: the Form's solid Button's `context` sends each field's path as one
+  of the command's inputs, and the field takes that input's rule from the contract (`forms.md`).
+  `<Surface>` refuses `required`, `@checks` or `serverError` on a field, and a field its submit
+  doesn't send, naming the fix.
 - Moving between screens is in the binding, never in React: an event that only goes somewhere is
   `navigate("/route")`; a command that ends somewhere ends `onSuccess` with `{ navigate: "/route" }`.
   Each screen of a drawing is its own surface on its own route.
@@ -42,9 +44,9 @@ one.
     `local(initial)`, or `url(param, initial)`: text kept in the URL's `?param=` (a change is a new
     history entry; Back undoes it; at `initial` it is left out). Use `url` for what a shared link
     or a refresh should keep: a calendar's date and view.
-  - `events`: every event is `command(name, (context) => input, { errors?, onSuccess? })`,
+  - `events`: every event is `command(name, (context) => input, { onSuccess? })`,
     `navigate(to)` (goes to that page; no command) or `none()` (bound later; clicking it says so).
-    `errors` is a `d` path: each field problem the server answers is written to `<errors>/<field>`.
+    The server's field problems show under the fields that send them; there is no errors path.
     `onSuccess` steps, in order: `{ reset: d.x }` (back to its `local` value), `{ set: d.x, value }`,
     `{ toast: "..." }`, and last, if at all, `{ navigate: to }`.
   - `to` is a route of the app's router, without `$params` (`"/customers"`, `"/customers/new"`): a
@@ -67,8 +69,8 @@ Components (`a2ui-catalog.md` has their definitions): `Column`, `Row` (`children
 `action`, `variant`, `disabled`), `DataTable` (`rows`, `columns`, and always `pageIndex`, `sortBy`,
 `sortDirection`, `emptyText`: `lists.md`), `CardList` (`rows`, `title`, `lines`, `badge`,
 `emptyText`), `Form` (`children`), `InputField` (`label`, `value`, `type` text/email/tel/date/time,
-`required`, `helperText`, `serverError`, `@checks`), `SelectField` (`label`, `value`, `options`
-`[{value, label}]`, `placeholder`, `required`, `helperText`, `serverError`, `@checks`), `FilterChips` (`label`, `value`, `options`; no
+`helperText`), `SelectField` (`label`, `value`, `options` `[{value, label}]`, `placeholder`,
+`helperText`), `FilterChips` (`label`, `value`, `options`; no
 `Form`), `Calendar` (`rows`, `views` of `day`/`workWeek`/`week`/`month`/`agenda`, `layouts` of
 `stacked`/`timeGrid`, `date`, `view`, `layout`, `from`, `to`, `fields` `{day, time?, title}`,
 `badge` `{field, tones}`, `link` `{to, params}`, `navigation`, `emptyText`). Every `InputField` and
@@ -96,8 +98,10 @@ context is what the event carries to its command's `build`.
   after a failure (a retry reuses it), renewed after a success. A key reused after a network failure
   replays the stored result even if the draft changed since (`cqrs.md`).
 - On success: the queries whose `DependsOn` meets the command's events refetch, then `onSuccess`
-  runs. A `problem.Validation` writes each message under `errors` by field; any other refusal, or a
-  field with no place under `errors`, is roux's error toast. The draft keeps what was typed.
+  runs. A `problem.Validation` shows each message under the field that sends its input; any other
+  refusal, or a problem no field sends, is roux's error toast. The draft keeps what was typed.
+- Before a submit, every field of its Form is checked against its rule; nothing is sent while one
+  fails. Each value goes as its rule reads it (trimmed; an optional blank as `null`).
 - `navigate` goes through the app's TanStack Router. After a command it runs last, once the other
   steps have (a toast before it still shows on the next page); a refused command stays on the page.
 
@@ -110,12 +114,11 @@ export const customersBinding = bind<CustomersSurfaceData, CustomersSurfaceEvent
 }));
 
 export const newCustomerBinding = bind<NewCustomerSurfaceData, NewCustomerSurfaceEvents>(
-  ({ d, local, command, navigate }) => ({
-    data: { draft: local(emptyCustomer), errors: local(emptyCustomer) },
+  ({ local, command, navigate }) => ({
+    data: { draft: local(emptyCustomer) },
     events: {
       cancelNewCustomer: navigate("/customers"),
       saveCustomer: command("addCustomer", (customer) => customer, {
-        errors: d.errors,
         onSuccess: [{ toast: "Customer saved" }, { navigate: "/customers" }],
       }),
     },

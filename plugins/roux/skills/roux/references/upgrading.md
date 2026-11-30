@@ -76,6 +76,15 @@ Template files:
   `Makefile`'s `generate` target (and `.PHONY`); `cmd/server/contract_test.go` from the fresh app
   (`rouxtest.Generated(t, "../..")`); delete `TestTheFrontEndListsEveryPermission` from
   `cmd/server/permissions_test.go`; delete `endpoints()` from `cmd/server/modules.go`.
+- Rules move to the contract: each length, range or count `Validate` checks becomes a limit on the
+  input field (`{ "type": "text", "max": 120 }`, `cqrs.md`) and leaves `Validate` (with its `Max...`
+  constants). In every surface delete `required`, `@checks` and `serverError` from fields
+  (`<Surface>` refuses them); the submit's `context` must send each field's path. In every binding
+  delete `command(...)`'s `errors` option and the `errors` local; `npm run surfaces`. A hand-written
+  schema for a command's input becomes `commandSchemas.<command>` (`.omit(...)` what the page
+  supplies).
+- Answers that change: a missing non-text member is `Must not be empty` (was `Must not be blank`); a
+  malformed date or time is `Is not in the expected format` (was `Invalid value`).
 - Replace `.claude/skills/roux/` with the fresh app's copy.
 
 ## 0.11.0 to 0.12.0

@@ -1,9 +1,10 @@
 # Forms
 
 **An app's forms are drawn on its surfaces**, not written in React: a `Form` holding `InputField`s
-and `SelectField`s bound to a draft, a button whose event runs a command, the command's `Validate`
-as the gate and each field's `@checks` repeating its rules in roux's words
-([Surfaces](surfaces.md)). A feature writes no form code.
+and `SelectField`s bound to a draft, and a button whose event runs a command. The rules are the
+command's input in the contract ([Queries and commands](cqrs.md#limits)): the server checks them,
+and each field takes the rule of the input it is sent as, in the same words
+([Surfaces](surfaces.md#forms)). A feature writes no form code and no rule twice.
 
 This guide is the React form layer underneath: `@jwcarman/roux-web/form`, TanStack Form with Chakra
 fields, validated by Zod. The catalog's `Form`, `InputField` and `SelectField` are built on it, and
@@ -24,7 +25,20 @@ The form never calls the API, catches an error, or keeps its own submitting stat
 
 ## Write the schema
 
-The schema mirrors the rules the server checks. For a server that refuses a blank name, a name over
+**A form that runs a command takes the command's rules from the contract.** `make generate` writes
+`commandSchemas` into the front end's `contract.gen.ts`: each command's input as a Zod object of the
+helpers below, with the contract's limits. A page that edits a record takes it whole, or less what
+the page supplies itself:
+
+```ts
+import { commandSchemas } from "../contract.gen";
+
+/** An item's form: updateItem's input (its rules and words), less what the page supplies. */
+export const itemSchema = commandSchemas.updateItem.omit({ id: true, version: true });
+```
+
+A form with no command of its own (sign-in, a filter) writes its schema by hand. The schema mirrors
+the rules the server checks. For a server that refuses a blank name, a name over
 40 characters and a colour outside its list (as `AddLabel`'s `Validate` does in
 [A feature](features.md#the-queries-and-commands)), the schema is:
 
@@ -62,18 +76,24 @@ server caught the mistake ([Errors](errors.md#refuse-one-field-the-client-sent))
 | `phone()` | an input's string, trimmed: digits, spaces and `+ - ( ) .`, at least 7 digits | `string` | `Must not be blank`, `Is not in the expected format` | none yet: write the pattern in `contracts/phone.json` as a Go `regexp` |
 | `date()` | a `type="date"` input's `YYYY-MM-DD` | `string` (unchanged) | `Must not be empty`, `Is not in the expected format` | `time.Parse(time.DateOnly, s)`, else `problem.BadFormat` |
 | `time()` | a `type="time"` input's `HH:mm` (or `HH:mm:ss`) | `string` (unchanged) | `Must not be empty`, `Is not in the expected format` | `time.Parse("15:04", s)`, else `problem.BadFormat` |
+| `moment()` | an instant, ISO 8601 with its offset (`2026-11-30T09:00:00Z`) | `string` (unchanged) | `Must not be empty`, `Invalid value` | `time.Parse(time.RFC3339, s)`, else `problem.InvalidValue` |
+| `boolean()` | a `CheckboxField`'s `boolean` | `boolean` | `Must not be empty` (unset), `Invalid value` | a `*bool` that is not nil |
 | `number()` | a `NumberField`'s `number \| undefined` | `number` | `Must not be empty` | a `*float64` that is not nil |
 | `integer()` | a `NumberField`'s `number \| undefined` | `number` | `Must not be empty`, `Must be a whole number` (browser only) | a `*int64` that is not nil (a fraction fails to decode) |
 | `oneOf(values)` | a `SelectField`'s value, `""` for its placeholder | one of `values` | `Must not be empty` | `slices.Contains(values, v)`, else `problem.MustBeOneOf(values...)` |
 | `id()` | a select's value over ids loaded at run time, `""` for its placeholder | `string` | `Must not be empty` | `uuid.Parse`, and that the row exists |
+| `list(rule)` | an array of `rule`'s values (`list(id())`) | an array of its output | `Invalid value` for anything but an array; each item's own | a JSON array of the item's kind |
 
 Their methods:
 
 | Method | On | Effect | Message | The server's check |
 | --- | --- | --- | --- | --- |
-| `.max(n)` | `text`, `email`, `url`, `phone` | at most `n` characters once trimmed; the input gets `maxLength={n}` | `Must be between 0 and {n} characters` | `utf8.RuneCountInString(v) > n`, then `problem.MustBeBetween(0, n)` (or `(1, n)` when required) |
-| `.min(n)` | `number`, `integer` | at least `n` | `Must be at least {n}` | `problem.MustBeAtLeast(n)` |
-| `.max(n)` | `number`, `integer` | at most `n` | `Must be at most {n}` | `problem.MustBeAtMost(n)` |
+| `.max(n)` | `text`, `email`, `url`, `phone` | at most `n` characters (code points, so an emoji is one) once trimmed; the input gets `maxLength={n}` | `Must be between 1 and {n} characters` (`0 and {n}` once optional) | the contract's `max`: `problem.TextLength(v, least, n)` |
+| `.min(n)` | `text` with a `.max` | at least `n` characters once trimmed | `Must be between {n} and {max} characters` | the contract's `min` |
+| `.min(n)` | `number`, `integer` | at least `n` | `Must be at least {n}` | the contract's `min`: `problem.Range` |
+| `.max(n)` | `number`, `integer` | at most `n` | `Must be at most {n}` | the contract's `max`: `problem.Range` |
+| `.min(n)` | `list` | at least `n` items; required once `n` is 1 or more | `Must not be empty` (none), `Must be at least {n}` | the contract's list `min` |
+| `.max(n)` | `list` | at most `n` items | `Must be at most {n}` | the contract's list `max` |
 | `.notInFuture()` | `date` | not after the organization's `today()` | `Must not be in the future` | the day after the organization's today, then `problem.MustNotBeInFuture` |
 | `.optional()` | all | may be left empty (a select at its placeholder); empty gives `null` | none | a nil pointer passes |
 
@@ -97,8 +117,9 @@ Their methods:
   server). Give the select a `placeholder` that says what none means (`No
   label`); write no `.transform` of your own.
 - The types, for annotating your own helpers: `TextRule<Out>` (`text`, `email`, `url`, `phone`),
-  `DateRule<Out>`, `TimeRule<Out>`, `ChoiceRule<V, Out>` (`oneOf`, `id`), `NumberRule<Out>`; `AfterRule<Shape>` is `after()`'s second argument; `Out` is the output, `string | null` or `number | null` once
-  optional.
+  `DateRule<Out>`, `TimeRule<Out>`, `MomentRule<Out>`, `ChoiceRule<V, Out>` (`oneOf`, `id`),
+  `NumberRule<Out>`, `BooleanRule<Out>`, `ListRule<Out, In>`; `AfterRule<Shape>` is `after()`'s
+  second argument; `Out` is the output, `string | null` or `number | null` once optional.
 
 Check a rule across fields with `.refine` on the object; `path` puts the message under that field:
 

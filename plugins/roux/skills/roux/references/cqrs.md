@@ -23,9 +23,13 @@ builds a query and a command.
   begin another.
 - Every endpoint has a name (camelCase, unique in the app; a command's is a verb) and a
   `permission` the contract declares (or roux's, `app.RouxPermissions()`).
+- A rule about one input field (required, a length, a number's range, a list's size) is the
+  contract's limit (`{ "type": "text", "max": 120 }`): the generated Go checks it and
+  `commandSchemas` gives it to the browser's forms. Never a check in `Validate`.
 - Each command's input type needs `Validate() (T, error)` (`cqrs.Input`), written beside the
-  handlers: it gets the shaped input and returns the clean one (trimmed), or a `problem.Validation`
-  with each violation's `Field` the input's JSON member. A command with no rules of its own returns
+  handlers, for what the contract can't say (two fields in order, a list without repeats): it gets
+  the checked input (trimmed) and returns the one the handler gets, or a `problem.Validation` with
+  each violation's `Field` the input's JSON member. A command with no rules of its own returns
   `(in, nil)`.
 - Name every type after its feature (`LabelRow`, not `Row`): the app's contract is one namespace,
   and `make generate` refuses two of one name, naming both files.
@@ -59,7 +63,7 @@ builds a query and a command.
   "commands": {
     "addLabel": {
       "permission": "labels.manage", "emits": ["labelsChanged"],
-      "input": { "name": "text", "colour": { "choice": ["gray", "red"] } },
+      "input": { "name": { "type": "text", "max": 40 }, "colour": { "choice": ["gray", "red"] } },
       "result": "Added"
     }
   }
@@ -71,6 +75,11 @@ builds a query and a command.
   list. A choice: `{ "choice": [...] }`, `"optional": true` for an optional one.
 - Args are single values (query parameters). Input fields are single values or lists of them, never
   a named type. A lookup with no `args` takes none.
+- A command input's field may be an object with limits: `{ "type": "text", "max": 120 }`,
+  `{ "type": "text", "max": 2000, "optional": true }`, `{ "type": "id[]", "min": 1, "max": 50 }`,
+  `{ "type": "integer", "min": 1 }`. `min`/`max` apply to `text` (characters once trimmed; `min`
+  needs `max`), `integer`, `number` and lists (the count); never on a type's field or a read's arg.
+  Write optional once (`"text?"` or `"optional": true`).
 - A query's `sorts` (UPPER_CASE) need a `defaultSort` among them; a query with none is in a fixed
   order and refuses `sortBy` (a history: `"row": "activity.Entry"`). `search: true` takes
   `search`. `pageSize` and `maxPageSize` are its page sizes (20 and 100 when left out); a
@@ -90,22 +99,29 @@ builds a query and a command.
   `LabelsSortName`, `LabelsSortColour` (the paginator's sort keys:
   `page.ListConfig[LabelsSort, LabelRow]`, a term for each).
 - `AddLabel{Name string; Colour AddLabelColour}`, `AddLabelColourGray`...: the command's input,
-  shaped; the feature adds its `Validate`.
+  shaped and within its limits (text trimmed; an optional one left blank `nil`); the feature adds
+  its `Validate`. The generated checks call `problem.TextLength(s, least, most)` and
+  `problem.Range(n, least, most)`.
 - `Handlers`: `Labels(ctx, db page.Querier, caller *authn.Principal, req page.Request, search string,
   args LabelsArgs) (page.Page[LabelRow], error)`; `LabelCount(ctx, db, caller) (LabelCount,
   error)` (no args, so no args parameter); `AddLabel(ctx, tx pgx.Tx, caller, in AddLabel) (Added,
   error)`. A command with an activity line adds `Now() time.Time`.
 - `Endpoints(h Handlers) []cqrs.Endpoint`: `cqrs.Mount(k, Endpoints(Service{Clock: now})...)` in
   the module's `Mount`.
-- In `contract.gen.ts`: each type, `LabelsArgs`, `AddLabel`, `Queries`, `Commands` and `contract`.
-  A command input's choice is `string` there (a form sends text); a row's and an arg's are unions.
+- In `contract.gen.ts`: each type, `LabelsArgs`, `AddLabel`, `Queries`, `Commands`,
+  `commandSchemas` (each command's input as roux-web rules with its limits:
+  `addLabel: z.object({ name: text().max(40), colour: oneOf(["gray", "red"]) })`) and `contract`
+  (whose `commands.<name>.input` is that schema). A command input's choice is `string` in its
+  interface (a form sends text); a row's and an arg's are unions.
 - HTTP: a query or lookup is `GET /api/queries/<name>` (a query takes `pageIndex`, `pageSize`,
   `sortBy`, `sortDirection`, `search` and its args; answers `page.Page[R]`); a command is
   `POST /api/commands/<name>`, answering `{result, events}` (`cqrs.Answer[O]`).
 - A bad arg (missing, outside its choice, not a date or id, unknown) or an unknown sort: a `400` on
-  that parameter. A command's shape problems (a required member missing: `Must not be blank`; a word
-  outside a choice: `Must be one of gray, red`; a member the input lacks) are one `400`, all at
-  once, before `Validate` runs.
+  that parameter. A command's shape and limit problems (text blank: `Must not be blank`; another
+  member missing: `Must not be empty`; a word outside a choice: `Must be one of gray, red`; a date
+  or time that isn't one: `Is not in the expected format`; over a limit: `Must be between 1 and 40
+  characters`, `Must be at most 50`; a member the input lacks) are one `400`, all at once, before
+  `Validate` runs, in the browser's words.
 
 The runtime the generated code builds, for reading it: `cqrs.Query[A, R]`, `cqrs.Lookup[A, R]`,
 `cqrs.Command[I, O]` (each a `cqrs.Endpoint`, whose `Describe()` is a `cqrs.Description`: `Kind`,

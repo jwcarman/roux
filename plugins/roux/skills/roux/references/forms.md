@@ -1,25 +1,31 @@
-# Forms: fields on a surface, rules in Validate
+# Forms: fields on a surface, rules in the contract
 
 A form is part of a surface (`feature.md` step 7): a `Form` holding `InputField`s and `SelectField`s
-bound to a `local` draft, and a `Button` whose event runs a command. The server's `Validate` is the
-gate; a field's `@checks` repeat its rules in the browser, in roux's words. This card is the
-fields, the rules on both sides, and the names of the React form layer the catalog is built on.
+bound to a `local` draft, and a solid `Button` whose event runs a command. The rules are the
+command's input in the contract (`cqrs.md`): the generated Go checks them on the server, and the
+generated `commandSchemas` are the same rules, in the same words, for the browser. A field takes its
+rule from the input it is sent as. This card is the fields, the rules on both sides, and the names
+of the React form layer the catalog is built on.
 
 ## Rules
 
-- A form's values live in a `local` (`/draft`), its server errors in another (`/errors`) with the
-  same members; the button's event `context` carries each value, and the binding's `command(...,
-  { errors: d.errors, onSuccess: [{ reset: d.draft }] })` places field problems and clears the
-  draft.
-- `Validate` (the command's `cqrs.Input`) checks every rule and answers every mistake at once with
-  `problem.Validation`, each violation's `Field` the input's JSON member: the surface shows it under
-  the field whose `serverError` is bound to `/errors/<member>`.
-- Messages are roux's words, never retyped variations: in Go the `problem` constants and functions,
-  in a check's `message` the same text (`Must not be blank`).
-- Client checks show on blur but don't block a submit (this round): the server's answer is what
-  stops a bad save.
-- A rule about stored data (a unique name, a state) is the domain service's, raised as
-  `problem.InvalidField(field, message)`; it shows under the field the same way.
+- A rule about one input (required, length, a number's range, a list's size, a choice's words) is
+  the contract's: `{ "type": "text", "max": 120 }`. Never a field's prop, never `Validate`.
+- A form's values live in a `local` (`/draft`); the submit Button's event `context` sends each
+  field's path as one of the command's inputs (`"title": { "@path": "/draft/title" }`), and the
+  binding's `command(name, build, { onSuccess: [{ reset: d.draft }] })` clears the draft after a
+  save.
+- Each field shows its input's rule: an asterisk when required, the longest text it takes, its
+  message on blur in the server's words. The submit waits until every field passes.
+- The server's message for an input shows under the field that sends it (`assigneeIds.0` under the
+  field sending `assigneeIds`); one no field sends is roux's `Could not save` toast. An edit clears
+  the field's message; the next submit replaces them all.
+- Each value goes as its rule reads it: text trimmed, an optional one left blank as `null` (`nil` in
+  Go).
+- `Validate` (the command's `cqrs.Input`) is for rules the contract can't say: two fields in
+  order, an input checked against another. A rule about stored data (a unique name, a state) is the
+  domain service's, raised as `problem.InvalidField(field, message)`; both show under the field.
+- Messages are roux's words: in Go the `problem` constants and functions, never retyped text.
 
 ## Fields
 
@@ -29,38 +35,33 @@ fields, the rules on both sides, and the names of the React form layer the catal
   "component": "InputField",
   "label": "Day",
   "type": "date",
-  "required": true,
   "helperText": "The day it is due",
-  "value": { "@path": "/draft/day" },
-  "serverError": { "@path": "/errors/day" },
-  "@checks": [
-    { "condition": { "@call": "required", "args": { "value": { "@path": "/draft/day" } } }, "message": "Must not be empty" }
-  ]
+  "value": { "@path": "/draft/day" }
 }
 ```
 
 - `InputField`: `type` `text` (default), `email`, `tel`, `date` (`yyyy-mm-dd` in the draft), `time`
-  (`HH:mm`). `SelectField`: `options` `[{ value, label }]` (values spelled as the Go side spells
-  them), `placeholder`. Both: `label`, `value`, `required`, `helperText`, `serverError`, `@checks`.
-- Every field is inside a `Form`; the button is in the same `Form`.
-- A value is text in the draft: a blank field sends `""`. The input type takes pointers
-  (`*string`), so `Validate` treats `""` and a missing member alike, and parses what it needs
-  (`time.Parse(time.DateOnly, s)`).
-- Checks (`@call`): `required`, `length` (`min`, `max`), `regex` (`pattern`), `email`, `numeric`
-  (`min`, `max`); each `args` names the `value` path it checks.
+  (`HH:mm`). `SelectField`: `options` `[{ value, label }]` (values spelled as the contract's
+  `choice`), `placeholder`. Both: `label`, `value`, `helperText`.
+- Every field is inside a `Form`, and the Form's solid Button's `context` sends its path. `<Surface>`
+  refuses, naming the fix: `required`, `@checks` or `serverError` on a field; a field its submit
+  doesn't send; two fields on one path; a context entry the command doesn't take; a required input
+  neither the context nor the binding's `build` gives; a submit bound to a page instead of a command.
+- A Form with no solid Button (a filter) has no submit: its fields have no rules.
 
 ## The rules on both sides
 
-| `Validate` (Go) | Its words | A field's `@checks` |
-| --- | --- | --- |
-| trimmed, empty → `problem.MustNotBeBlank` | `Must not be blank` | `required` |
-| over the limit → `problem.MustBeBetween(1, n)` | `Must be between 1 and n characters` | `length` with `max` |
-| `slices.Contains(values, v)`, else `problem.MustBeOneOf(values...)` | `Must be one of a, b` | (a `SelectField` offers only those) |
-| `net/mail.ParseAddress`, else `problem.ValidEmail` | `Must be a valid email address` | `email` |
-| `time.Parse(time.DateOnly, s)`, else `problem.BadFormat` | `Is not in the expected format` | `type: "date"` |
-| a required date missing → `problem.MustNotBeEmpty` | `Must not be empty` | `required` |
-| two fields in order → `problem.MustBeAfter("the start date")` | `Must be after the start date` | none: the server's |
-| a value it can't read → `problem.InvalidValue` | `Invalid value` | none |
+| The contract | The browser and the server say |
+| --- | --- |
+| `text` left blank | `Must not be blank` |
+| `{ "type": "text", "max": n }` over it (`"min": m` too) | `Must be between 1 and n characters` (`m and n`; `0 and n` when optional) |
+| any other kind missing (`date`, `id`, `integer`, a choice...) | `Must not be empty` |
+| `date`, `time` that isn't one | `Is not in the expected format` |
+| `id`, `moment` that isn't one | `Invalid value` |
+| `{ "choice": [...] }` outside its words | `Must be one of a, b` |
+| `integer`, `number` with `min`, `max` | `Must be at least n`, `Must be at most n` |
+| `{ "type": "id[]", "min": 1, "max": n }` | `Must not be empty`, `Must be at least n`, `Must be at most n` |
+| two fields in order, in `Validate` → `problem.MustBeAfter("the start date")` | `Must be after the start date` (the server's) |
 
 Two fields in order, in `Validate`, when both are present and valid (an empty field is left to its
 own rule):
@@ -84,11 +85,15 @@ it no longer matches (`cqrs.md`, "Stale writes").
 built-in pages (sign-in, users, appearance) are built with. A feature's screen does not use it:
 it matters when adding a primitive (`surfaces.md`).
 
-- Rule helpers, each in the server's words: `text()`, `email()`, `url()`, `phone()`, `date()`,
-  `time()`, `number()`, `integer()`, `oneOf(values)`, `id()`, `money()` (`money.md`), with `.max(n)`,
+- Rule helpers, each in the server's words (`commandSchemas` is built from them): `text()`,
+  `email()`, `url()`, `phone()`, `date()`, `time()`, `moment()`, `number()`, `integer()`,
+  `boolean()`, `oneOf(values)`, `id()`, `list(rule)`, `money()` (`money.md`), with `.max(n)`,
   `.min(n)`, `.notInFuture()`, `.optional()`; `after(schema, { field, other, otherLabel })` for two
-  in order. Rule types: `TextRule`, `DateRule`, `TimeRule`, `ChoiceRule`, `NumberRule`, `AfterRule`;
-  `fieldRules` holds each schema's `FieldRule` (`{ required, maxLength? }`).
+  in order. Rule types: `TextRule`, `DateRule`, `TimeRule`, `MomentRule`, `ChoiceRule`,
+  `NumberRule`, `BooleanRule`, `ListRule`, `AfterRule`; `fieldRules` holds each schema's
+  `FieldRule` (`{ required, maxLength? }`).
+- A form outside a surface (roux's own pages) takes a command's rules the same way:
+  `commandSchemas.updateItem.omit({ id: true, version: true })` is a page's schema.
 - `useSchemaForm({ schema, defaultValues, mutation, onSuccess?, failure? })` (`SchemaFormOptions`)
   returns a `SchemaForm<S>` (`restart()`, `onSaved(listener)`); `FormDialog` (`FormDialogProps`)
   takes a `DialogForm`; `useAppForm` for a form that doesn't save; `fieldErrorsOf(problem)`. A
@@ -106,15 +111,16 @@ it matters when adding a primitive (`surfaces.md`).
 
 ## Check
 
-Go: a test per rule of `Validate` (`400` naming the field), and per service rule. Vitest, through
-the route: the command's body (`added`), a server field error under its field (`invalidFields`),
-the draft cleared and the toast after a success (`feature.md` step 10).
+Go: a test per limit you added (`400` naming the field), per rule of `Validate`, and per service
+rule. Vitest, through the route: the command's body (`added`: trimmed, `null` for a blank optional),
+a server field error under its field (`invalidFields`), the draft cleared and the toast after a
+success (`feature.md` step 10).
 
 ## Pitfalls
 
-- A field whose `serverError` isn't bound, or `errors` without that member: the server's message
-  becomes a toast instead of showing under the field.
-- A violation's `Field` that differs from the input's JSON member (`Name` for `name`): the same.
-- A draft member the event's `context` doesn't send: the command never gets it.
-- `@checks` words that differ from the server's: the person sees two messages for one rule.
-- A `SelectField` option spelled differently from Go's list: every save is a `400`.
+- A limit written in `Validate` or a field instead of the contract: the browser doesn't know it, and
+  the person learns it only from the server.
+- A violation's `Field` that differs from the input's JSON member (`Name` for `name`): the message
+  is a toast instead of showing under the field.
+- A draft member the event's `context` doesn't send: `<Surface>` refuses the field.
+- A `SelectField` option spelled differently from the contract's `choice`: every save is a `400`.

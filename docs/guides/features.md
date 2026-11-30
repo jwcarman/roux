@@ -78,8 +78,8 @@ on conflict do nothing;
 - **Who and when:** `created_at`, `created_by`, `modified_at`, `modified_by`, set by the service
   from its clock and the caller. A reference to a person is `references roux_identity (id)` (a
   person who signs in) or `references roux_user (id)` (a member of the team; see [Users](users.md)).
-- **Text is `text` with a `check` on its length**, the same number as the Go constant (`MaxName`),
-  so the database refuses what the command would.
+- **Text is `text` with a `check` on its length**, the same number as the contract's `max`, so the
+  database refuses what the command would.
 - **Unique ignoring case** is a unique index on `lower(...)`. The service checks first, so the
   person sees a message under the field; the index guards the race the check cannot see (two saves
   at once), which roux answers `409`.
@@ -124,7 +124,7 @@ on conflict do nothing;
       "permission": "labels.manage",
       "emits": ["labelsChanged"],
       "input": {
-        "name": "text",
+        "name": { "type": "text", "max": 40 },
         "colour": { "choice": ["gray", "red", "yellow", "green", "blue"] }
       },
       "result": "Added"
@@ -136,7 +136,8 @@ on conflict do nothing;
 The contract is what the feature serves, as data ([Queries and commands](cqrs.md#the-contract-file)):
 the permissions it checks, with what each means; the row and result types; the `labels` query,
 with the arg that filters it, its sorts, its search and its page size; and the `addLabel` command,
-with its input and the event it emits. `make generate` writes it into
+with its input (a name of at most 40 characters, written as an object to give it its limit) and the
+event it emits. `make generate` writes it into
 `internal/labels/contract.gen.go`, and into the front end's `contract.gen.ts` and
 `permissions.gen.ts`:
 
@@ -144,8 +145,10 @@ with its input and the event it emits. `make generate` writes it into
 - `LabelRow` and `Added`, with a `json` tag and a `db` tag (snake_case: `created_by_name`) on each
   field; `LabelsArgs` (`Colour *LabelsArgsColour`, `nil` when not sent); `LabelsSort` and its
   words (`LabelsSortName`...); `AddLabel` (`Name string`, `Colour AddLabelColour`), the command's
-  input with its shape already checked;
-- `Handlers`, one method per endpoint, and `Endpoints(h Handlers)`.
+  input with its shape and limits already checked (the name trimmed, 1 to 40 characters);
+- `Handlers`, one method per endpoint, and `Endpoints(h Handlers)`;
+- in `contract.gen.ts`, `commandSchemas.addLabel`: the same rules, in the same words, for the
+  browser, which the screen's form fields take.
 
 ## The module
 
@@ -214,9 +217,6 @@ import (
 	"github.com/jwcarman/roux/problem"
 )
 
-// MaxName is the longest name, in characters (migrations/001_label.sql checks it too).
-const MaxName = 40
-
 // NameTaken is what a clash of names says, under the name field.
 const NameTaken = "Another label has this name"
 
@@ -283,14 +283,11 @@ package labels
 
 import (
 	"context"
-	"strings"
-	"unicode/utf8"
 
 	"github.com/jackc/pgx/v5"
 
 	"github.com/jwcarman/roux/authn"
 	"github.com/jwcarman/roux/page"
-	"github.com/jwcarman/roux/problem"
 )
 
 // Labels is the labels query: a page of them, narrowed by a search and, when given, a colour.
@@ -298,18 +295,9 @@ func (Service) Labels(ctx context.Context, db page.Querier, _ *authn.Principal, 
 	return list.Page(ctx, db, req, search, page.WhereIf(args.Colour != nil, "colour = ?", args.Colour))
 }
 
-// Validate is addLabel's own rule, on the input the contract has already checked: a name of 1 to
-// MaxName characters once trimmed.
-func (a AddLabel) Validate() (AddLabel, error) {
-	a.Name = strings.TrimSpace(a.Name)
-	switch n := utf8.RuneCountInString(a.Name); {
-	case n == 0:
-		return a, problem.InvalidField("name", problem.MustNotBeBlank)
-	case n > MaxName:
-		return a, problem.InvalidField("name", problem.MustBeBetween(1, MaxName))
-	}
-	return a, nil
-}
+// Validate is addLabel's own rules, after the contract's (a name of 1 to 40 characters once trimmed,
+// a colour it knows): none.
+func (a AddLabel) Validate() (AddLabel, error) { return a, nil }
 
 // AddLabel is the addLabel command: the service adds it.
 func (s Service) AddLabel(ctx context.Context, tx pgx.Tx, caller *authn.Principal, in AddLabel) (Added, error) {
@@ -320,9 +308,10 @@ func (s Service) AddLabel(ctx context.Context, tx pgx.Tx, caller *authn.Principa
 
 - **`Service` implements `Handlers`**: a method missing, or one whose signature isn't the
   contract's, fails to compile, naming it.
-- **A handler is thin.** Its input has been checked twice: the contract's shape (a member missing,
-  a colour outside the choice, each a `400` under its field, all at once), then the input's own
-  `Validate`, which trims the name and checks its length. It calls the service and answers.
+- **A handler is thin.** Its input has been checked twice: the contract's shape and limits (a member
+  missing, a blank or too long name, a colour outside the choice, each a `400` under its field, all
+  at once), then the input's own `Validate`, for rules the contract can't say (two fields in order;
+  here there are none). It calls the service and answers.
 - **A change worth a history** is the command's `activity` line in the contract, or
   `activity.Append` in the service ([The activity log](activity-log.md)).
 
@@ -348,6 +337,7 @@ package labels_test
 
 import (
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/jwcarman/roux/authn/authntest"
@@ -411,7 +401,8 @@ func TestALabelNeedsANameAndAColourItKnows(t *testing.T) {
 		why, field string
 		body       map[string]any
 	}{
-		{"a blank name (Validate's rule)", "name", add(" ", "red")},
+		{"a blank name (the contract's rule)", "name", add(" ", "red")},
+		{"a name over 40 characters (the contract's max)", "name", add(strings.Repeat("x", 41), "red")},
 		{"a colour it doesn't know (the contract's choice)", "colour", add("Urgent", "mauve")},
 		{"no name (the contract's required member)", "name", map[string]any{"colour": "red"}},
 	} {
@@ -502,28 +493,13 @@ The surface, drawn only from roux's catalog ([The A2UI catalog](a2ui-catalog.md)
     },
     { "id": "addCard", "component": "Card", "title": "Add a label", "children": ["addForm"] },
     { "id": "addForm", "component": "Form", "children": ["draftName", "draftColour", "add"] },
-    {
-      "id": "draftName",
-      "component": "InputField",
-      "label": "Name",
-      "required": true,
-      "value": { "@path": "/draft/name" },
-      "serverError": { "@path": "/errors/name" },
-      "@checks": [
-        {
-          "condition": { "@call": "required", "args": { "value": { "@path": "/draft/name" } } },
-          "message": "Must not be blank"
-        }
-      ]
-    },
+    { "id": "draftName", "component": "InputField", "label": "Name", "value": { "@path": "/draft/name" } },
     {
       "id": "draftColour",
       "component": "SelectField",
       "label": "Colour",
       "placeholder": "Choose a colour",
-      "required": true,
       "value": { "@path": "/draft/colour" },
-      "serverError": { "@path": "/errors/colour" },
       "options": [
         { "value": "gray", "label": "Gray" },
         { "value": "red", "label": "Red" },
@@ -548,9 +524,15 @@ The surface, drawn only from roux's catalog ([The A2UI catalog](a2ui-catalog.md)
 ```
 
 Its top-level paths are its data: `/labels` (the query's page), `/labelsArgs` (the list's search,
-colour, page and sort), `/draft` (the add form), `/errors` (the server's word on each field). A
-column's `sort` is one of the contract query's `sorts`; an option's `value` is spelled as the
-contract's colour choice spells it; the name's check says `Must not be blank`, as the server does.
+colour, page and sort), `/draft` (the add form). A column's `sort` is one of the contract query's
+`sorts`; an option's `value` is spelled as the contract's colour choice spells it.
+
+The form's fields carry no rules of their own. The `add` Button's `context` sends each field's path
+as one of `addLabel`'s inputs, and each field takes that input's rule from the contract: Name shows
+as required, takes at most 40 characters and says `Must not be blank` when left empty, in the
+server's words, on blur and before a submit, which waits until every field passes. A message the
+server answers for `name` shows under Name. `<Surface>` refuses a form that doesn't line up with
+its command (a field its submit doesn't send, an input the command doesn't take), naming the fix.
 
 `npm run surfaces` writes `labels.surface.gen.ts` from it: `LabelsSurfaceData` (what each path
 holds) and `LabelsSurfaceEvents` (what `addLabel` carries). Run it after every change to the JSON;
@@ -578,11 +560,9 @@ export const labelsBinding = bind<LabelsSurfaceData, LabelsSurfaceEvents>(({ d, 
     }),
     labelsArgs: local(FIRST_ARGS),
     draft: local({ name: "", colour: "" }),
-    errors: local({ name: "", colour: "" }),
   },
   events: {
     addLabel: command("addLabel", (label) => label, {
-      errors: d.errors,
       onSuccess: [{ reset: d.draft }, { toast: "Label added" }],
     }),
   },

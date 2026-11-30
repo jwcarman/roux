@@ -29,8 +29,9 @@ const prompt = rouxCatalog.promptEntries;        // each component's description
   `schema`). A renderer passes it to `createComponentImplementation`; the schema's type is the props it receives.
 - `rouxCatalog.componentApis` — the same APIs, in order.
 - `rouxCatalog.catalog()` — a new web_core `Catalog` of the components and A2UI v1.0's check functions, under
-  `CATALOG_ID` (`https://jwcarman.github.io/roux/a2ui/catalog-v1.json`). `CATALOG_VERSION` (`0.3.0`) is the catalog's
-  version.
+  `CATALOG_ID` (`https://jwcarman.github.io/roux/a2ui/catalog-v1.json`). `CATALOG_VERSION` (`0.5.0`) is the catalog's
+  version (0.5.0: `InputField` and `SelectField` lost `required`, `serverError` and `@checks`; a field's rules
+  come from its command's input).
 - `rouxCatalog.document` — the A2UI catalog document (JSON), with the typed definitions under
   `metadata.extensions.roux`.
 - `rouxCatalog.promptEntries` — a `PromptEntry` per component (`name`, `description`, `schema`): what a drawing
@@ -135,7 +136,8 @@ optional.
 - `event()` — an action the app handles;
 - `children()` — component ids, or a template `{path, componentId}` repeated for each item of a list;
 - `child()` — one component id;
-- `checks()` — the field's `@checks`.
+- `checks()` — A2UI's `@checks` on a component of your own catalog. roux's fields use none: their rules come
+  from the command's input in the contract ([Surfaces](surfaces.md#forms)).
 
 `optional(prop)` lets a prop be left out. `.childProp(name, prop)` declares a prop the component's *children* may
 carry (Row's `weight`). `.rule(text)` records a rule spanning props, for checks that come later. `.describe(text)` is

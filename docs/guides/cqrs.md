@@ -65,7 +65,7 @@ Roux The Day's items, shortened:
     "addItem": {
       "permission": "items.write",
       "emits": ["itemsChanged"],
-      "input": { "title": "text", "day": "date?" },
+      "input": { "title": { "type": "text", "max": 120 }, "day": "date?" },
       "result": "Added"
     }
   }
@@ -85,8 +85,34 @@ Roux The Day's items, shortened:
   `maxPageSize` (20 and 100 when left out). A query with no `sorts` is in a fixed order (a history,
   newest first) and refuses a `sortBy`.
 - **lookups**: `args` and the `result` type.
-- **commands**: the `input` (single values or lists of them), the `result` type, the events it
-  `emits`, and optionally an `activity` line ([Activity log](activity-log.md)).
+- **commands**: the `input` (single values or lists of them, each field a word or an object with
+  its [limits](#limits)), the `result` type, the events it `emits`, and optionally an `activity`
+  line ([Activity log](activity-log.md)).
+
+### Limits
+
+A command input's field may be an object instead of a word, to give it limits:
+
+```json
+"input": {
+  "title": { "type": "text", "max": 120 },
+  "notes": { "type": "text", "max": 2000, "optional": true },
+  "assigneeIds": { "type": "id[]", "min": 1, "max": 50 },
+  "guests": { "type": "integer", "min": 1, "max": 12 }
+}
+```
+
+- `type` is the field's word (`text`, `id[]`); `optional` is the object form's `?`. Write optional
+  once: `"text?"` or `"optional": true`, not both.
+- `min` and `max` (whole numbers) apply to `text` (characters, counted as code points, once trimmed;
+  a `min` needs a `max`), `integer` and `number` (the value), and lists (the count). `max` is at
+  least 1 and `min` is not more than `max`.
+- Limits are for a command's input only: a type's field or a read's arg with one is refused, as is
+  a limit on another kind (`min and max apply to text, integer, number and lists, not date`).
+
+The generated Go checks them with the contract's shape, and the generated `commandSchemas` carries
+them to the browser, where a form's fields take them, so a limit is written once. The database's
+`check` repeats a text's `max`.
 
 Names are the app's one namespace: endpoints are camelCase and unique across every feature
 (a command's name is a verb), and types are named after their feature (`ItemRow`, not `Row`). The
@@ -112,7 +138,10 @@ The Go, for the items above:
   sorts (`ItemsSort`, `ItemsSortDay`, `ItemsSortTitle`), and each choice as a type with a constant
   per word, named after its owner (`ItemsArgsStatusOpen`);
 - each command's input (`AddItem`, with `Title string` and `Day *time.Time`), already checked for
-  shape;
+  shape and limits: text trimmed, an optional one left blank `nil`. The checks call
+  `problem.TextLength(s, least, most)` (a text's length outside its limits, in characters) and
+  `problem.Range(n, least, most)` (a number, or a list's count, outside its limits; a nil limit is
+  none), each answering roux's message or `""`;
 - `Handlers`, the interface the feature implements, one method per endpoint:
 
   ```go
@@ -132,6 +161,13 @@ The feature's service implements `Handlers` and its module mounts them:
 ```go
 cqrs.Mount(k, items.Endpoints(items.Service{Clock: now})...)
 ```
+
+The TypeScript, beside the types and the `Queries` and `Commands` tables, is `commandSchemas`: each
+command's input as a Zod object of roux-web's rule helpers, with the contract's limits, in the
+server's words (`addItem: z.object({ title: text().max(120), day: date().optional() })`). A
+surface's form fields take their rules from it, and so does a page's form
+([Forms](forms.md#write-the-schema)). `contract.commands.<name>.input` is the same schema, for the
+runtime.
 
 A method missing, or one whose signature isn't the contract's, fails to compile, naming it: the Go
 can't drift from the contract. A query's paginator orders by the contract's sorts, with a term for
@@ -155,18 +191,28 @@ A command is `POST /api/commands/<name>` and answers `{result, events}`, the res
 it emitted. Its body is checked in two steps, each answering a `problem.Validation` that names
 every mistake at once, each under its field, so a surface shows each message where it belongs:
 
-1. **The contract's shape**: a required member missing (`Must not be blank`), a word outside a
-   choice (`Must be one of open, done`), an id, date or time that isn't one, a member the input
-   doesn't have.
+1. **The contract's shape and limits**: text left blank (`Must not be blank`), any other required
+   member missing (`Must not be empty`), a word outside a choice (`Must be one of open, done`), a
+   date or time that isn't one (`Is not in the expected format`), an id that isn't one (`Invalid
+   value`), a member the input doesn't have, and each [limit](#limits) (`Must be between 1 and 120
+   characters`, `Must be at most 50`). The browser's rules say the same words: `contracts/limits.json`
+   and `contracts/shapes.json` are what both sides are tested against.
 2. **The feature's own rules**: the input type's `Validate() (T, error)`, which the feature writes
-   beside its handlers. It gets the shaped input and returns the clean one (trimmed), or the
+   beside its handlers, for what the contract can't say: two fields in order, a list without
+   repeats. It gets the checked input (trimmed) and returns the one the handler gets, or the
    problem:
 
    ```go
-   func (a AddItem) Validate() (AddItem, error) {
-   	var v violations
-   	a.Title = title(a.Title, v.add) // trimmed; 1 to MaxTitle characters
-   	return a, v.err()
+   // Validate is updateItem's rule beyond the contract's limits: each person once.
+   func (u UpdateItem) Validate() (UpdateItem, error) {
+   	var distinct []uuid.UUID
+   	for _, id := range u.AssigneeIDs {
+   		if !slices.Contains(distinct, id) {
+   			distinct = append(distinct, id)
+   		}
+   	}
+   	u.AssigneeIDs = distinct
+   	return u, nil
    }
    ```
 

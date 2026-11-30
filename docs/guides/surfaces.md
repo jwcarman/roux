@@ -82,8 +82,7 @@ JSON diff.
       "id": "draftTitle",
       "component": "InputField",
       "label": "Title",
-      "value": { "@path": "/draft/title" },
-      "serverError": { "@path": "/errors/title" }
+      "value": { "@path": "/draft/title" }
     },
     {
       "id": "add",
@@ -99,12 +98,11 @@ A surface (a `SurfaceJson`, `{ id, components }`) is a flat list of components (
 `SurfaceComponent`, `{ id, component, ...props }`) that name their children by id; `root` is drawn
 first. A prop is written literally, or bound to the surface's data with `{"@path": "/..."}`. The
 top-level paths are the surface's data, one per source: a query's answer (`/items`, `/counts`), a
-query's args (`/itemsArgs`), a form's draft (`/draft`), the server's word on each field (`/errors`).
+query's args (`/itemsArgs`), a form's draft (`/draft`).
 
 A button's `action` is an event: a name the binding gives a command, and a `context` that carries
-values from the data to it. A field's `@checks` are its client rules (`required`, `length`,
-`regex`, `email`, `numeric`), each with its message in roux's words, the same the server's
-`Validate` answers ([Forms](forms.md)).
+values from the data to it. A form's fields carry no rules of their own: they take them from the
+command ([Forms](#forms)).
 
 A `FilterChips` bound to a query's arg (`"value": {"@path": "/itemsArgs/when"}`) filters that query: choosing a
 chip writes its value to the arg, and the list answers again. It needs no `Form`.
@@ -131,6 +129,39 @@ it is zero or empty; a DataTable column's `emptyText` is what a cell shows, mute
 missing (`null`, `""` or an empty list); and a Button in a Row takes its own width and lines up with
 the bottom of the fields beside it.
 
+## Forms
+
+A `Form`'s solid Button is its submit, and its event's `context` names the command's inputs: each
+entry sends a path (`"title": { "@path": "/draft/title" }`). A field bound to that path takes that
+input's rule from the contract (`commandSchemas`, [Queries and commands](cqrs.md#limits)), so the
+surface writes no rule and no message:
+
+- the field shows the rule: an asterisk when the input is required, the most characters a text
+  takes (`maxLength`), and its message on blur, in the server's words (`Must not be blank`, `Must
+  be between 1 and 120 characters`);
+- the submit (a click, or Enter in a field) checks every field and sends nothing while one fails;
+- each value goes as its rule reads it: text trimmed, an optional one left blank as `null`;
+- a problem the server answers shows under the field that sends its input (`assigneeIds.0` under
+  the field sending `assigneeIds`), and any other (`version`, a stale record) is roux's `Could not
+  save` toast, so nothing the server says goes unseen. An edit clears the field's message; the next
+  submit replaces them all.
+
+A Form with no solid Button (a filter) has no submit, and its fields no rules. `<Surface>` checks
+every Form against its command when it starts, and refuses, naming the fix:
+
+- `InputField "draftTitle": "required" is gone: a field's rules come from its command's input in
+  the contract` (the same for `@checks` and `serverError`, and for a `SelectField`);
+- `Form "addForm": its submit "addItem" is not bound to a command; bind it with command(...)` (a
+  submit bound with `navigate`; one left for later with `none()` is fine until it is bound);
+- `InputField "draftNotes": no submit of its Form sends /draft/notes; add it to the submit's
+  context, or move the field out of the Form`;
+- `InputField "a" and InputField "b" are both bound to /draft/title; a path is one field's`;
+- `InputField "draftTitle": its value is not bound to a path; bind it with { "@path": "/..." }`;
+- `Form "addForm": its submit sends "colour", which addItem does not take`;
+- `Form "addForm": addItem needs "day"; add it to the submit's context`: a required input that
+  neither the context nor the binding's `build` gives. A `build` that adds one (an id from the
+  page) satisfies it.
+
 ## The generated types
 
 `npm run surfaces` runs `roux-surface-types` on every surface, writing `<id>.surface.gen.ts` beside
@@ -145,7 +176,6 @@ export interface ItemsSurfaceData {
   itemsArgs: { pageIndex: number; sortBy: string; sortDirection: "ASC" | "DESC" };
   items: { data: { day: IsoDate | null; title: string | null; id: string }[]; pagination: Pagination };
   draft: { title: string };
-  errors: { title: string };
 }
 
 export interface ItemsSurfaceEvents {
@@ -185,11 +215,9 @@ export const itemsBinding = bind<ItemsSurfaceData, ItemsSurfaceEvents>(({ d, que
     counts: query("itemCounts"),
     itemsArgs: local({ pageIndex: 0, sortBy: "DAY", sortDirection: "ASC" }),
     draft: local({ title: "" }),
-    errors: local({ title: "" }),
   },
   events: {
-    addItem: command("addItem", (item) => ({ title: item.title, day: "" }), {
-      errors: d.errors,
+    addItem: command("addItem", (item) => ({ title: item.title, day: null }), {
       onSuccess: [{ reset: d.draft }, { toast: "Item added" }],
     }),
   },
@@ -206,10 +234,11 @@ export const itemsBinding = bind<ItemsSurfaceData, ItemsSurfaceEvents>(({ d, que
   `url(param, initial)` is a text value kept in the URL's search parameter `param`: it starts from
   the URL (or `initial`), each change is a new history entry, so Back undoes it and a shared link
   or a refresh keeps it, and at `initial` it is left out of the URL.
-- `events` names every event. `command(name, build, { errors, onSuccess })` runs the command with
-  the input `build` makes from what the event carries; `navigate(to)` goes to another page of the
+- `events` names every event. `command(name, build, { onSuccess })` runs the command with the input
+  `build` makes from what the event carries, each entry read by its input's rule first; `navigate(to)` goes to another page of the
   app, with no command; `none()` leaves an event for later, and clicking it says it isn't bound yet.
-- `errors` is the path field problems go under (`/errors/title`). `onSuccess` steps run in order:
+- The server's problems land under the fields that send them ([Forms](#forms)). `onSuccess` steps
+  run in order:
   `{ reset: d.draft }` puts a path back to its `local` value, `{ set: d.x, value }` sets one,
   `{ toast: "..." }` tells the person, and `{ navigate: to }`, last if it is there at all, goes to
   another page.
@@ -226,12 +255,11 @@ export const customersBinding = bind<CustomersSurfaceData, CustomersSurfaceEvent
 }));
 
 export const newCustomerBinding = bind<NewCustomerSurfaceData, NewCustomerSurfaceEvents>(
-  ({ d, local, command, navigate }) => ({
-    data: { draft: local(emptyCustomer), errors: local(emptyCustomer) },
+  ({ local, command, navigate }) => ({
+    data: { draft: local(emptyCustomer) },
     events: {
       cancelNewCustomer: navigate("/customers"),
       saveCustomer: command("addCustomer", (customer) => customer, {
-        errors: d.errors,
         onSuccess: [{ toast: "Customer saved" }, { navigate: "/customers" }],
       }),
     },
@@ -292,9 +320,9 @@ What the runtime does, so the drawing doesn't have to:
   commands](cqrs.md#the-command-log-and-idempotency)).
 - **After a success** the queries that depend on the command's events refetch, and then `onSuccess`
   runs, so the toast comes once the list shows the change.
-- **Refusals.** A `problem.Validation` writes each message under `errors`, by field. Any other
-  refusal, or a field problem with no place under `errors`, is roux's error toast, and the form keeps
-  what was typed. A lost session goes to sign-in, as everywhere in roux-web.
+- **Refusals.** A `problem.Validation` shows each message under the field that sends its input. Any
+  other refusal, or a field problem no field sends, is roux's error toast, and the form keeps what
+  was typed. A lost session goes to sign-in, as everywhere in roux-web.
 
 ## Testing
 
