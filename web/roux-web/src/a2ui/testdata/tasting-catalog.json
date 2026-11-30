@@ -392,6 +392,108 @@
         }
       },
       "required": ["component", "label", "value"]
+    },
+    "Calendar": {
+      "type": "object",
+      "properties": {
+        "component": {
+          "const": "Calendar"
+        },
+        "rows": {
+          "$ref": "common_types.json#/$defs/DynamicValue",
+          "description": "A value that can be a literal, a path, or a function call returning any type."
+        },
+        "views": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": ["day", "workWeek", "week", "month", "agenda"]
+          }
+        },
+        "layouts": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": ["stacked", "timeGrid"]
+          }
+        },
+        "date": {
+          "$ref": "common_types.json#/$defs/DynamicString",
+          "description": "Represents a string"
+        },
+        "view": {
+          "$ref": "common_types.json#/$defs/DynamicString",
+          "description": "Represents a string"
+        },
+        "layout": {
+          "$ref": "common_types.json#/$defs/DynamicString",
+          "description": "Represents a string"
+        },
+        "from": {
+          "$ref": "common_types.json#/$defs/DynamicString",
+          "description": "Represents a string"
+        },
+        "to": {
+          "$ref": "common_types.json#/$defs/DynamicString",
+          "description": "Represents a string"
+        },
+        "fields": {
+          "type": "object",
+          "properties": {
+            "day": {
+              "type": "string"
+            },
+            "time": {
+              "type": "string"
+            },
+            "title": {
+              "type": "string"
+            }
+          },
+          "required": ["day", "title"],
+          "additionalProperties": false
+        },
+        "badge": {
+          "type": "object",
+          "properties": {
+            "field": {
+              "type": "string"
+            },
+            "tones": {
+              "type": "object",
+              "additionalProperties": {
+                "type": "string",
+                "enum": ["neutral", "info", "success", "warning", "danger"]
+              }
+            }
+          },
+          "required": ["field"],
+          "additionalProperties": false
+        },
+        "link": {
+          "type": "object",
+          "properties": {
+            "to": {
+              "type": "string"
+            },
+            "params": {
+              "type": "object",
+              "additionalProperties": {
+                "type": "string"
+              }
+            }
+          },
+          "required": ["to", "params"],
+          "additionalProperties": false
+        },
+        "navigation": {
+          "type": "boolean"
+        },
+        "emptyText": {
+          "type": "string"
+        }
+      },
+      "required": ["component", "rows", "views", "date", "from", "to", "fields"]
     }
   },
   "functions": {
@@ -580,6 +682,9 @@
         },
         {
           "$ref": "#/components/InputField"
+        },
+        {
+          "$ref": "#/components/Calendar"
         }
       ],
       "discriminator": {

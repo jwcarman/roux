@@ -3,6 +3,7 @@ import type { ReactCatalogComponent } from "@a2ui/react";
 import { Catalog } from "@a2ui/web_core";
 import { V10_VALIDATION_FUNCTION_IMPLEMENTATIONS } from "@a2ui/web_core/v1_0";
 import { CATALOG_ID } from "../../a2ui";
+import { calendarComponents } from "./calendar";
 import { dataComponents } from "./data";
 import { formComponents } from "./form";
 import { layoutComponents } from "./layout";
@@ -10,6 +11,6 @@ import { layoutComponents } from "./layout";
 export const surfaceComponents = new Catalog<ReactCatalogComponent>(
   CATALOG_ID,
   "1.0",
-  [...layoutComponents, ...dataComponents, ...formComponents],
+  [...layoutComponents, ...dataComponents, ...formComponents, ...calendarComponents],
   V10_VALIDATION_FUNCTION_IMPLEMENTATIONS,
 );

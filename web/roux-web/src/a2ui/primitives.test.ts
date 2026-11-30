@@ -48,7 +48,7 @@ describe("roux's primitives", () => {
   it("are listed in the prompt's order", () => {
     expect(PRIMITIVES.map((def) => def.name)).toEqual(Object.keys(golden.components));
     expect(rouxCatalog.catalog().id).toBe(CATALOG_ID);
-    expect(CATALOG_VERSION).toBe("0.3.0");
+    expect(CATALOG_VERSION).toBe("0.4.0");
   });
 
   it("keep tasting's descriptions, with Row and Column's layout, a Form's Enter and a DataTable's paging explained", () => {
@@ -222,5 +222,46 @@ describe("FilterChips", () => {
         "{value, label}. Use for a short fixed list (up to about five); use SelectField for longer or growing " +
         "lists. Needs no Form.",
     );
+  });
+});
+
+describe("Calendar", () => {
+  const calendar = {
+    rows: { "@path": "/items" },
+    views: ["week", "month"],
+    date: { "@path": "/week" },
+    view: { "@path": "/view" },
+    from: { "@path": "/itemsArgs/from" },
+    to: { "@path": "/itemsArgs/to" },
+    fields: { day: "day", time: "at", title: "title" },
+  };
+
+  it("takes its rows, views, paths and fields; the rest is optional", () => {
+    expect(accepts("Calendar", calendar)).toBe(true);
+    expect(
+      accepts("Calendar", {
+        ...calendar,
+        layouts: ["stacked", "timeGrid"],
+        layout: { "@path": "/layout" },
+        badge: { field: "status", tones: { Done: "success" } },
+        link: { to: "/items/$itemId", params: { itemId: "id" } },
+        navigation: false,
+        emptyText: "Nothing planned",
+      }),
+    ).toBe(true);
+  });
+
+  it("refuses a view or layout it doesn't have, and views bound to a path", () => {
+    expect(accepts("Calendar", { ...calendar, views: ["year"] })).toBe(false);
+    expect(accepts("Calendar", { ...calendar, layouts: ["grid"] })).toBe(false);
+    expect(accepts("Calendar", { ...calendar, views: { "@path": "/views" } })).toBe(false);
+    expect(accepts("Calendar", { ...calendar, fields: { day: "day" } })).toBe(false);
+  });
+
+  it("tells an agent what it writes and what its query must read", () => {
+    const entry = rouxCatalog.promptEntries.find((e) => e.name === "Calendar");
+    expect(entry?.description).toContain("writes from and to");
+    expect(entry?.description).toContain("its query's args read them");
+    expect(entry?.description).toContain("one entry fixes it");
   });
 });

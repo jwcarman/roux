@@ -46,7 +46,50 @@ const surface = (...components: SurfaceComponent[]): SurfaceJson => ({ id: "demo
 const types = (...components: SurfaceComponent[]) => surfaceTypes(surface(...components), PRIMITIVES);
 const rowsOf = (columns: unknown[]) => types(column("root", ["t"]), table("t", columns));
 
+const calendar = (extra: Record<string, unknown> = {}): SurfaceComponent => ({
+  id: "c",
+  component: "Calendar",
+  rows: at("/items"),
+  views: ["week"],
+  date: at("/week"),
+  from: at("/itemsArgs/from"),
+  to: at("/itemsArgs/to"),
+  fields: { day: "day", time: "at", title: "title" },
+  ...extra,
+});
+
 describe("surfaceTypes", () => {
+  it("aCalendarTypesItsRowsAndPaths", () => {
+    const out = types(
+      column("root", ["c"]),
+      calendar({
+        view: at("/view"),
+        badge: { field: "status" },
+        link: { to: "/items/$itemId", params: { itemId: "id" } },
+      }),
+    );
+    for (const line of [
+      "      day: string | null;\n",
+      "      at: string | null;\n",
+      "      title: string | null;\n",
+      "      status: string | null;\n",
+      "      id: string;\n",
+      "  week: IsoDate;\n",
+      "  view: string;\n",
+      "    from: IsoDate;\n",
+      "    to: IsoDate;\n",
+    ]) {
+      expect(out).toContain(line);
+    }
+    expect(out).toContain("pagination: Pagination;");
+  });
+
+  it("aCalendarWithoutFromIsRefused", () => {
+    expect(() => types(column("root", ["c"]), without(calendar(), "from"))).toThrow(
+      'c has no from, which a Calendar always needs; bind it, e.g. "from": {"@path": "/itemsArgs/from"}.',
+    );
+  });
+
   it("typesTheItemsSurface", () => {
     const read = (name: string) => readFileSync(new URL(`testdata/${name}`, import.meta.url), "utf8");
     const items = JSON.parse(read("items.surface.json")) as SurfaceJson;

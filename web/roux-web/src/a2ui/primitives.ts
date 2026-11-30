@@ -7,6 +7,7 @@ import {
   checks,
   children,
   component,
+  date,
   event,
   fieldOf,
   integer,
@@ -24,7 +25,7 @@ import {
 import { toA2ui } from "./translate";
 
 export const CATALOG_ID = "https://jwcarman.github.io/roux/a2ui/catalog-v1.json";
-export const CATALOG_VERSION = "0.3.0";
+export const CATALOG_VERSION = "0.4.0";
 
 const tone = oneOf(["neutral", "info", "success", "warning", "danger"]);
 const justify = optional(
@@ -208,6 +209,42 @@ const FilterChips = component("FilterChips")
   )
   .build();
 
+const CalendarRow = param("T");
+const CALENDAR_VIEWS = oneOf(["day", "workWeek", "week", "month", "agenda"]);
+const CALENDAR_LAYOUTS = oneOf(["stacked", "timeGrid"]);
+const Calendar = component("Calendar")
+  .generic(CalendarRow)
+  .prop("rows", bindable(list(CalendarRow)))
+  .prop("views", literal(array(CALENDAR_VIEWS)))
+  .prop("layouts", optional(literal(array(CALENDAR_LAYOUTS))))
+  .prop("date", bindable(date))
+  .prop("view", optional(bindable(CALENDAR_VIEWS)))
+  .prop("layout", optional(bindable(CALENDAR_LAYOUTS)))
+  .prop("from", bindable(date))
+  .prop("to", bindable(date))
+  .prop(
+    "fields",
+    literal(record({ day: fieldOf(CalendarRow), time: optional(fieldOf(CalendarRow)), title: fieldOf(CalendarRow) })),
+  )
+  .prop("badge", optional(literal(record({ field: fieldOf(CalendarRow), tones: optional(map(tone)) }))))
+  .prop("link", optional(literal(record({ to: text, params: map(fieldOf(CalendarRow)) }))))
+  .prop("navigation", optional(literal(boolean)))
+  .prop("emptyText", optional(literal(text)))
+  .rule("a Calendar's query takes from and to as dates, read from the paths the Calendar writes")
+  .describe(
+    "Records over time, in the views of a calendar app: day, workWeek (Monday to Friday), week, month, agenda (a row " +
+      "a day). rows binds to a query's answer; the runtime fetches every page of it, so there is no pager. " +
+      "fields names the row's date field (day), its time-of-day field (time; none, or a null time, is all day) and " +
+      "the text shown (title). views and layouts (stacked or timeGrid, for day, workWeek and week) are lists: one " +
+      "entry fixes it, more give a switch, the first the default; bind view (and layout) to a path when there is a " +
+      "switch. date is a day in the range shown (empty is today): its buttons write it, and so may anything else. " +
+      "It writes from and to, the first and last day shown, which are always bound to paths: its query's args read " +
+      'them. badge colours an item by a field\'s value ({"field": "status", "tones": {"Done": "success"}}); link ' +
+      'makes each item a link to an app route ({"to": "/jobs/$id", "params": {"id": "id"}}). navigation: false ' +
+      "hides previous, Today and next, for an app that moves it itself.",
+  )
+  .build();
+
 /** roux's primitives, in the order the drawing prompt lists them. */
 export const PRIMITIVES = [
   SelectField,
@@ -223,6 +260,7 @@ export const PRIMITIVES = [
   DataTable,
   Form,
   InputField,
+  Calendar,
 ] as const;
 
 /** roux's catalog, translated for the A2UI SDK. */
