@@ -91,7 +91,8 @@ it matters when adding a primitive (`surfaces.md`).
   `.min(n)`, `.notInFuture()`, `.optional()`; `after(schema, { field, other, otherLabel })` for two
   in order. Rule types: `TextRule`, `DateRule`, `TimeRule`, `MomentRule`, `ChoiceRule`,
   `NumberRule`, `BooleanRule`, `ListRule`, `AfterRule`; `fieldRules` holds each schema's
-  `FieldRule` (`{ required, maxLength? }`).
+  `FieldRule` (`{ required, maxLength?, kind? }`; `kind` is what the rule reads: `text`, `date`, `time`,
+  `choice`, `number`, `list`, `boolean`, `moment`, `money`).
 - A form outside a surface (roux's own pages) takes a command's rules the same way:
   `commandSchemas.updateItem.omit({ id: true, version: true })` is a page's schema.
 - `useSchemaForm({ schema, defaultValues, mutation, onSuccess?, failure? })` (`SchemaFormOptions`)

@@ -40,13 +40,13 @@ describe("rules", () => {
     });
 
     it("is required, with no length limit", () => {
-      expect(fieldRules.get(text())).toStrictEqual({ required: true });
+      expect(fieldRules.get(text())).toStrictEqual({ kind: "text", required: true });
     });
 
     it("limits the length of the trimmed value", () => {
       expect(messagesOf(text().max(3).safeParse("Anna"))).toEqual(["Must be between 1 and 3 characters"]);
       expect(text().max(3).safeParse(" Ann ")).toEqual({ success: true, data: "Ann" });
-      expect(fieldRules.get(text().max(3))).toEqual({ required: true, maxLength: 3 });
+      expect(fieldRules.get(text().max(3))).toEqual({ kind: "text", required: true, maxLength: 3 });
     });
 
     it("reports only blank for a blank value, without running the schema's refinements", () => {
@@ -69,14 +69,14 @@ describe("rules", () => {
     });
 
     it("registers either order the same", () => {
-      expect(fieldRules.get(text().max(100).optional())).toEqual({ required: false, maxLength: 100 });
-      expect(fieldRules.get(text().optional().max(100))).toEqual({ required: false, maxLength: 100 });
-      expect(fieldRules.get(text().optional())).toStrictEqual({ required: false });
+      expect(fieldRules.get(text().max(100).optional())).toEqual({ kind: "text", required: false, maxLength: 100 });
+      expect(fieldRules.get(text().optional().max(100))).toEqual({ kind: "text", required: false, maxLength: 100 });
+      expect(fieldRules.get(text().optional())).toStrictEqual({ kind: "text", required: false });
     });
 
     it("keeps the last limit and stays optional", () => {
-      expect(fieldRules.get(text().max(5).max(2))).toEqual({ required: true, maxLength: 2 });
-      expect(fieldRules.get(text().optional().optional())).toEqual({ required: false });
+      expect(fieldRules.get(text().max(5).max(2))).toEqual({ kind: "text", required: true, maxLength: 2 });
+      expect(fieldRules.get(text().optional().optional())).toEqual({ kind: "text", required: false });
     });
 
     it("types its input and output", () => {
@@ -91,8 +91,8 @@ describe("rules", () => {
     it("sits in an object schema, registered as the shape's entry", () => {
       const schema = z.object({ name: text().max(100), nickname: text().optional() });
       expect(schema.parse({ name: " Ann ", nickname: " " })).toEqual({ name: "Ann", nickname: null });
-      expect(fieldRules.get(schema.shape.name)).toEqual({ required: true, maxLength: 100 });
-      expect(fieldRules.get(schema.shape.nickname)).toEqual({ required: false });
+      expect(fieldRules.get(schema.shape.name)).toEqual({ kind: "text", required: true, maxLength: 100 });
+      expect(fieldRules.get(schema.shape.nickname)).toEqual({ kind: "text", required: false });
       expectTypeOf<z.output<typeof schema>>().toEqualTypeOf<{ name: string; nickname: string | null }>();
     });
   });
@@ -160,7 +160,7 @@ describe("rules", () => {
 
     it("refuses empty", () => {
       expect(messagesOf(date().safeParse(""))).toEqual(["Must not be empty"]);
-      expect(fieldRules.get(date())).toEqual({ required: true });
+      expect(fieldRules.get(date())).toEqual({ kind: "date", required: true });
     });
 
     it("reports only empty for an empty date, without running the schema's refinements", () => {
@@ -178,8 +178,8 @@ describe("rules", () => {
       expect(date().optional().parse("")).toBeNull();
       expect(date().optional().parse("2026-11-14")).toBe("2026-11-14");
       expect(messagesOf(date().optional().safeParse("2026-13-01"))).toEqual(["Is not in the expected format"]);
-      expect(fieldRules.get(date().optional())).toEqual({ required: false });
-      expect(fieldRules.get(date().optional().optional())).toEqual({ required: false });
+      expect(fieldRules.get(date().optional())).toEqual({ kind: "date", required: false });
+      expect(fieldRules.get(date().optional().optional())).toEqual({ kind: "date", required: false });
     });
 
     it("types its input and output", () => {
@@ -199,7 +199,7 @@ describe("rules", () => {
 
     it("refuses empty, as required", () => {
       expect(messagesOf(time().safeParse(""))).toEqual(["Must not be empty"]);
-      expect(fieldRules.get(time())).toStrictEqual({ required: true });
+      expect(fieldRules.get(time())).toStrictEqual({ kind: "time", required: true });
     });
 
     it("refuses what is not a time, reporting only that", () => {
@@ -211,8 +211,8 @@ describe("rules", () => {
       expect(time().optional().parse("")).toBeNull();
       expect(time().optional().parse("09:00")).toBe("09:00");
       expect(messagesOf(time().optional().safeParse("late"))).toEqual(["Is not in the expected format"]);
-      expect(fieldRules.get(time().optional())).toStrictEqual({ required: false });
-      expect(fieldRules.get(time().optional().optional())).toStrictEqual({ required: false });
+      expect(fieldRules.get(time().optional())).toStrictEqual({ kind: "time", required: false });
+      expect(fieldRules.get(time().optional().optional())).toStrictEqual({ kind: "time", required: false });
     });
 
     it("types its input and output", () => {
@@ -273,9 +273,9 @@ describe("rules", () => {
     });
 
     it("keeps the field's rule", () => {
-      expect(fieldRules.get(date().notInFuture())).toEqual({ required: true });
-      expect(fieldRules.get(date().notInFuture().optional())).toEqual({ required: false });
-      expect(fieldRules.get(date().notInFuture().notInFuture())).toEqual({ required: true });
+      expect(fieldRules.get(date().notInFuture())).toEqual({ kind: "date", required: true });
+      expect(fieldRules.get(date().notInFuture().optional())).toEqual({ kind: "date", required: false });
+      expect(fieldRules.get(date().notInFuture().notInFuture())).toEqual({ kind: "date", required: true });
     });
 
     it("keeps its types", () => {
@@ -295,7 +295,7 @@ describe("rules", () => {
     it("refuses unset", () => {
       expect(messagesOf(number().safeParse(undefined))).toEqual(["Must not be empty"]);
       expect(messagesOf(number().safeParse(Number.NaN))).toEqual(["Must not be empty"]);
-      expect(fieldRules.get(number())).toEqual({ required: true });
+      expect(fieldRules.get(number())).toEqual({ kind: "number", required: true });
     });
 
     it("keeps to its bounds", () => {
@@ -310,8 +310,8 @@ describe("rules", () => {
       expect(number().min(1).optional().parse(2)).toBe(2);
       expect(messagesOf(number().optional().min(1).safeParse(0))).toEqual(["Must be at least 1"]);
       expect(messagesOf(number().optional().max(5).safeParse(6))).toEqual(["Must be at most 5"]);
-      expect(fieldRules.get(number().min(1).optional())).toEqual({ required: false });
-      expect(fieldRules.get(number().optional().optional())).toEqual({ required: false });
+      expect(fieldRules.get(number().min(1).optional())).toEqual({ kind: "number", required: false });
+      expect(fieldRules.get(number().optional().optional())).toEqual({ kind: "number", required: false });
     });
 
     it("types its input and output", () => {
@@ -347,7 +347,7 @@ describe("rules", () => {
     });
 
     it("is required", () => {
-      expect(fieldRules.get(oneOf(statuses))).toEqual({ required: true });
+      expect(fieldRules.get(oneOf(statuses))).toEqual({ kind: "choice", required: true });
     });
 
     it("takes the placeholder in, then refuses it as no value chosen, naming the values", () => {
@@ -376,9 +376,10 @@ describe("rules", () => {
     });
 
     it("is not required", () => {
-      expect(fieldRules.get(oneOf(statuses).optional())).toStrictEqual({ required: false });
-      expect(fieldRules.get(oneOf(statuses).optional().optional())).toStrictEqual({ required: false });
+      expect(fieldRules.get(oneOf(statuses).optional())).toStrictEqual({ kind: "choice", required: false });
+      expect(fieldRules.get(oneOf(statuses).optional().optional())).toStrictEqual({ kind: "choice", required: false });
       expect(fieldRules.get(z.object({ status: oneOf(statuses).optional() }).shape.status)).toStrictEqual({
+        kind: "choice",
         required: false,
       });
     });
@@ -401,8 +402,8 @@ describe("rules", () => {
 
     it("is not required, and types its output as string or null", () => {
       const schema = z.object({ instructorId: id().optional() });
-      expect(fieldRules.get(schema.shape.instructorId)).toStrictEqual({ required: false });
-      expect(fieldRules.get(id().optional().optional())).toStrictEqual({ required: false });
+      expect(fieldRules.get(schema.shape.instructorId)).toStrictEqual({ kind: "choice", required: false });
+      expect(fieldRules.get(id().optional().optional())).toStrictEqual({ kind: "choice", required: false });
       expectTypeOf<z.input<typeof schema>>().toEqualTypeOf<{ instructorId: string }>();
       expectTypeOf<z.output<typeof schema>>().toEqualTypeOf<{ instructorId: string | null }>();
     });
@@ -422,7 +423,7 @@ describe("rules", () => {
 
     it("is required, and registered as the shape's entry", () => {
       const schema = z.object({ rankId: id() });
-      expect(fieldRules.get(schema.shape.rankId)).toStrictEqual({ required: true });
+      expect(fieldRules.get(schema.shape.rankId)).toStrictEqual({ kind: "choice", required: true });
     });
 
     it("takes a select's placeholder as input", () => {
@@ -493,7 +494,7 @@ describe("rules", () => {
     });
 
     it("keeps the fields' rules, and takes only the schema's own fields", () => {
-      expect(fieldRules.get(shifts.shape.endsAt)).toEqual({ required: true });
+      expect(fieldRules.get(shifts.shape.endsAt)).toEqual({ kind: "time", required: true });
       // @ts-expect-error `finish` is not a field of the schema
       after(z.object({ startsAt: time() }), { field: "finish", other: "startsAt" });
     });
@@ -559,8 +560,8 @@ describe("money()", () => {
   });
 
   it("marks the field required unless optional", () => {
-    expect(fieldRules.get(money())).toEqual({ required: true });
-    expect(fieldRules.get(money().optional())).toEqual({ required: false });
+    expect(fieldRules.get(money())).toEqual({ kind: "money", required: true });
+    expect(fieldRules.get(money().optional())).toEqual({ kind: "money", required: false });
   });
 
   it("reports each refusal as a custom issue on the field", () => {
@@ -606,9 +607,9 @@ describe("list", () => {
   });
 
   it("is required once it has a min", () => {
-    expect(fieldRules.get(list(id()).min(1))).toEqual({ required: true });
-    expect(fieldRules.get(list(id()))).toEqual({ required: false });
-    expect(fieldRules.get(list(id()).max(3))).toEqual({ required: false });
+    expect(fieldRules.get(list(id()).min(1))).toEqual({ kind: "list", required: true });
+    expect(fieldRules.get(list(id()))).toEqual({ kind: "list", required: false });
+    expect(fieldRules.get(list(id()).max(3))).toEqual({ kind: "list", required: false });
   });
 
   it("refuses something that is not a list", () => {
@@ -625,8 +626,8 @@ describe("boolean", () => {
     expect(messagesOf(boolean().safeParse("yes"))).toEqual(["Invalid value"]);
     expect(messagesOf(boolean().optional().safeParse("yes"))).toEqual(["Invalid value"]);
     expect(boolean().optional().optional().safeParse(undefined)).toEqual({ success: true, data: null });
-    expect(fieldRules.get(boolean())).toEqual({ required: true });
-    expect(fieldRules.get(boolean().optional())).toEqual({ required: false });
+    expect(fieldRules.get(boolean())).toEqual({ kind: "boolean", required: true });
+    expect(fieldRules.get(boolean().optional())).toEqual({ kind: "boolean", required: false });
   });
 });
 
@@ -637,10 +638,10 @@ describe("moment", () => {
     expect(messagesOf(moment().safeParse("tomorrow"))).toEqual(["Invalid value"]);
     expect(messagesOf(moment().safeParse(""))).toEqual(["Must not be empty"]);
     expect(moment().optional().safeParse("")).toEqual({ success: true, data: null });
-    expect(fieldRules.get(moment())).toEqual({ required: true });
-    expect(fieldRules.get(moment().optional())).toEqual({ required: false });
+    expect(fieldRules.get(moment())).toEqual({ kind: "moment", required: true });
+    expect(fieldRules.get(moment().optional())).toEqual({ kind: "moment", required: false });
     expect(moment().optional().optional().safeParse("")).toEqual({ success: true, data: null });
-    expect(fieldRules.get(moment().optional().optional())).toEqual({ required: false });
+    expect(fieldRules.get(moment().optional().optional())).toEqual({ kind: "moment", required: false });
     expect(messagesOf(moment().safeParse(undefined))).toEqual(["Must not be empty"]);
     expect(messagesOf(moment().optional().safeParse("noon"))).toEqual(["Invalid value"]);
   });

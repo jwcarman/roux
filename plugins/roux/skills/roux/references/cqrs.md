@@ -79,7 +79,7 @@ builds a query and a command.
   `{ "type": "text", "max": 2000, "optional": true }`, `{ "type": "id[]", "min": 1, "max": 50 }`,
   `{ "type": "integer", "min": 1 }`. `min`/`max` apply to `text` (characters once trimmed; `min`
   needs `max`), `integer`, `number` and lists (the count); never on a type's field or a read's arg.
-  Write optional once (`"text?"` or `"optional": true`).
+  Write optional once (`"text?"` or `"optional": true`); a list is never optional (empty is none).
 - A query's `sorts` (UPPER_CASE) need a `defaultSort` among them; a query with none is in a fixed
   order and refuses `sortBy` (a history: `"row": "activity.Entry"`). `search: true` takes
   `search`. `pageSize` and `maxPageSize` are its page sizes (20 and 100 when left out); a

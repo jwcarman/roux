@@ -23,8 +23,9 @@ one.
   `{componentId, path}` template is an error).
 - A form's fields carry no rules: the Form's solid Button's `context` sends each field's path as one
   of the command's inputs, and the field takes that input's rule from the contract (`forms.md`).
-  `<Surface>` refuses `required`, `@checks` or `serverError` on a field, and a field its submit
-  doesn't send, naming the fix.
+  `<Surface>` refuses `required`, `@checks` or `serverError` on a field, a field its submit
+  doesn't send, and a field sent as an input that isn't text, a date, a time or a choice (a surface
+  has no number, list or yes-or-no field yet), naming the fix.
 - Moving between screens is in the binding, never in React: an event that only goes somewhere is
   `navigate("/route")`; a command that ends somewhere ends `onSuccess` with `{ navigate: "/route" }`.
   Each screen of a drawing is its own surface on its own route.
@@ -99,7 +100,10 @@ context is what the event carries to its command's `build`.
   replays the stored result even if the draft changed since (`cqrs.md`).
 - On success: the queries whose `DependsOn` meets the command's events refetch, then `onSuccess`
   runs. A `problem.Validation` shows each message under the field that sends its input; any other
-  refusal, or a problem no field sends, is roux's error toast. The draft keeps what was typed.
+  refusal is roux's error toast, and a problem no field sends is a line of it (`version: Must not be
+  empty`). The draft keeps what was typed.
+- `build` gets each entry as its rule read it, typed so: an optional input's entry is
+  `string | null`. A `build` that throws sends nothing and is toasted, naming the event.
 - Before a submit, every field of its Form is checked against its rule; nothing is sent while one
   fails. Each value goes as its rule reads it (trimmed; an optional blank as `null`).
 - `navigate` goes through the app's TanStack Router. After a command it runs last, once the other
@@ -132,7 +136,6 @@ export const newCustomerBinding = bind<NewCustomerSurfaceData, NewCustomerSurfac
   and the server refuses it (`403`, toasted). Guard the whole route with `requirePermission`.
 - No detail surfaces (route parameters; `navigate` takes no params), modals, tabs or composites. A `DataTable` column may link
   to a route (`link`).
-- Client checks show on blur but don't block a submit: the server's `Validate` is the gate.
 
 ## Adding a primitive
 

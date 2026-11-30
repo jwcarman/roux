@@ -153,6 +153,10 @@ func (r *reader) limited(at string, data json.RawMessage, limits bool) (TypeRef,
 		r.bad(at, `write optional once: %q with "optional": true, or %q`, strings.TrimSuffix(l.Type, "?"), l.Type)
 		return ref, false
 	}
+	if l.Optional && ref.List {
+		r.bad(at, `a list is never optional: an empty list is none; drop "optional"`)
+		return ref, false
+	}
 	ref.Optional = ref.Optional || l.Optional
 	ref.Min, ref.Max = l.Min, l.Max
 	if ref.Min == nil && ref.Max == nil {

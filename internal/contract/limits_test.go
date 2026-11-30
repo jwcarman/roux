@@ -56,6 +56,7 @@ func TestLimitsRefusedWhereTheyDontApply(t *testing.T) {
 		{"a text max of 0", `"title": { "type": "text", "max": 0 }`, "field title: max must be at least 1"},
 		{"a min over the max", `"count": { "type": "integer", "min": 5, "max": 4 }`, "field count: min must not be more than max"},
 		{"optional twice", `"title": { "type": "text?", "optional": true }`, `field title: write optional once: "text" with "optional": true, or "text?"`},
+		{"an optional list", `"ids": { "type": "id[]", "optional": true }`, `field ids: a list is never optional: an empty list is none; drop "optional"`},
 		{"an unknown key", `"title": { "type": "text", "maxLength": 3 }`, `unknown key "maxLength"`},
 		{"no type", `"title": { "max": 3 }`, `field title: an object field names its "type"`},
 	}

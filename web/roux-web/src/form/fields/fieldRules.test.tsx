@@ -35,19 +35,19 @@ function useSchemaFormOf() {
 describe("rulesOfField", () => {
   it("reads a required field's rules and its maxLength", () => {
     const { result } = renderHookWithProviders(useSchemaFormOf);
-    expect(rulesOfField(result.current, "name")).toEqual({ required: true, maxLength: 100 });
+    expect(rulesOfField(result.current, "name")).toEqual({ kind: "text", required: true, maxLength: 100 });
   });
 
   it("reads an optional field as not required", () => {
     const { result } = renderHookWithProviders(useSchemaFormOf);
-    expect(rulesOfField(result.current, "company")).toEqual({ required: false });
+    expect(rulesOfField(result.current, "company")).toEqual({ kind: "text", required: false });
   });
 
   it("walks into a nested object and an array's elements", () => {
     const { result } = renderHookWithProviders(useSchemaFormOf);
-    expect(rulesOfField(result.current, "address.street")).toEqual({ required: true });
-    expect(rulesOfField(result.current, "items[0].title")).toEqual({ required: true, maxLength: 7 });
-    expect(rulesOfField(result.current, "tags[0]")).toEqual({ required: true, maxLength: 20 });
+    expect(rulesOfField(result.current, "address.street")).toEqual({ kind: "text", required: true });
+    expect(rulesOfField(result.current, "items[0].title")).toEqual({ kind: "text", required: true, maxLength: 7 });
+    expect(rulesOfField(result.current, "tags[0]")).toEqual({ kind: "text", required: true, maxLength: 20 });
   });
 
   it("is not required for a name the schema lacks, or one that steps into a leaf", () => {

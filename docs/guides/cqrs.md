@@ -103,7 +103,8 @@ A command input's field may be an object instead of a word, to give it limits:
 ```
 
 - `type` is the field's word (`text`, `id[]`); `optional` is the object form's `?`. Write optional
-  once: `"text?"` or `"optional": true`, not both.
+  once: `"text?"` or `"optional": true`, not both. A list is never optional (an empty list is none),
+  so `"optional": true` on one is refused.
 - `min` and `max` (whole numbers) apply to `text` (characters, counted as code points, once trimmed;
   a `min` needs a `max`), `integer` and `number` (the value), and lists (the count). `max` is at
   least 1 and `min` is not more than `max`.

@@ -284,17 +284,26 @@ export function Surface({ surface, binding }: Readonly<{ surface: SurfaceJson; b
     const context = Object.fromEntries(
       Object.entries(action.context).map(([key, value]) => [key, key in shape ? readBy(shape[key], value) : value]),
     );
+    // A build that throws is the binding's mistake, not the server's refusal: it says so, naming the event.
+    let input: unknown;
+    try {
+      input = event.build(context);
+    } catch (error) {
+      notify.error(`"${action.name}": its build threw: ${String(error)}`);
+      return;
+    }
     // The last submit's messages go as this one starts, so the same message again shows again.
     rules.setErrors(new Map());
     const key = keys.current.get(action.name) ?? crypto.randomUUID();
     keys.current.set(action.name, key);
     try {
-      await sendJson("POST", `commands/${event.command}`, event.build(context), {
+      await sendJson("POST", `commands/${event.command}`, input, {
         headers: { "Idempotency-Key": key },
       });
     } catch (error) {
       // A field problem shows under the field its submit sends as that input (its first segment, for a list's item);
-      // any other refusal, or a problem no field feeds, is roux's error toast, so nothing the server said goes unseen.
+      // any other refusal is roux's error toast, and a problem no field feeds is a line of it ("version: ..."), so
+      // nothing the server said goes unseen.
       const problems = error instanceof ApiError ? (error.problem.errors ?? []) : [];
       const fields = submits.get(action.name) ?? new Map<string, string>();
       const placed = new Map<string, string>();
@@ -303,8 +312,13 @@ export function Surface({ surface, binding }: Readonly<{ surface: SurfaceJson; b
         if (said) placed.set(componentId, said.message);
       }
       rules.setErrors(placed);
-      if (problems.length === 0 || problems.some((problem) => !fields.has(inputOf(problem.field)))) {
+      const unplaced = problems.filter((problem) => !fields.has(inputOf(problem.field)));
+      if (problems.length === 0) {
         refusalToast(error, "Could not save");
+      } else if (unplaced.length > 0) {
+        const { problem } = error as ApiError;
+        const lines = unplaced.map(({ field, message }) => `${field}: ${message}`);
+        notify.problem({ ...problem, detail: [problem.detail, ...lines].join("\n") }, "Could not save");
       }
       return;
     }

@@ -555,7 +555,7 @@ describe("Surface", () => {
     await userEvent.click(screen.getByRole("button", { name: "Add item" }));
 
     expect(await screen.findByText("Could not save")).toBeInTheDocument();
-    expect(screen.getByText("The request has invalid fields")).toBeInTheDocument();
+    expect(screen.getByText(/The request has invalid fields\s+assignee\.id: No such person/)).toBeInTheDocument();
     expect(screen.getByText("Another item has this title")).toBeInTheDocument();
   });
 
@@ -568,8 +568,48 @@ describe("Surface", () => {
     await userEvent.click(screen.getByRole("button", { name: "Add item" }));
 
     expect(await screen.findByText("Could not save")).toBeInTheDocument();
-    expect(screen.getByText("The request has invalid fields")).toBeInTheDocument();
+    expect(screen.getByText(/The request has invalid fields\s+version: Must not be empty/)).toBeInTheDocument();
     expect(screen.getByLabelText(/^Title/)).not.toHaveAttribute("aria-invalid", "true");
+  });
+
+  it("aBuildThatThrowsSaysSoAndSendsNothing", async () => {
+    answerQueries();
+    let sent = false;
+    server.use(
+      http.post("/api/commands/addItem", () => {
+        sent = true;
+        return HttpResponse.json({ result: {}, events: [] });
+      }),
+    );
+    const throwing = bind<ItemsData, ItemsEvents>(({ local, query, d, command, none }) => ({
+      data: {
+        counts: query("counts"),
+        items: query("items", {
+          status: d.itemsArgs.status,
+          search: d.itemsArgs.search,
+          pageIndex: d.itemsArgs.pageIndex,
+          sortBy: d.itemsArgs.sortBy,
+          sortDirection: d.itemsArgs.sortDirection,
+          pageSize: 2,
+        }),
+        itemsArgs: local({ search: "", status: "open", pageIndex: 0, sortBy: "TITLE", sortDirection: "ASC" }),
+        draft: local({ ...emptyDraft, title: "Milk", day: "2026-11-27" }),
+        errors: local(noErrors),
+      },
+      events: {
+        addItem: command("addItem", () => {
+          throw new TypeError("item.at is null");
+        }),
+        saveSupplier: none(),
+      },
+    }));
+    renderItems(throwing);
+    await screen.findByText("Apples");
+
+    await userEvent.click(screen.getByRole("button", { name: "Add item" }));
+
+    expect(await screen.findByText(`"addItem": its build threw: TypeError: item.at is null`)).toBeInTheDocument();
+    expect(sent).toBe(false);
   });
 
   it("aServerViolationForAListsItemShowsUnderTheListsField", async () => {

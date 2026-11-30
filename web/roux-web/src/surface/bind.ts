@@ -19,6 +19,8 @@ export type ContractEvents = {
 type QueryContract = { kind: "query" | "lookup"; args: object; row: unknown };
 type CommandContract = { input: unknown };
 type InputOf<C, N extends keyof C> = C[N] extends { input: infer I } ? I : never;
+/** What `build` gets: each entry the command takes, as its input's rule reads it (an optional blank is null). */
+type ReadBy<X, I> = { [K in keyof X]: K extends keyof I ? Exclude<I[K], undefined> : X[K] };
 
 // ---- Typed paths into the surface's data ----
 
@@ -134,7 +136,7 @@ export type Tools<D, Q, C> = {
    */
   command: <N extends keyof C & string, X>(
     name: N,
-    build: (context: X) => InputOf<C, N>,
+    build: (context: ReadBy<X, InputOf<C, N>>) => InputOf<C, N>,
     then?: { onSuccess?: Steps },
   ) => CommandBinding<X>;
   /** Goes to the page `to`, a route of the app. */
@@ -189,7 +191,8 @@ function bindWith<D, E, Q, C>(contract: ContractEvents, spec: (tools: Tools<D, Q
     query: (name, args) => ({ query: name, args: { ...args } }),
     local: (value) => ({ value }),
     url: (param, value) => ({ url: param, value }),
-    command: (name, build, then) => ({ command: name, build, ...then }),
+    // build reads the context after run has read each entry by its rule (ReadBy); stored, it takes what run gives.
+    command: (name, build, then) => ({ command: name, build: build as (context: unknown) => unknown, ...then }),
     navigate: (to) => ({ navigate: to }),
     none: () => ({}),
   };

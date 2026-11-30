@@ -220,8 +220,10 @@ export const code = z
 export const open = z.boolean();
 ```
 
-`fieldRules` is a Zod registry of `FieldRule` (`{ required: boolean; maxLength?: number }`), looked up
-by the schema object a field's name leads to in the form's schema. Fields read it; an app only adds to
+`fieldRules` is a Zod registry of `FieldRule` (`{ required: boolean; maxLength?: number; kind? }`),
+looked up by the schema object a field's name leads to in the form's schema. `kind` is what the rule
+reads (`text`, `date`, `time`, `choice`, `number`, `list`, `boolean`, `moment`, `money`); every helper
+sets it, and a surface's field, which holds text, fills only a text, date, time or choice input. Fields read it; an app only adds to
 it as above.
 
 ## A form in a dialog

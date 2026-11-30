@@ -251,3 +251,24 @@ bind<ItemsSurfaceData, ItemsSurfaceEvents>((t) => ({
     addItem: t.command("addItem", (item) => item, { errors: t.d.draft }),
   },
 }));
+
+// What a command's build gets is each entry as its input's rule reads it: an optional input's entry may be null (a
+// blank), whatever the surface's data says the path holds.
+type NotesEvents = { addItem: { title: string; day: string; notes: string } };
+bind<Record<string, never>, NotesEvents>(({ command }) => ({
+  data: {},
+  events: {
+    addItem: command("addItem", (item) => {
+      expectTypeOf(item.notes).toEqualTypeOf<string | null>();
+      expectTypeOf(item.title).toEqualTypeOf<string>();
+      return { title: item.title, day: item.day, notes: item.notes };
+    }),
+  },
+}));
+bind<Record<string, never>, NotesEvents>(({ command }) => ({
+  data: {},
+  events: {
+    // @ts-expect-error notes may be null: a blank optional input is read as null
+    addItem: command("addItem", (item) => ({ title: item.title, day: item.day, notes: item.notes.slice(0, 5) })),
+  },
+}));

@@ -141,9 +141,12 @@ surface writes no rule and no message:
   be between 1 and 120 characters`);
 - the submit (a click, or Enter in a field) checks every field and sends nothing while one fails;
 - each value goes as its rule reads it: text trimmed, an optional one left blank as `null`;
+- the binding's `build` gets each entry as its rule read it, and its type says so: an optional
+  input's entry is `string | null`. A `build` that throws sends nothing and says so in a toast
+  (`"addItem": its build threw: TypeError: ...`);
 - a problem the server answers shows under the field that sends its input (`assigneeIds.0` under
-  the field sending `assigneeIds`), and any other (`version`, a stale record) is roux's `Could not
-  save` toast, so nothing the server says goes unseen. An edit clears the field's message; the next
+  the field sending `assigneeIds`), and any other (`version`, a stale record) is a line of roux's
+  `Could not save` toast (`version: Must not be empty`), so nothing the server says goes unseen. An edit clears the field's message; the next
   submit replaces them all.
 
 A Form with no solid Button (a filter) has no submit, and its fields no rules. `<Surface>` checks
@@ -158,6 +161,10 @@ every Form against its command when it starts, and refuses, naming the fix:
 - `InputField "a" and InputField "b" are both bound to /draft/title; a path is one field's`;
 - `InputField "draftTitle": its value is not bound to a path; bind it with { "@path": "/..." }`;
 - `Form "addForm": its submit sends "colour", which addItem does not take`;
+- `InputField "draftGuests": addItem's "guests" is a number, which a field's text can't fill; make
+  it text, a date, a time or a choice in the contract (a surface has no field for the rest yet)`: a
+  field fills only a text, date, time or choice input (a number, a list, a yes or no, a moment or an
+  amount sent from the data, not a field, is fine);
 - `Form "addForm": addItem needs "day"; add it to the submit's context`: a required input that
   neither the context nor the binding's `build` gives. A `build` that adds one (an id from the
   page) satisfies it.
@@ -353,5 +360,5 @@ This round, a surface can't do everything a hand-written page could:
 - **No detail surfaces, modals, tabs or composites.** A surface has no route parameters yet, so a
   screen about one record (Roux The Day's item page) stays React for now. A table's column can link
   to such a page.
-- **Client checks don't block a submit.** They show on blur; the server's `Validate` is what stops a
-  bad save, and its messages show under the fields.
+- **A field holds text.** It fills a text, date, time or choice input; a number, list, yes-or-no or
+  moment input has no field yet, and `<Surface>` refuses a field sent as one.

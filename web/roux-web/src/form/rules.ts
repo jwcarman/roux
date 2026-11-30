@@ -36,6 +36,11 @@ export interface FieldRule {
   required: boolean;
   /** The longest text the field takes (`.max(n)`). */
   maxLength?: number;
+  /**
+   * What the rule reads, set by every rule helper here: a surface's field holds text, so it fills only a text, date,
+   * time or choice input. A plain checkbox's `z.boolean()` has none.
+   */
+  kind?: "text" | "date" | "time" | "number" | "choice" | "list" | "boolean" | "moment" | "money";
 }
 
 /** The rule of every schema the helpers here build, looked up by the schema in an object's `shape`. */
@@ -121,7 +126,7 @@ function textSchema(state: TextState): z.ZodType<string, string> {
 }
 
 function textMeta(state: TextState): FieldRule {
-  return { required: state.required, ...(state.max === undefined ? {} : { maxLength: state.max }) };
+  return { kind: "text", required: state.required, ...(state.max === undefined ? {} : { maxLength: state.max }) };
 }
 
 function requiredText(state: Omit<TextState, "required">): TextRule<string> {
@@ -212,7 +217,7 @@ function dateSchema(state: DateState): z.ZodString {
 function requiredDate(notInFuture: boolean): DateRule<string> {
   return rule(
     dateSchema({ required: true, notInFuture }),
-    { required: true },
+    { kind: "date", required: true },
     { notInFuture: () => requiredDate(true), optional: () => optionalDate(notInFuture) },
   );
 }
@@ -220,7 +225,7 @@ function requiredDate(notInFuture: boolean): DateRule<string> {
 function optionalDate(notInFuture: boolean): DateRule<string | null> {
   return rule(
     emptyAsNull(dateSchema({ required: false, notInFuture })),
-    { required: false },
+    { kind: "date", required: false },
     { notInFuture: () => optionalDate(true), optional: () => optionalDate(notInFuture) },
   );
 }
@@ -249,11 +254,11 @@ function timeSchema(required: boolean): z.ZodString {
 }
 
 function requiredTime(): TimeRule<string> {
-  return rule(timeSchema(true), { required: true }, { optional: optionalTime });
+  return rule(timeSchema(true), { kind: "time", required: true }, { optional: optionalTime });
 }
 
 function optionalTime(): TimeRule<string | null> {
-  return rule(emptyAsNull(timeSchema(false)), { required: false }, { optional: optionalTime });
+  return rule(emptyAsNull(timeSchema(false)), { kind: "time", required: false }, { optional: optionalTime });
 }
 
 /**
@@ -308,7 +313,7 @@ function requiredNumber(state: NumberState): NumberRule<number> {
     numberSchema(state)
       .optional()
       .pipe(z.number({ error: NOT_EMPTY })),
-    { required: true },
+    { kind: "number", required: true },
     {
       min: (n: number) => requiredNumber({ ...state, min: n }),
       max: (n: number) => requiredNumber({ ...state, max: n }),
@@ -322,7 +327,7 @@ function optionalNumber(state: NumberState): NumberRule<number | null> {
     numberSchema(state)
       .optional()
       .transform((value) => value ?? null),
-    { required: false },
+    { kind: "number", required: false },
     {
       min: (n: number) => optionalNumber({ ...state, min: n }),
       max: (n: number) => optionalNumber({ ...state, max: n }),
@@ -364,13 +369,13 @@ export type ChoiceRule<V extends string, Out extends string | null = V> = Rule<
 export function oneOf<const V extends readonly [string, ...string[]]>(values: V): ChoiceRule<V[number]> {
   const choice = z.enum(values, { error: NOT_EMPTY });
   const unset = z.union([z.literal(""), choice], { error: NOT_EMPTY });
-  return rule(unset.pipe(choice), { required: true }, { optional: () => optionalChoice(unset) });
+  return rule(unset.pipe(choice), { kind: "choice", required: true }, { optional: () => optionalChoice(unset) });
 }
 
 function optionalChoice<V extends string>(unset: z.ZodType<V | "", V | "">): ChoiceRule<V, V | null> {
   return rule(
     unset.transform((value): V | null => (value === "" ? null : value)),
-    { required: false },
+    { kind: "choice", required: false },
     { optional: () => optionalChoice(unset) },
   );
 }
@@ -383,11 +388,11 @@ function optionalChoice<V extends string>(unset: z.ZodType<V | "", V | "">): Cho
  * stand: `""` in the form, `null` once parsed.
  */
 export function id(): ChoiceRule<string> {
-  return rule(z.string({ error: NOT_EMPTY }).min(1), { required: true }, { optional: optionalId });
+  return rule(z.string({ error: NOT_EMPTY }).min(1), { kind: "choice", required: true }, { optional: optionalId });
 }
 
 function optionalId(): ChoiceRule<string, string | null> {
-  return rule(emptyAsNull(z.string()), { required: false }, { optional: optionalId });
+  return rule(emptyAsNull(z.string()), { kind: "choice", required: false }, { optional: optionalId });
 }
 
 // --- list ---------------------------------------------------------------------------------------
@@ -421,7 +426,7 @@ function listOf<Out, In>(item: z.core.$ZodType<Out, In>, state: ListState): List
   const schema = checked(z.array(item, { error: INVALID_VALUE }), (items) => listProblem(items, state));
   return rule(
     schema,
-    { required: (state.min ?? 0) > 0 },
+    { kind: "list", required: (state.min ?? 0) > 0 },
     {
       min: (n: number) => listOf(item, { ...state, min: n }),
       max: (n: number) => listOf(item, { ...state, max: n }),
@@ -451,7 +456,7 @@ const yesOrNo = () => z.boolean({ error: (issue) => (issue.input === undefined ?
 
 /** A required yes or no: `Must not be empty` when unset. */
 export function boolean(): BooleanRule {
-  return rule(yesOrNo(), { required: true }, { optional: optionalBoolean });
+  return rule(yesOrNo(), { kind: "boolean", required: true }, { optional: optionalBoolean });
 }
 
 function optionalBoolean(): BooleanRule<boolean | null> {
@@ -459,7 +464,7 @@ function optionalBoolean(): BooleanRule<boolean | null> {
     yesOrNo()
       .optional()
       .transform((value) => value ?? null),
-    { required: false },
+    { kind: "boolean", required: false },
     { optional: optionalBoolean },
   );
 }
@@ -489,11 +494,11 @@ function momentSchema(required: boolean): z.ZodType<string, string> {
 
 /** A required instant, ISO 8601 with its offset: `Must not be empty`, `Invalid value`. */
 export function moment(): MomentRule {
-  return rule(momentSchema(true), { required: true }, { optional: optionalMoment });
+  return rule(momentSchema(true), { kind: "moment", required: true }, { optional: optionalMoment });
 }
 
 function optionalMoment(): MomentRule<string | null> {
-  return rule(emptyAsNull(momentSchema(false)), { required: false }, { optional: optionalMoment });
+  return rule(emptyAsNull(momentSchema(false)), { kind: "moment", required: false }, { optional: optionalMoment });
 }
 
 // --- across fields ----------------------------------------------------------------------------------
@@ -623,7 +628,7 @@ function moneyRule(state: MoneyState): MoneyRule<Money | null> {
   });
   return rule(
     schema,
-    { required: state.required },
+    { kind: "money", required: state.required },
     {
       positive: () => moneyRule({ ...state, positive: true }),
       optional: () => moneyRule({ ...state, required: false }),

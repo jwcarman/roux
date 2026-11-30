@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { SurfaceComponent, SurfaceJson } from "../a2ui/surfaceTypes";
 import itemsSurface from "../a2ui/testdata/items.surface.json";
 import { z } from "zod";
-import { date, text } from "../form/rules";
+import { boolean, date, integer, list, id, moment, money, number, oneOf, text, time } from "../form/rules";
 import { checkForms, fieldsOfSubmits, formsOf } from "./forms";
 import type { Wiring } from "./bind";
 import { commandSchemas, contract } from "./testdata/items.contract";
@@ -146,6 +146,56 @@ describe("checkForms", () => {
     expect(() => checkForms({ id: "t", components: [select] as SurfaceComponent[] }, wiring())).toThrow(
       `SelectField "pick": "serverError" is gone: a field's rules come from its command's input in the contract`,
     );
+  });
+
+  // A surface field holds text: it fills an input whose rule reads text, and refuses one it never could.
+  const takes = (rule: z.core.$ZodType): Wiring => ({
+    ...wiring(),
+    contract: {
+      ...contract,
+      commands: { addItem: { emits: ["ItemAdded"], input: z.object({ title: rule, day: date() }) } },
+    },
+  });
+
+  it.each([
+    ["text", text().max(9)],
+    ["date", date()],
+    ["time", time().optional()],
+    ["choice", oneOf(["a", "b"])],
+    ["id", id()],
+  ])("passes a field sent as a %s input", (_, rule) => {
+    expect(() => checkForms(surface(title, day, add(BOTH)), takes(rule))).not.toThrow();
+  });
+
+  it.each([
+    ["a number", integer()],
+    ["a number", number().optional()],
+    ["a yes or no", boolean()],
+    ["a moment", moment()],
+    ["a list", list(id())],
+    ["an amount of money", money()],
+  ])("refuses a field sent as %s input: a field's text can never fill it", (kind, rule) => {
+    expect(() => checkForms(surface(title, day, add(BOTH)), takes(rule))).toThrow(
+      `InputField "title": addItem's "title" is ${kind}, which a field's text can't fill; make it text, a date, a time or a choice in the contract (a surface has no field for the rest yet)`,
+    );
+  });
+
+  it("passes a number the submit sends from the data, not from a field", () => {
+    const wired: Wiring = {
+      ...wiring(),
+      contract: {
+        ...contract,
+        commands: {
+          addItem: { emits: ["ItemAdded"], input: z.object({ title: text().max(9), day: date(), guests: integer() }) },
+        },
+      },
+    };
+    const sendsGuests = add({ ...BOTH, guests: { "@path": "/page/guests" } });
+    expect(() => checkForms(surface(title, day, sendsGuests), wired)).not.toThrow();
+  });
+
+  it("trusts an input whose schema is not one of roux's rules", () => {
+    expect(() => checkForms(surface(title, day, add(BOTH)), takes(z.string()))).not.toThrow();
   });
 
   it("refuses a submit not bound to a command", () => {

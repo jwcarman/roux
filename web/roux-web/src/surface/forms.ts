@@ -16,6 +16,16 @@ const FIELDS = new Set(["InputField", "SelectField"]);
 /** Props a field had before its rules came from the contract; a surface that still writes one is refused. */
 const GONE = ["required", "@checks", "serverError"];
 
+/** What a field's text can fill; each other kind, as its refusal names it. */
+const FILLED_BY_TEXT = new Set(["text", "date", "time", "choice"]);
+const KIND_NAMES: Record<string, string> = {
+  number: "a number",
+  list: "a list",
+  boolean: "a yes or no",
+  moment: "a moment",
+  money: "an amount of money",
+};
+
 const pathOf = (value: unknown): string | undefined =>
   typeof value === "object" && value !== null && "@path" in value ? String(value["@path"]) : undefined;
 
@@ -126,6 +136,15 @@ export function checkForms(surface: SurfaceJson, wiring: Wiring): void {
     for (const key of submit.inputs.keys()) {
       if (!(key in shape)) {
         throw new Error(`Form "${form.formId}": its submit sends "${key}", which ${wired.command} does not take`);
+      }
+    }
+    for (const [key, path] of submit.inputs) {
+      const field = form.fields.find((f) => f.path === path);
+      const kind = fieldRules.get(shape[key])?.kind;
+      if (field !== undefined && kind !== undefined && !FILLED_BY_TEXT.has(kind)) {
+        throw new Error(
+          `${field.kind} "${field.componentId}": ${wired.command}'s "${key}" is ${KIND_NAMES[kind]}, which a field's text can't fill; make it text, a date, a time or a choice in the contract (a surface has no field for the rest yet)`,
+        );
       }
     }
     const built = builtKeys(wired.build, submit.inputs.keys());
