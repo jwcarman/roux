@@ -3,39 +3,14 @@ import { fireEvent, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import { FieldApi, FormApi, type AnyFieldApi } from "@tanstack/react-form";
+import { email, oneOf, text } from "../../form/rules";
 import { renderSurface } from "../testSurface";
 import { opsOf, writeBack } from "./form";
 
-const required = (path: string, message: string) => ({
-  condition: { "@call": "required", args: { value: { "@path": path } } },
-  message,
-});
-
 const components = [
   { id: "root", component: "Form", children: ["name", "email", "kind"] },
-  {
-    id: "name",
-    component: "InputField",
-    label: "Name",
-    value: { "@path": "/draft/name" },
-    serverError: { "@path": "/errors/name" },
-    "@checks": [required("/draft/name", "Name is required")],
-  },
-  {
-    id: "email",
-    component: "InputField",
-    label: "Email",
-    type: "email",
-    value: { "@path": "/draft/email" },
-    serverError: { "@path": "/errors/email" },
-    "@checks": [
-      required("/draft/email", "Email is required"),
-      {
-        condition: { "@call": "email", args: { value: { "@path": "/draft/email" } } },
-        message: "That doesn't look like an email",
-      },
-    ],
-  },
+  { id: "name", component: "InputField", label: "Name", value: { "@path": "/draft/name" } },
+  { id: "email", component: "InputField", label: "Email", type: "email", value: { "@path": "/draft/email" } },
   {
     id: "kind",
     component: "SelectField",
@@ -49,62 +24,70 @@ const components = [
   },
 ];
 
-const data = () => ({ draft: { name: "", email: "", kind: "" }, errors: { name: "", email: "" } });
+/** The fields' rules, as <Surface> takes them from the command's input. */
+const rules = () => ({ name: text().max(40), email: email(), kind: oneOf(["home", "business"]).optional() });
+
+const data = () => ({ draft: { name: "", email: "", kind: "" } });
+
+/** What shows under the field `id`: its label, its value's text and its message. */
+const shownBy = (id: string) => document.querySelector(`[data-component-id="${id}"]`)?.textContent ?? "";
 
 describe("form bridge", () => {
   it("typing writes the data model", async () => {
-    const surface = renderSurface(components, data());
-    await userEvent.type(screen.getByLabelText("Name"), "Ann");
+    const surface = renderSurface(components, data(), undefined, rules());
+    await userEvent.type(screen.getByLabelText(/^Name/), "Ann");
     expect(surface.read("/draft/name")).toBe("Ann");
   });
 
   it("choosing writes the data model", async () => {
-    const surface = renderSurface(components, data());
+    const surface = renderSurface(components, data(), undefined, rules());
     await userEvent.selectOptions(screen.getByLabelText("Kind"), "business");
     expect(surface.read("/draft/kind")).toBe("business");
   });
 
   it("a data-model update fills the field", () => {
-    const surface = renderSurface(components, data());
+    const surface = renderSurface(components, data(), undefined, rules());
     surface.write("/draft/name", "Bea");
-    expect(screen.getByLabelText<HTMLInputElement>("Name").value).toBe("Bea");
+    expect(screen.getByLabelText<HTMLInputElement>(/^Name/).value).toBe("Bea");
   });
 
   it("a reset clears errors", async () => {
-    const surface = renderSurface(components, data());
-    const name = screen.getByLabelText("Name");
+    const surface = renderSurface(components, data(), undefined, rules());
+    const name = screen.getByLabelText(/^Name/);
     await userEvent.type(name, "Ann");
     await userEvent.clear(name);
     await userEvent.tab();
-    expect(screen.getByText("Name is required")).toBeTruthy();
+    expect(shownBy("name")).toContain("Must not be blank");
     await userEvent.type(name, "Ann");
     await userEvent.tab();
     // A save succeeded, and the app empties the draft: the field starts fresh, not "left empty".
     surface.write("/draft/name", "");
     expect((name as HTMLInputElement).value).toBe("");
-    expect(screen.queryByText("Name is required")).toBeNull();
+    expect(shownBy("name")).not.toContain("Must not be blank");
   });
 
   it("shows only the first failing check", () => {
-    renderSurface(components, data());
-    const email = screen.getByLabelText("Email");
+    renderSurface(components, data(), undefined, rules());
+    const email = screen.getByLabelText(/^Email/);
     fireEvent.focus(email);
     fireEvent.blur(email);
-    expect(screen.getByText("Email is required")).toBeTruthy();
-    expect(screen.queryByText(/doesn't look like an email/)).toBeNull();
+    expect(screen.getByText("Must not be blank")).toBeTruthy();
+    expect(screen.queryByText(/valid email address/)).toBeNull();
   });
 
   it("server error shows at once", () => {
-    const surface = renderSurface(components, {
-      ...data(),
-      draft: { name: "Ann", email: "ann@hartleybakery.com", kind: "" },
-    });
-    surface.write("/errors/email", "Hartley Bakery is already a customer");
+    const surface = renderSurface(
+      components,
+      { draft: { name: "Ann", email: "ann@hartleybakery.com", kind: "" } },
+      undefined,
+      rules(),
+    );
+    surface.serverErrors({ email: "Hartley Bakery is already a customer" });
     expect(screen.getByText("Hartley Bakery is already a customer")).toBeTruthy();
   });
 
   it("marks each field with its component id", () => {
-    const { view } = renderSurface(components, data());
+    const { view } = renderSurface(components, data(), undefined, rules());
     expect(view.container.querySelector('[data-component-id="email"]')).not.toBeNull();
     expect(view.container.querySelector('[data-component-id="root"]')).not.toBeNull();
   });
@@ -167,55 +150,60 @@ describe("form bridge", () => {
   });
 
   it("clears a shown error when the data model gets a value that passes", () => {
-    const surface = renderSurface(components, data());
-    const name = screen.getByLabelText("Name");
+    const surface = renderSurface(components, data(), undefined, rules());
+    const name = screen.getByLabelText(/^Name/);
     fireEvent.focus(name);
     fireEvent.blur(name);
-    expect(screen.getByText("Name is required")).toBeTruthy();
+    expect(screen.getByText("Must not be blank")).toBeTruthy();
     surface.write("/draft/name", "Bea");
-    expect(screen.queryByText("Name is required")).toBeNull();
+    expect(screen.queryByText("Must not be blank")).toBeNull();
   });
 
   it("keeps a shown error while the person empties the field again", async () => {
-    renderSurface(components, data());
-    const name = screen.getByLabelText("Name");
+    renderSurface(components, data(), undefined, rules());
+    const name = screen.getByLabelText(/^Name/);
     await userEvent.type(name, "Ann");
     await userEvent.clear(name);
     await userEvent.tab();
-    expect(screen.getByText("Name is required")).toBeTruthy();
+    expect(shownBy("name")).toContain("Must not be blank");
     await userEvent.type(name, "A");
     await userEvent.keyboard("{Backspace}");
-    expect(screen.getByText("Name is required")).toBeTruthy();
+    expect(shownBy("name")).toContain("Must not be blank");
   });
 
   it("keeps a shown error when the data model gets another value that fails", () => {
-    const surface = renderSurface(components, { ...data(), draft: { name: "", email: "bad", kind: "" } });
-    const email = screen.getByLabelText("Email");
+    const surface = renderSurface(
+      components,
+      { ...data(), draft: { name: "", email: "bad", kind: "" } },
+      undefined,
+      rules(),
+    );
+    const email = screen.getByLabelText(/^Email/);
     fireEvent.focus(email);
     fireEvent.blur(email);
-    expect(screen.getByText("That doesn't look like an email")).toBeTruthy();
+    expect(screen.getByText("Must be a valid email address")).toBeTruthy();
     surface.write("/draft/email", "worse");
-    expect(screen.getByText("That doesn't look like an email")).toBeTruthy();
-    expect(screen.getByLabelText<HTMLInputElement>("Email").value).toBe("worse");
+    expect(screen.getByText("Must be a valid email address")).toBeTruthy();
+    expect(screen.getByLabelText<HTMLInputElement>(/^Email/).value).toBe("worse");
   });
 
   it("fills a field the person has already used", async () => {
-    const surface = renderSurface(components, data());
-    await userEvent.type(screen.getByLabelText("Name"), "Ann");
+    const surface = renderSurface(components, data(), undefined, rules());
+    await userEvent.type(screen.getByLabelText(/^Name/), "Ann");
     await userEvent.tab();
     surface.write("/draft/name", "Bea");
-    expect(screen.getByLabelText<HTMLInputElement>("Name").value).toBe("Bea");
+    expect(screen.getByLabelText<HTMLInputElement>(/^Name/).value).toBe("Bea");
   });
 
   it("shows a value that is not text as empty", () => {
-    renderSurface(components, { ...data(), draft: { name: 5, email: "", kind: "" } });
-    expect(screen.getByLabelText<HTMLInputElement>("Name").value).toBe("");
+    renderSurface(components, { ...data(), draft: { name: 5, email: "", kind: "" } }, undefined, rules());
+    expect(screen.getByLabelText<HTMLInputElement>(/^Name/).value).toBe("");
   });
 
   it("makes a text input unless told otherwise", () => {
-    renderSurface(components, data());
-    expect(screen.getByLabelText("Name").getAttribute("type")).toBe("text");
-    expect(screen.getByLabelText("Email").getAttribute("type")).toBe("email");
+    renderSurface(components, data(), undefined, rules());
+    expect(screen.getByLabelText(/^Name/).getAttribute("type")).toBe("text");
+    expect(screen.getByLabelText(/^Email/).getAttribute("type")).toBe("email");
   });
 
   it("shows a drop-down's helper text and the server's message for it, when there are any", () => {
@@ -233,7 +221,8 @@ describe("form bridge", () => {
     const { view } = renderSurface(select({ helperText: "Pick one" }), { size: "" });
     expect(screen.getByText("Pick one")).toBeTruthy();
     view.unmount();
-    renderSurface(select({ serverError: { "@path": "/error" } }), { size: "", error: "Too big" });
+    const surface = renderSurface(select({}), { size: "" }, undefined, { size: oneOf(["small", "large"]) });
+    surface.serverErrors({ size: "Too big" });
     expect(screen.getByText("Too big")).toBeTruthy();
   });
 
@@ -250,31 +239,31 @@ describe("form bridge", () => {
   });
 
   it("does not surface a check error for a value written from outside", () => {
-    const surface = renderSurface(components, data());
+    const surface = renderSurface(components, data(), undefined, rules());
     surface.write("/draft/email", "bad");
-    expect(screen.queryByText("That doesn't look like an email")).toBeNull();
+    expect(screen.queryByText("Must be a valid email address")).toBeNull();
     surface.write("/draft/email", "");
-    expect(screen.queryByText("Email is required")).toBeNull();
+    expect(screen.queryByText("Must not be blank")).toBeNull();
   });
 
   it("leaves a field untouched and clean after a value is written from outside", async () => {
-    const surface = renderSurface(components, data());
+    const surface = renderSurface(components, data(), undefined, rules());
     surface.write("/draft/name", "Bea");
     // A touched or dirty field would take its next default from the field, not the data model.
-    expect(screen.getByLabelText<HTMLInputElement>("Name").value).toBe("Bea");
-    await userEvent.click(screen.getByLabelText("Name"));
+    expect(screen.getByLabelText<HTMLInputElement>(/^Name/).value).toBe("Bea");
+    await userEvent.click(screen.getByLabelText(/^Name/));
     await userEvent.tab();
     surface.write("/draft/name", "");
-    expect(screen.queryByText("Name is required")).toBeNull();
+    expect(screen.queryByText("Must not be blank")).toBeNull();
   });
 
   it("writes nothing back to the data model for a value written from outside", async () => {
-    const surface = renderSurface(components, data());
+    const surface = renderSurface(components, data(), undefined, rules());
     const seen: unknown[] = [];
     surface.watch("/draft/name", (value) => seen.push(value));
     surface.write("/draft/name", "Bea");
     expect(seen).toEqual(["Bea"]);
-    await userEvent.type(screen.getByLabelText("Name"), "x");
+    await userEvent.type(screen.getByLabelText(/^Name/), "x");
     expect(seen).toEqual(["Bea", "Beax"]);
   });
 });
@@ -306,13 +295,11 @@ describe("the bridge's field operations", () => {
 });
 
 describe("a Form submits through its TanStack form", () => {
-  const titleRequired = required("/draft/title", "Title is required");
-  const field = (id: string, label: string, checks: unknown[] = []) => ({
+  const field = (id: string, label: string) => ({
     id,
     component: "InputField",
     label,
     value: { "@path": `/draft/${id}` },
-    "@checks": checks,
   });
   const button = (id: string, variant?: string) => ({
     id,
@@ -350,33 +337,26 @@ describe("a Form submits through its TanStack form", () => {
   it("a failing check shows on every field and sends nothing, Enter or click", async () => {
     const sent = record();
     renderSurface(
-      [
-        form("title", "notes", "add"),
-        field("title", "Title", [titleRequired]),
-        field("notes", "Notes", [required("/draft/notes", "Notes are required")]),
-        button("add"),
-      ],
+      [form("title", "notes", "add"), field("title", "Title"), field("notes", "Notes"), button("add")],
       draft(),
       sent.onAction,
+      { title: text(), notes: text() },
     );
-    await userEvent.type(screen.getByLabelText("Title"), "{Enter}");
-    expect(screen.getByText("Title is required")).toBeTruthy();
-    expect(screen.getByText("Notes are required")).toBeTruthy();
+    await userEvent.type(screen.getByLabelText(/^Title/), "{Enter}");
+    expect(screen.getAllByText("Must not be blank")).toHaveLength(2);
     await userEvent.click(screen.getByRole("button", { name: "add" }));
     expect(sent.names()).toEqual([]);
   });
 
   it("sends once the checks pass, and their messages go", async () => {
     const sent = record();
-    renderSurface(
-      [form("title", "add"), field("title", "Title", [titleRequired]), button("add")],
-      draft(),
-      sent.onAction,
-    );
-    await userEvent.type(screen.getByLabelText("Title"), "{Enter}");
-    expect(screen.getByText("Title is required")).toBeTruthy();
-    await userEvent.type(screen.getByLabelText("Title"), "Chalk{Enter}");
-    expect(screen.queryByText("Title is required")).toBeNull();
+    renderSurface([form("title", "add"), field("title", "Title"), button("add")], draft(), sent.onAction, {
+      title: text(),
+    });
+    await userEvent.type(screen.getByLabelText(/^Title/), "{Enter}");
+    expect(screen.getByText("Must not be blank")).toBeTruthy();
+    await userEvent.type(screen.getByLabelText(/^Title/), "Chalk{Enter}");
+    expect(screen.queryByText("Must not be blank")).toBeNull();
     expect(sent.names()).toEqual(["add"]);
   });
 

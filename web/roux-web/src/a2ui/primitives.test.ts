@@ -37,18 +37,29 @@ function withoutAdditions(document: Record<string, unknown>): Record<string, unk
   return { ...rest, components };
 }
 
+/** Tasting's catalog without the field props roux dropped: a field's rules come from its command's input. */
+function withoutRemovals(document: typeof golden): typeof golden {
+  const components = structuredClone(document.components);
+  for (const name of ["InputField", "SelectField"]) {
+    const schema = components[name] as unknown as { properties: Record<string, unknown>; required?: string[] };
+    for (const prop of ["required", "serverError", "@checks"]) delete schema.properties[prop];
+    if (schema.required) schema.required = schema.required.filter((prop) => prop !== "@checks");
+  }
+  return { ...document, components };
+}
+
 const accepts = (name: string, props: unknown) =>
   (rouxCatalog.apis[name as keyof typeof rouxCatalog.apis].schema as unknown as z.ZodTypeAny).safeParse(props).success;
 
 describe("roux's primitives", () => {
-  it("are tasting's catalog, plus Row and Column's layout, a child's weight and a DataTable's required paging", () => {
-    expect(withoutAdditions(rouxCatalog.document)).toEqual(golden);
+  it("are tasting's catalog, plus Row and Column's layout, a child's weight and a DataTable's required paging, less a field's rules", () => {
+    expect(withoutAdditions(rouxCatalog.document)).toEqual(withoutRemovals(golden));
   });
 
   it("are listed in the prompt's order", () => {
     expect(PRIMITIVES.map((def) => def.name)).toEqual(Object.keys(golden.components));
     expect(rouxCatalog.catalog().id).toBe(CATALOG_ID);
-    expect(CATALOG_VERSION).toBe("0.4.0");
+    expect(CATALOG_VERSION).toBe("0.5.0");
   });
 
   it("keep tasting's descriptions, with Row and Column's layout, a Form's Enter and a DataTable's paging explained", () => {
@@ -60,13 +71,24 @@ describe("roux's primitives", () => {
       Row: descriptions.Row,
       Column: descriptions.Column,
       Form: descriptions.Form,
+      InputField: descriptions.InputField,
+      SelectField: descriptions.SelectField,
       DataTable: described.DataTable?.replace(paging, ""),
     }).toEqual(descriptions);
     expect(described.DataTable).toContain(paging);
     expect(described.Form).toBe(
       "Holds input fields and the button that saves them. Every InputField must be inside a Form. " +
-        "Its one solid Button is its submit: a click or Enter in a field checks every field, then runs the action only if all pass. " +
+        "Its one solid Button is its submit: its event's context sends each field's path as a command input, and a click " +
+        "or Enter in a field checks every field against its input's rule, then runs the action only if all pass. " +
         "An outline or ghost Button (a Cancel) runs its own action and never on Enter.",
+    );
+    expect(described.InputField).toBe(
+      "A labelled text input bound to a data-model path, inside a Form. Its rules (required, length, format) are those " +
+        "of the command input its path is sent as by the Form's submit; the server's message for it shows under it.",
+    );
+    expect(described.SelectField).toBe(
+      "A labelled drop-down of choices, bound to a data-model path. options is a list of {value, label} " +
+        "(literal, or bound to a list in the data). Must be inside a Form; its rules are its command input's, as InputField's.",
     );
     expect(described.Column).toBe(
       "Stacks its children vertically. The usual root of a screen. " +

@@ -4,7 +4,6 @@ import {
   array,
   bindable,
   boolean,
-  checks,
   children,
   component,
   date,
@@ -25,7 +24,7 @@ import {
 import { toA2ui } from "./translate";
 
 export const CATALOG_ID = "https://jwcarman.github.io/roux/a2ui/catalog-v1.json";
-export const CATALOG_VERSION = "0.4.0";
+export const CATALOG_VERSION = "0.5.0";
 
 const tone = oneOf(["neutral", "info", "success", "warning", "danger"]);
 const justify = optional(
@@ -164,7 +163,8 @@ const Form = component("Form")
   .prop("children", children())
   .describe(
     "Holds input fields and the button that saves them. Every InputField must be inside a Form. " +
-      "Its one solid Button is its submit: a click or Enter in a field checks every field, then runs the action only if all pass. " +
+      "Its one solid Button is its submit: its event's context sends each field's path as a command input, and a click " +
+      "or Enter in a field checks every field against its input's rule, then runs the action only if all pass. " +
       "An outline or ghost Button (a Cancel) runs its own action and never on Enter.",
   )
   .build();
@@ -173,13 +173,10 @@ const InputField = component("InputField")
   .prop("label", bindable(text))
   .prop("value", bindable(text))
   .prop("type", optional(literal(oneOf(["text", "email", "tel", "date", "time"]))))
-  .prop("required", optional(literal(boolean)))
   .prop("helperText", optional(bindable(text)))
-  .prop("serverError", optional(bindable(text)))
-  .prop("@checks", checks())
   .describe(
-    "A labelled text input bound to a data-model path. serverError binds to where the app writes the server's message " +
-      "for this field. @checks are the field's rules (required, email, regex, length), each with the message to show.",
+    "A labelled text input bound to a data-model path, inside a Form. Its rules (required, length, format) are those " +
+      "of the command input its path is sent as by the Form's submit; the server's message for it shows under it.",
   )
   .build();
 
@@ -188,13 +185,10 @@ const SelectField = component("SelectField")
   .prop("value", bindable(text))
   .prop("options", bindable(options(text)))
   .prop("placeholder", optional(literal(text)))
-  .prop("required", optional(literal(boolean)))
   .prop("helperText", optional(bindable(text)))
-  .prop("serverError", optional(bindable(text)))
-  .prop("@checks", checks())
   .describe(
     "A labelled drop-down of choices, bound to a data-model path. options is a list of {value, label} " +
-      "(literal, or bound to a list in the data). Must be inside a Form.",
+      "(literal, or bound to a list in the data). Must be inside a Form; its rules are its command input's, as InputField's.",
   )
   .build();
 

@@ -37,11 +37,9 @@ const itemsBinding = bind<ItemsSurfaceData, ItemsSurfaceEvents>(({ d, query, loc
       sortDirection: "",
     }),
     draft: local(empty),
-    errors: local(empty),
   },
   events: {
     addItem: command("addItem", (item) => ({ title: item.title, day: item.day }), {
-      errors: d.errors,
       onSuccess: [{ reset: d.draft }, { set: d.itemsArgs.pageIndex, value: 0 }, { toast: "Item added" }],
     }),
   },
@@ -52,7 +50,6 @@ type ItemsTools = Parameters<Parameters<typeof bind<ItemsSurfaceData, ItemsSurfa
 const locals = ({ local }: ItemsTools) => ({
   itemsArgs: local({ search: "", when: "", status: "", assignee: "", pageIndex: 0, sortBy: "", sortDirection: "" }),
   draft: local(empty),
-  errors: local(empty),
 });
 
 export const attempts = [
@@ -245,3 +242,12 @@ export const urlAttempts = [
 
 // A command's schema parses to what its input type says: the generated schema and the generated interface agree.
 expectTypeOf<z.output<typeof commandSchemas.addItem>>().toExtend<AddItem>();
+
+// A command has no errors path: the server's messages show under the fields that send each input.
+bind<ItemsSurfaceData, ItemsSurfaceEvents>((t) => ({
+  data: { counts: t.query("counts"), items: t.query("items"), ...locals(t) },
+  events: {
+    // @ts-expect-error errors is gone; a field's server message needs no path
+    addItem: t.command("addItem", (item) => item, { errors: t.d.draft }),
+  },
+}));

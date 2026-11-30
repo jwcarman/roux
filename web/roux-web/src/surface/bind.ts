@@ -13,7 +13,7 @@ import type { Pagination } from "./values";
  */
 export type ContractEvents = {
   queries: Record<string, { kind: "query" | "lookup"; dependsOn: readonly string[] }>;
-  commands: Record<string, { emits: readonly string[]; input: z.ZodObject }>;
+  commands: Record<string, { emits: readonly string[]; input: z.ZodObject<Record<string, z.core.$ZodType>> }>;
 };
 
 type QueryContract = { kind: "query" | "lookup"; args: object; row: unknown };
@@ -104,7 +104,6 @@ export type NavigateStep = { navigate: Page };
 export type CommandBinding<X> = {
   command: string;
   build: (context: X) => unknown;
-  errors?: Ref<unknown>;
   onSuccess?: Steps;
 };
 /** The steps after a command's success: a navigate, if there is one, comes last. */
@@ -129,13 +128,14 @@ export type Tools<D, Q, C> = {
    */
   url: <V extends string>(param: string, initial: V) => UrlSource<V>;
   /**
-   * Runs the command `name` with the input `build` makes from what the event carries. Field problems are written
-   * under `errors` (`<errors>/<field>`); `onSuccess` runs after the queries the command affects are refetched.
+   * Runs the command `name` with the input `build` makes from what the event carries, each entry first read by its
+   * input's rule (text trimmed, an optional blank as null). The server's message for an input shows under the field
+   * that sends it, or in a toast when none does; `onSuccess` runs after the queries the command affects are refetched.
    */
   command: <N extends keyof C & string, X>(
     name: N,
     build: (context: X) => InputOf<C, N>,
-    then?: { errors?: Ref<unknown>; onSuccess?: Steps },
+    then?: { onSuccess?: Steps },
   ) => CommandBinding<X>;
   /** Goes to the page `to`, a route of the app. */
   navigate: (to: Page) => NavigateBinding;
@@ -162,7 +162,6 @@ export type Effect = { reset: string } | { set: string; value: unknown } | { toa
 export type CommandWiring = {
   command: string;
   build: (context: Record<string, unknown>) => unknown;
-  errors?: string;
   onSuccess: Effect[];
 };
 export type EventWiring = CommandWiring | { navigate: string };
@@ -223,7 +222,6 @@ function bindWith<D, E, Q, C>(contract: ContractEvents, spec: (tools: Tools<D, Q
       wiring.events[name] = {
         command: binding.command,
         build: binding.build,
-        errors: binding.errors && pathOf(binding.errors),
         onSuccess: (binding.onSuccess ?? []).map(effectOf),
       };
     }

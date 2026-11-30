@@ -4,6 +4,7 @@ import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
+import { text } from "../../form/rules";
 import { formatValue, useComponentId } from "./layout";
 import { pageOf } from "../../testing";
 import { rulesFor } from "../../testing/css";
@@ -352,21 +353,12 @@ describe("content", () => {
       { id: "root", component: "Form", children: ["row"] },
       { id: "row", component: "Row", children: ["first", "last", "go"], ...rowExtra },
       { id: "first", component: "InputField", label: "First", value: { "@path": "/draft/first" }, ...fieldExtra },
-      {
-        id: "last",
-        component: "InputField",
-        label: "Last",
-        value: { "@path": "/draft/last" },
-        "@checks": [
-          {
-            condition: { "@call": "required", args: { value: { "@path": "/draft/last" } } },
-            message: "Last is required",
-          },
-        ],
-      },
+      { id: "last", component: "InputField", label: "Last", value: { "@path": "/draft/last" } },
       { id: "go", component: "Button", label: "Add", action: { event: { name: "add" } } },
     ];
     const data = { draft: { first: "", last: "" } };
+    /** Last is required, as the command's input would make it. */
+    const lastRequired = { last: text() };
     const slotOf = (id: string) => (byId(id) as HTMLElement).closest("[data-row-slot]") as HTMLElement;
 
     it.each([
@@ -375,7 +367,7 @@ describe("content", () => {
       ["a Row where a field has a weight", {}, { weight: 3 }],
     ])("takes its own width and lines up with the field bottoms in %s", (_name, rowExtra, fieldExtra) => {
       const grow = "weight" in fieldExtra ? "3" : "justify" in rowExtra ? "0" : "1";
-      renderSurface(formWithRow(rowExtra, fieldExtra), data);
+      renderSurface(formWithRow(rowExtra, fieldExtra), data, undefined, lastRequired);
       const slot = getComputedStyle(slotOf("go"));
       expect(slot.flexGrow).toBe("0");
       expect(slot.flexShrink).toBe("0");
@@ -386,7 +378,7 @@ describe("content", () => {
     });
 
     it("lines up with the bottom of the inputs, not of the space each field keeps under its input for a message", () => {
-      renderSurface(formWithRow(), data);
+      renderSurface(formWithRow(), data, undefined, lastRequired);
       const rules = rulesFor(byId("row") as HTMLElement);
       // The space under an input: the message line (minH 4) and the gap above it (1.5), as FormField draws them.
       expect(rules).toMatch(
@@ -397,14 +389,14 @@ describe("content", () => {
     });
 
     it("keeps that line-up while a field shows an error, since the message line is always there", async () => {
-      renderSurface(formWithRow(), data);
+      renderSurface(formWithRow(), data, undefined, lastRequired);
       const line = (id: string) => slotOf(id).querySelector("[data-field-message]") as HTMLElement;
       expect(rulesFor(line("last"))).toMatch(/min-height:\s*var\(--chakra-sizes-4\)/);
       expect(rulesFor(line("last").parentElement as HTMLElement)).toMatch(/gap:\s*var\(--chakra-spacing-1\\\.5\)/);
-      await userEvent.type(screen.getByLabelText("Last"), "L");
-      await userEvent.clear(screen.getByLabelText("Last"));
+      await userEvent.type(screen.getByLabelText(/^Last/), "L");
+      await userEvent.clear(screen.getByLabelText(/^Last/));
       await userEvent.tab();
-      expect(await screen.findByText("Last is required")).toBeTruthy();
+      expect(await screen.findByText("Must not be blank")).toBeTruthy();
       expect(line("last")).toBeTruthy();
       expect(rulesFor(line("last"))).toMatch(/min-height:\s*var\(--chakra-sizes-4\)/);
     });
@@ -439,7 +431,7 @@ describe("content", () => {
     });
 
     it("follows the component when the agent turns the Button into text, and back", () => {
-      const surface = renderSurface(formWithRow(), data);
+      const surface = renderSurface(formWithRow(), data, undefined, lastRequired);
       expect(getComputedStyle(slotOf("go")).alignSelf).toBe("flex-end");
       surface.update([{ id: "go", component: "Text", text: "Add" }]);
       expect(getComputedStyle(slotOf("go")).alignSelf).not.toBe("flex-end");
@@ -449,14 +441,14 @@ describe("content", () => {
     });
 
     it("leaves the Form's fields working", async () => {
-      const surface = renderSurface(formWithRow(), data);
+      const surface = renderSurface(formWithRow(), data, undefined, lastRequired);
       await userEvent.type(screen.getByLabelText("First"), "Ann");
-      await userEvent.type(screen.getByLabelText("Last"), "L");
-      await userEvent.clear(screen.getByLabelText("Last"));
+      await userEvent.type(screen.getByLabelText(/^Last/), "L");
+      await userEvent.clear(screen.getByLabelText(/^Last/));
       await userEvent.tab();
       expect(surface.read("/draft/first")).toBe("Ann");
       expect(surface.read("/draft/last")).toBe("");
-      expect(await screen.findByText("Last is required")).toBeTruthy();
+      expect(await screen.findByText("Must not be blank")).toBeTruthy();
     });
   });
 

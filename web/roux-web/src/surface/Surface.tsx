@@ -7,6 +7,7 @@ import { Button, Skeleton, Stack } from "@chakra-ui/react";
 import { keepPreviousData, useQueries, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { useNavigate, useRouter, useRouterState } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { z } from "zod";
 import { CATALOG_ID, type SurfaceJson } from "../a2ui";
 import { rangeOf, validDate, type CalendarViewName } from "../calendar/range";
 import { today } from "../organization/organization";
@@ -18,6 +19,8 @@ import { notify } from "../feedback/notify";
 import { fetchRange } from "./allPages";
 import { wiringOf, type Arg, type Binding, type CommandWiring, type Port, type UrlPath, type Wiring } from "./bind";
 import { surfaceComponents } from "./components";
+import { checkForms, fieldsOfSubmits } from "./forms";
+import { FormRulesContext, formRulesOf } from "./formRules";
 
 type Write = (path: string, value: unknown) => void;
 
@@ -187,6 +190,15 @@ function Answer({ data, path, write }: Readonly<{ data: unknown; path: string; w
   return null;
 }
 
+/** `value` as `rule` reads it (text trimmed, an optional blank as null), or as it is when the rule refuses it. */
+function readBy(rule: z.core.$ZodType, value: unknown): unknown {
+  const read = z.safeParse(rule, value);
+  return read.success ? read.data : value;
+}
+
+/** The input a problem's field names: its first segment (`assigneeIds` for `assigneeIds.0`). */
+const inputOf = (field: string): string => field.split(".")[0];
+
 /**
  * Renders `surface` (its JSON, as drawn) live: `binding` (from `bind`) fills its paths from queries, and each event runs
  * a command or goes to another page. It renders inside the app's router. A skeleton shows until every query's first answer; a failed query shows an inline error with Retry.
@@ -202,9 +214,14 @@ export function Surface({ surface, binding }: Readonly<{ surface: SurfaceJson; b
   const live = useMemo(() => {
     checkPaging(surface, wiring);
     checkCalendars(surface, wiring);
-    return start(surface, wiring, startSearch);
+    checkForms(surface, wiring);
+    return {
+      ...start(surface, wiring, startSearch),
+      rules: formRulesOf(surface, wiring),
+      submits: fieldsOfSubmits(surface),
+    };
   }, [surface, wiring, startSearch]);
-  const { model, read, write, first } = live;
+  const { model, read, write, first, rules, submits } = live;
 
   // A query's args are read from the paths they name, and it refetches when one changes. When any of them other than
   // the page changes, the page goes back to 0: page 3 of the old filter is not a page of the new one.
@@ -261,24 +278,34 @@ export function Surface({ surface, binding }: Readonly<{ surface: SurfaceJson; b
   });
 
   async function run(action: ActionPayload, event: CommandWiring) {
-    const { errors } = event;
-    if (errors !== undefined) write(errors, first.get(errors));
+    const { shape } = wiring.contract.commands[event.command].input;
+    // Each entry as its input's rule reads it: text trimmed, an optional blank as null. One the rule refuses (the
+    // fields were checked, so not a field's) goes as it is, for the server to answer.
+    const context = Object.fromEntries(
+      Object.entries(action.context).map(([key, value]) => [key, key in shape ? readBy(shape[key], value) : value]),
+    );
+    // The last submit's messages go as this one starts, so the same message again shows again.
+    rules.setErrors(new Map());
     const key = keys.current.get(action.name) ?? crypto.randomUUID();
     keys.current.set(action.name, key);
     try {
-      await sendJson("POST", `commands/${event.command}`, event.build(action.context), {
+      await sendJson("POST", `commands/${event.command}`, event.build(context), {
         headers: { "Idempotency-Key": key },
       });
     } catch (error) {
-      // A field problem goes under errors when the surface has a place for it; any other refusal, or a field problem
-      // with no place, is roux's error toast, so nothing the server said goes unseen.
-      const fields = error instanceof ApiError ? (error.problem.errors ?? []) : [];
-      // A place is a path the errors local starts with; with no errors path there is none (no local is "undefined").
-      const placed = fields
-        .map((field) => ({ path: `${errors}/${field.field.replaceAll(".", "/")}`, message: field.message }))
-        .filter(({ path }) => first.get(path) !== undefined);
-      for (const { path, message } of placed) write(path, message);
-      if (fields.length === 0 || placed.length < fields.length) refusalToast(error, "Could not save");
+      // A field problem shows under the field its submit sends as that input (its first segment, for a list's item);
+      // any other refusal, or a problem no field feeds, is roux's error toast, so nothing the server said goes unseen.
+      const problems = error instanceof ApiError ? (error.problem.errors ?? []) : [];
+      const fields = submits.get(action.name) ?? new Map<string, string>();
+      const placed = new Map<string, string>();
+      for (const [input, componentId] of fields) {
+        const said = problems.find((problem) => inputOf(problem.field) === input);
+        if (said) placed.set(componentId, said.message);
+      }
+      rules.setErrors(placed);
+      if (problems.length === 0 || problems.some((problem) => !fields.has(inputOf(problem.field)))) {
+        refusalToast(error, "Could not save");
+      }
       return;
     }
     keys.current.delete(action.name);
@@ -312,7 +339,13 @@ export function Surface({ surface, binding }: Readonly<{ surface: SurfaceJson; b
           </Button>
         </Stack>
       )}
-      {ready ? <A2uiSurface surface={model} /> : !failure && <Loading />}
+      {ready ? (
+        <FormRulesContext.Provider value={rules}>
+          <A2uiSurface surface={model} />
+        </FormRulesContext.Provider>
+      ) : (
+        !failure && <Loading />
+      )}
     </Stack>
   );
 }

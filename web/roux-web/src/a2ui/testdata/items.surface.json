@@ -73,18 +73,14 @@
       "id": "draftTitle",
       "component": "InputField",
       "label": "Title",
-      "required": true,
-      "value": { "@path": "/draft/title" },
-      "serverError": { "@path": "/errors/title" }
+      "value": { "@path": "/draft/title" }
     },
     {
       "id": "draftDay",
       "component": "InputField",
       "label": "Day",
       "type": "date",
-      "required": true,
-      "value": { "@path": "/draft/day" },
-      "serverError": { "@path": "/errors/day" }
+      "value": { "@path": "/draft/day" }
     },
     {
       "id": "add",

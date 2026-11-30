@@ -5,17 +5,9 @@ import { type AnyFieldApi } from "@tanstack/react-form";
 import { Flex, Text, VStack } from "@chakra-ui/react";
 import { FilterChips as RouxFilterChips } from "../../table";
 import { InputField as RouxInputField, SelectField as RouxSelectField, useAppForm } from "../../form";
-import {
-  createContext,
-  useContext,
-  useEffect,
-  useEffectEvent,
-  useRef,
-  useState,
-  type ReactNode,
-  type RefObject,
-} from "react";
+import { createContext, useContext, useEffect, useEffectEvent, useState, type ReactNode } from "react";
 import { rouxCatalog } from "../../a2ui";
+import { useFormRules } from "../formRules";
 import {
   buildChildren,
   defineComponent,
@@ -66,8 +58,6 @@ const Form = defineComponent(FormApi, ({ props, buildChild }) => (
 type Sync = {
   value: string;
   setValue: (value: string) => void;
-  checkErrors?: string[];
-  serverError?: string;
 };
 
 /** The field's new value to the data model, unless the data model already holds it (it was written from there). */
@@ -90,12 +80,14 @@ export function opsOf(field: AnyFieldApi): FieldOps {
   };
 }
 
-/** One field of the bridge form, named by its component id, kept in step with the data model. */
+/**
+ * One field of the bridge form, named by its component id, kept in step with the data model. Its rule is its
+ * command input's (formRules.tsx), checked on blur and on submit; the server's message for it shows until it is edited.
+ */
 function BridgeField({ kind, sync, children }: { kind: string; sync: Sync; children: ReactNode }) {
   const form = useContext(FormBridge);
   const id = useComponentId();
-  // The first failing A2UI check, which the field's own validator reports, so TanStack keeps its errors.
-  const check = useRef<string | undefined>(undefined);
+  const { rules, serverError } = useFormRules(id);
   if (!form) {
     return (
       <Text data-component-id={id} color="red.500">
@@ -107,11 +99,16 @@ function BridgeField({ kind, sync, children }: { kind: string; sync: Sync; child
     <form.AppField
       name={id}
       defaultValue={sync.value}
-      validators={{ onBlur: () => check.current }}
-      listeners={{ onChange: ({ value }) => writeBack(value, sync) }}
+      validators={{ onBlur: ({ value }) => rules.problemOf(id, value) }}
+      listeners={{
+        onChange: ({ value }) => {
+          rules.clearError(id);
+          writeBack(value, sync);
+        },
+      }}
     >
       {(field) => (
-        <FieldSync sync={sync} check={check} field={opsOf(field)}>
+        <FieldSync value={sync.value} serverError={serverError} field={opsOf(field)}>
           <div data-component-id={id}>{children}</div>
         </FieldSync>
       )}
@@ -130,29 +127,27 @@ type FieldOps = {
 
 function FieldSync({
   field,
-  sync,
-  check,
+  value,
+  serverError,
   children,
 }: {
   field: FieldOps;
-  sync: Sync;
-  check: RefObject<string | undefined>;
+  value: string;
+  serverError: string | undefined;
   children: ReactNode;
 }) {
-  const { value, serverError } = sync;
-  // Only the first failing check shows, as roux shows one message per field.
-  const checkMessage = sync.checkErrors?.[0];
   // Effect events read the field as of the render that ran the effect, so the effects key on values only: the
   // field object changes on every render, so depending on it loops.
   const fillWith = useEffectEvent((next: string) => {
     // Typing wrote the data model, which already holds what the field does.
     if (field.value() === next) return;
     // Emptied from outside (a reset after a save): the field starts fresh, not "left empty".
-    if (next === "") field.restart();
-    else field.fill(next);
-  });
-  const checkWith = useEffectEvent((message: string | undefined) => {
-    check.current = message;
+    if (next === "") {
+      field.restart();
+      return;
+    }
+    field.fill(next);
+    // A message already shown follows the new value: it goes once the value passes.
     field.recheck();
   });
   const showServerError = useEffectEvent((message: string | undefined) => field.showServerError(message));
@@ -160,32 +155,28 @@ function FieldSync({
   // Data model → field: the data model is the truth.
   useEffect(() => fillWith(value), [value]);
 
-  // The A2UI checks → the field's message, shown after blur the way roux does it.
-  useEffect(() => checkWith(checkMessage), [checkMessage]);
-
-  // The server's message for the field shows at once (TanStack clears it when the field changes).
+  // The server's message for the field shows at once, and goes when the field is edited.
   useEffect(() => showServerError(serverError), [serverError]);
 
   return <>{children}</>;
+}
+
+/** What the field shows of its rule: an asterisk when required, and its longest text. */
+function useFieldRule(): { required: boolean; maxLength?: number } {
+  const id = useComponentId();
+  const rule = useFormRules(id).rules.ruleOf(id);
+  return { required: rule?.required ?? false, ...(rule?.maxLength !== undefined && { maxLength: rule.maxLength }) };
 }
 
 /** A bound text as the component reads it: the binder resolves it to a string, or leaves it out. */
 const textOf = (value: unknown): string => (typeof value === "string" ? value : "");
 
 const InputField = defineComponent(InputFieldApi, ({ props }) => (
-  <BridgeField
-    kind="An input field"
-    sync={{
-      value: textOf(props.value),
-      setValue: props.setValue,
-      checkErrors: props.validationErrors,
-      serverError: textOf(props.serverError) || undefined,
-    }}
-  >
+  <BridgeField kind="An input field" sync={{ value: textOf(props.value), setValue: props.setValue }}>
     <RouxInputField
       label={textOf(props.label)}
       type={props.type ?? "text"}
-      required={props.required}
+      {...useFieldRule()}
       helperText={textOf(props.helperText) || undefined}
     />
   </BridgeField>
@@ -197,20 +188,12 @@ type Choices = readonly string[] | readonly { value: string; label: string }[];
 const optionsOf = (options: unknown): Choices => (Array.isArray(options) ? (options as Choices) : []);
 
 const SelectField = defineComponent(SelectFieldApi, ({ props }) => (
-  <BridgeField
-    kind="A drop-down"
-    sync={{
-      value: textOf(props.value),
-      setValue: props.setValue,
-      checkErrors: props.validationErrors,
-      serverError: textOf(props.serverError) || undefined,
-    }}
-  >
+  <BridgeField kind="A drop-down" sync={{ value: textOf(props.value), setValue: props.setValue }}>
     <RouxSelectField
       label={textOf(props.label)}
       options={optionsOf(props.options)}
       placeholder={props.placeholder}
-      required={props.required}
+      required={useFieldRule().required}
       helperText={textOf(props.helperText) || undefined}
     />
   </BridgeField>

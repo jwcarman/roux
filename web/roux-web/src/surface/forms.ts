@@ -1,0 +1,140 @@
+// A surface's Forms, read from its JSON: each Form's submit (its one solid Button, whose event's context names the
+// command's inputs) and the fields inside it. A field takes its rule from the input its path is sent as; checkForms
+// refuses, when the surface mounts, every Form whose fields and submit don't line up with its command's input.
+import type { SurfaceComponent, SurfaceJson } from "../a2ui/surfaceTypes";
+import { fieldRules } from "../form/rules";
+import type { Wiring } from "./bind";
+
+/** A Form's submit: its solid Button, its event, and each input the event sends from a path (input → path). */
+export type FormSubmit = { buttonId: string; event: string; inputs: Map<string, string> };
+/** A field inside a Form and the path its value is bound to (none for a literal value, which checkForms refuses). */
+export type FormField = { componentId: string; kind: string; path: string | undefined };
+/** A Form: its submit, if it has a solid Button (a filter Form has none), and its fields. */
+export type FormPlan = { formId: string; submit?: FormSubmit; fields: FormField[] };
+
+const FIELDS = new Set(["InputField", "SelectField"]);
+/** Props a field had before its rules came from the contract; a surface that still writes one is refused. */
+const GONE = ["required", "@checks", "serverError"];
+
+const pathOf = (value: unknown): string | undefined =>
+  typeof value === "object" && value !== null && "@path" in value ? String(value["@path"]) : undefined;
+
+/** Everything under `component`, in the order the surface lists its children (a template's are not listed). */
+function under(byId: Map<string, SurfaceComponent>, component: SurfaceComponent): SurfaceComponent[] {
+  // A template ({ path, componentId }) or no children at all gives no ids, as does an id the surface lacks.
+  const children = [component.children].flat().flatMap((id) => byId.get(id as string) ?? []);
+  return children.flatMap((child) => [child, ...under(byId, child)]);
+}
+
+function submitOf(button: SurfaceComponent): FormSubmit {
+  const event = (button.action as { event: { name: string; context?: Record<string, unknown> } }).event;
+  const inputs = new Map<string, string>();
+  for (const [key, value] of Object.entries(event.context ?? {})) {
+    const path = pathOf(value);
+    if (path !== undefined) inputs.set(key, path);
+  }
+  return { buttonId: button.id, event: event.name, inputs };
+}
+
+/** Each Form of `surface`, with its submit (the first solid Button inside it) and its fields. */
+export function formsOf(surface: SurfaceJson): FormPlan[] {
+  const byId = new Map(surface.components.map((c) => [c.id, c]));
+  return surface.components
+    .filter((c) => c.component === "Form")
+    .map((form) => {
+      const inside = under(byId, form);
+      const button = inside.find((c) => c.component === "Button" && (c.variant ?? "solid") === "solid");
+      const fields = inside
+        .filter((c) => FIELDS.has(c.component))
+        .map((c) => ({ componentId: c.id, kind: c.component, path: pathOf(c.value) }));
+      return { formId: form.id, ...(button && { submit: submitOf(button) }), fields };
+    });
+}
+
+/** For each Form's submit event: each input it sends from a field's path, and that field's component id. */
+export function fieldsOfSubmits(surface: SurfaceJson): Map<string, Map<string, string>> {
+  const bySubmit = new Map<string, Map<string, string>>();
+  for (const form of formsOf(surface)) {
+    if (form.submit === undefined) continue;
+    const fields = new Map<string, string>();
+    for (const [input, path] of form.submit.inputs) {
+      const field = form.fields.find((f) => f.path === path);
+      if (field !== undefined) fields.set(input, field.componentId);
+    }
+    bySubmit.set(form.submit.event, fields);
+  }
+  return bySubmit;
+}
+
+/**
+ * The keys `build` returns for an event carrying `keys`, each null; null when it cannot run on nulls (it reads a
+ * value), and then what it adds is not known and is trusted.
+ */
+function builtKeys(build: (context: Record<string, unknown>) => unknown, keys: Iterable<string>): string[] | null {
+  try {
+    return Object.keys(Object(build(Object.fromEntries([...keys].map((key) => [key, null])))) as object);
+  } catch {
+    return null;
+  }
+}
+
+/** Refuses, naming the fix, a surface whose Forms don't line up with their commands' input (see the file's header). */
+export function checkForms(surface: SurfaceJson, wiring: Wiring): void {
+  for (const c of surface.components) {
+    const gone = FIELDS.has(c.component) ? GONE.find((prop) => prop in c) : undefined;
+    if (gone !== undefined) {
+      throw new Error(
+        `${c.component} "${c.id}": "${gone}" is gone: a field's rules come from its command's input in the contract`,
+      );
+    }
+  }
+  for (const form of formsOf(surface)) {
+    const seen = new Map<string, FormField>();
+    for (const field of form.fields) {
+      if (field.path === undefined) {
+        throw new Error(
+          `${field.kind} "${field.componentId}": its value is not bound to a path; bind it with { "@path": "/..." }`,
+        );
+      }
+      const other = seen.get(field.path);
+      if (other !== undefined) {
+        throw new Error(
+          `${other.kind} "${other.componentId}" and ${field.kind} "${field.componentId}" are both bound to ${field.path}; a path is one field's`,
+        );
+      }
+      seen.set(field.path, field);
+    }
+    const { submit } = form;
+    if (submit === undefined) continue;
+    const wired = wiring.events[submit.event];
+    // Left for later with none(): nothing to check until it is bound.
+    if (wired === undefined) continue;
+    if (!("command" in wired)) {
+      throw new Error(
+        `Form "${form.formId}": its submit "${submit.event}" is not bound to a command; bind it with command(...)`,
+      );
+    }
+    const sent = new Set<string | undefined>(submit.inputs.values());
+    for (const field of form.fields) {
+      if (!sent.has(field.path)) {
+        throw new Error(
+          `${field.kind} "${field.componentId}": no submit of its Form sends ${field.path}; add it to the submit's context, or move the field out of the Form`,
+        );
+      }
+    }
+    const { shape } = wiring.contract.commands[wired.command].input;
+    for (const key of submit.inputs.keys()) {
+      if (!(key in shape)) {
+        throw new Error(`Form "${form.formId}": its submit sends "${key}", which ${wired.command} does not take`);
+      }
+    }
+    const built = builtKeys(wired.build, submit.inputs.keys());
+    if (built === null) continue;
+    const given = new Set([...submit.inputs.keys(), ...built]);
+    for (const [key, rule] of Object.entries(shape)) {
+      if (!given.has(key) && (fieldRules.get(rule)?.required ?? true)) {
+        throw new Error(`Form "${form.formId}": ${wired.command} needs "${key}"; add it to the submit's context`);
+      }
+    }
+  }
+}

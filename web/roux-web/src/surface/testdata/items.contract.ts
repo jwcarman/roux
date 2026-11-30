@@ -6,6 +6,7 @@ import { date, text } from "../../form/rules";
 export interface AddItem {
   title: string;
   day: string;
+  notes?: string | null;
 }
 
 export interface Added {
@@ -52,6 +53,7 @@ export const commandSchemas = {
   addItem: z.object({
     title: text().max(120),
     day: date(),
+    notes: text().max(2000).optional(),
   }),
 } as const;
 

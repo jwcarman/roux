@@ -32,10 +32,6 @@ export interface ItemsSurfaceData {
     title: string;
     day: string;
   };
-  errors: {
-    title: string;
-    day: string;
-  };
 }
 
 /** What each of the items surface's events carries. */

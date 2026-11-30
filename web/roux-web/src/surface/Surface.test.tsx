@@ -18,7 +18,7 @@ import { server } from "../testing/server";
 import { surfaces, type Binding, type Ref } from "./bind";
 import type { Pagination } from "./values";
 import { Surface } from "./Surface";
-import { contract, type Commands, type ItemRow, type Queries } from "./testdata/items.contract";
+import { contract, type AddItem, type Commands, type ItemRow, type Queries } from "./testdata/items.contract";
 
 const at = (path: string) => ({ "@path": path });
 
@@ -48,22 +48,28 @@ const items: SurfaceJson = {
       sortDirection: at("/itemsArgs/sortDirection"),
       columns: [{ header: "Title", field: "title", sort: "TITLE" }],
     },
-    { id: "addForm", component: "Form", children: ["draftTitle", "draftDay", "add"] },
-    {
-      id: "draftTitle",
-      component: "InputField",
-      label: "Title",
-      value: at("/draft/title"),
-      serverError: at("/errors/title"),
-    },
-    { id: "draftDay", component: "InputField", label: "Day", value: at("/draft/day"), serverError: at("/errors/day") },
+    { id: "addForm", component: "Form", children: ["draftTitle", "draftDay", "draftNotes", "add"] },
+    { id: "draftTitle", component: "InputField", label: "Title", value: at("/draft/title") },
+    { id: "draftDay", component: "InputField", label: "Day", type: "date", value: at("/draft/day") },
+    { id: "draftNotes", component: "InputField", label: "Notes", value: at("/draft/notes") },
     {
       id: "add",
       component: "Button",
       label: "Add item",
-      action: { event: { name: "addItem", context: { title: at("/draft/title"), day: at("/draft/day") } } },
+      action: {
+        event: {
+          name: "addItem",
+          context: { title: at("/draft/title"), day: at("/draft/day"), notes: at("/draft/notes") },
+        },
+      },
     },
-    { id: "supplier", component: "Button", label: "Save supplier", action: { event: { name: "saveSupplier" } } },
+    {
+      id: "supplier",
+      component: "Button",
+      label: "Save supplier",
+      variant: "outline",
+      action: { event: { name: "saveSupplier", context: { title: "   ", colour: "red" } } },
+    },
     { id: "period", component: "Text", text: at("/errors/period/from") },
   ],
 };
@@ -73,11 +79,11 @@ interface ItemsData {
   counts: { open: number };
   itemsArgs: { search: string; status: string; pageIndex: number; sortBy: string; sortDirection: string };
   items: { data: { title: string | null }[]; pagination: Pagination };
-  draft: { title: string; day: string };
-  errors: { title: string; day: string; period: { from: string } };
+  draft: { title: string; day: string; notes: string };
+  errors: { period: { from: string } };
 }
 interface ItemsEvents {
-  addItem: { title: string; day: string };
+  addItem: { title: string; day: string; notes: string | null };
   saveSupplier: Record<string, never>;
 }
 
@@ -85,8 +91,9 @@ interface ItemsEvents {
 const bind: ReturnType<typeof surfaces<Queries, Commands>>["bind"] = (spec) =>
   surfaces<Queries, Commands>(contract).bind(spec);
 
-const emptyDraft = { title: "", day: "" };
-const noErrors = { title: "", day: "", period: { from: "" } };
+/** A draft that passes addItem's rules, so a click sends it. */
+const emptyDraft = { title: "Milk", day: "2026-11-27", notes: "" };
+const noErrors = { period: { from: "" } };
 
 /** The table's paging paths, which its query must read (else Surface refuses the binding). */
 const paged = (d: Ref<ItemsData>) => ({
@@ -115,7 +122,7 @@ const cards: SurfaceJson = {
   ],
 };
 
-function itemsBinding(options: { errors?: boolean; draft?: { title: string; day: string } } = {}): Binding {
+function itemsBinding(options: { draft?: { title: string; day: string } } = {}): Binding {
   return bind<ItemsData, ItemsEvents>(({ d, query, local, command, none }) => ({
     data: {
       counts: query("counts"),
@@ -128,12 +135,11 @@ function itemsBinding(options: { errors?: boolean; draft?: { title: string; day:
         pageSize: 2,
       }),
       itemsArgs: local({ search: "", status: "open", pageIndex: 0, sortBy: "TITLE", sortDirection: "ASC" }),
-      draft: local(options.draft ?? emptyDraft),
+      draft: local({ ...emptyDraft, ...options.draft }),
       errors: local(noErrors),
     },
     events: {
-      addItem: command("addItem", (item) => ({ title: item.title, day: item.day }), {
-        errors: options.errors === false ? undefined : d.errors,
+      addItem: command("addItem", (item) => ({ title: item.title, day: item.day, notes: item.notes }), {
         onSuccess: [{ set: d.itemsArgs.pageIndex, value: 0 }, { reset: d.draft }, { toast: "Item added" }],
       }),
       saveSupplier: none(),
@@ -196,8 +202,8 @@ describe("Surface", () => {
   it("rendersTheSurfaceWithItsLocalValues", async () => {
     answerQueries();
     renderItems(itemsBinding({ draft: { title: "Milk", day: "2026-11-27" } }));
-    expect(await screen.findByLabelText("Title")).toHaveValue("Milk");
-    expect(screen.getByLabelText("Day")).toHaveValue("2026-11-27");
+    expect(await screen.findByLabelText(/^Title/)).toHaveValue("Milk");
+    expect(screen.getByLabelText(/^Day/)).toHaveValue("2026-11-27");
     expect(screen.getByLabelText("Status")).toHaveValue("open");
   });
 
@@ -208,7 +214,7 @@ describe("Surface", () => {
         <Surface surface={items} binding={itemsBinding()} />
       </AppShell>,
     );
-    await screen.findByLabelText("Title");
+    await screen.findByLabelText(/^Title/);
     expect(rulesFor(screen.getByRole("main"))).toContain("max-width:var(--chakra-sizes-6xl)");
   });
 
@@ -297,7 +303,7 @@ describe("Surface", () => {
     // The counts are in, but the items are not: still loading.
     await waitFor(() => expect(client.getQueryData(["queries", "counts", {}])).toBeDefined());
     expect(screen.getByRole("status", { name: "Loading" })).toBeInTheDocument();
-    expect(screen.queryByLabelText("Title")).not.toBeInTheDocument();
+    expect(screen.queryByLabelText(/^Title/)).not.toBeInTheDocument();
 
     answer.open();
 
@@ -382,7 +388,7 @@ describe("Surface", () => {
       /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/,
     );
     expect(sent[0].headers.get("X-XSRF-TOKEN")).toBe("t");
-    await expect(sent[0].json()).resolves.toEqual({ title: "Milk", day: "2026-11-27" });
+    await expect(sent[0].json()).resolves.toEqual({ title: "Milk", day: "2026-11-27", notes: null });
   });
 
   it("aDoubleClickRunsOneCommand", async () => {
@@ -443,9 +449,9 @@ describe("Surface", () => {
     );
     renderItems(itemsBinding({ draft: { title: "", day: "2026-11-26" } }));
     await screen.findByText("Apples");
-    await userEvent.type(screen.getByLabelText("Title"), "Milk");
-    await userEvent.clear(screen.getByLabelText("Day"));
-    await userEvent.type(screen.getByLabelText("Day"), "2026-11-27");
+    await userEvent.type(screen.getByLabelText(/^Title/), "Milk");
+    await userEvent.clear(screen.getByLabelText(/^Day/));
+    await userEvent.type(screen.getByLabelText(/^Day/), "2026-11-27");
     await userEvent.click(screen.getByLabelText("Next page"));
     await screen.findByText("Cheese");
     const before = asked.length;
@@ -456,8 +462,8 @@ describe("Surface", () => {
     expect(await screen.findByText("Item added")).toBeInTheDocument();
     expect(screen.getByText("6")).toBeInTheDocument();
     expect(asked.length).toBeGreaterThan(before);
-    expect(screen.getByLabelText("Title")).toHaveValue("");
-    expect(screen.getByLabelText("Day")).toHaveValue("2026-11-26");
+    expect(screen.getByLabelText(/^Title/)).toHaveValue("");
+    expect(screen.getByLabelText(/^Day/)).toHaveValue("2026-11-26");
     expect(await screen.findByText("Apples")).toBeInTheDocument();
   });
 
@@ -478,7 +484,7 @@ describe("Surface", () => {
           errors: local(noErrors),
         },
         events: {
-          addItem: command("addItem", (item) => item, { errors: d.errors, onSuccess: [{ toast: "Item added" }] }),
+          addItem: command("addItem", (item) => item, { onSuccess: [{ toast: "Item added" }] }),
           saveSupplier: none(),
         },
       }),
@@ -493,13 +499,13 @@ describe("Surface", () => {
     expect(counts).toBe(1);
   });
 
-  it("fieldProblemsFillTheErrorsPath", async () => {
+  it("aServerViolationShowsUnderItsFieldAndTheNextSubmitReplacesIt", async () => {
     answerQueries();
     let attempts = 0;
     server.use(
       http.post("/api/commands/addItem", () =>
         ++attempts === 1
-          ? invalidFields({ title: "Title is required", "period.from": "Pick a start" })
+          ? invalidFields({ title: "Another item has this title" })
           : HttpResponse.json({ result: { id: "i1" }, events: [] }),
       ),
     );
@@ -509,22 +515,38 @@ describe("Surface", () => {
 
     await userEvent.click(add);
 
-    expect(await screen.findByText("Title is required")).toBeInTheDocument();
-    expect(screen.getByText("Pick a start")).toBeInTheDocument();
+    expect(await screen.findByText("Another item has this title")).toBeInTheDocument();
     expect(screen.queryByText("Could not save")).not.toBeInTheDocument();
 
     await userEvent.click(add);
 
     expect(await screen.findByText("Item added")).toBeInTheDocument();
-    expect(screen.queryByText("Title is required")).not.toBeInTheDocument();
-    expect(screen.queryByText("Pick a start")).not.toBeInTheDocument();
+    expect(screen.queryByText("Another item has this title")).not.toBeInTheDocument();
+  });
+
+  it("anEditClearsTheFieldsServerError", async () => {
+    answerQueries();
+    server.use(http.post("/api/commands/addItem", () => invalidFields({ title: "Another item has this title" })));
+    renderItems();
+    await screen.findByText("Apples");
+    const add = screen.getByRole("button", { name: "Add item" });
+
+    await userEvent.click(add);
+    expect(await screen.findByText("Another item has this title")).toBeInTheDocument();
+
+    await userEvent.type(screen.getByLabelText(/^Title/), "s");
+    expect(screen.queryByText("Another item has this title")).not.toBeInTheDocument();
+
+    // The same message again, after the edit: it shows again.
+    await userEvent.click(add);
+    expect(await screen.findByText("Another item has this title")).toBeInTheDocument();
   });
 
   it("aFieldProblemWithNoPlaceOnTheSurfaceIsAToast", async () => {
     answerQueries();
     server.use(
       http.post("/api/commands/addItem", () =>
-        invalidFields({ title: "Title is required", "assignee.id": "No such person" }),
+        invalidFields({ title: "Another item has this title", "assignee.id": "No such person" }),
       ),
     );
     renderItems();
@@ -534,7 +556,81 @@ describe("Surface", () => {
 
     expect(await screen.findByText("Could not save")).toBeInTheDocument();
     expect(screen.getByText("The request has invalid fields")).toBeInTheDocument();
-    expect(screen.getByText("Title is required")).toBeInTheDocument();
+    expect(screen.getByText("Another item has this title")).toBeInTheDocument();
+  });
+
+  it("aViolationNoFieldFeedsIsTheFailureToastAndTheFieldsStayClean", async () => {
+    answerQueries();
+    server.use(http.post("/api/commands/addItem", () => invalidFields({ version: "Must not be empty" })));
+    renderItems();
+    await screen.findByText("Apples");
+
+    await userEvent.click(screen.getByRole("button", { name: "Add item" }));
+
+    expect(await screen.findByText("Could not save")).toBeInTheDocument();
+    expect(screen.getByText("The request has invalid fields")).toBeInTheDocument();
+    expect(screen.getByLabelText(/^Title/)).not.toHaveAttribute("aria-invalid", "true");
+  });
+
+  it("aServerViolationForAListsItemShowsUnderTheListsField", async () => {
+    answerQueries();
+    server.use(http.post("/api/commands/addItem", () => invalidFields({ "title.0": "Not that one" })));
+    renderItems();
+    await screen.findByText("Apples");
+
+    await userEvent.click(screen.getByRole("button", { name: "Add item" }));
+
+    expect(await screen.findByText("Not that one")).toBeInTheDocument();
+    expect(screen.queryByText("Could not save")).not.toBeInTheDocument();
+  });
+
+  it("aFieldTakesItsInputsRule", async () => {
+    answerQueries();
+    renderItems(itemsBinding({ draft: { title: "", day: "2026-11-27" } }));
+    await screen.findByText("Apples");
+    const title = screen.getByLabelText(/Title/);
+
+    expect(title).toHaveAttribute("maxlength", "120");
+    expect(title).toBeRequired();
+    expect(screen.getByLabelText(/Notes/)).not.toBeRequired();
+    await userEvent.click(title);
+    await userEvent.tab();
+    expect(screen.getByText("Must not be blank")).toBeInTheDocument();
+  });
+
+  it("theSubmitIsRefusedWhileAFieldBreaksItsRule", async () => {
+    answerQueries();
+    let sent = 0;
+    server.use(
+      http.post("/api/commands/addItem", () => {
+        sent++;
+        return HttpResponse.json({ result: { id: "i1" }, events: [] });
+      }),
+    );
+    renderItems(itemsBinding({ draft: { title: "", day: "2026-11-27" } }));
+    await screen.findByText("Apples");
+
+    await userEvent.click(screen.getByRole("button", { name: "Add item" }));
+
+    expect(await screen.findByText("Must not be blank")).toBeInTheDocument();
+    expect(sent).toBe(0);
+  });
+
+  it("sendsTextTrimmedAndOptionalBlankTextAsNull", async () => {
+    answerQueries();
+    const bodies: unknown[] = [];
+    server.use(
+      http.post("/api/commands/addItem", async ({ request }) => {
+        bodies.push(await request.json());
+        return HttpResponse.json({ result: { id: "i1" }, events: [] });
+      }),
+    );
+    renderItems(itemsBinding({ draft: { title: "  Milk  ", day: "2026-11-27" } }));
+    await screen.findByText("Apples");
+
+    await userEvent.click(screen.getByRole("button", { name: "Add item" }));
+
+    await waitFor(() => expect(bodies).toEqual([{ title: "Milk", day: "2026-11-27", notes: null }]));
   });
 
   it("refetchesOnlyTheQueriesOnScreen", async () => {
@@ -556,16 +652,119 @@ describe("Surface", () => {
     expect(after.every((params) => params.get("status") === "open")).toBe(true);
   });
 
-  it("fieldProblemsWithNoErrorsPathAreAToast", async () => {
+  it("placesEachProblemUnderTheFieldThatSendsItsInputAndTheFirstForAnInputWins", async () => {
     answerQueries();
-    server.use(http.post("/api/commands/addItem", () => invalidFields({ title: "Title is required" })));
-    renderItems(itemsBinding({ errors: false }));
+    server.use(
+      http.post("/api/commands/addItem", () =>
+        invalidFields({ day: "Must not be in the past", title: "Taken", "title.0": "Not this one" }),
+      ),
+    );
+    const { container } = renderItems();
     await screen.findByText("Apples");
 
     await userEvent.click(screen.getByRole("button", { name: "Add item" }));
 
+    const under = (id: string) => container.querySelector(`[data-component-id="${id}"]`)?.textContent ?? "";
+    await waitFor(() => expect(under("draftDay")).toContain("Must not be in the past"));
+    expect(under("draftTitle")).toContain("Taken");
+    expect(under("draftTitle")).not.toContain("Not this one");
+    expect(under("draftTitle")).not.toContain("Must not be in the past");
+  });
+
+  it("theSameProblemOnTheNextSubmitShowsAgain", async () => {
+    answerQueries();
+    let attempts = 0;
+    server.use(
+      http.post("/api/commands/addItem", () => {
+        attempts++;
+        return invalidFields({ title: "Taken" });
+      }),
+    );
+    renderItems();
+    await screen.findByText("Apples");
+    const add = screen.getByRole("button", { name: "Add item" });
+
+    await userEvent.click(add);
+    expect(await screen.findByText("Taken")).toBeInTheDocument();
+    await userEvent.click(add);
+
+    await waitFor(() => expect(attempts).toBe(2));
+    expect(await screen.findByText("Taken")).toBeInTheDocument();
+  });
+
+  it("aSuccessClearsTheLastSubmitsServerErrors", async () => {
+    answerQueries();
+    let attempts = 0;
+    server.use(
+      http.post("/api/commands/addItem", () =>
+        ++attempts === 1 ? invalidFields({ title: "Taken" }) : HttpResponse.json({ result: { id: "i1" }, events: [] }),
+      ),
+    );
+    // No reset after the save: the draft stays, and only the success clears the message.
+    const binding = bind<ItemsData, ItemsEvents>(({ d, query, local, command, none }) => ({
+      data: {
+        counts: query("counts"),
+        items: query("items", { ...paged(d), pageSize: 2 }),
+        itemsArgs: local({ search: "", status: "open", pageIndex: 0, sortBy: "", sortDirection: "" }),
+        draft: local(emptyDraft),
+        errors: local(noErrors),
+      },
+      events: { addItem: command("addItem", (item) => item), saveSupplier: none() },
+    }));
+    renderItems(binding);
+    await screen.findByText("Apples");
+    const add = screen.getByRole("button", { name: "Add item" });
+
+    await userEvent.click(add);
+    expect(await screen.findByText("Taken")).toBeInTheDocument();
+    await userEvent.click(add);
+
+    await waitFor(() => expect(attempts).toBe(2));
+    await waitFor(() => expect(screen.queryByText("Taken")).not.toBeInTheDocument());
+  });
+
+  it("sendsAnEntryItsRuleRefusesOrDoesNotKnowAsItIsAndAProblemOutsideAFormIsAToast", async () => {
+    answerQueries();
+    const bodies: unknown[] = [];
+    server.use(
+      http.post("/api/commands/addItem", async ({ request }) => {
+        bodies.push(await request.json());
+        return invalidFields({ title: "Must not be blank" });
+      }),
+    );
+    const binding = bind<ItemsData, ItemsEvents>(({ d, query, local, command }) => ({
+      data: {
+        counts: query("counts"),
+        items: query("items", { ...paged(d), pageSize: 2 }),
+        itemsArgs: local({ search: "", status: "open", pageIndex: 0, sortBy: "", sortDirection: "" }),
+        draft: local(emptyDraft),
+        errors: local(noErrors),
+      },
+      events: {
+        addItem: command("addItem", (item) => item),
+        // The supplier Button sends a literal title of spaces, and a colour addItem does not take.
+        saveSupplier: command("addItem", (context) => context as unknown as AddItem),
+      },
+    }));
+    renderItems(binding);
+    await screen.findByText("Apples");
+
+    await userEvent.click(screen.getByRole("button", { name: "Save supplier" }));
+
+    await waitFor(() => expect(bodies).toEqual([{ title: "   ", colour: "red" }]));
     expect(await screen.findByText("Could not save")).toBeInTheDocument();
-    expect(screen.getByText("The request has invalid fields")).toBeInTheDocument();
+    expect(screen.queryByText("Must not be blank")).not.toBeInTheDocument();
+  });
+
+  it("aFormThatBreaksItsCommandIsRefused", () => {
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const required = {
+      ...items,
+      components: items.components.map((c) => (c.id === "draftTitle" ? { ...c, required: true } : c)),
+    };
+    expect(() => renderWithProviders(<Surface surface={required} binding={itemsBinding()} />)).toThrow(
+      `InputField "draftTitle": "required" is gone`,
+    );
   });
 
   it("anotherProblemIsAToastAndKeepsTheDraft", async () => {
@@ -573,13 +772,13 @@ describe("Surface", () => {
     server.use(http.post("/api/commands/addItem", () => stale()));
     renderItems();
     await screen.findByText("Apples");
-    await userEvent.type(screen.getByLabelText("Title"), "Milk");
+    await userEvent.type(screen.getByLabelText(/^Title/), "s");
 
     await userEvent.click(screen.getByRole("button", { name: "Add item" }));
 
     expect(await screen.findByText("Could not save")).toBeInTheDocument();
     expect(screen.getByText("This record changed since you loaded it")).toBeInTheDocument();
-    expect(screen.getByLabelText("Title")).toHaveValue("Milk");
+    expect(screen.getByLabelText(/^Title/)).toHaveValue("Milks");
   });
 
   it("aNetworkFailureIsAToast", async () => {
@@ -728,7 +927,6 @@ describe("Surface", () => {
         },
         events: {
           addItem: command("addItem", (item) => item, {
-            errors: d.errors,
             onSuccess: onSuccess === "navigate" ? [{ toast: "Item added" }, { navigate: "/members" }] : [],
           }),
           saveSupplier: navigate("/ranks"),
@@ -832,7 +1030,7 @@ describe("Surface", () => {
       </>,
     );
 
-    await waitFor(() => expect(screen.getByLabelText("Title")).toHaveValue("Eggs"));
+    await waitFor(() => expect(screen.getByLabelText(/^Title/)).toHaveValue("Eggs"));
     expect(await screen.findByText("Apples")).toBeInTheDocument();
     await userEvent.selectOptions(screen.getByLabelText("Status"), "done");
     await waitFor(() => expect(asked.at(-1)?.get("status")).toBe("done"));
