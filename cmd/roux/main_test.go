@@ -71,3 +71,18 @@ func TestAnUnknownCommandSaysWhatThereIs(t *testing.T) {
 		t.Fatalf("exit %d: %q", code, errs.String())
 	}
 }
+
+func TestAFileWhoseContractIsGoneIsReportedRemoved(t *testing.T) {
+	root := module(t)
+	var out, errs bytes.Buffer
+	if code := run([]string{"generate"}, root, &out, &errs); code != 0 {
+		t.Fatalf("exit %d: %s", code, errs.String())
+	}
+	if err := os.Remove(filepath.Join(root, "internal/labels/labels.contract.json")); err != nil {
+		t.Fatal(err)
+	}
+	out.Reset()
+	if code := run([]string{"generate"}, root, &out, &errs); code != 0 || !strings.Contains(out.String(), "removed internal/labels/contract.gen.go") {
+		t.Fatalf("exit %d: %q", code, out.String())
+	}
+}

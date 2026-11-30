@@ -2,7 +2,10 @@ package contract
 
 import (
 	"fmt"
+	"go/ast"
 	"go/format"
+	"go/parser"
+	"go/token"
 	"slices"
 	"strings"
 	"unicode"
@@ -19,7 +22,50 @@ func GoFile(f Feature) ([]byte, error) {
 	if err != nil {
 		return nil, fmt.Errorf("contract: the Go generated for %s does not parse (a roux bug): %w\n%s", f.Path, err, g.String())
 	}
+	if twice := declaredTwice(out); len(twice) > 0 {
+		return nil, fmt.Errorf("contract: %s: the generated Go would declare %s twice: rename one of the contract's names that make it (a type, an endpoint, an event, an activity type, a choice word)",
+			f.Path, strings.Join(twice, ", "))
+	}
 	return out, nil
+}
+
+// declaredTwice is each top-level name the file declares more than once, in order.
+func declaredTwice(src []byte) []string {
+	file, err := parser.ParseFile(token.NewFileSet(), "", src, parser.SkipObjectResolution)
+	if err != nil {
+		return nil
+	}
+	seen := map[string]bool{}
+	var twice []string
+	see := func(id *ast.Ident) {
+		if id.Name == "_" || id.Name == "init" {
+			return
+		}
+		if seen[id.Name] && !slices.Contains(twice, id.Name) {
+			twice = append(twice, id.Name)
+		}
+		seen[id.Name] = true
+	}
+	for _, d := range file.Decls {
+		switch d := d.(type) {
+		case *ast.FuncDecl:
+			if d.Recv == nil {
+				see(d.Name)
+			}
+		case *ast.GenDecl:
+			for _, spec := range d.Specs {
+				switch s := spec.(type) {
+				case *ast.TypeSpec:
+					see(s.Name)
+				case *ast.ValueSpec:
+					for _, n := range s.Names {
+						see(n)
+					}
+				}
+			}
+		}
+	}
+	return twice
 }
 
 type goGen struct {

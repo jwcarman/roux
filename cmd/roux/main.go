@@ -53,8 +53,8 @@ func run(args []string, dir string, stdout, stderr io.Writer) int {
 		_, _ = fmt.Fprintln(stderr, err)
 		return 1
 	}
-	for _, path := range written {
-		_, _ = fmt.Fprintln(stdout, "wrote "+path)
+	for _, line := range written {
+		_, _ = fmt.Fprintln(stdout, line)
 	}
 	return 0
 }

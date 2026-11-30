@@ -221,6 +221,9 @@ func (r *reader) check(f *Feature) {
 		events(where, c.Emits)
 		ref(where+" result", TypeRef{Kind: Named, Name: c.Result})
 		for _, fl := range c.Input {
+			if fl.Name == "validate" {
+				r.bad(where+" input field validate", "\"validate\" is the name of the input's Validate method: rename the field")
+			}
 			if fl.Type.Kind == Named {
 				r.bad(where+" input field "+fl.Name, "an input field is a single value or a list of them (text, id[]), not an object")
 			}
@@ -267,6 +270,8 @@ func (r *reader) activity(f *Feature, c *Command, a activityJSON) {
 		switch {
 		case !ok:
 			r.bad(where, "{%s} is not a field of the command's input or result", p)
+		case p.Field == "type" || p.Field == "describe":
+			r.bad(where, "{%s}: %q is the name of a method of the activity's kind (Type, Describe): rename the field", p, p.Field)
 		case !t.Scalar():
 			r.bad(where, "{%s} is not a single value: a placeholder names a text, number, id, date, time or choice", p)
 		case !slices.Contains(out.Placeholders, p):
@@ -302,6 +307,13 @@ func across(set Set) []string {
 		for _, p := range f.Permissions {
 			declared[p.Name] = true
 		}
+	}
+	dirs := map[string]string{}
+	for _, f := range set.Features {
+		if other, ok := dirs[f.Dir]; ok {
+			problems = append(problems, fmt.Sprintf("%s and %s are in one package: one contract per package (merge them, or move one to its own feature)", other, f.Path))
+		}
+		dirs[f.Dir] = f.Path
 	}
 	owner := map[string]string{}
 	for _, f := range set.Features {

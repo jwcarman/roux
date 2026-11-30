@@ -27,7 +27,7 @@ func TestWriteWritesEveryFileAndThenNothingIsStale(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := []string{"frontend/src/contract.gen.ts", "frontend/src/permissions.gen.ts", "internal/items/contract.gen.go"}
+	want := []string{"wrote frontend/src/contract.gen.ts", "wrote frontend/src/permissions.gen.ts", "wrote internal/items/contract.gen.go"}
 	if !slices.Equal(written, want) {
 		t.Errorf("written = %v, want %v", written, want)
 	}
@@ -81,7 +81,7 @@ func TestAModuleInsideTheModuleIsLeftToItsOwnGenerate(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, path := range written {
-		if strings.HasPrefix(path, "examples/") {
+		if strings.Contains(path, "examples/") {
 			t.Errorf("wrote %s, inside another module", path)
 		}
 	}

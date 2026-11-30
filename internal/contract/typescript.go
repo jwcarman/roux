@@ -18,6 +18,9 @@ var rouxTS = map[string]struct{ name, text string }{
 		"  description: string;\n  actorId: string | null;\n  actorName: string;\n  details: unknown;\n}\n"},
 }
 
+// tsReserved are the names contract.gen.ts declares for roux: an app's type may not take one.
+var tsReserved = []string{"ActivityEntry", "Commands", "Member", "NoArgs", "Queries"}
+
 // tsNamed is a named type's name in contract.gen.ts, adding a roux type's text to types.
 func tsNamed(pkg, name string, types map[string]string) string {
 	if pkg == "" {
@@ -36,6 +39,10 @@ func TypeScriptFile(s Set) ([]byte, error) {
 	owner := map[string]string{}
 	var problems []string
 	add := func(f Feature, name, text string) {
+		if slices.Contains(tsReserved, name) {
+			problems = append(problems, fmt.Sprintf("%s has a type named %s, one of roux's names in the front end's contract (%s): rename it", f.Path, name, strings.Join(tsReserved, ", ")))
+			return
+		}
 		if prior, ok := owner[name]; ok && prior != f.Path {
 			problems = append(problems, fmt.Sprintf("%s and %s both have a type named %s, and the front end's contract has one namespace: rename one", prior, f.Path, name))
 			return
