@@ -41,3 +41,25 @@ supported result is followed by more runs before a wider claim.
 - The author of the contract file wrote the case and its tests.
 - One case, a new feature. The contract's other claimed gain (a change that reaches Go, TypeScript
   and permissions from one edit) is not measured here.
+
+## Result of the measured run (2026-11-30)
+
+Fixtures: `v0.12.0` (8287f66) and main (b5648f5), each with its own plugin; Sonnet, 3 runs each.
+
+| Arm | Successes | Turns (mean, range) | Time (mean, range) | Cost (mean, range) |
+|---|---|---|---|---|
+| 0.12.0 | 3 of 3 (8/8 accept, build) | 17.0 (13–22) | 183 s (181–185) | $0.502 ($0.468–0.522) |
+| main | 3 of 3 (8/8 accept, build) | 20.0 (17–23) | 177 s (161–189) | $0.507 ($0.469–0.539) |
+
+**The claim is not supported.** Main succeeds as often, but its mean cost is no lower ($0.507
+against $0.502) and it takes more turns (20 against 17). Time is 3% lower, inside the noise. On
+this case the two ways cost the same.
+
+Hand-written lines per run (generated files left out) are about equal: 597 on 0.12.0, 588 on main.
+0.12.0's `cqrs.go` (105 lines) became main's `locations.contract.json` (45) and `handlers.go`
+(54). Every run passed both gates, so this case no longer tells the arms apart by success.
+
+Found while preparing the run, in both versions: `npm run surfaces` fails on a new app with no
+surface yet (`src/**/*.surface.json: file not found`), so the skill's `check.sh` fails on an
+untouched app. The fixture's preflight failed on it; both arms add a surface, so the runs were not
+affected.

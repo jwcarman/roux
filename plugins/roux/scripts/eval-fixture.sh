@@ -75,10 +75,12 @@ trap 'chmod -R u+w "$work" 2>/dev/null; rm -rf "$work"' EXIT
 mkdir "$work/roux"
 git -C "$root" archive "$commit" | tar -x -C "$work/roux"
 
-# The template exported as the starter ships it, then roux at <commit> in place of a release.
-git -C "$work/roux/template" init -q
-git -C "$work/roux/template" add -A
-git -C "$work/roux/template" -c user.name=eval-fixture -c user.email=eval-fixture@example.invalid commit -q -m template
+# The template exported as the starter ships it, then roux at <commit> in place of a release. The
+# export copies git-tracked files (the template's, and the skill's into .claude/), so the archive is
+# one repository.
+git -C "$work/roux" init -q
+git -C "$work/roux" add -A
+git -C "$work/roux" -c user.name=eval-fixture -c user.email=eval-fixture@example.invalid commit -q -m roux
 "$work/roux/scripts/export-app-template.sh" --from "$work/roux/template" 0.0.0 "$app" >&2
 rm -rf "$app/.claude"
 
@@ -94,6 +96,9 @@ GOBIN="$app/bin" go install "github.com/golangci/golangci-lint/v2/cmd/golangci-l
 mv "$app/bin/golangci-lint" "$app/bin/golangci-lint-$GOLANGCI_LINT_VERSION"
 grep -q "^GOLANGCI_LINT_VERSION := $GOLANGCI_LINT_VERSION\$" "$app/Makefile" ||
   { echo "eval-fixture: the Makefile pins another golangci-lint; raise GOLANGCI_LINT_VERSION here" >&2; exit 1; }
+# The Makefile keeps the linter in go's GOBIN, which in the sandbox is under the real home (not
+# readable) or a directory it cannot write; the fixture's is app/bin, so make lint finds it there.
+grep -q '^GOBIN_DIR := ' "$app/Makefile" && sed -i.orig 's|^GOBIN_DIR := .*|GOBIN_DIR := bin|' "$app/Makefile" && rm "$app/Makefile.orig"
 unset GOFLAGS GOPATH GOMODCACHE GOTOOLCHAIN
 mkdir -p "$home/Library/Application Support/go"
 printf '%s\n' "GOTOOLCHAIN=$EVAL_GO" GOPROXY=off GOSUMDB=sum.golang.org GOFLAGS=-buildvcs=false \
