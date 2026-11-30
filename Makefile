@@ -15,7 +15,7 @@ GOLANGCI_LINT_PLATFORM := $(shell go env GOOS)_$(shell go env GOARCH)
 GOBIN_DIR := $(or $(shell go env GOBIN),$(shell go env GOPATH)/bin)
 GOLANGCI_LINT := $(GOBIN_DIR)/golangci-lint-$(GOLANGCI_LINT_VERSION)
 
-.PHONY: check fmt vet lint test
+.PHONY: check fmt vet lint test docs
 
 check: fmt vet lint test
 
@@ -52,3 +52,17 @@ $(GOLANGCI_LINT):
 
 test: ## writes coverage.out (SonarCloud reads it); a package is covered by any test that runs it
 	go test -coverpkg=./... -coverprofile=coverage.out ./...
+
+# The docs site, built as CI's docs workflow builds it: the pinned, hash-checked requirements in a
+# virtualenv of their own, then `mkdocs build --strict`, which fails on a broken link. The virtualenv
+# is rebuilt when docs/requirements.txt changes. PYTHON is the interpreter that makes it (CI uses 3.13).
+PYTHON ?= python3
+
+docs: .venv-docs/.installed ## builds the docs site into site/; a broken link fails it, as in CI
+	.venv-docs/bin/mkdocs build --strict
+
+.venv-docs/.installed: docs/requirements.txt
+	rm -rf .venv-docs
+	$(PYTHON) -m venv .venv-docs
+	.venv-docs/bin/pip install --require-hashes --only-binary ':all:' -r docs/requirements.txt
+	touch $@
