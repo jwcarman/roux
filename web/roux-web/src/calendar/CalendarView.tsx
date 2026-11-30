@@ -20,6 +20,7 @@ import {
   type CalendarViewName,
 } from "./range";
 import { StackedDays } from "./StackedDays";
+import { TimeGrid } from "./TimeGrid";
 
 export type { CalendarItemOf } from "./CalendarItem";
 
@@ -177,8 +178,10 @@ export function CalendarView(props: Readonly<CalendarViewProps>) {
         <MonthGrid date={date} items={items} today={today} dots={narrow} onOpenDay={onOpenDay} />
       ) : view === "agenda" || (narrow && view !== "day") ? (
         <AgendaDays {...drawn} />
-      ) : (
+      ) : layout === "stacked" ? (
         <StackedDays {...drawn} />
+      ) : (
+        <TimeGrid {...drawn} />
       )}
     </Stack>
   );

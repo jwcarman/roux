@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { act, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { setOrganization, testOrganization } from "../organization/organization";
 import { paletteOf, rulesFor } from "../testing/css";
@@ -337,6 +338,7 @@ describe("how it looks", () => {
     expect(getComputedStyle(block).display).toBe("block");
     expect(getComputedStyle(block).paddingTop).toBe("4px");
     expect(getComputedStyle(block).whiteSpace).not.toBe("nowrap");
+    expect(rulesFor(within(block).getByText("Standup"))).not.toContain("text-overflow:ellipsis");
     for (const span of within(block).getAllByText(/./, { selector: "li > span" })) {
       expect(rulesFor(span)).toContain("display:block");
     }
@@ -490,5 +492,174 @@ describe("on a phone, as the screen changes", () => {
     expect(rulesFor(dots[0])).toContain("background:var(--chakra-colors-color-palette-solid)");
     const empty = screen.getByRole("gridcell", { name: "Monday, December 7" });
     expect(empty).not.toHaveTextContent("item");
+  });
+});
+
+describe("the time grid", () => {
+  const grid = (props: Partial<CalendarViewProps> = {}) =>
+    show({ layouts: ["stacked", "timeGrid"], layout: "timeGrid", ...props });
+
+  /** jsdom lays nothing out: an hour's row sits 40px below the one before it. */
+  beforeEach(() => {
+    vi.spyOn(HTMLElement.prototype, "offsetTop", "get").mockImplementation(function (this: HTMLElement) {
+      return Number(this.dataset.hourLabel ?? 0) * 40;
+    });
+  });
+
+  it("shows the all-day items in a strip above the hours", async () => {
+    grid();
+    const strip = await screen.findByRole("group", { name: "All day" });
+    expect(within(strip).getByText("Ship roux")).toBeInTheDocument();
+    expect(within(strip).queryByText("Dentist")).toBeNull();
+  });
+
+  it("names an all-day item by its title alone: the strip says All day once", async () => {
+    grid();
+    const strip = await screen.findByRole("group", { name: "All day" });
+    const ship = within(strip).getByText("Ship roux").closest("li") as HTMLElement;
+    expect(ship).toHaveTextContent(/^Ship roux$/);
+    expect(rulesFor(within(ship).getByText("Ship roux"))).toContain("text-overflow:ellipsis");
+  });
+
+  it("puts an item's time above its title, cut to one line, in its hour", async () => {
+    grid();
+    const dentist = (await screen.findByText("Dentist")).closest("li") as HTMLElement;
+    expect(dentist).toHaveTextContent("15:00Dentist");
+    expect(getComputedStyle(dentist).display).toBe("block");
+    expect(getComputedStyle(dentist).paddingTop).toBe("2px");
+    expect(rulesFor(within(dentist).getByText("Dentist"))).toContain("text-overflow:ellipsis");
+  });
+
+  it("draws a row an hour, 00:00 to 23:00", async () => {
+    grid();
+    const hours = await screen.findByRole("group", { name: "Hours" });
+    const labels = Array.from(hours.querySelectorAll("[data-hour-label]")).map((l) => l.textContent);
+    expect(labels).toHaveLength(24);
+    expect(labels[0]).toBe("00:00");
+    expect(labels[9]).toBe("09:00");
+    expect(labels[23]).toBe("23:00");
+  });
+
+  it("puts an item in its hour, under its day", async () => {
+    grid();
+    const dentist = (await screen.findByText("Dentist")).closest("[data-hour]") as HTMLElement;
+    expect(dentist.dataset.hour).toBe("15");
+    expect(dentist.dataset.day).toBe("2026-11-30");
+    const plan = (screen.getByText("Plan the calendar").closest("[data-hour]") as HTMLElement).dataset;
+    expect([plan.day, plan.hour]).toEqual(["2026-12-01", "13"]);
+  });
+
+  it("puts two items in one hour side by side", async () => {
+    grid({
+      items: [item("1", "2026-11-30", "09:00", "Standup"), item("2", "2026-11-30", "09:30", "Coffee")],
+    });
+    const cell = (await screen.findByText("Standup")).closest("[data-hour]") as HTMLElement;
+    expect(within(cell).getByText("Coffee")).toBeInTheDocument();
+    expect(getComputedStyle(cell).display).toBe("flex");
+    // The two share the hour's width equally, however long their titles.
+    expect(rulesFor(cell)).toMatch(/>li\{[^}]*;flex:1;min-width:0;/);
+  });
+
+  it("heads each day as the stacked layout does, today marked", async () => {
+    grid();
+    const monday = await screen.findByRole("columnheader", { name: "Monday, November 30" });
+    expect(monday).toHaveAttribute("aria-current", "date");
+    expect(within(monday).getByText("Mon")).toBeInTheDocument();
+    expect(screen.getAllByRole("columnheader")).toHaveLength(7);
+  });
+
+  it("lays the days out beside the hours, divided, the weekend shaded", async () => {
+    grid();
+    const hours = await screen.findByRole("group", { name: "Hours" });
+    const strip = screen.getByRole("group", { name: "All day" });
+    expect(rulesFor(strip)).toContain("grid-template-columns:3.5rem repeat(7, minmax(0, 1fr))");
+    const rows = Array.from(hours.children) as HTMLElement[];
+    expect(rulesFor(rows[0])).toContain("border-top-width:0");
+    expect(rulesFor(rows[1])).toContain("border-top-width:1px");
+    const saturday = screen.getByRole("columnheader", { name: "Saturday, December 5" });
+    expect(rulesFor(saturday)).toContain("--chakra-colors-bg-subtle");
+    expect(rulesFor(screen.getByRole("columnheader", { name: "Monday, November 30" }))).not.toContain(
+      "--chakra-colors-bg-subtle",
+    );
+    const saturdayAt9 = hours.querySelector('[data-day="2026-12-05"][data-hour="9"]') as HTMLElement;
+    expect(rulesFor(saturdayAt9)).toContain("--chakra-colors-bg-subtle");
+  });
+
+  it("leaves a weekend unshaded on Day", async () => {
+    grid({ view: "day", date: "2026-12-05" });
+    const saturday = await screen.findByRole("columnheader", { name: "Saturday, December 5" });
+    expect(rulesFor(saturday)).not.toContain("--chakra-colors-bg-subtle");
+  });
+
+  it("marks only today's heading", async () => {
+    grid();
+    const tuesday = await screen.findByRole("columnheader", { name: "Tuesday, December 1" });
+    expect(tuesday).not.toHaveAttribute("aria-current");
+    expect(rulesFor(within(tuesday).getByText("1"))).not.toContain("color-palette-solid");
+    const today = within(screen.getByRole("columnheader", { name: "Monday, November 30" })).getByText("30");
+    expect(rulesFor(today)).toContain("background:var(--chakra-colors-color-palette-solid)");
+  });
+
+  it("leaves a day with no all-day items empty in the strip", async () => {
+    grid();
+    const strip = await screen.findByRole("group", { name: "All day" });
+    expect(within(strip).getAllByRole("listitem")).toHaveLength(1);
+    expect(getComputedStyle(within(strip).getByRole("listitem")).paddingTop).toBe("2px");
+  });
+
+  it("scrolls to an earlier hour when an earlier item arrives", async () => {
+    function Growing() {
+      const [items, setItems] = useState<CalendarItemOf[]>(WEEK);
+      return (
+        <>
+          <button type="button" onClick={() => setItems([item("9", "2026-12-02", "05:00", "Early"), ...WEEK])}>
+            Add early
+          </button>
+          <CalendarView
+            items={items}
+            capped={false}
+            views={["week"]}
+            layouts={["timeGrid"]}
+            date={TODAY}
+            view="week"
+            layout="timeGrid"
+            navigation
+            emptyText="Nothing planned"
+            onDateChange={vi.fn()}
+            onViewChange={vi.fn()}
+            onLayoutChange={vi.fn()}
+          />
+        </>
+      );
+    }
+    renderInRouter(<Growing />);
+    const hours = await screen.findByRole("group", { name: "Hours" });
+    expect(hours.scrollTop).toBe(320);
+    await userEvent.click(screen.getByRole("button", { name: "Add early" }));
+    expect(hours.scrollTop).toBe(200);
+  });
+
+  it("opens at 08:00", async () => {
+    grid();
+    const hours = await screen.findByRole("group", { name: "Hours" });
+    expect(hours.scrollTop).toBe(320);
+  });
+
+  it("opens at the first item's hour when it is earlier", async () => {
+    grid({ items: [item("1", "2026-12-02", "06:30", "Early run"), ...WEEK] });
+    const hours = await screen.findByRole("group", { name: "Hours" });
+    expect(hours.scrollTop).toBe(240);
+  });
+
+  it("draws one column for Day", async () => {
+    grid({ view: "day" });
+    await screen.findByRole("group", { name: "Hours" });
+    expect(screen.getAllByRole("columnheader")).toHaveLength(1);
+  });
+
+  it("is stacked when the layout says so", async () => {
+    show({ layouts: ["stacked", "timeGrid"], layout: "stacked" });
+    await screen.findByRole("region", { name: "Monday, November 30" });
+    expect(screen.queryByRole("group", { name: "Hours" })).toBeNull();
   });
 });

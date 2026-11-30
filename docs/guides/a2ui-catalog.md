@@ -74,8 +74,9 @@ Use it for a short fixed list (up to about five) and `SelectField` for a longer 
 ```
 
 `Calendar` shows a query's rows over time, as a calendar app does. Its `views` are a list of `day`, `workWeek` (Monday
-to Friday), `week`, `month` and `agenda` (a row a day); its `layouts` a list of `stacked` (the days one under another)
-and `timeGrid` (an hour a row, for day, workWeek and week). One entry fixes it; two or more give a switch, the first the
+to Friday), `week`, `month` and `agenda` (a row a day); its `layouts` a list of `stacked` (a column a day, its items one
+under another) and `timeGrid` (hours down the side, each item in the hour it starts, all-day items in a strip on top;
+it opens at 08:00, or earlier for an earlier item), for day, workWeek and week. One entry fixes it; two or more give a switch, the first the
 default, and then `view` (or `layout`) is bound to the path the switch writes. `rows` is bound to a query's answer,
 and the runtime fetches every page of it: a calendar has no pager. Past 1,000 items it shows the first and says so.
 

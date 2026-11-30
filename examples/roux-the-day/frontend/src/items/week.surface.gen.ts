@@ -16,6 +16,7 @@ export interface WeekSurfaceData {
   };
   week: IsoDate;
   view: string;
+  layout: string;
   itemsArgs: {
     from: IsoDate;
     to: IsoDate;

@@ -128,7 +128,7 @@ function MonthCell({
       ) : (
         <Stack as="ul" gap="0.5" mt="0.5" listStyleType="none">
           {shown.map((item) => (
-            <CalendarItem key={item.id} item={item} inline />
+            <CalendarItem key={item.id} item={item} form="line" />
           ))}
           {more > 0 &&
             (onOpenDay ? (

@@ -33,10 +33,18 @@ export function ItemTitle({ item }: Readonly<{ item: CalendarItemOf }>) {
 export const paletteOf = (item: CalendarItemOf): string | undefined => item.tone && TONES[item.tone];
 
 /**
- * An item as a small block coloured by its tone, or by the theme's palette when it has none: its time above its
- * title, or on one line when `inline`.
+ * How a view draws an item: `block`, its time above its title, which wraps (Day, Work week and Week, stacked); `line`,
+ * both on one line (a month's cell); `cell`, its time above its title cut to one line (an hour of the time grid);
+ * `title`, its title alone (the time grid's all-day strip, which says All day once).
  */
-export function CalendarItem({ item, inline = false }: Readonly<{ item: CalendarItemOf; inline?: boolean }>) {
+export type ItemForm = "block" | "line" | "cell" | "title";
+
+/** An item's padding above and below, by form: a line in a month cell has none to spare. */
+const PADDING: Partial<Record<ItemForm, string>> = { block: "1", cell: "0.5", title: "0.5" };
+
+/** An item as a small block coloured by its tone, or by the theme's palette when it has none, drawn in `form`. */
+export function CalendarItem({ item, form }: Readonly<{ item: CalendarItemOf; form: ItemForm }>) {
+  const line = form === "line";
   return (
     <Box
       as="li"
@@ -47,17 +55,19 @@ export function CalendarItem({ item, inline = false }: Readonly<{ item: Calendar
       borderColor="colorPalette.solid"
       borderRadius="sm"
       px="1.5"
-      py={inline ? undefined : "1"}
+      py={PADDING[form]}
       textStyle="xs"
-      display={inline ? "flex" : "block"}
+      display={line ? "flex" : "block"}
       gap="1"
       overflow="hidden"
-      whiteSpace={inline ? "nowrap" : undefined}
+      whiteSpace={line ? "nowrap" : undefined}
     >
-      <Text as="span" display={inline ? "inline" : "block"} color="fg.muted">
-        {timeOf(item)}
-      </Text>
-      <Text as="span" display={inline ? "inline" : "block"} truncate={inline}>
+      {form !== "title" && (
+        <Text as="span" display={line ? "inline" : "block"} color="fg.muted">
+          {timeOf(item)}
+        </Text>
+      )}
+      <Text as="span" display={line ? "inline" : "block"} truncate={form !== "block"}>
         <ItemTitle item={item} />
       </Text>
     </Box>

@@ -107,6 +107,16 @@ describe("/week", () => {
     expect(router.state.location.search).toEqual({ week: "2026-12-02", view: "month" });
   });
 
+  it("lays the week on the time grid with Grid, in the URL", async () => {
+    const { router } = renderRoute("/week?week=2026-12-02", { permissions: [ITEMS_READ] });
+    const user = userEvent.setup();
+    await screen.findByRole("link", { name: "Draft the agenda" });
+    await user.click(screen.getByRole("button", { name: "Grid" }));
+    const hours = await screen.findByRole("group", { name: "Hours" });
+    expect(within(hours).getByRole("link", { name: "Draft the agenda" })).toBeInTheDocument();
+    expect(router.state.location.search).toEqual({ week: "2026-12-02", layout: "timeGrid" });
+  });
+
   it("opens on the view in the URL", async () => {
     renderRoute("/week?week=2026-12-02&view=agenda", { permissions: [ITEMS_READ] });
     expect(await screen.findByRole("button", { name: "Agenda" })).toHaveAttribute("aria-pressed", "true");

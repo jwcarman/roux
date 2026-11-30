@@ -1,5 +1,5 @@
 // A day's name as the views label it, and its heading: a button that opens the day when the calendar offers Day.
-import { Box, chakra } from "@chakra-ui/react";
+import { Box, chakra, Text } from "@chakra-ui/react";
 import { format } from "date-fns";
 import type { ReactNode } from "react";
 import { parseIsoDate } from "../dates/dates";
@@ -36,5 +36,29 @@ export function DayHeading({
     >
       {children}
     </chakra.button>
+  );
+}
+
+/** A day's weekday over its number, today's number on the theme's palette: Day, Work week and Week head days so. */
+export function DayLabel({ day, isToday }: Readonly<{ day: string; isToday: boolean }>) {
+  const { weekday, number } = dayParts(day);
+  return (
+    <>
+      <Text textStyle="xs" fontWeight="semibold" color="fg.muted" textTransform="uppercase">
+        {weekday}
+      </Text>
+      <Text
+        textStyle="lg"
+        fontWeight="semibold"
+        lineHeight="1.2"
+        display="inline-block"
+        px={isToday ? "2" : undefined}
+        borderRadius="full"
+        bg={isToday ? "colorPalette.solid" : undefined}
+        color={isToday ? "colorPalette.contrast" : undefined}
+      >
+        {number}
+      </Text>
+    </>
   );
 }
