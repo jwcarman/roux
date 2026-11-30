@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"slices"
+	"sync"
 	"time"
 
 	"github.com/google/uuid"
@@ -22,6 +23,17 @@ const (
 	// Unknown is the actor whose name no one can give.
 	Unknown = "Unknown"
 )
+
+// renderers says each registered type's sentence from its stored details (activity.Register).
+var renderers sync.Map // type code → func(json.RawMessage) (string, bool)
+
+// Register records how a type's sentence is rendered from its details; false keeps the stored
+// sentence. It panics if the type is registered already.
+func Register(typ string, render func(details json.RawMessage) (string, bool)) {
+	if _, loaded := renderers.LoadOrStore(typ, render); loaded {
+		panic(fmt.Sprintf("activity: %q is registered twice: each activity type is registered once, by its contract's generated file", typ))
+	}
+}
 
 // Entry is one activity in a record's history, as the browser gets it.
 type Entry struct {
@@ -65,6 +77,11 @@ func Read(ctx context.Context, db Querier, names Names, req page.Request, where 
 		}
 		e.OccurredAt = e.OccurredAt.UTC()
 		e.Details = json.RawMessage(details)
+		if render, ok := renderers.Load(e.Type); ok {
+			if text, ok := render.(func(json.RawMessage) (string, bool))(e.Details); ok {
+				e.Description = text
+			}
+		}
 		return e, nil
 	})
 	if err != nil {

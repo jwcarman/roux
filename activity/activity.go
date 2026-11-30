@@ -10,6 +10,7 @@
 package activity
 
 import (
+	"bytes"
 	"context"
 	"embed"
 	"encoding/json"
@@ -107,6 +108,24 @@ func contains(ids []uuid.UUID, id uuid.UUID) bool {
 		}
 	}
 	return false
+}
+
+// Register makes History and Feed render A's sentence from each row's stored details when they
+// read it, so rewording Describe rewords the rows already stored. A row whose details no longer
+// decode into A shows the sentence stored when it was appended, as does every type not
+// registered. A contract's generated file registers each of its activity types; it panics if a
+// type is registered twice.
+func Register[A Activity]() {
+	var zero A
+	activitylog.Register(zero.Type(), func(details json.RawMessage) (string, bool) {
+		var a A
+		dec := json.NewDecoder(bytes.NewReader(details))
+		dec.DisallowUnknownFields()
+		if err := dec.Decode(&a); err != nil {
+			return "", false
+		}
+		return a.Describe(), true
+	})
 }
 
 // The names an entry shows for people who are not named.
