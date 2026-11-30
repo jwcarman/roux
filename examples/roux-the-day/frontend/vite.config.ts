@@ -30,16 +30,68 @@ function serverShell(): Plugin {
   };
 }
 
+// Vite marks every import carrying its ?v= version as immutable for a year, and roux-web's files
+// carry one, so a browser would keep serving a rebuilt roux-web's old files until a hard reload.
+// roux-web's files are sent with no-cache instead: the browser asks each time and is told
+// "unchanged" or gets the new file. Only `make dev` is affected; a build's files are hashed.
+function freshRouxWeb(): Plugin {
+  return {
+    name: "fresh-roux-web",
+    apply: "serve",
+    configureServer(server) {
+      server.middlewares.use((req, res, next) => {
+        if (req.url?.includes("/node_modules/@jwcarman/roux-web/")) {
+          const setHeader = res.setHeader.bind(res);
+          res.setHeader = (name, value) => setHeader(name, name.toLowerCase() === "cache-control" ? "no-cache" : value);
+        }
+        next();
+      });
+    },
+  };
+}
+
 export default defineConfig({
   // The router plugin generates src/routeTree.gen.ts from src/routes/ and splits each route into its
   // own chunk; it must come before react(). Its settings are in tsr.config.json. Under Vitest it
   // leaves out its hot-reload code, which no test can reach, so a route file's coverage is its own
   // code.
-  plugins: [tanstackRouter({ codeSplittingOptions: { addHmr: !process.env.VITEST } }), react(), serverShell()],
+  plugins: [
+    tanstackRouter({ codeSplittingOptions: { addHmr: !process.env.VITEST } }),
+    react(),
+    serverShell(),
+    freshRouxWeb(),
+  ],
   // Inside roux's own repository roux-web is a link to its source. Resolving through a link rather
   // than to its real path makes its imports of React and the other peers find this app's
   // node_modules, so there is one React; from npm it changes nothing. Vitest reads this too.
   resolve: { preserveSymlinks: true },
+  // Vite's dev server pre-bundles dependencies into node_modules/.vite and reuses that copy until the
+  // lockfile, config or a package version changes. It skips a linked package only when it resolves to
+  // its real path, and preserveSymlinks above stops that, so a rebuilt roux-web would go on being
+  // served from the old copy (a page that fails to load with "Importing binding name ... is not
+  // found"). Excluded, roux-web's dist is served as it is, and a reload picks up each rebuild; the one
+  // name covers every entry point. Vite's scan does not read an excluded package, so the peers only
+  // roux-web imports are listed in include to be pre-bundled (they are CommonJS or many files);
+  // without that the page fails on a module that is not an ES module. A peer roux-web starts
+  // importing goes in this list.
+  optimizeDeps: {
+    exclude: ["@jwcarman/roux-web"],
+    include: [
+      "@a2ui/react",
+      "@a2ui/web_core",
+      "@a2ui/web_core/v1_0",
+      "@chakra-ui/react/anatomy",
+      "@emotion/cache",
+      "@emotion/react",
+      "@tanstack/react-form",
+      "culori",
+      "date-fns",
+      "next-themes",
+      "react-icons/fa6",
+      "react-icons/si",
+      "zod3",
+    ],
+  },
   build: {
     outDir: "dist",
     emptyOutDir: true,
