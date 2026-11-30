@@ -1,8 +1,9 @@
 # Roles and permissions
 
-A roux app checks **permissions**, never roles: `Permission: LabelsRead` on a query or command, a `permission` on a navigation item. A **role** is a named set of permissions that
-people hold. Permissions are constants in Go; roles and what they grant are **data**, changed by
-migrations like any schema.
+A roux app checks **permissions**, never roles: a `permission` on a query or command in the
+feature's contract file, a `permission` on a navigation item. A **role** is a named set of
+permissions that people hold. Permissions are declared in the contract files (and generated as Go
+constants); roles and what they grant are **data**, changed by migrations like any schema.
 
 ## What roux gives every app
 
@@ -100,8 +101,10 @@ on conflict do nothing;
 
 Never change a migration that has run; add a new one.
 
-- **Adding a permission** is a constant, an entry in the feature's `Permissions`, and a migration
-  granting it to `OWNER` (and to any other role that should hold it).
+- **Adding a permission** is an entry under `permissions` in the feature's contract file
+  (`"labels.manage": "Add labels"`), `make generate` (which writes the Go constant `LabelsManage`,
+  the feature's `Permissions`, and the front end's `LABELS_MANAGE`), and a migration granting it to
+  `OWNER` (and to any other role that should hold it).
 - **Adding a role** is a migration in `cmd/server/migrations/` (and, if people may be invited to
   it, an entry in `INVITABLE_ROLES`).
 - **Renaming a role** is a migration: `update roux_role set name = 'LEAD' where name = 'ORGANIZER';`.
@@ -113,15 +116,11 @@ restarts meets a role the new version added, or undoes its grants.
 
 ## The permissions tests
 
-`cmd/server/permissions_test.go` holds two tests, over `permissions()`:
+`permissions()` in `cmd/server/modules.go` lists the app's permissions: roux's, then each
+feature's generated `Permissions` (`slices.Concat(app.RouxPermissions(), labels.Permissions)`).
+`cmd/server/permissions_test.go` checks the grants against it:
 
 ```go
-// The front end's list of permissions is the server's: a permission added here is rewritten into
-// frontend/src/permissions.gen.ts, and this test fails once so the change is committed.
-func TestTheFrontEndListsEveryPermission(t *testing.T) {
-	rouxtest.PermissionsFile(t, "../../frontend/src/permissions.gen.ts", permissions()...)
-}
-
 // After every migration the app runs, OWNER holds every permission and no role grants one that
 // is not declared: a forgotten grant or a typo in a migration fails here, naming it.
 func TestEveryGrantIsADeclaredPermissionAndOwnerHoldsThemAll(t *testing.T) {
@@ -143,10 +142,10 @@ func TestEveryGrantIsADeclaredPermissionAndOwnerHoldsThemAll(t *testing.T) {
 }
 ```
 
-- `rouxtest.PermissionsFile` writes `permissions.gen.ts` (a constant per permission, named from it:
-  `labels.read` is `LABELS_READ`; and `PERMISSIONS`, the array `defineNav` takes) and fails when the
-  committed file was stale. After adding a permission, run `go test ./cmd/server`: the first run
-  rewrites the file and fails, the second passes; commit the file. Never edit it by hand.
+- `make generate` writes `frontend/src/permissions.gen.ts` from the contracts: a constant per
+  permission, named from it (`labels.read` is `LABELS_READ`, roux's drop `roux.`: `roux.admin` is
+  `ADMIN`), and `PERMISSIONS`, the array `defineNav` takes. Commit it; never edit it.
+  `rouxtest.Generated`, in `cmd/server`'s contract test, fails when it is stale.
 - `rouxtest.CheckGrants` fails, naming each one, when `OWNER` lacks a permission, or any role
   grants one nobody declares (a typo in a migration). It needs the database.
 - A route mounted with `k.Handle` that needs a permission no role holds stops startup, naming the
@@ -194,7 +193,7 @@ another role may remove the last owner while someone holding that role is active
 - `authz.Invitable` (`NewInvitable(names)`, `Contains`, `Names`), served by
   `authz.RegisterInvitable` at `authz.InvitablePath`.
 - `authn.Principal`: `Has(permission)`, `IdentityID`, `Permissions`.
-- `rouxtest.PermissionsFile` and `rouxtest.CheckGrants`, for the app's permissions tests.
+- `rouxtest.CheckGrants`, for the app's grants test; `rouxtest.Generated`, for its generated files.
 - The tables: `roux_role` (`id`, `name`), `roux_role_permission` (`role_id`, `permission`),
   `roux_identity_role` (`identity_id`, `role_id`).
 

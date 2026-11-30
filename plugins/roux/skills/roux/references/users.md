@@ -26,7 +26,8 @@ them. An app adds what its own people are, never a second user table.
   (`users.MustBeActiveMembers`), unless every id is an active member.
 - `users.ActiveMembers(ctx, db)`: every active member as `users.Member`, by name: a picker's
   options (an assignee). Serve them from the feature's own lookup under its read permission
-  (`cqrs.Lookup[cqrs.NoArgs, []users.Member]` named `taskAssignees`), never by querying
+  (a contract lookup, `"taskAssignees": { "permission": "tasks.read", "result": "users.Member[]" }`,
+  whose handler returns `users.ActiveMembers(ctx, db)`), never by querying
   `roux_user_directory` yourself.
 - `users.Members(ctx, db, ids)`: each as `users.Member` (`ID`, `Name`, `Active`), by name, leaving
   out ids that are no member; for showing people a record keeps, including those who left.

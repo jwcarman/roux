@@ -62,14 +62,20 @@ The people a form may choose from now (an assignee picker's options) are `users.
 db)`: every active member, by name. A feature serves them from a lookup of its own, under its own
 read permission, so everyone who can fill in the form can see the choices:
 
-```go
-cqrs.Lookup[cqrs.NoArgs, []users.Member]{
-	Name: "taskAssignees", Permission: TasksRead,
-	Run: func(ctx context.Context, db page.Querier, _ *authn.Principal, _ cqrs.NoArgs) ([]users.Member, error) {
-		return users.ActiveMembers(ctx, db)
-	},
+```json
+"lookups": {
+  "taskAssignees": { "permission": "tasks.read", "result": "users.Member[]" }
 }
 ```
+
+```go
+func (Service) TaskAssignees(ctx context.Context, db page.Querier, _ *authn.Principal) ([]users.Member, error) {
+	return users.ActiveMembers(ctx, db)
+}
+```
+
+`users.Member` is a roux type a contract may name (`Member` in `contract.gen.ts`), in a lookup's
+result or a type's field (`"assignees": "users.Member[]"`).
 
 ## The endpoints
 

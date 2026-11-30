@@ -132,7 +132,7 @@ so `surfaceComponents` has it), tests to roux-web's 100% coverage and mutation s
 
 - A query answer lacking a field the surface shows, a path or event missing from the binding, a
   command input missing a member: `npm run build` fails at the binding's line. Fix the binding, the
-  surface or the Go types, then regenerate (`go test ./cmd/server` twice, `npm run surfaces`).
+  surface or the contract file, then regenerate (`make generate`, `npm run surfaces`).
 - One path used as two types (a text in one prop, a number in another): `npm run surfaces` refuses,
   naming the path and both uses.
 - A misspelled prop name passes A2UI's validation and draws nothing: copy props from this card.

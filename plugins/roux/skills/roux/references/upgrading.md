@@ -58,6 +58,26 @@ Template files:
 
 - `frontend/src/routes/_signedIn/-appearance.test.tsx`: the fixture's theme adds `depth: "flat"`.
 
+## 0.12.0 to 0.13.0
+
+- Packages: endpoints are declared in contract files (`cqrs.md`); `go tool roux generate` writes
+  the Go and TypeScript. The tests that rewrote `contract.gen.ts` and `permissions.gen.ts`
+  are gone. Per feature: write `<feature>.contract.json` from its Go (permission constants →
+  `permissions`; row and result types → `types`; each `cqrs.Query`/`cqrs.Lookup`/`cqrs.Command` →
+  `queries`/`lookups`/`commands`, a `oneof` arg as a choice, sorts from the `Sort` constants);
+  delete the Go it now declares (constants, `Permissions`, types, args, inputs, `Sort`, events,
+  `Endpoints`); `make generate`; implement `Handlers` (the compiler names each method); give each
+  input type `Validate() (T, error)` for its rules beyond the shape; use the generated sort keys.
+- Answers that change: a malformed id in a read's args is a `400` on the arg (was `404`); shape
+  problems are answered before `Validate` runs. In `contract.gen.ts` a required input member is
+  required and a row's or arg's choice is a union: `npm run build` names each binding or test that
+  breaks.
+- Template files: `go get -tool github.com/jwcarman/roux/cmd/roux` and `go mod tidy`; the
+  `Makefile`'s `generate` target (and `.PHONY`); `cmd/server/contract_test.go` from the fresh app
+  (`rouxtest.Generated(t, "../..")`); delete `TestTheFrontEndListsEveryPermission` from
+  `cmd/server/permissions_test.go`; delete `endpoints()` from `cmd/server/modules.go`.
+- Replace `.claude/skills/roux/` with the fresh app's copy.
+
 ## 0.11.0 to 0.12.0
 
 - Packages: `formatInstantDate(x)` is `formatDate(x)` (it takes a day or a zoned moment); the type
@@ -100,7 +120,7 @@ Template files:
 
 ## 0.6.5 to 0.7.0
 
-- Packages: nothing to change. New: `rouxtest.ContractFile`.
+- Packages: nothing to change. The contract test became one line (gone in 0.13.0).
 - Template files, for an app with no surface yet (one that has a surface already did all this by
   hand; optionally move to the template's shape): from the fresh app, copy
   `cmd/server/contract_test.go`, `frontend/src/surfaces.ts` and `frontend/src/contract.gen.ts`; in

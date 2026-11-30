@@ -116,7 +116,8 @@ Go that implements it is checked by the compiler.
       "row": "LabelRow",
       "sorts": ["NAME", "COLOUR", "CREATED_BY"],
       "defaultSort": "NAME",
-      "search": true
+      "search": true,
+      "pageSize": 25
     }
   },
   "commands": {
@@ -242,9 +243,8 @@ var list = page.New(page.ListConfig[LabelsSort, LabelRow]{
 		LabelsSortColour:    {page.By("colour"), page.By("lower(name)")},
 		LabelsSortCreatedBy: {page.By("lower(created_by_name)")},
 	},
-	DefaultSort:     LabelsSortName,
-	DefaultPageSize: 25,
-	Search:          []page.Field{page.Contains("name"), page.Contains("created_by_name")},
+	DefaultSort: LabelsSortName,
+	Search:      []page.Field{page.Contains("name"), page.Contains("created_by_name")},
 })
 
 // Add adds a label. Its name is the only one ignoring case: another is refused under the name.
@@ -270,7 +270,8 @@ func (s Service) Add(ctx context.Context, tx pgx.Tx, caller *authn.Principal, na
   `problem`; a rule about the input alone is `Validate`'s (step 4).
 - The list is a `page.New` paginator over the view, sorted by the contract's `LabelsSort` words; a
   sort the contract lists and the paginator lacks is a `500` when it is asked for, so give each a
-  term. Sorts, search and views: `lists.md`.
+  term. The page sizes are the contract's (`pageSize`, `maxPageSize`; 20 and 100 when left out),
+  not the paginator's. Sorts, search and views: `lists.md`.
 
 ### 4. The handlers: `internal/labels/handlers.go`
 

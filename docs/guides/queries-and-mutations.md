@@ -89,7 +89,7 @@ export type LabelRequest = z.output<typeof labelRequestSchema>;
 /** A command's answer: what it returns, beside the events it emitted. */
 type Answer<T> = { result: T };
 
-/** The labels' queries and commands (internal/labels/cqrs.go): one function each. */
+/** The labels' queries and commands (internal/labels/labels.contract.json): one function each. */
 export const labelsApi = {
   all: (signal?: AbortSignal) => getJson<Label[]>("queries/allLabels", { signal }),
   get: (id: string, signal?: AbortSignal) => getJson<Label>("queries/label", { params: { id }, signal }),

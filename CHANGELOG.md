@@ -6,6 +6,36 @@ All notable changes to this project are documented in this file. The format foll
 
 ## [Unreleased]
 
+### Added
+
+- **Contract files.** A feature declares its endpoints as data in
+  `internal/<feature>/<feature>.contract.json`: its permissions, the types its endpoints answer
+  (`text`, `integer`, `number`, `boolean`, `id`, `date`, `time`, `moment`, choices, named types,
+  `users.Member`; `?` optional, `[]` a list), its queries, lookups and commands, and a command's
+  activity line. The file is read strictly, and each problem names the file, the place and the fix.
+- **`go tool roux generate`** (`make generate` in the template) writes each feature's
+  `contract.gen.go` (permission and event constants, the types with `json` and snake_case `db`
+  tags, args, sorts, each command's shape-checked input, the `Handlers` interface and `Endpoints`)
+  and the front end's `contract.gen.ts` and `permissions.gen.ts`. `-check` only says what is stale.
+  A service that doesn't implement `Handlers` as the contract says fails to compile.
+- **`rouxtest.Generated(t, root)`** fails naming each stale generated file and `make generate`.
+- **`activity.Register[A]()`**: a registered activity type's sentence is rendered from its stored
+  details when it is read, so a type's wording can change without rewriting the log. Contract
+  files register theirs.
+
+### Changed
+
+- **`contract.gen.ts` is stricter.** A command input's required member is required, and a row's or
+  an arg's choice is a union of its words (a command input's choice stays `string`, as a form sends
+  it).
+- **A malformed id in a read's args is a `400` naming the arg**, where a hand-written lookup
+  answered `404`.
+
+### Removed
+
+- **`rouxtest.ContractFile`, `rouxtest.PermissionsFile` and `cqrs.TypeScript`.** The contract files
+  are the source; see the upgrading guide's 0.12.0 to 0.13.0.
+
 ## [0.12.0] - 2026-11-28
 
 ### Changed

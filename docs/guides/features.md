@@ -2,8 +2,8 @@
 
 A feature is a Go package in `internal/<feature>/` and a folder in `frontend/src/<feature>/`. On the
 server: its tables, made by its own SQL migrations; a domain service that holds its rules and reads
-and writes them with pgx; its typed queries and commands ([Queries and commands](cqrs.md)); and a
-module that brings them into the app. In the browser: a surface drawn from roux's catalog, its
+and writes them with pgx; its queries and commands, declared in its contract file and implemented by its handlers
+([Queries and commands](cqrs.md)); and a module that brings them into the app. In the browser: a surface drawn from roux's catalog, its
 generated types and its binding ([Surfaces](surfaces.md)). There is no ORM and no feature-specific
 React.
 
@@ -17,18 +17,20 @@ code here compiles and passes.
 | File | What it is |
 | --- | --- |
 | `internal/labels/migrations/001_label.sql` | The table, the list's view, and the grants of the feature's permissions |
-| `internal/labels/labels.go` | The permissions, the module, its migrations |
+| `internal/labels/labels.contract.json` | The contract: the permissions, the types, the query and the command |
+| `internal/labels/contract.gen.go` | Generated from the contract by `make generate`: the types, `Handlers`, `Endpoints` |
+| `internal/labels/labels.go` | The module, its migrations |
 | `internal/labels/service.go` | The domain service: the rules, the SQL, the list |
-| `internal/labels/cqrs.go` | The queries and commands: the feature's ports, and the command's input |
+| `internal/labels/handlers.go` | The handlers the contract asks for, and the command's own rule |
 | `internal/labels/labels_test.go` | The endpoints over a real database, one test per rule ([Testing](testing.md)) |
-| `cmd/server/modules.go` | The module in the list, its permissions in `permissions()`, its endpoints in `endpoints()` |
+| `cmd/server/modules.go` | The module in the list, its permissions in `permissions()` |
 | `frontend/src/labels/labels.surface.json` | The screen, drawn from roux's catalog |
 | `frontend/src/labels/labels.surface.gen.ts` | Generated: what the screen needs from outside |
 | `frontend/src/labels/labels.binding.ts` | The screen's paths and events bound to the query and the command |
 | `frontend/src/routes/_signedIn/labels.tsx` | The route: a guard and `<Surface>` |
 | `frontend/src/labels/labels.binding.test.tsx` | The screen through its route, against MSW answers |
 
-The template ships the surfaces' setup (the A2UI SDK, two scripts, Vite's chunks, the contract test
+The template ships the surfaces' setup (the A2UI SDK, two scripts, Vite's chunks, `make generate`
 and the app's binder), so the first feature adds only these files ([Surfaces](surfaces.md#setting-up-an-app)).
 
 ## The table
@@ -87,11 +89,69 @@ on conflict do nothing;
   exist. roux creates `OWNER`; the app's own roles (`USER`) are made by `cmd/server/migrations/`,
   which is why the module's migration runs `After` `app-roles` ([Roles and permissions](roles.md)).
 
+## The contract
+
+```json
+{
+  "permissions": {
+    "labels.read": "See the team's labels",
+    "labels.manage": "Add labels"
+  },
+  "types": {
+    "LabelRow": {
+      "id": "id",
+      "name": "text",
+      "colour": "text",
+      "createdByName": "text",
+      "version": "integer"
+    },
+    "Added": { "id": "id" }
+  },
+  "queries": {
+    "labels": {
+      "permission": "labels.read",
+      "dependsOn": ["labelsChanged"],
+      "args": { "colour": { "choice": ["gray", "red", "yellow", "green", "blue"], "optional": true } },
+      "row": "LabelRow",
+      "sorts": ["NAME", "COLOUR", "CREATED_BY"],
+      "defaultSort": "NAME",
+      "search": true,
+      "pageSize": 25
+    }
+  },
+  "commands": {
+    "addLabel": {
+      "permission": "labels.manage",
+      "emits": ["labelsChanged"],
+      "input": {
+        "name": "text",
+        "colour": { "choice": ["gray", "red", "yellow", "green", "blue"] }
+      },
+      "result": "Added"
+    }
+  }
+}
+```
+
+The contract is what the feature serves, as data ([Queries and commands](cqrs.md#the-contract-file)):
+the permissions it checks, with what each means; the row and result types; the `labels` query,
+with the arg that filters it, its sorts, its search and its page size; and the `addLabel` command,
+with its input and the event it emits. `make generate` writes it into
+`internal/labels/contract.gen.go`, and into the front end's `contract.gen.ts` and
+`permissions.gen.ts`:
+
+- `LabelsRead`, `LabelsManage` and `Permissions`; `LabelsChanged`;
+- `LabelRow` and `Added`, with a `json` tag and a `db` tag (snake_case: `created_by_name`) on each
+  field; `LabelsArgs` (`Colour *LabelsArgsColour`, `nil` when not sent); `LabelsSort` and its
+  words (`LabelsSortName`...); `AddLabel` (`Name string`, `Colour AddLabelColour`), the command's
+  input with its shape already checked;
+- `Handlers`, one method per endpoint, and `Endpoints(h Handlers)`.
+
 ## The module
 
 ```go
 // Package labels is the team's labels: the tags an item can carry. Everyone may see them; only
-// an owner may add them.
+// an owner may add them. Its endpoints are labels.contract.json's.
 package labels
 
 import (
@@ -103,15 +163,6 @@ import (
 	"github.com/jwcarman/roux/cqrs"
 	"github.com/jwcarman/roux/pgdb"
 )
-
-// The labels' permissions (migrations/001_label.sql grants them).
-const (
-	LabelsRead   = "labels.read"
-	LabelsManage = "labels.manage"
-)
-
-// Permissions is every permission labels checks, for the app's list of them.
-var Permissions = []string{LabelsRead, LabelsManage}
 
 //go:embed migrations/*.sql
 var migrations embed.FS
@@ -138,14 +189,12 @@ func (m Module) Mount(_ context.Context, k *app.Kit) error {
 }
 ```
 
-- **The permissions are constants** in the package that checks them, and `Permissions` lists them
-  for the app's list ([Roles and permissions](roles.md)).
 - **`//go:embed migrations/*.sql`** puts the SQL in the binary. `Migrations()` names them: `Name`
   is unique in the app (lowercase words joined by `-`), and `After` names the migrations that must
   run first.
-- **`Mount`** builds the service and serves the feature's endpoints with `cqrs.Mount`. A module with
-  work to do after every module is mounted also has `Start(ctx, k) error` (making a first record,
-  say).
+- **`Mount`** builds the service and serves the contract's endpoints with `cqrs.Mount`. A module
+  with work to do after every module is mounted also has `Start(ctx, k) error` (making a first
+  record, say).
 - **The clock is a field**, `time.Now` when nil, so a test sets the time.
 
 ## The domain service
@@ -168,52 +217,28 @@ import (
 // MaxName is the longest name, in characters (migrations/001_label.sql checks it too).
 const MaxName = 40
 
-// Colours are the palettes a label may be shown in (Chakra UI's names).
-var Colours = []string{"gray", "red", "yellow", "green", "blue"}
-
 // NameTaken is what a clash of names says, under the name field.
 const NameTaken = "Another label has this name"
 
-// Service is the labels' operations. It takes the database it works in, so a command's
-// transaction (and the command log in it) is the one it writes in.
+// Service is the labels' operations; it implements the contract's Handlers (handlers.go). It
+// takes the database it works in, so a command's transaction (and the command log in it) is the
+// one it writes in.
 type Service struct {
 	Clock func() time.Time
 }
 
-// Sort is how the list may be sorted: the sortBy values a client sends.
-type Sort string
-
-const (
-	ByName      Sort = "NAME"
-	ByColour    Sort = "COLOUR"
-	ByCreatedBy Sort = "CREATED_BY"
-)
-
-var list = page.New(page.ListConfig[Sort, LabelRow]{
+// list is the labels query's paginator: a term for each of the contract's sorts. Each LabelRow
+// field is a column of the view (createdByName is created_by_name).
+var list = page.New(page.ListConfig[LabelsSort, LabelRow]{
 	From: "label_list",
-	Sorts: map[Sort][]page.Term{
-		ByName:      {page.By("lower(name)")},
-		ByColour:    {page.By("colour"), page.By("lower(name)")},
-		ByCreatedBy: {page.By("lower(created_by_name)")},
+	Sorts: map[LabelsSort][]page.Term{
+		LabelsSortName:      {page.By("lower(name)")},
+		LabelsSortColour:    {page.By("colour"), page.By("lower(name)")},
+		LabelsSortCreatedBy: {page.By("lower(created_by_name)")},
 	},
-	DefaultSort:     ByName,
-	DefaultPageSize: 25,
-	Search:          []page.Field{page.Contains("name"), page.Contains("created_by_name")},
+	DefaultSort: LabelsSortName,
+	Search:      []page.Field{page.Contains("name"), page.Contains("created_by_name")},
 })
-
-// LabelRow is a label as the list shows it: each db tag is a column of the view.
-type LabelRow struct {
-	ID            uuid.UUID `json:"id" db:"id"`
-	Name          string    `json:"name" db:"name"`
-	Colour        string    `json:"colour" db:"colour"`
-	CreatedByName string    `json:"createdByName" db:"created_by_name"`
-	Version       int64     `json:"version" db:"version"`
-}
-
-// Page is a page of labels, narrowed by a search and, unless it is empty, a colour.
-func (Service) Page(ctx context.Context, db page.Querier, req page.Request, search, colour string) (page.Page[LabelRow], error) {
-	return list.Page(ctx, db, req, search, page.WhereIf(colour != "", "colour = ?", colour))
-}
 
 // Add adds a label. Its name is the only one ignoring case: another is refused under the name.
 func (s Service) Add(ctx context.Context, tx pgx.Tx, caller *authn.Principal, name, colour string) (uuid.UUID, error) {
@@ -245,125 +270,66 @@ an agent's tool or a scheduled job later ([Queries and commands](cqrs.md#ports-a
   ([Errors](errors.md)): a name another label has is `problem.InvalidField("name", NameTaken)`, a
   `400` shown under the name field. A message of the feature's own is a constant, so a test can
   name it. Anything else returned is a `500` that says nothing about why and logs the cause.
-- **The list is a `page.New` paginator** over the view: its sorts, its default page size and the
-  fields a search looks in ([Tables and paging](tables-and-paging.md#the-server)). Its row,
-  `LabelRow`, has a `db` tag naming each column and a `json` tag naming each member.
-- **Name every type an endpoint names after the feature** (`LabelRow`, `AddLabel`): the browser's
-  contract is one namespace, and two types of one name stop it.
+- **The list is a `page.New` paginator** over the view, keyed by the contract's sorts, with the
+  fields a search looks in ([Tables and paging](tables-and-paging.md#the-server)). Its row is the
+  contract's `LabelRow`, whose `db` tags are the view's columns.
 - **Time comes from the service's clock**, today from the organization's zone
-  ([Dates and time](dates-and-time.md)). A change worth a history is recorded with
-  `activity.Append` in the same transaction ([The activity log](activity-log.md)).
+  ([Dates and time](dates-and-time.md)).
 
-## The queries and commands
+## The handlers
 
 ```go
 package labels
 
 import (
 	"context"
-	"slices"
 	"strings"
 	"unicode/utf8"
 
-	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
 	"github.com/jwcarman/roux/authn"
-	"github.com/jwcarman/roux/cqrs"
 	"github.com/jwcarman/roux/page"
 	"github.com/jwcarman/roux/problem"
 )
 
-// labelsChanged is the event after which a screen showing the labels refetches them.
-const labelsChanged = "labelsChanged"
-
-// LabelsArgs are the labels query's filters; one left empty is not filtered on.
-type LabelsArgs struct {
-	Colour string `query:"colour" oneof:"gray,red,yellow,green,blue"` // Colours
+// Labels is the labels query: a page of them, narrowed by a search and, when given, a colour.
+func (Service) Labels(ctx context.Context, db page.Querier, _ *authn.Principal, req page.Request, search string, args LabelsArgs) (page.Page[LabelRow], error) {
+	return list.Page(ctx, db, req, search, page.WhereIf(args.Colour != nil, "colour = ?", args.Colour))
 }
 
-// AddLabel is the addLabel command's input as it arrives; pointers tell a missing member from an
-// empty one.
-type AddLabel struct {
-	Name   *string `json:"name"`
-	Colour *string `json:"colour"`
-}
-
-// Validate is the cqrs.Input rule: a name of 1 to MaxName characters and one of Colours. It
-// answers every mistake at once, each under its member.
+// Validate is addLabel's own rule, on the input the contract has already checked: a name of 1 to
+// MaxName characters once trimmed.
 func (a AddLabel) Validate() (AddLabel, error) {
-	var v []problem.Violation
-	name := strings.TrimSpace(deref(a.Name))
-	switch n := utf8.RuneCountInString(name); {
+	a.Name = strings.TrimSpace(a.Name)
+	switch n := utf8.RuneCountInString(a.Name); {
 	case n == 0:
-		v = append(v, problem.Violation{Field: "name", Message: problem.MustNotBeBlank})
+		return a, problem.InvalidField("name", problem.MustNotBeBlank)
 	case n > MaxName:
-		v = append(v, problem.Violation{Field: "name", Message: problem.MustBeBetween(1, MaxName)})
+		return a, problem.InvalidField("name", problem.MustBeBetween(1, MaxName))
 	}
-	colour := deref(a.Colour)
-	if !slices.Contains(Colours, colour) {
-		v = append(v, problem.Violation{Field: "colour", Message: problem.MustBeOneOf(Colours...)})
-	}
-	if len(v) > 0 {
-		return AddLabel{}, problem.Validation(v...)
-	}
-	return AddLabel{Name: &name, Colour: &colour}, nil
+	return a, nil
 }
 
-// Added is what addLabel answers.
-type Added struct {
-	ID uuid.UUID `json:"id"`
-}
-
-// Endpoints are the labels' queries and commands: the feature's ports. Each is thin; the work is
-// the Service's.
-func Endpoints(s Service) []cqrs.Endpoint {
-	return []cqrs.Endpoint{
-		cqrs.Query[LabelsArgs, LabelRow]{
-			Name: "labels", Permission: LabelsRead, DependsOn: []string{labelsChanged}, Paging: list.Config(),
-			Run: func(ctx context.Context, db page.Querier, _ *authn.Principal, req page.Request, search string, args LabelsArgs) (page.Page[LabelRow], error) {
-				return s.Page(ctx, db, req, search, args.Colour)
-			},
-		},
-		cqrs.Command[AddLabel, Added]{
-			Name: "addLabel", Permission: LabelsManage, Emits: []string{labelsChanged},
-			Run: func(ctx context.Context, tx pgx.Tx, caller *authn.Principal, in AddLabel) (Added, error) {
-				id, err := s.Add(ctx, tx, caller, *in.Name, *in.Colour)
-				return Added{ID: id}, err
-			},
-		},
-	}
-}
-
-func deref(s *string) string {
-	if s == nil {
-		return ""
-	}
-	return *s
+// AddLabel is the addLabel command: the service adds it.
+func (s Service) AddLabel(ctx context.Context, tx pgx.Tx, caller *authn.Principal, in AddLabel) (Added, error) {
+	id, err := s.Add(ctx, tx, caller, in.Name, string(in.Colour))
+	return Added{ID: id}, err
 }
 ```
 
-- **`labels` is a query**: `GET /api/queries/labels` with roux's page parameters, `search`, and the
-  args' parameters (`colour`), answering a page of `LabelRow`. A colour outside the `oneof`, or a
-  parameter it doesn't take, is a `400` on that parameter before `Run`.
-- **`addLabel` is a command**: `POST /api/commands/addLabel`, answering `{result, events}`. Its
-  input is a struct of pointers, so a missing member is told from an empty one.
-- **`Validate` checks every member and answers every mistake at once**, as `problem.Validation`, a
-  `400` whose `errors` name each member; the surface shows each under its field. The words are
-  roux's (`problem.MustNotBeBlank`, `problem.MustBeBetween(1, MaxName)`, `problem.MustBeOneOf(...)`),
-  the same the screen's checks show. Trim text before checking it, and count characters with
-  `utf8.RuneCountInString`, never `len` (bytes).
-- **`Run` is thin**: its input is already valid, so it calls the service. The `pgx.Tx` it gets is
-  the command's transaction, which the command log shares.
-- **Events tie them together**: `addLabel` emits `labelsChanged`, and `labels` depends on it, so a
-  screen showing the list refetches it after an add.
-- Each endpoint has its permission; roux checks the sign-in, the permission and the CSRF token
-  before it runs: `401` signed out, `403` without the permission.
+- **`Service` implements `Handlers`**: a method missing, or one whose signature isn't the
+  contract's, fails to compile, naming it.
+- **A handler is thin.** Its input has been checked twice: the contract's shape (a member missing,
+  a colour outside the choice, each a `400` under its field, all at once), then the input's own
+  `Validate`, which trims the name and checks its length. It calls the service and answers.
+- **A change worth a history** is the command's `activity` line in the contract, or
+  `activity.Append` in the service ([The activity log](activity-log.md)).
 
 ## Turning it on
 
 In `cmd/server/modules.go`, the module joins the list after the command log (`cqrs.Module{}`, which
-the template turns on), and the feature's permissions join the app's:
+must come first), and its generated permissions join `permissions()`:
 
 ```go
 mods = append(mods, email, members, cqrs.Module{}, labels.Module{})
@@ -373,17 +339,7 @@ mods = append(mods, email, members, cqrs.Module{}, labels.Module{})
 return slices.Concat(app.RouxPermissions(), labels.Permissions)
 ```
 
-Its endpoints join the app's in `endpoints()`, which the contract test writes into the front end
-([Queries and commands](cqrs.md#the-contract)):
-
-```go
-return slices.Concat(labels.Endpoints(labels.Service{}))
-```
-
-The next `go test ./cmd/server` rewrites `frontend/src/permissions.gen.ts` (`LABELS_READ`,
-`LABELS_MANAGE`) and `frontend/src/contract.gen.ts` (the `labels` query, the `addLabel` command and
-their types) and fails once, so the change is noticed and committed. It also fails if `OWNER` lacks
-a permission or a migration grants one nobody declares.
+The grants test checks every grant against `permissions()` ([Roles and permissions](roles.md)).
 
 ## The server's test
 
@@ -451,9 +407,18 @@ func TestOnlyAnOwnerAddsLabels(t *testing.T) {
 
 func TestALabelNeedsANameAndAColourItKnows(t *testing.T) {
 	owner, _ := setup(t)
-	got := owner.Post("/api/commands/addLabel", add(" ", "mauve")).Want(t, 400, "bad").JSON(t)
-	if errs, _ := got["errors"].([]any); len(errs) != 2 {
-		t.Fatalf("errors %v", got)
+	for _, c := range []struct {
+		why, field string
+		body       map[string]any
+	}{
+		{"a blank name (Validate's rule)", "name", add(" ", "red")},
+		{"a colour it doesn't know (the contract's choice)", "colour", add("Urgent", "mauve")},
+		{"no name (the contract's required member)", "name", map[string]any{"colour": "red"}},
+	} {
+		got := owner.Post("/api/commands/addLabel", c.body).Want(t, 400, c.why).JSON(t)
+		if errs, _ := got["errors"].([]any); len(errs) != 1 || errs[0].(map[string]any)["field"] != c.field {
+			t.Errorf("%s: errors %v", c.why, got)
+		}
 	}
 }
 
@@ -584,8 +549,8 @@ The surface, drawn only from roux's catalog ([The A2UI catalog](a2ui-catalog.md)
 
 Its top-level paths are its data: `/labels` (the query's page), `/labelsArgs` (the list's search,
 colour, page and sort), `/draft` (the add form), `/errors` (the server's word on each field). A
-column's `sort` is one of the service's `Sort` values; an option's `value` is spelled as `Colours`
-spells it; the name's check says `Must not be blank`, as the server does.
+column's `sort` is one of the contract query's `sorts`; an option's `value` is spelled as the
+contract's colour choice spells it; the name's check says `Must not be blank`, as the server does.
 
 `npm run surfaces` writes `labels.surface.gen.ts` from it: `LabelsSurfaceData` (what each path
 holds) and `LabelsSurfaceEvents` (what `addLabel` carries). Run it after every change to the JSON;
@@ -775,8 +740,8 @@ k.Handle("GET /api/labels/export", LabelsRead, func(w http.ResponseWriter, r *ht
   PostgreSQL in Docker, or use `TEST_DATABASE_URL`. `make verify` runs every check, fastest first:
   the static checks, the tests, the release build, the Playwright suite.
 - A migration that fails stops every test that runs it, naming the file and PostgreSQL's error.
-- `go test ./cmd/server` checks the permissions (the front end's list, and every grant) and the
-  contract.
+- `make generate` writes what the contracts make; `go test ./cmd/server` checks every grant, and
+  that the generated files are current (`rouxtest.Generated`).
 - In `frontend/`: `npm run surfaces:check`, `npm run coverage`, `npm run build` (where a binding
   that misses something fails) and `npm run lint`.
 
@@ -784,11 +749,15 @@ k.Handle("GET /api/labels/export", LabelsRead, func(w http.ResponseWriter, r *ht
 
 - Don't write a feature's screen, form or list in React; draw it as a surface. What the catalog
   can't draw is a new primitive ([Adding a primitive](adding-a-primitive.md)).
-- Don't put a rule in a command's `Run`; put it in the service, where every adapter keeps it.
-- Don't begin a transaction in `Run` or the service a command calls; write in the command's `pgx.Tx`.
+- Don't write a query, command, row type or permission constant by hand; declare it in the
+  feature's contract file and run `make generate`.
+- Don't put a rule in a handler; put it in the service, where every adapter keeps it.
+- Don't begin a transaction in a handler or the service a command calls; write in the command's
+  `pgx.Tx`.
 - Don't build SQL from what a request sent; pass values as arguments.
 - Don't edit a migration that has run; add one.
-- Don't edit a generated file (`permissions.gen.ts`, `contract.gen.ts`, `*.surface.gen.ts`).
+- Don't edit a generated file (`contract.gen.go`, `permissions.gen.ts`, `contract.gen.ts`,
+  `*.surface.gen.ts`).
 - Don't answer a refusal by writing to the response; return a `*problem.Problem`.
 - Don't catch a unique violation to turn the race into a field error: no test can make two saves
   race, and roux already answers it `409`.

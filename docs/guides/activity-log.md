@@ -11,6 +11,39 @@ auditing (every column's before and after, written automatically).
 Package `github.com/jwcarman/roux/activity`. Its table, `roux_activity`, comes from its own
 migration (`activity.Migration`, run with roux's), so the app writes no migration for it.
 
+## A command's activity line
+
+Most activity is a command saying what it did: "Added Kettle", "Invited Ada". When the sentence is
+made of the command's input and result, the command says it in its contract file
+([Queries and commands](cqrs.md)):
+
+```json
+"addItem": {
+  "permission": "items.write",
+  "emits": ["itemsChanged"],
+  "input": { "title": "text", "assigneeIds": "id[]" },
+  "result": "Added",
+  "activity": {
+    "type": "item.added",
+    "text": "Added {input.title}",
+    "anchor": "result.id",
+    "related": ["input.assigneeIds"]
+  }
+}
+```
+
+- `type` is the kind's code (below); `text` the sentence, each `{input.<field>}` or
+  `{result.<field>}` a single value of the command's input or result.
+- `anchor` is the id whose history it joins, an `id` field of the input or result; `related` are
+  the `id` or `id[]` fields that put it in their histories too.
+- `make generate` writes the kind (`ItemAdded`, its fields the placeholders), registers it
+  (`activity.Register`, below), and the command appends it in its own transaction after the handler
+  succeeds, stamped with the handler's `Now()`, which `Handlers` then asks for. The command also
+  emits `activityRecorded`.
+
+When the sentence needs what only the service knows (the name a plan had before a rename), the
+service declares the kind and appends it itself, as below.
+
 ## Declare a kind
 
 Each kind of activity is a struct that implements `activity.Activity`. Its fields are the facts
@@ -28,7 +61,11 @@ func (a PlanRenamed) Describe() string { return "Renamed from " + a.From + " to 
 ```
 
 - `Type()` is lower case and dotted (`plan.renamed`, `payment.recorded`), at most 100 characters.
-- `Describe()` is a sentence of at most 500 characters, written once, when the activity happens.
+- `Describe()` is a sentence of at most 500 characters, written when the activity happens.
+  `activity.Register[A]()` (in an `init`) makes it the sentence when the history is read, too: a
+  registered kind's rows are described again from their stored fields, so a change to the wording
+  shows on old rows. A row whose fields no longer decode into the struct keeps the sentence it was
+  written with. A contract's kinds are registered for you.
 - The fields are stored as JSON (`encoding/json`, so give them `json` tags), a `money.Money` or an
   id as the API writes it. A struct with no fields is fine (`type UserDeactivated struct{}`).
 - `Describe()` cannot read the request or the organization: what it needs is a field. Text that
@@ -51,8 +88,8 @@ func (a PlanRenamed) Describe() string { return "Renamed from " + a.From + " to 
 
 ## Append it
 
-Call `activity.Append` in the transaction that makes the change: the `tx` a command's `Run` is given
-([Queries and commands](cqrs.md)), which commits when `Run` returns without an error.
+Call `activity.Append` in the transaction that makes the change: the `tx` a command's handler is given
+([Queries and commands](cqrs.md)), which commits when the handler returns without an error.
 
 ```go
 func (s Service) rename(ctx context.Context, tx pgx.Tx, id uuid.UUID, name string) error {
@@ -89,30 +126,29 @@ type, the description and the details.
 
 ## The history query
 
-A record's history is a `cqrs.Query` with the record's read permission, as for any child list,
+A record's history is a query in the record's contract, its row `activity.Entry`, with the record's read permission, as for any child list,
 depending on the event that changes the record so it refreshes with it.
 `activity.History(ctx, db, names, id, req)` returns every activity anchored to `id` or related to
 it, newest first (then by id, so two at the same moment always come in the same order), as a
 `page.Page[activity.Entry]`. The request's index and size are used; its sort is ignored. It reads
-with the `db` the query's `Run` is given.
+with the `db` the query's handler is given.
 
-```go
-// ItemHistoryArgs name the item whose history the itemHistory query answers.
-type ItemHistoryArgs struct {
-	ID string `query:"id"`
-}
-
-cqrs.Query[ItemHistoryArgs, activity.Entry]{
-	Name: "itemHistory", Permission: ItemsRead, DependsOn: []string{itemsChanged},
-	Run: func(ctx context.Context, db page.Querier, _ *authn.Principal, req page.Request, _ string, args ItemHistoryArgs) (page.Page[activity.Entry], error) {
-		id, err := uuid.Parse(args.ID)
-		if err != nil {
-			return page.Page[activity.Entry]{}, problem.NotFound("")
-		}
-		return s.history(ctx, db, id, req) // 404 for an unknown item, then activity.History
-	},
+```json
+"itemHistory": {
+  "permission": "items.read",
+  "dependsOn": ["itemsChanged"],
+  "args": { "id": "id" },
+  "row": "activity.Entry"
 }
 ```
+
+```go
+func (s Service) ItemHistory(ctx context.Context, db page.Querier, _ *authn.Principal, req page.Request, args ItemHistoryArgs) (page.Page[activity.Entry], error) {
+	return s.history(ctx, db, args.ID, req) // 404 for an unknown item, then activity.History
+}
+```
+
+A history has no `sorts`: it is in a fixed order, so a `sortBy` is refused.
 
 An `activity.Entry` is `{ id, occurredAt, type, description, actorId, actorName, details }`.
 `details` is the JSON the struct was written as, never turned back into the struct, so an old row
@@ -140,16 +176,17 @@ none, or a kind that could not be a type (`"Allowance"`, `"allowance."`), is an 
 
 Who may see which scope is the app's, in its feed's query, under its own permission:
 
+```json
+"allowanceActivity": { "permission": "activity.read", "dependsOn": ["allowancesChanged"], "row": "activity.Entry" }
+```
+
 ```go
-cqrs.Query[cqrs.NoArgs, activity.Entry]{
-	Name: "allowanceActivity", Permission: ActivityRead, DependsOn: []string{allowancesChanged},
-	Run: func(ctx context.Context, db page.Querier, me *authn.Principal, req page.Request, _ string, _ cqrs.NoArgs) (page.Page[activity.Entry], error) {
-		scope := activity.Everything().Kinds("allowance")
-		if !me.Has(AllowancesManage) { // a kid sees only what concerns them
-			scope = activity.About(me.IdentityID).Kinds("allowance")
-		}
-		return activity.Feed(ctx, db, s.Names, req, scope)
-	},
+func (s Service) AllowanceActivity(ctx context.Context, db page.Querier, me *authn.Principal, req page.Request) (page.Page[activity.Entry], error) {
+	scope := activity.Everything().Kinds("allowance")
+	if !me.Has(AllowancesManage) { // a kid sees only what concerns them
+		scope = activity.About(me.IdentityID).Kinds("allowance")
+	}
+	return activity.Feed(ctx, db, s.Names, req, scope)
 }
 ```
 

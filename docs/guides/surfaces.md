@@ -37,9 +37,8 @@ JSON diff.
   `vite.config.ts` puts it in chunks of its own (`build.rolldownOptions.output.codeSplitting`, an
   `a2ui` group and a `zod3` group), which the browser fetches once and caches apart from the app's
   code.
-- **The contract.** `cmd/server/contract_test.go` writes `frontend/src/contract.gen.ts` from
-  `endpoints()` in `cmd/server/modules.go` ([Queries and commands](cqrs.md#the-contract)). A new
-  app's is empty: `Queries` and `Commands` with no members. It and the surfaces' types are
+- **The contract.** `make generate` writes `frontend/src/contract.gen.ts` from the features'
+  contract files ([Queries and commands](cqrs.md#what-it-generates)). A new app's is empty: `Queries` and `Commands` with no members. It and the surfaces' types are
   generated, so `frontend/.prettierignore` lists `src/contract.gen.ts` and `src/**/*.surface.gen.ts`.
 - **The binder.** `frontend/src/surfaces.ts` makes the app's `bind` once from the contract:
 

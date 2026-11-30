@@ -6,9 +6,14 @@ and the browser shows it with `ActivityList`.
 
 ## Rules
 
-- Append in the transaction that makes the change (the `tx` a command's `Run` is given), after the
-  change can no longer fail: the activity commits or rolls back with it.
-- A history or a feed is a `cqrs.Query` (`cqrs.md`), never a hand-written route.
+- **A sentence made of the command's input and result is the command's `activity` line in its
+  contract** (`cqrs.md`); `make generate` writes the kind, registers it, and the command appends it
+  after the handler succeeds. Only a sentence that needs what the service alone knows (a plan's
+  old name) is a hand-written kind the service appends with `activity.Append`.
+- Append in the transaction that makes the change (the `tx` a command's handler is given), after
+  the change can no longer fail: the activity commits or rolls back with it.
+- A history or a feed is a contract query with `"row": "activity.Entry"` and no `sorts` (a fixed
+  order, newest first), never a hand-written route.
 - Never rename a `Type()` once rows exist: stored rows keep the old code. A new meaning is a new
   type.
 - Never put what must not be kept forever in its fields (a password, a token): rows are never
@@ -21,11 +26,31 @@ and the browser shows it with `ActivityList`.
   allowance entry is related to the kid). That is safe: roux's user history shows only its own
   `user.*` kinds, never the app's. Never name an app's kinds `user.*`.
 
+## The contract's activity line
+
+```json
+"addItem": {
+  "permission": "items.write", "emits": ["itemsChanged"],
+  "input": { "title": "text", "assigneeIds": "id[]" }, "result": "Added",
+  "activity": { "type": "item.added", "text": "Added {input.title}", "anchor": "result.id", "related": ["input.assigneeIds"] }
+}
+```
+
+- `text`: the sentence; each `{input.<field>}` / `{result.<field>}` is a single value of the input
+  or result. `anchor`: an `id` field of either; `related`: `id` or `id[]` fields.
+- Generated: the kind `ItemAdded` (`Type()`, `Describe()`, registered), the append in the command's
+  transaction stamped with `Handlers`' `Now() time.Time` (the service implements it from its
+  clock), and the event `activityRecorded` among the command's emits.
+
 ## Names (package `github.com/jwcarman/roux/activity`)
 
 - `activity.Activity`: a struct with `Type() string` (lower-case, dotted, ≤ 100 characters,
   `"plan.renamed"`) and `Describe() string` (≤ 500 characters). Its fields are stored as JSON: give
   them `json` tags.
+- `activity.Register[A]()`, in an `init`: the kind's rows are described again from their stored
+  fields when read, so a reworded `Describe()` shows on old rows; a row whose fields no longer
+  decode keeps its stored sentence. Registering a type twice panics. A contract's kinds are
+  registered for you.
 - `activity.Append(ctx, tx, now, anchor, a, related...)`: one row; the actor is whoever is signed
   in (from `ctx`). `anchor` is the record's id, a bare `uuid.UUID` with no foreign key (the history
   outlives the record); `related` ids put it in their histories too. A mistake in the code (no
@@ -41,16 +66,17 @@ and the browser shows it with `ActivityList`.
   Without it the feed has every kind, roux's `user.*` too. The feed's query picks the scope by
   permission:
 
+  ```json
+  "allowanceActivity": { "permission": "allowances.read", "dependsOn": ["allowancesChanged"], "row": "activity.Entry" }
+  ```
+
   ```go
-  cqrs.Query[cqrs.NoArgs, activity.Entry]{
-  	Name: "allowanceActivity", Permission: AllowancesRead, DependsOn: []string{allowancesChanged},
-  	Run: func(ctx context.Context, db page.Querier, me *authn.Principal, req page.Request, _ string, _ cqrs.NoArgs) (page.Page[activity.Entry], error) {
-  		scope := activity.Everything().Kinds("allowance")
-  		if !me.Has(AllowancesManage) {
-  			scope = activity.About(me.IdentityID).Kinds("allowance") // a kid: only what concerns them
-  		}
-  		return activity.Feed(ctx, db, s.Names, req, scope)
-  	},
+  func (s Service) AllowanceActivity(ctx context.Context, db page.Querier, me *authn.Principal, req page.Request) (page.Page[activity.Entry], error) {
+  	scope := activity.Everything().Kinds("allowance")
+  	if !me.Has(AllowancesManage) {
+  		scope = activity.About(me.IdentityID).Kinds("allowance") // a kid: only what concerns them
+  	}
+  	return activity.Feed(ctx, db, s.Names, req, scope)
   }
   ```
 - `activity.Names` (`func(ctx, ids) (map[uuid.UUID]string, error)`): pass
@@ -75,7 +101,7 @@ and the browser shows it with `ActivityList`.
    func (PlanRenamed) Type() string       { return "plan.renamed" }
    func (a PlanRenamed) Describe() string { return "Renamed from " + a.From + " to " + a.To }
    ```
-2. Append it in the command's transaction, the `tx` its `Run` is given:
+2. Append it in the command's transaction, the `tx` its handler is given:
 
    ```go
    func (s Service) rename(ctx context.Context, tx pgx.Tx, id uuid.UUID, name string) error {
@@ -91,21 +117,13 @@ and the browser shows it with `ActivityList`.
    ```
 3. The history, a query with the record's read permission, refreshed by what changes the record:
 
-   ```go
-   // PlanHistoryArgs name the plan whose history the planHistory query answers.
-   type PlanHistoryArgs struct {
-   	ID string `query:"id"`
-   }
+   ```json
+   "planHistory": { "permission": "plans.read", "dependsOn": ["plansChanged"], "args": { "id": "id" }, "row": "activity.Entry" }
+   ```
 
-   cqrs.Query[PlanHistoryArgs, activity.Entry]{
-   	Name: "planHistory", Permission: PlansRead, DependsOn: []string{plansChanged},
-   	Run: func(ctx context.Context, db page.Querier, _ *authn.Principal, req page.Request, _ string, args PlanHistoryArgs) (page.Page[activity.Entry], error) {
-   		id, err := uuid.Parse(args.ID)
-   		if err != nil {
-   			return page.Page[activity.Entry]{}, problem.NotFound("")
-   		}
-   		return s.history(ctx, db, id, req) // 404 for an unknown plan, then activity.History
-   	},
+   ```go
+   func (s Service) PlanHistory(ctx context.Context, db page.Querier, _ *authn.Principal, req page.Request, args PlanHistoryArgs) (page.Page[activity.Entry], error) {
+   	return s.history(ctx, db, args.ID, req) // 404 for an unknown plan, then activity.History
    }
    ```
 

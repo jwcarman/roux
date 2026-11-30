@@ -5,14 +5,16 @@ permission is `feature.md` steps 1, 2 and 6; this card covers the rest.
 
 ## Rules
 
-- Check a permission, never a role name (a query's or command's `Permission`, a nav item's
+- Check a permission, never a role name (a query's or command's `permission` in the contract, a nav item's
   `permission`, `requirePermission` on a route). No `if role == "OWNER"`: roles are data an owner
   can change.
 - Roles and grants are migrations, by role **name** (ids differ between databases). Never create
   roles or grants from startup code (a module's `Start`): a sync breaks a rolling deploy. Never edit
   a migration that has run.
-- `frontend/src/permissions.gen.ts` is written by `go test ./cmd/server`; never edit it or keep a
-  second list in the frontend.
+- A feature's permissions are declared in its contract file, under `permissions`
+  (`"labels.read": "See the team's labels"`); `make generate` writes the Go constants and
+  `frontend/src/permissions.gen.ts`. Never write a permission constant by hand, edit the generated
+  file, or keep a second list in the frontend.
 - Deactivating someone or removing a role in the app's own code calls `authz.EnsureAdmin` in the
   same transaction.
 
@@ -22,17 +24,18 @@ permission is `feature.md` steps 1, 2 and 6; this card covers the rest.
   `theme.manage` (`theme.ThemeManage`), `users.read`, `users.invite`, `users.manage`, `users.owners`
   (`users.UsersRead`...), and `roux.admin` (`authz.Admin`). `app.RouxPermissions()` lists them. The
   app grants `OWNER` its own.
-- A feature's permissions: constants in its package (`LabelsRead = "labels.read"`) and
-  `var Permissions = []string{...}`. `permissions()` in `cmd/server/modules.go` is
+- A feature's permissions: generated from its contract into `contract.gen.go`, constants
+  (`LabelsRead = "labels.read"`) and `var Permissions = []string{...}`. `permissions()` in
+  `cmd/server/modules.go` is
   `slices.Concat(app.RouxPermissions(), labels.Permissions)`, one more argument per feature
   (`slices.Concat(app.RouxPermissions(), labels.Permissions, items.Permissions)`).
 - The app's roles: `cmd/server/migrations/` (the `app-roles` migration, after `roux-users`). The
   template makes `USER` there. Tables: `roux_role` (`id`, `name`), `roux_role_permission`
   (`role_id`, `permission`), `roux_identity_role` (`identity_id`, `role_id`).
-- `cmd/server/permissions_test.go`: `rouxtest.PermissionsFile` (writes `permissions.gen.ts`: a
-  constant per permission, `labels.read` is `LABELS_READ`, and `PERMISSIONS`; fails when the file was
-  stale) and `rouxtest.CheckGrants` (fails naming each permission `OWNER` lacks, and each grant
-  nobody declared; needs the database).
+- `frontend/src/permissions.gen.ts`, from `make generate`: a constant per permission
+  (`labels.read` is `LABELS_READ`, `roux.admin` is `ADMIN`) and `PERMISSIONS`.
+- `cmd/server/permissions_test.go`: `rouxtest.CheckGrants` (fails naming each permission `OWNER`
+  lacks, and each grant nobody declared; needs the database).
 - `INVITABLE_ROLES` (comma separated, default `USER`; `OWNER` is refused): the roles an invitation
   or a role change may give. `authz.Invitable` (`NewInvitable`, `Contains`, `Names`), served at
   `GET /api/roux/roles/invitable` (`authz.InvitablePath`, by `authz.RegisterInvitable`; the users
@@ -85,8 +88,7 @@ Prefer roux's own endpoints (`users.md`) for these changes: they apply this alre
 
 ## Check
 
-`go test ./cmd/server` (twice after a permission change: the first run rewrites
-`permissions.gen.ts` and fails). With a database, the grants test fails naming each constant
+`make generate` after a permission change, then `go test ./cmd/server`. With a database, the grants test fails naming each constant
 `OWNER` lacks, or each grant nobody declares (a typo in a migration). And the app refuses to start
 when a `k.Handle` route needs a permission no role holds (a typo in the route), naming it.
 

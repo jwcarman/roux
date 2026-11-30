@@ -1,32 +1,34 @@
 # Lists: paged by the server, drawn as a DataTable
 
-Every list a screen shows is a `cqrs.Query` over a `page.New` paginator, drawn as a `DataTable`
+Every list a screen shows is a contract query (`cqrs.md`) whose handler asks a `page.New` paginator for the page, drawn as a `DataTable`
 (or a `CardList` on phones) bound to the query's page. `feature.md` builds one (`labels`); this card
 is the rules and names for the server side, the query's args, and the table.
 
 ## Rules
 
-- Never page, sort or filter a list in the browser: the query pages it (`Paging: list.Config()`),
+- Never page, sort or filter a list in the browser: the query pages it (its contract's `sorts`,
+  `defaultSort` and `pageSize`; the paginator is `page.ListConfig[<Query>Sort, <Row>]` with a term
+  per sort),
   and the `DataTable` writes `pageIndex`, `sortBy` and `sortDirection` to the paths its binding
   reads. Never hand-write a pager.
 - Every `DataTable` binds all three (`/<rows>Args/pageIndex`, `.../sortBy`, `.../sortDirection`),
   `local` starts them, and its query reads the same three: `query("items", { pageIndex:
   d.itemsArgs.pageIndex, sortBy: d.itemsArgs.sortBy, sortDirection: d.itemsArgs.sortDirection })`.
-  A query with `cqrs.NoArgs` takes them too (and `pageSize`, `search`), but no filters.
-- A column's `sort` is one of the server's `Sort` values; a column without one is not sortable.
+  A query with no `args` takes them too (and `pageSize`, `search`), but no filters.
+- A column's `sort` is one of the contract query's `sorts`; a column without one is not sortable.
 - Give each list a view with one row per record and every column it shows, sorts by or searches:
   joined and computed values sort and search like any column. The view also gives each column in
   the form the row answers: `to_char(day, 'YYYY-MM-DD')` for a date (`format: "date"`),
   `to_char(at_time, 'HH24:MI')` for a time of day (`format: "time"`).
-- The row struct is the select list: a `db` tag on every field names its column (`db:"-"` leaves
-  one out), a `json` tag its member in the contract. No scan function.
+- The row is the contract's type, generated with a `db` tag per field, its name in snake_case
+  (`createdByName` is `created_by_name`): name the view's columns that way. No scan function.
 - The list's Go test runs `list.Check`, through an `export_test.go` (`var List = list`).
 - SQL fragments in `page.New` and `page.Where` are string literals; values are always arguments
   (`?`). A variable or `fmt.Sprintf` result does not compile: `cannot use ... as page.sqlText
   value`. Write the SQL out; a choice between two fragments is two literals.
-- A filter is an arg: a string field tagged `query:"name"`, with `oneof:"a,b"` when it is one of
-  some words. An unknown parameter, or a value outside `oneof`, is a `400` on that parameter before
-  `Run`; an empty value is no filter (`""`).
+- A filter is an optional arg in the contract (`"colour": { "choice": [...], "optional": true }`,
+  `"from": "date?"`). An unknown parameter, or a value outside the choice, is a `400` on that
+  parameter before the handler runs; one not sent is `nil`, no filter.
 - The binding keeps the args in a `local` (`labelsArgs`) and reads each into the query: a change
   refetches, and any change but the page's sends the page back to 0.
 
@@ -100,7 +102,7 @@ COLOUR, CREATED_BY, NAME").
 - `link` makes a column's cells links to an app route; its `params` name row fields. The row must
   answer each (`id` above), and the generated types say so.
 - Search: an `InputField` bound to `/<x>Args/search`, read into the query's `search` arg. A filter:
-  a `SelectField` bound to `/<x>Args/<arg>`, its options' values spelled as the arg's `oneof`, an
+  a `SelectField` bound to `/<x>Args/<arg>`, its options' values spelled as the arg's choice, an
   option `""` for "any".
 - A count above the list is a `cqrs.Lookup` (one value, not paged) drawn as `Stat`s, with the same
   `DependsOn` as the list so a change refreshes both.
@@ -145,7 +147,7 @@ They matter when adding a primitive (`surfaces.md`).
 - **Ordered (move up/down):** a `position` column with a `unique (position) deferrable initially
   deferred` constraint; `moveUp` and `moveDown` commands; past an end is `problem.Conflict`; the
   service swaps the two positions in one transaction; a removal renumbers 1..n.
-- **A column only some callers see:** in `Run`, fill the field only when `caller.Has(permission)`
+- **A column only some callers see:** in the handler, fill the field only when `caller.Has(permission)`
   (else `nil`, `null` in JSON), and refuse a filter or sort on it with `problem.Forbidden()` when
   they lack it. A surface cannot hide a column by permission this round: the column shows empty
   cells to those callers.
@@ -168,7 +170,7 @@ Vitest: the query string the surface sends after a filter changes (`feature.md` 
   `create view` in a new migration.
 - A column's `field` the query's row lacks: the binding fails to compile (the generated types want
   the field). A `format` that doesn't fit the field compiles; the cell shows the raw value.
-- A filter option spelled differently from the arg's `oneof`: choosing it is a `400`.
+- A filter option spelled differently from the arg's choice: choosing it is a `400`.
 - A `DataTable` without `pageIndex`, `sortBy` or `sortDirection`: `npm run surfaces` refuses it
   ("t has no pageIndex, which a DataTable always needs; bind it, ...").
 - A table's query that doesn't read one of them (or rows that are a `local`): `<Surface>` throws on

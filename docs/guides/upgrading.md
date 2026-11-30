@@ -82,6 +82,45 @@ Upgrade one release at a time, oldest first: each section assumes the one before
 | --- | --- |
 | `frontend/src/routes/_signedIn/-appearance.test.tsx` | The theme in its fixture adds `depth: "flat"`. |
 
+## 0.12.0 to 0.13.0
+
+**The packages.** A feature's endpoints are declared in its contract file
+([Queries and commands](cqrs.md)), and `go tool roux generate` writes the Go and TypeScript that
+the reflection-based generator used to. The tests that rewrote `contract.gen.ts` and
+`permissions.gen.ts`, and the reflection that wrote them, are gone; `rouxtest.Generated` checks the
+generated files. For each
+feature, oldest first:
+
+1. Write `internal/<feature>/<feature>.contract.json` from what its Go declares: the permission
+   constants under `permissions`, the row and result types under `types`, each `cqrs.Query`,
+   `cqrs.Lookup` and `cqrs.Command` under `queries`, `lookups` and `commands` (args from the
+   `query` tags, a `oneof` as a choice; sorts from the paginator's `Sort` constants).
+2. Delete what the contract now declares: the permission constants and `Permissions`, the types,
+   the args and input structs, the `Sort` type, the events, `Endpoints`.
+3. Run `make generate` (below), then implement `Handlers` on the feature's service: the compiler
+   names each method missing. Each command's input type gets `Validate() (T, error)` for the rules
+   beyond the shape (the generated input already has its required members, choices, ids and dates
+   checked). Rename the paginator's sort keys to the generated ones (`ItemsSortDay`).
+4. Run the feature's tests. Two answers change: a malformed id in a read's args is a `400` naming
+   the arg (not a `404`), and a command's shape problems are answered before `Validate` runs, so
+   a body with both kinds reports the shape's first.
+
+In `contract.gen.ts`, a command input's required member is required (`title: string`), and a
+choice in a row or args is a union of its words: a binding or test that left one out, or passes
+another word, now fails `npm run build`, naming it.
+
+**The template's files.**
+
+| File | What to do |
+| --- | --- |
+| `go.mod` | `go get -tool github.com/jwcarman/roux/cmd/roux`, then `go mod tidy`. |
+| `Makefile` | Add the `generate` target (`go tool roux generate`) and `generate` to `.PHONY`. |
+| `cmd/server/contract_test.go` | Take the template's: `rouxtest.Generated(t, "../..")`. |
+| `cmd/server/permissions_test.go` | Delete `TestTheFrontEndListsEveryPermission`; keep the grants test. |
+| `cmd/server/modules.go` | Delete `endpoints()`; `permissions()` lists each feature's generated `Permissions`. |
+
+Replace `.claude/skills/roux/` with the fresh app's copy.
+
 ## 0.11.0 to 0.12.0
 
 **The packages.** `formatInstantDate` is gone: `formatDate` writes either ISO form, a day
@@ -159,8 +198,8 @@ is downloaded once per machine instead of built in each app.
 
 ## 0.6.5 to 0.7.0
 
-**The packages.** Nothing to change. `rouxtest.ContractFile(t, path, endpoints...)` is new: the
-contract test in one line.
+**The packages.** Nothing to change. The contract test is now one line (0.13.0 replaces it with
+`rouxtest.Generated`).
 
 **The template's files.** A new app ships the surfaces' setup, so its first feature adds only its
 own files. An app with no surface yet takes it now; one with a surface already set it up by hand and

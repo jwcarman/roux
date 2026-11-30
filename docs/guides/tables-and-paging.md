@@ -96,8 +96,9 @@ with `tableSearchOf` (below).
 
 ## The server
 
-A list is declared once, as a package variable, with `page.New`; the query reads the page request
-with its rules (`Paging: list.Config()`) and asks the list for a page. The paginator writes the count, the search,
+A list is declared once, as a package variable, with `page.New`; the contract query reads the page
+request with its own rules (its `sorts`, `defaultSort`, `pageSize` and `maxPageSize`) and its
+handler asks the list for a page. The paginator writes the count, the search,
 the `ORDER BY` (with `id` last, so rows never move between pages), `LIMIT` and `OFFSET`; the app
 writes the SQL particular to it: the view, and each filter.
 
@@ -236,24 +237,39 @@ func (s Service) List(ctx context.Context, req page.Request, f Filter) (page.Pag
 
 ### The query
 
-```go
-cqrs.Query[ItemsArgs, ItemRow]{
-	Name: "items", Permission: ItemsRead, DependsOn: []string{itemsChanged}, Paging: list.Config(),
-	Run: func(ctx context.Context, db page.Querier, caller *authn.Principal, req page.Request, search string, args ItemsArgs) (page.Page[ItemRow], error) {
-		f, err := args.filter(caller, search) // a bad day is a 400 on its field
-		if err != nil {
-			return page.Page[ItemRow]{}, err
-		}
-		return s.list(ctx, db, req, f)
-	},
+```json
+"items": {
+  "permission": "items.read",
+  "dependsOn": ["itemsChanged"],
+  "args": {
+    "when": { "choice": ["all", "overdue", "today", "week"], "optional": true },
+    "from": "date?",
+    "to": "date?"
+  },
+  "row": "ItemRow",
+  "sorts": ["DAY", "TITLE", "ASSIGNEE"],
+  "defaultSort": "DAY",
+  "search": true
 }
 ```
 
-The query reads `pageIndex`, `pageSize`, `sortBy` and `sortDirection` with `list.Config()`, answering
-a bad one with the `400` above, and its args (`query`-tagged string fields, `oneof` for a word from a
-set) refuse a value they don't know as a `400` on that parameter, never ignoring it
-([Queries and commands](cqrs.md#queries)). `Run` turns the args into the service's filter and asks for
-the page; a mapping from the list's row to the type the screen shows goes there too.
+```go
+func (s Service) Items(ctx context.Context, db page.Querier, caller *authn.Principal, req page.Request, search string, args ItemsArgs) (page.Page[ItemRow], error) {
+	f, err := args.filter(caller, search) // a "to" before "from" is a 400 on to
+	if err != nil {
+		return page.Page[ItemRow]{}, err
+	}
+	return s.list(ctx, db, req, f)
+}
+```
+
+The query reads `pageIndex`, `pageSize`, `sortBy` and `sortDirection` with the contract's rules,
+answering a bad one with the `400` above, and its args (a choice, a date, an id) refuse a value
+they don't know as a `400` on that parameter, never ignoring it
+([Queries and commands](cqrs.md#queries-and-lookups)). The handler turns the args into the service's
+filter and asks for the page; a mapping from the list's row to the type the screen shows goes there
+too. The paginator's sort keys are the contract's (`page.ListConfig[ItemsSort, ItemRow]`, a term
+for each); its page sizes are the contract's, not `page.New`'s.
 
 A hand-written handler (one of roux's own pages, or an endpoint that is not a query) reads the same
 request with `api.PageRequest(r, list.Config())`. A list whose order is fixed (a history, newest first) reads its request with
@@ -829,7 +845,7 @@ column.display({
 ## A column only some people see
 
 A list everyone with `items.read` may open can carry fields only some of them may see (an item's
-cost needs `costs.read`). The query keeps its own permission; the column's is checked in its `Run`,
+cost needs `costs.read`). The query keeps its own permission; the column's is checked in its handler,
 once, from the `caller` it is given:
 
 ```go

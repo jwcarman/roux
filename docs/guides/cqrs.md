@@ -1,10 +1,11 @@
 # Queries and commands
 
-A feature's reads and changes are typed endpoints in package `github.com/jwcarman/roux/cqrs`: a
-`cqrs.Query` is a paged list, a `cqrs.Lookup` is one value that isn't a list, and a `cqrs.Command` is
-a change. Each has a name, a permission, Go types for what it takes and answers, and the events that
-tie them together. From the same Go types roux generates the browser's contract, which the
-TypeScript compiler checks a screen's binding against ([Surfaces](surfaces.md)).
+A feature's reads and changes are its endpoints: a **query** is a paged list, a **lookup** is one
+value that isn't a list, and a **command** is a change. Each has a name, a permission, the shapes it
+takes and answers, and the events that tie them together. A feature declares them in its
+**contract file**, `internal/<feature>/<feature>.contract.json`; `go tool roux generate` (`make
+generate`) writes the Go the feature implements and the TypeScript a screen's binding is checked
+against ([Surfaces](surfaces.md)). The contract is data; the handlers behind it are Go.
 
 ## Ports and adapters
 
@@ -21,95 +22,156 @@ them, and everything behind them is the feature's own:
   the service holds whatever drives it.
 - **Driven adapters** are what the service uses. In roux that is Postgres.
 
-A command's `Run` stays thin: by the time it runs, its input has been decoded and validated, so it
+A handler stays thin: by the time it runs, its input has been decoded and checked, so it
 translates the input into a call on the domain service and returns the result. In Roux The Day,
-`addItem`'s `Run` works out today's date when the input has none and calls the items service's
+the `AddItem` handler works out today's date when the input has none and calls the items service's
 `create`; the rules about items are the service's.
 
-There is one deliberate impurity. `Run` receives the `pgx.Tx` the change is made in, rather than
+There is one deliberate impurity. A command's handler receives the `pgx.Tx` the change is made in, rather than
 an abstract repository: roux is Postgres-only, and the command log (below) must commit in the same
 transaction as the change, so a replayed request can never repeat a change that already happened.
 The service takes that transaction and writes in it; it never begins its own.
 
-## Queries
+## The contract file
 
-```go
-cqrs.Query[LabelsArgs, LabelRow]{
-	Name: "labels", Permission: LabelsRead, DependsOn: []string{labelsChanged}, Paging: list.Config(),
-	Run: func(ctx context.Context, db page.Querier, _ *authn.Principal, req page.Request, search string, args LabelsArgs) (page.Page[LabelRow], error) {
-		return s.Page(ctx, db, req, search, args.Colour)
-	},
+Roux The Day's items, shortened:
+
+```json
+{
+  "permissions": {
+    "items.read": "See the team's items",
+    "items.write": "Add items, and change or delete their own"
+  },
+  "types": {
+    "ItemRow": { "id": "id", "title": "text", "day": "date", "at": "time?", "assigneeNames": "text[]" },
+    "ItemCounts": { "open": "integer", "overdue": "integer", "today": "integer" },
+    "Added": { "id": "id" }
+  },
+  "queries": {
+    "items": {
+      "permission": "items.read",
+      "dependsOn": ["itemsChanged"],
+      "args": { "status": { "choice": ["open", "done"], "optional": true }, "from": "date?" },
+      "row": "ItemRow",
+      "sorts": ["DAY", "TITLE"],
+      "defaultSort": "DAY",
+      "search": true
+    }
+  },
+  "lookups": {
+    "itemCounts": { "permission": "items.read", "dependsOn": ["itemsChanged"], "result": "ItemCounts" }
+  },
+  "commands": {
+    "addItem": {
+      "permission": "items.write",
+      "emits": ["itemsChanged"],
+      "input": { "title": "text", "day": "date?" },
+      "result": "Added"
+    }
+  }
 }
 ```
 
-A query is `GET /api/queries/<Name>`. It takes roux's page parameters (`pageIndex`, `pageSize`,
-`sortBy`, `sortDirection`, `search`) and its args, and answers a `page.Page[R]`
-(`{data, pagination}`). `Paging` is the paginator's rules (`list.Config()` of a `page.New`
-paginator, [Tables and paging](tables-and-paging.md)), so a sort the list doesn't know is refused
-before `Run`.
+- **permissions**: each permission the feature checks, with what it means. An endpoint's
+  `permission` must be one of them or one of roux's (`app.RouxPermissions()`).
+- **types**: the shapes the endpoints answer, by name. A field's type is one word: `text`,
+  `integer`, `number`, `boolean`, `id` (a UUID), `date` (`2026-11-24`), `time` (`14:30`), `moment`
+  (a timestamp), a type the file names, or `users.Member`, roux's member type. `?` makes it
+  optional, `[]` a list. A choice is `{ "choice": ["open", "done"] }`, with `"optional": true` for
+  an optional one.
+- **queries**: `args` (single values: they arrive as query parameters), the `row` type (a type the
+  file names, or `activity.Entry` for a history or a feed), the `sorts` a client may ask for
+  (UPPER_CASE words) and the `defaultSort`, whether it takes a `search`, and the `pageSize` and
+  `maxPageSize` (20 and 100 when left out). A query with no `sorts` is in a fixed order (a history,
+  newest first) and refuses a `sortBy`.
+- **lookups**: `args` and the `result` type.
+- **commands**: the `input` (single values or lists of them), the `result` type, the events it
+  `emits`, and optionally an `activity` line ([Activity log](activity-log.md)).
 
-The args are a struct of string fields, each tagged with its parameter name, and optionally
-`oneof` for a word from a set:
+Names are the app's one namespace: endpoints are camelCase and unique across every feature
+(a command's name is a verb), and types are named after their feature (`ItemRow`, not `Row`). The
+file is read strictly: an unknown key, a type it doesn't name, a permission nobody declares, a
+default sort that isn't one of the sorts, each stops `make generate` with the file, the place and
+what to do: `contract: internal/items/items.contract.json: query items: defaultSort "DATE" is not
+one of its sorts [DAY TITLE]`.
+
+## What it generates
+
+`make generate` writes `internal/<feature>/contract.gen.go` beside each contract, and the front
+end's `frontend/src/contract.gen.ts` and `frontend/src/permissions.gen.ts`. It removes a
+`contract.gen.go` whose contract is gone. Never edit them; commit them.
+
+The Go, for the items above:
+
+- the permissions as constants (`ItemsRead`, `ItemsWrite`) and `Permissions`, every one, for the
+  app's `permissions()`; the events as constants (`ItemsChanged`);
+- each type as a struct (`ItemRow`) whose fields carry their `json` name and a `db` tag, the name
+  in snake_case (`assigneeNames` is `assignee_names`), so a `page.New` paginator over a view with
+  those columns answers it directly. An optional value is a pointer; a list is never `null` in JSON;
+- each read's args (`ItemsArgs`, with `Status *ItemsArgsStatus` and `From *time.Time`), each query's
+  sorts (`ItemsSort`, `ItemsSortDay`, `ItemsSortTitle`), and each choice as a type with a constant
+  per word, named after its owner (`ItemsArgsStatusOpen`);
+- each command's input (`AddItem`, with `Title string` and `Day *time.Time`), already checked for
+  shape;
+- `Handlers`, the interface the feature implements, one method per endpoint:
+
+  ```go
+  type Handlers interface {
+  	Items(ctx context.Context, db page.Querier, caller *authn.Principal, req page.Request, search string, args ItemsArgs) (page.Page[ItemRow], error)
+  	ItemCounts(ctx context.Context, db page.Querier, caller *authn.Principal) (ItemCounts, error)
+  	AddItem(ctx context.Context, tx pgx.Tx, caller *authn.Principal, in AddItem) (Added, error)
+  }
+  ```
+
+  A read with no args takes no args parameter. A command with an activity line adds
+  `Now() time.Time`, the time the line is stamped with.
+- `Endpoints(h Handlers) []cqrs.Endpoint`, the endpoints `cqrs.Mount` serves.
+
+The feature's service implements `Handlers` and its module mounts them:
 
 ```go
-type LabelsArgs struct {
-	Colour string `query:"colour" oneof:"gray,red,yellow,green,blue"`
-}
+cqrs.Mount(k, items.Endpoints(items.Service{Clock: now})...)
 ```
 
-An empty parameter is `""`, which a service reads as "not filtered". A parameter the query doesn't
-take, or a value outside its `oneof`, is a `400` on that parameter, naming the parameters that are
-known. A query that takes none uses `cqrs.NoArgs`.
+A method missing, or one whose signature isn't the contract's, fails to compile, naming it: the Go
+can't drift from the contract. A query's paginator orders by the contract's sorts, with a term for
+each (`page.ListConfig[ItemsSort, ItemRow]`).
 
-Every exported field of the args must be a `string` tagged `query`: `cqrs.Mount` and
-`cqrs.TypeScript` panic, naming the endpoint and the field, on an `int` or `bool` field (query
-parameters are strings; parse them in `Run`) and on an exported field with no `query` tag (a client
-could not send it).
+## Queries and lookups
 
-## Lookups
+A query is `GET /api/queries/<name>`. It takes roux's page parameters (`pageIndex`, `pageSize`,
+`sortBy`, `sortDirection`, `search`) and its args, and answers a `page.Page[R]` (`{data,
+pagination}`, [Tables and paging](tables-and-paging.md)). A lookup is also `GET
+/api/queries/<name>`, with args but no page parameters, and answers its value as it is: counts above
+a list, one record, a short fixed set of options.
 
-```go
-cqrs.Lookup[cqrs.NoArgs, ItemCounts]{
-	Name: "itemCounts", Permission: ItemsRead, DependsOn: []string{itemsChanged},
-	Run: func(ctx context.Context, db page.Querier, _ *authn.Principal, _ cqrs.NoArgs) (ItemCounts, error) {
-		return s.Counts(ctx, db)
-	},
-}
-```
-
-A lookup is also `GET /api/queries/<Name>`, with args but no page parameters, and answers its value
-as it is: counts above a list, one record, a short fixed set of options.
+Args are parsed before the handler runs: a required arg missing, a word outside a choice, a date
+that is not one, a parameter the read doesn't take, or a sort it doesn't know, each is a `400` on
+that parameter. An optional arg not sent is `nil`.
 
 ## Commands
 
-```go
-cqrs.Command[AddLabel, Added]{
-	Name: "addLabel", Permission: LabelsManage, Emits: []string{labelsChanged},
-	Run: func(ctx context.Context, tx pgx.Tx, caller *authn.Principal, in AddLabel) (Added, error) {
-		id, err := s.Add(ctx, tx, caller, *in.Name, *in.Colour)
-		return Added{ID: id}, err
-	},
-}
-```
+A command is `POST /api/commands/<name>` and answers `{result, events}`, the result and the events
+it emitted. Its body is checked in two steps, each answering a `problem.Validation` that names
+every mistake at once, each under its field, so a surface shows each message where it belongs:
 
-A command is `POST /api/commands/<Name>` and answers a `cqrs.Answer[O]`: `{result, events}`, the
-result and the events it emitted. Its input type implements `cqrs.Input`:
+1. **The contract's shape**: a required member missing (`Must not be blank`), a word outside a
+   choice (`Must be one of open, done`), an id, date or time that isn't one, a member the input
+   doesn't have.
+2. **The feature's own rules**: the input type's `Validate() (T, error)`, which the feature writes
+   beside its handlers. It gets the shaped input and returns the clean one (trimmed), or the
+   problem:
 
-```go
-type Input[I any] interface {
-	Validate() (I, error)
-}
-```
+   ```go
+   func (a AddItem) Validate() (AddItem, error) {
+   	var v violations
+   	a.Title = title(a.Title, v.add) // trimmed; 1 to MaxTitle characters
+   	return a, v.err()
+   }
+   ```
 
-`Validate` answers the clean input (trimmed, parsed) or a `problem.Validation` naming every mistake
-at once, each violation's `Field` the input's JSON member, so a surface shows each message under
-its field. Pointer members tell a missing member from an empty one. The body is decoded strictly: a
-member the input doesn't have is a `400`. A rule about stored data belongs to the service, raised as
-a problem (`problem.InvalidField("name", NameTaken)`), and it shows under the field the same way.
-
-Names are camelCase and unique across the app's queries, lookups and commands; a command's name is
-a verb. `cqrs.Mount(k, endpoints...)` serves them, usually from the feature module's `Mount`, and a
-repeated name stops the app at start-up, naming it.
+The handler gets the clean input. A rule about stored data belongs to the service, raised as a
+problem (`problem.InvalidField("name", NameTaken)`), and it shows under the field the same way.
 
 ## Events
 
@@ -144,48 +206,22 @@ takes the `version` it read in its input; the service selects the row `for updat
 versions first, and answers `problem.StaleVersion()` (a `409`) when they differ, as a hand-written
 handler does ([Errors](errors.md)).
 
-## The contract
+## The runtime underneath
 
-`cqrs.TypeScript(endpoints)` is the text of the front end's `contract.gen.ts`:
+The generated `Endpoints` builds the values of package `github.com/jwcarman/roux/cqrs`, which serve
+them:
 
-- an interface per Go type the endpoints name, from their `json` tags. In an input a pointer is an
-  optional member (`title?: string | null`); elsewhere it is nullable (`at: string | null`). A
-  struct used both in an input and elsewhere, differently, is written twice, the input's named
-  `<Name>Input`. A type the contract can't describe (a map, an exported field without a `json` tag),
-  or two types of one name, panics naming it: name every type after its feature (`LabelRow`).
-- `Queries` and `Commands`, the types a binding is checked against: each query's kind, args, row and
-  events, each command's input, result and events.
-- `contract`, the object the runtime reads: each query's `kind` and `dependsOn`, each command's
-  `emits`.
+- `cqrs.Query[A, R]` (`Name`, `Permission`, `DependsOn`, `Paging`, `Run`), `cqrs.Lookup[A, R]` and
+  `cqrs.Command[I, O]` (`Name`, `Permission`, `Emits`, `Run`), each a `cqrs.Endpoint`;
+- `cqrs.Input[I]`, the `Validate() (I, error)` a command's input implements;
+- `cqrs.NoArgs`, the args of a read that takes none; `cqrs.Answer[O]`, a command's `{result,
+  events}`;
+- `cqrs.Mount(k, endpoints...)`, which serves them behind roux's sign-in, permission and CSRF
+  checks; a repeated name stops the app at start-up, naming it;
+- `Describe()` on each endpoint, a `cqrs.Description` (`Kind`, `Name`, `Permission`, `Events`,
+  `In`, `Out`), whose `cqrs.Kind` is `cqrs.KindQuery`, `cqrs.KindLookup` or `cqrs.KindCommand`.
 
-The text is the same whatever order the endpoints come in. With no endpoints, `Queries` and
-`Commands` are `Record<never, never>` (an empty interface would accept any value).
-
-The app's endpoints are `endpoints()` in `cmd/server/modules.go`, one argument per feature, as
-`permissions()` lists its permissions:
-
-```go
-func endpoints() []cqrs.Endpoint {
-	return slices.Concat(labels.Endpoints(labels.Service{}), items.Endpoints(items.Service{}))
-}
-```
-
-The template's `cmd/server/contract_test.go` compares their contract with the committed file,
-rewrites the file when it differs, and fails once so the change is noticed, as the permissions test
-does with `permissions.gen.ts`:
-
-```go
-func TestTheFrontEndContractIsCurrent(t *testing.T) {
-	rouxtest.ContractFile(t, "../../frontend/src/contract.gen.ts", endpoints()...)
-}
-```
-
-`rouxtest.ContractFile(t, path, endpoints...)` is that check. The file is generated, so it is listed
-in the front end's `.prettierignore` (beside `src/**/*.surface.gen.ts`) and never edited.
-
-The generator reads each endpoint through `cqrs.Endpoint`'s `Describe()`, a `cqrs.Description`
-(`Kind`, `Name`, `Permission`, `Events`, `In`, `Out`). Its `cqrs.Kind` is `cqrs.KindQuery`,
-`cqrs.KindLookup` or `cqrs.KindCommand`.
+An app doesn't write these by hand: its contract file is the one way to add an endpoint.
 
 ## Testing
 
@@ -204,5 +240,7 @@ owner.Post("/api/commands/addLabel", map[string]any{"name": "Urgent", "colour": 
 ```
 
 Test the permission (`403`), each rule of `Validate` (`400` naming its field), each of the service's
-rules, and the query's filters, sorts and refusals. The recipe in the skill (`feature.md`) has the
-whole set, built and run by `check-recipe.sh`.
+rules, and the query's filters, sorts and refusals. The template's `cmd/server` test,
+`rouxtest.Generated(t, "../..")`, fails when a generated file is stale, naming it and `make
+generate`. The recipe in the skill (`feature.md`) has the whole set, built and run by
+`check-recipe.sh`.

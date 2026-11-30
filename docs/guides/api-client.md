@@ -40,7 +40,7 @@ export interface ItemBody {
 /** A command's answer: what it returns, beside the events it emitted. */
 type Answer<T> = { result: T };
 
-/** The items' queries and commands (internal/items/cqrs.go): one function each. */
+/** The items' queries and commands (internal/items/items.contract.json): one function each. */
 export const itemsApi = {
   list: (params: PageParams & ItemFilters, signal?: AbortSignal) =>
     getJson<PageDto<ItemRow>>("queries/items", { params, signal }),

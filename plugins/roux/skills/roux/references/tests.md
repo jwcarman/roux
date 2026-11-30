@@ -30,9 +30,9 @@ the kits: the database, people and browsers, time, route tests, paged answers an
   `Do(method, path, body, csrf)` (`csrf` false proves a write without the token is a `403`).
   Each returns a `Reply`: `Want(t, status, what)` (fails with the body), `JSON(t)` (a map),
   `Decode(t, &v)`.
-- The app's own: `cmd/server/permissions_test.go` (`rouxtest.PermissionsFile`,
-  `rouxtest.CheckGrants`, `permissions.md`) and `cmd/server/contract_test.go`
-  (`rouxtest.ContractFile(t, path, endpoints...)`, `cqrs.md`).
+- The app's own: `cmd/server/permissions_test.go` (`rouxtest.CheckGrants`, `permissions.md`) and
+  `cmd/server/contract_test.go` (`rouxtest.Generated(t, "../..")`: fails naming each stale
+  generated file and `make generate`, `cqrs.md`).
 
 ## Example: time
 
