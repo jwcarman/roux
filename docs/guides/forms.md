@@ -39,8 +39,8 @@ export const itemSchema = commandSchemas.updateItem.omit({ id: true, version: tr
 
 A form with no command of its own (sign-in, a filter) writes its schema by hand. The schema mirrors
 the rules the server checks. For a server that refuses a blank name, a name over
-40 characters and a colour outside its list (as `AddLabel`'s `Validate` does in
-[A feature](features.md#the-queries-and-commands)), the schema is:
+40 characters and a colour outside its list (as `addLabel`'s contract does in
+[A feature](features.md#the-contract)), the schema is:
 
 ```ts
 import { oneOf, text } from "@jwcarman/roux-web/form";
