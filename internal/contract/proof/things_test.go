@@ -1,0 +1,163 @@
+package proof_test
+
+import (
+	"context"
+	"encoding/json"
+	"maps"
+	"os"
+	"slices"
+	"testing"
+
+	"github.com/google/uuid"
+
+	"github.com/jwcarman/roux/activity"
+	"github.com/jwcarman/roux/authn/authntest"
+	"github.com/jwcarman/roux/cqrs"
+	"github.com/jwcarman/roux/internal/contract"
+	"github.com/jwcarman/roux/internal/contract/proof"
+	"github.com/jwcarman/roux/page"
+	"github.com/jwcarman/roux/problem"
+	"github.com/jwcarman/roux/rouxtest"
+)
+
+func setup(t *testing.T) (*rouxtest.App, *authntest.Browser) {
+	t.Helper()
+	a := rouxtest.New(t, "contract_proof", cqrs.Module{}.Migrations()...)
+	a.Role("WRITER", proof.ThingsRead, proof.ThingsWrite)
+	cqrs.Mount(a.Kit(), proof.Endpoints(&proof.Service{Clock: a.Clock.Now})...)
+	a.Serve()
+	return a, a.SignedIn(a.Person("Wren Writer", "WRITER"))
+}
+
+// violations is each field's message in a refusal.
+func violations(t *testing.T, got map[string]any) map[string]string {
+	t.Helper()
+	out := map[string]string{}
+	errs, _ := got["errors"].([]any)
+	for _, e := range errs {
+		v := e.(map[string]any)
+		out[v["field"].(string)] = v["message"].(string)
+	}
+	return out
+}
+
+func kettle(owner uuid.UUID) map[string]any {
+	return map[string]any{"name": " Kettle ", "size": "small", "madeOn": "2026-11-24", "tags": []string{"steel"}, "ownerIds": []string{owner.String()}}
+}
+
+func TestTheGeneratedFileIsCurrent(t *testing.T) {
+	set, err := contract.Load(".")
+	if err != nil {
+		t.Fatal(err)
+	}
+	want, err := contract.GoFile(set.Features[0])
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := os.ReadFile("contract.gen.go")
+	if err != nil || string(got) != string(want) {
+		if os.Getenv("UPDATE") != "" {
+			if err := os.WriteFile("contract.gen.go", want, 0o600); err != nil {
+				t.Fatal(err)
+			}
+			return
+		}
+		t.Fatalf("contract.gen.go is stale: run UPDATE=1 go test ./internal/contract/proof")
+	}
+}
+
+func TestACommandAddsAThingAndRecordsItsActivity(t *testing.T) {
+	a, wren := setup(t)
+	owner := uuid.New()
+	got := wren.Post("/api/commands/addThing", kettle(owner)).Want(t, 200, "add").JSON(t)
+	if events := got["events"].([]any); !slices.Equal(events, []any{"thingsChanged", "activityRecorded"}) {
+		t.Errorf("events = %v", events)
+	}
+	id := uuid.MustParse(got["result"].(map[string]any)["id"].(string))
+	req, err := page.Config{}.Resolve(nil, nil, "", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, anchor := range []uuid.UUID{id, owner} {
+		h, err := activity.History(context.Background(), a.Pool, nil, anchor, req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(h.Data) != 1 || h.Data[0].Description != "Added Kettle" || h.Data[0].Type != "thing.added" {
+			t.Errorf("history of %s = %+v", anchor, h.Data)
+		}
+	}
+	var row proof.ThingRow
+	wren.Get("/api/queries/thing?id="+id.String()).Want(t, 200, "the thing").Decode(t, &row)
+	if row.Name != "Kettle" || row.Size != proof.ThingRowSizeSmall || row.MadeOn != "2026-11-24" || row.At != nil {
+		t.Errorf("row = %+v", row)
+	}
+}
+
+func TestACommandReportsEveryShapeProblemAtOnce(t *testing.T) {
+	_, wren := setup(t)
+	got := wren.Post("/api/commands/addThing", map[string]any{"size": "huge", "madeOn": "Tuesday", "at": "25:00", "ownerIds": []string{"x"}}).
+		Want(t, 400, "bad shape").JSON(t)
+	want := map[string]string{
+		"name": problem.MustNotBeBlank, "size": "Must be one of small, large", "madeOn": problem.InvalidValue,
+		"at": problem.InvalidValue, "ownerIds": problem.InvalidValue,
+	}
+	if v := violations(t, got); !maps.Equal(v, want) {
+		t.Errorf("violations = %v, want %v", v, want)
+	}
+}
+
+func TestACommandsOwnRulesRunOnTheCleanInput(t *testing.T) {
+	_, wren := setup(t)
+	body := kettle(uuid.New())
+	body["name"] = "   "
+	got := wren.Post("/api/commands/addThing", body).Want(t, 400, "blank name").JSON(t)
+	if v := violations(t, got); v["name"] != problem.MustNotBeBlank || len(v) != 1 {
+		t.Errorf("violations = %v", v)
+	}
+}
+
+func TestAQueryParsesItsArgs(t *testing.T) {
+	_, wren := setup(t)
+	wren.Post("/api/commands/addThing", kettle(uuid.New())).Want(t, 200, "add")
+	for query, field := range map[string]string{"size=huge": "size", "from=nope": "from", "owner=x": "owner"} {
+		got := wren.Get("/api/queries/things?"+query).Want(t, 400, query).JSON(t)
+		if v := violations(t, got); v[field] == "" {
+			t.Errorf("%s: violations = %v, want one on %s", query, v, field)
+		}
+	}
+	var pg struct {
+		Data []proof.ThingRow `json:"data"`
+	}
+	wren.Get("/api/queries/things?size=small&from=2026-11-01&search=kett").Want(t, 200, "filtered").Decode(t, &pg)
+	if len(pg.Data) != 1 {
+		t.Errorf("rows = %+v", pg.Data)
+	}
+	wren.Get("/api/queries/things?size=large").Want(t, 200, "none").Decode(t, &pg)
+	if len(pg.Data) != 0 {
+		t.Errorf("large rows = %+v", pg.Data)
+	}
+}
+
+func TestALookupRefusesAMissingRequiredArg(t *testing.T) {
+	_, wren := setup(t)
+	got := wren.Get("/api/queries/thing").Want(t, 400, "no id").JSON(t)
+	if v := violations(t, got); v["id"] != problem.MustNotBeBlank {
+		t.Errorf("violations = %v", v)
+	}
+	wren.Get("/api/queries/thingCount").Want(t, 200, "a lookup with no args")
+}
+
+func TestAListInAResultIsNeverNull(t *testing.T) {
+	out, err := json.Marshal(proof.ThingRow{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got map[string]any
+	if err := json.Unmarshal(out, &got); err != nil {
+		t.Fatal(err)
+	}
+	if tags, ok := got["tags"].([]any); !ok || len(tags) != 0 {
+		t.Errorf("tags = %v in %s, want []", got["tags"], out)
+	}
+}

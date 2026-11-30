@@ -1,0 +1,77 @@
+// Package proof is a feature built the way an app builds one, from things.contract.json: its
+// tests prove that the generated code compiles against hand-written handlers and serves what the
+// contract says. Nothing imports it.
+package proof
+
+import (
+	"context"
+	"slices"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
+
+	"github.com/jwcarman/roux/authn"
+	"github.com/jwcarman/roux/page"
+	"github.com/jwcarman/roux/problem"
+)
+
+// Service keeps things in memory: the proof is about the generated code, not storage.
+type Service struct {
+	Clock func() time.Time
+
+	mu   sync.Mutex
+	rows []ThingRow
+}
+
+func (s *Service) Now() time.Time { return s.Clock() }
+
+func (s *Service) Things(_ context.Context, _ page.Querier, _ *authn.Principal, req page.Request, search string, args ThingsArgs) (page.Page[ThingRow], error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	var out []ThingRow
+	for _, r := range s.rows {
+		switch {
+		case args.Size != nil && string(*args.Size) != string(r.Size):
+		case args.From != nil && r.MadeOn < args.From.Format(time.DateOnly):
+		case search != "" && !strings.Contains(strings.ToLower(r.Name), strings.ToLower(search)):
+		default:
+			out = append(out, r)
+		}
+	}
+	return page.Slice(out, req), nil
+}
+
+func (s *Service) Thing(_ context.Context, _ page.Querier, _ *authn.Principal, args ThingArgs) (ThingRow, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	i := slices.IndexFunc(s.rows, func(r ThingRow) bool { return r.ID == args.ID })
+	if i < 0 {
+		return ThingRow{}, problem.NotFound("")
+	}
+	return s.rows[i], nil
+}
+
+func (s *Service) ThingCount(context.Context, page.Querier, *authn.Principal) (Added, error) {
+	return Added{}, nil
+}
+
+func (s *Service) AddThing(_ context.Context, _ pgx.Tx, _ *authn.Principal, in AddThing) (Added, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	id := uuid.New()
+	s.rows = append(s.rows, ThingRow{ID: id, Name: in.Name, Size: ThingRowSize(in.Size), MadeOn: in.MadeOn.Format(time.DateOnly),
+		At: in.At, Tags: in.Tags, AddedAt: s.Clock()})
+	return Added{ID: id}, nil
+}
+
+// Validate is addThing's own rule: a name, trimmed.
+func (in AddThing) Validate() (AddThing, error) {
+	in.Name = strings.TrimSpace(in.Name)
+	if in.Name == "" {
+		return in, problem.Validation(problem.Violation{Field: "name", Message: problem.MustNotBeBlank})
+	}
+	return in, nil
+}

@@ -1,0 +1,45 @@
+{
+  "permissions": {
+    "things.read": "See things",
+    "things.write": "Add things"
+  },
+  "types": {
+    "ThingRow": {
+      "id": "id",
+      "name": "text",
+      "size": { "choice": ["small", "large"] },
+      "madeOn": "date",
+      "at": "time?",
+      "tags": "text[]",
+      "count": "integer",
+      "price": "number",
+      "fragile": "boolean",
+      "addedAt": "moment"
+    },
+    "Added": { "id": "id" }
+  },
+  "queries": {
+    "things": {
+      "permission": "things.read",
+      "dependsOn": ["thingsChanged"],
+      "args": { "size": { "choice": ["small", "large"], "optional": true }, "from": "date?", "owner": "id?" },
+      "row": "ThingRow",
+      "sorts": ["NAME"],
+      "defaultSort": "NAME",
+      "search": true
+    }
+  },
+  "lookups": {
+    "thing": { "permission": "things.read", "dependsOn": ["thingsChanged"], "args": { "id": "id" }, "result": "ThingRow" },
+    "thingCount": { "permission": "things.read", "dependsOn": ["thingsChanged"], "result": "Added" }
+  },
+  "commands": {
+    "addThing": {
+      "permission": "things.write",
+      "emits": ["thingsChanged"],
+      "input": { "name": "text", "size": { "choice": ["small", "large"] }, "madeOn": "date", "at": "time?", "tags": "text[]", "ownerIds": "id[]" },
+      "result": "Added",
+      "activity": { "type": "thing.added", "text": "Added {input.name}", "anchor": "result.id", "related": ["input.ownerIds"] }
+    }
+  }
+}

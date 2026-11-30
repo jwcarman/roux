@@ -208,7 +208,9 @@ func (r *reader) check(f *Feature) {
 		events(where, c.Emits)
 		ref(where+" result", TypeRef{Kind: Named, Name: c.Result})
 		for _, fl := range c.Input {
-			ref(where+" input field "+fl.Name, fl.Type)
+			if fl.Type.Kind == Named {
+				r.bad(where+" input field "+fl.Name, "an input field is a single value or a list of them (text, id[]), not an object")
+			}
 		}
 	}
 }
