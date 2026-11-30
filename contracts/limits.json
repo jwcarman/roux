@@ -1,0 +1,20 @@
+{
+  "cases": [
+    { "name": "blank required text", "kind": "text", "optional": false, "value": " ", "message": "Must not be blank" },
+    { "name": "required text over its max", "kind": "text", "optional": false, "max": 5, "value": "abcdef", "message": "Must be between 1 and 5 characters" },
+    { "name": "optional text over its max", "kind": "text", "optional": true, "max": 5, "value": "abcdef", "message": "Must be between 0 and 5 characters" },
+    { "name": "emoji count as one character each", "kind": "text", "optional": false, "max": 3, "value": "😀😀😀", "message": null },
+    { "name": "emoji over the max, trimmed first", "kind": "text", "optional": false, "max": 3, "value": " 😀😀😀😀 ", "message": "Must be between 1 and 3 characters" },
+    { "name": "text at its max once trimmed", "kind": "text", "optional": false, "max": 5, "value": "  abcde  ", "message": null },
+    { "name": "blank optional text", "kind": "text", "optional": true, "max": 5, "value": "   ", "message": null },
+    { "name": "text under its min", "kind": "text", "optional": false, "min": 3, "max": 5, "value": "ab", "message": "Must be between 3 and 5 characters" },
+    { "name": "an integer under its min", "kind": "integer", "optional": false, "min": 1, "value": 0, "message": "Must be at least 1" },
+    { "name": "an integer over its max", "kind": "integer", "optional": false, "max": 10, "value": 11, "message": "Must be at most 10" },
+    { "name": "an integer in range", "kind": "integer", "optional": false, "min": 1, "max": 10, "value": 10, "message": null },
+    { "name": "a number over its max", "kind": "number", "optional": false, "max": 10, "value": 10.5, "message": "Must be at most 10" },
+    { "name": "an empty list with a min", "kind": "list", "optional": false, "min": 1, "value": [], "message": "Must not be empty" },
+    { "name": "a list over its max", "kind": "list", "optional": false, "max": 2, "value": ["5f0c6d1e-0000-4000-8000-000000000001", "5f0c6d1e-0000-4000-8000-000000000002", "5f0c6d1e-0000-4000-8000-000000000003"], "message": "Must be at most 2" },
+    { "name": "a list under a min of two", "kind": "list", "optional": false, "min": 2, "value": ["5f0c6d1e-0000-4000-8000-000000000001"], "message": "Must be at least 2" },
+    { "name": "an empty list with no min", "kind": "list", "optional": false, "value": [], "message": null }
+  ]
+}
