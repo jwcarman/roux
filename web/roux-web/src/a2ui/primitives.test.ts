@@ -286,4 +286,19 @@ describe("Calendar", () => {
     expect(entry?.description).toContain("its query's args read them");
     expect(entry?.description).toContain("one entry fixes it");
   });
+
+  it("carries its row type parameter and the rule tying its query to the paths it writes", () => {
+    const roux = (rouxCatalog.document.metadata as { extensions: { roux: { components: typeof PRIMITIVES } } })
+      .extensions.roux;
+    const def = roux.components.find((component) => component.name === "Calendar");
+    expect(def?.generics).toEqual(["T"]);
+    expect(def?.props.rows).toEqual({
+      kind: "bindable",
+      type: { kind: "list", of: { kind: "param", name: "T" } },
+      optional: false,
+    });
+    expect(def?.rules).toEqual([
+      "a Calendar's query takes from and to as dates, read from the paths the Calendar writes",
+    ]);
+  });
 });
