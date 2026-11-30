@@ -7,8 +7,8 @@
 # The case's tests (the agent never sees them) are Playwright specs in <case>/acceptance/e2e: black
 # box, over HTTP and in the browser, against the app the run built, so they hold whatever the run
 # named its code. They take the place of the app's own specs (e2e/tests/helpers.ts is the fixture's).
-# It works on a copy of the run's directory: permissions.gen.ts is first written as the app's
-# permissions test writes it, then the front end and the server are built and the server started,
+# It works on a copy of the run's directory: the generated files are first written as the app's roux
+# writes them, then the front end and the server are built and the server started,
 # as e2e/run.sh does, but on a port of its own (57243) beside eval-services.sh's Postgres and Mailpit,
 # so nothing on this machine's usual ports is touched.
 # Needs Docker, and the network for modules and Playwright's browser.
@@ -45,10 +45,20 @@ database_url="$(eval_database app_accept 2>>"$log")"
 why_not_run="never ran"
 started=false
 url="http://localhost:$APP_PORT"
-if ! (cd "$app" && go test -count=1 -run '^TestTheFrontEndListsEveryPermission$' ./cmd/server) >>"$log" 2>&1 &&
-  ! (cd "$app" && go test -count=1 -run '^TestTheFrontEndListsEveryPermission$' ./cmd/server) >>"$log" 2>&1; then
-  # The test fails once when it rewrites the file; a second failure is the app's.
-  why_not_run="never ran: the permissions test fails (go test ./cmd/server)"
+# The generated files, as the app's roux writes them: `make generate` from 0.13.0 (contract files);
+# before, the template's tests rewrite permissions.gen.ts and contract.gen.ts, failing once when they
+# do, so a second failure is the app's.
+generated() {
+  if grep -q '^generate:' "$app/Makefile"; then
+    (cd "$app" && make generate)
+  else
+    local tests='^(TestTheFrontEndListsEveryPermission|TestTheFrontEndContractIsCurrent)$'
+    (cd "$app" && go test -count=1 -run "$tests" ./cmd/server) ||
+      (cd "$app" && go test -count=1 -run "$tests" ./cmd/server)
+  fi
+}
+if ! generated >>"$log" 2>&1; then
+  why_not_run="never ran: the generated files could not be written (make generate, or the template's tests)"
 elif ! (cd "$app/frontend" && npm install --no-audit --no-fund && npm run build) >>"$log" 2>&1; then
   why_not_run="never ran: the front end does not build (npm run build)"
 elif ! (cd "$app" && go build -o bin/accept-server ./cmd/server) >>"$log" 2>&1; then
