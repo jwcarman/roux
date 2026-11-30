@@ -107,6 +107,10 @@ export function byDay<T>(
     days.set(key, [...(days.get(key) ?? []), item]);
   }
   const at = (item: T) => (time(item) ?? "").slice(0, 5);
-  for (const [key, list] of days) days.set(key, list.toSorted((a, b) => at(a).localeCompare(at(b))));
+  for (const [key, list] of days)
+    days.set(
+      key,
+      [...list].sort((a, b) => at(a).localeCompare(at(b))),
+    );
   return days;
 }

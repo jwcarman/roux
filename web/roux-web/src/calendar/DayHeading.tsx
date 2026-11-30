@@ -1,0 +1,40 @@
+// A day's name as the views label it, and its heading: a button that opens the day when the calendar offers Day.
+import { Box, chakra } from "@chakra-ui/react";
+import { format } from "date-fns";
+import type { ReactNode } from "react";
+import { parseIsoDate } from "../dates/dates";
+
+/** `Monday, November 30`: a day's accessible name, the region's label and its heading button's. */
+export const dayName = (day: string): string => format(parseIsoDate(day) as Date, "EEEE, MMMM d");
+
+/** `Mon` and `30`, as a heading shows them. */
+export const dayParts = (day: string) => {
+  const date = parseIsoDate(day) as Date;
+  return { weekday: format(date, "EEE"), number: format(date, "d") };
+};
+
+/** Saturday or Sunday, shaded in the week's views. */
+export const isWeekend = (day: string): boolean => [0, 6].includes((parseIsoDate(day) as Date).getDay());
+
+/** A day's heading: `children` in a button that calls `onOpen` with the day, or as they are when there is none. */
+export function DayHeading({
+  day,
+  onOpen,
+  children,
+}: Readonly<{ day: string; onOpen?: (day: string) => void; children: ReactNode }>) {
+  if (onOpen === undefined) return <Box aria-hidden>{children}</Box>;
+  return (
+    <chakra.button
+      type="button"
+      aria-label={dayName(day)}
+      onClick={() => onOpen(day)}
+      textAlign="start"
+      cursor="pointer"
+      borderRadius="sm"
+      _hover={{ bg: "bg.muted" }}
+      _focusVisible={{ outline: "2px solid", outlineColor: "colorPalette.focusRing" }}
+    >
+      {children}
+    </chakra.button>
+  );
+}
