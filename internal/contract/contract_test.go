@@ -104,6 +104,8 @@ func TestLoadRefuses(t *testing.T) {
 		{"an endpoint not camelCase", `{"lookups": {"Thing": {"permission": "users.read", "result": "users.Member"}}}`, `endpoint names are camelCase`},
 		{"a roux type it doesn't know", `{"lookups": {"thing": {"permission": "users.read", "result": "users.Person"}}}`, `the roux types a contract may name are activity.Entry and users.Member`},
 		{"a roux row it doesn't know", `{"queries": {"rows": {"permission": "users.read", "row": "activity.Nope"}}}`, `the roux types a contract may name`},
+		{"a page size above its most", `{"types": {"R": {"id": "id"}}, "queries": {"rows": {"permission": "users.read", "row": "R", "pageSize": 50, "maxPageSize": 10}}}`, `pageSize 50 is above maxPageSize 10`},
+		{"a page size above roux's most", `{"types": {"R": {"id": "id"}}, "queries": {"rows": {"permission": "users.read", "row": "R", "pageSize": 500}}}`, `pageSize 500 is above maxPageSize 100`},
 		{"a default sort with no sorts", `{"types": {"R": {"id": "id"}}, "queries": {"rows": {"permission": "users.read", "row": "R", "defaultSort": "A"}}}`, `defaultSort "A" needs sorts`},
 		{"sorts with no default", `{"types": {"R": {"id": "id"}}, "queries": {"rows": {"permission": "users.read", "row": "R", "sorts": ["A"]}}}`, `defaultSort "" is not one of its sorts`},
 	}

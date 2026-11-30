@@ -188,3 +188,16 @@ func TestAQueryWithNoSortsIsInAFixedOrderAndMayAnswerActivity(t *testing.T) {
 	}
 	wren.Get("/api/queries/thingHistory?id="+id+"&sortBy=NAME").Want(t, 400, "a sort it does not take")
 }
+
+func TestAQuerysPageSizesAreTheContracts(t *testing.T) {
+	_, wren := setup(t)
+	var pg struct {
+		Pagination page.Pagination `json:"pagination"`
+	}
+	for query, want := range map[string]int{"": 2, "?pageSize=50": 3} {
+		wren.Get("/api/queries/things"+query).Want(t, 200, "things"+query).Decode(t, &pg)
+		if pg.Pagination.PageSize != want {
+			t.Errorf("%q: page size %d, want %d", query, pg.Pagination.PageSize, want)
+		}
+	}
+}

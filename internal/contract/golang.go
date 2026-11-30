@@ -636,7 +636,7 @@ func (g *goGen) endpoints() {
 		}
 		g.p("cqrs.Query[%s, %s]{", wire, q.Row)
 		g.p("Name: %q, Permission: %q, DependsOn: []string{%s},", q.Name, q.Permission, quoted(q.DependsOn))
-		g.p("Paging: page.Config{SortFields: []string{%s}, DefaultSort: %q, NoTiebreak: true},", quoted(q.Sorts), q.DefaultSort)
+		g.p("Paging: page.Config{SortFields: []string{%s}, DefaultSort: %q, DefaultSize: %d, MaxSize: %d, NoTiebreak: true},", quoted(q.Sorts), q.DefaultSort, q.PageSize, q.MaxPageSize)
 		searchName, wName := "_", "_"
 		call := "ctx, db, caller, req"
 		if q.Search {

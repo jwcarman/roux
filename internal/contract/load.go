@@ -89,6 +89,8 @@ type queryJSON struct {
 	Sorts       []string        `json:"sorts"`
 	DefaultSort string          `json:"defaultSort"`
 	Search      bool            `json:"search"`
+	PageSize    int             `json:"pageSize"`
+	MaxPageSize int             `json:"maxPageSize"`
 }
 
 type lookupJSON struct {
@@ -170,7 +172,8 @@ func read(path, rel string) (Feature, []string) {
 		var q queryJSON
 		if r.endpoint("query", kv, &q) {
 			f.Queries = append(f.Queries, Query{Name: kv.key, Permission: q.Permission, DependsOn: q.DependsOn,
-				Args: r.fields("query "+kv.key+" args", q.Args), Row: q.Row, Sorts: q.Sorts, DefaultSort: q.DefaultSort, Search: q.Search})
+				Args: r.fields("query "+kv.key+" args", q.Args), Row: q.Row, Sorts: q.Sorts, DefaultSort: q.DefaultSort, Search: q.Search,
+				PageSize: q.PageSize, MaxPageSize: q.MaxPageSize})
 		}
 	}
 	for _, kv := range r.object("lookups", raw.Lookups) {

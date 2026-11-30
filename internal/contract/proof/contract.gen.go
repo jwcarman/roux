@@ -326,7 +326,7 @@ func Endpoints(h Handlers) []cqrs.Endpoint {
 	return []cqrs.Endpoint{
 		cqrs.Query[thingsArgsWire, ThingRow]{
 			Name: "things", Permission: "things.read", DependsOn: []string{"thingsChanged"},
-			Paging: page.Config{SortFields: []string{"NAME"}, DefaultSort: "NAME", NoTiebreak: true},
+			Paging: page.Config{SortFields: []string{"NAME"}, DefaultSort: "NAME", DefaultSize: 2, MaxSize: 3, NoTiebreak: true},
 			Run: func(ctx context.Context, db page.Querier, caller *authn.Principal, req page.Request, search string, w thingsArgsWire) (page.Page[ThingRow], error) {
 				args, err := w.parse()
 				if err != nil {
@@ -337,7 +337,7 @@ func Endpoints(h Handlers) []cqrs.Endpoint {
 		},
 		cqrs.Query[thingHistoryArgsWire, activity.Entry]{
 			Name: "thingHistory", Permission: "things.read", DependsOn: []string{"thingsChanged"},
-			Paging: page.Config{SortFields: []string{}, DefaultSort: "", NoTiebreak: true},
+			Paging: page.Config{SortFields: []string{}, DefaultSort: "", DefaultSize: 0, MaxSize: 0, NoTiebreak: true},
 			Run: func(ctx context.Context, db page.Querier, caller *authn.Principal, req page.Request, _ string, w thingHistoryArgsWire) (page.Page[activity.Entry], error) {
 				args, err := w.parse()
 				if err != nil {

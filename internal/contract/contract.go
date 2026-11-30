@@ -81,7 +81,10 @@ type Query struct {
 	Row              string
 	Sorts            []string
 	DefaultSort      string
-	Search           bool
+	// PageSize and MaxPageSize are a page's size when none is asked for, and the most it may
+	// be; page's defaults (20 and 100) when zero.
+	PageSize, MaxPageSize int
+	Search                bool
 }
 
 // Lookup is a read of one value.

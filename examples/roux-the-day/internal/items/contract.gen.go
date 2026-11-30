@@ -427,7 +427,7 @@ func Endpoints(h Handlers) []cqrs.Endpoint {
 	return []cqrs.Endpoint{
 		cqrs.Query[itemsArgsWire, ItemRow]{
 			Name: "items", Permission: "items.read", DependsOn: []string{"itemsChanged"},
-			Paging: page.Config{SortFields: []string{"DAY", "TITLE", "ASSIGNEE"}, DefaultSort: "DAY", NoTiebreak: true},
+			Paging: page.Config{SortFields: []string{"DAY", "TITLE", "ASSIGNEE"}, DefaultSort: "DAY", DefaultSize: 0, MaxSize: 0, NoTiebreak: true},
 			Run: func(ctx context.Context, db page.Querier, caller *authn.Principal, req page.Request, search string, w itemsArgsWire) (page.Page[ItemRow], error) {
 				args, err := w.parse()
 				if err != nil {

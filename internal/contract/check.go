@@ -2,6 +2,7 @@ package contract
 
 import (
 	"bytes"
+	"cmp"
 	"encoding/json"
 	"fmt"
 	"go/parser"
@@ -13,6 +14,7 @@ import (
 	"strings"
 
 	"github.com/jwcarman/roux/app"
+	"github.com/jwcarman/roux/page"
 )
 
 // rouxTypes are roux's own types a contract may name, by package.
@@ -188,6 +190,12 @@ func (r *reader) check(f *Feature) {
 			r.bad(where+" row", "a row is one type's name (ItemRow, activity.Entry), not %q", q.Row)
 		} else {
 			ref(where+" row", row)
+		}
+		switch most := cmp.Or(q.MaxPageSize, page.DefaultMaxSize); {
+		case q.PageSize < 0 || q.MaxPageSize < 0:
+			r.bad(where, "pageSize and maxPageSize are counts of rows, not below 0")
+		case q.PageSize > most:
+			r.bad(where, "pageSize %d is above maxPageSize %d", q.PageSize, most)
 		}
 		// No sorts is a query in a fixed order (a history, newest first): it takes no sortBy.
 		for _, s := range q.Sorts {
