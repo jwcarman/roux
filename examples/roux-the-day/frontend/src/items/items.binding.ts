@@ -28,11 +28,9 @@ export const itemsBinding = bind<ItemsSurfaceData, ItemsSurfaceEvents>(({ d, que
     counts: query("itemCounts"),
     itemsArgs: local(FIRST_ARGS),
     draft: local({ title: "", day: "", at: "" }),
-    errors: local({ title: "", day: "", at: "" }),
   },
   events: {
     addItem: command("addItem", (item) => item, {
-      errors: d.errors,
       onSuccess: [{ reset: d.draft }, { toast: "Item added" }],
     }),
   },

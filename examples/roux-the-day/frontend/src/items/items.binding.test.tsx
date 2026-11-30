@@ -46,10 +46,10 @@ beforeEach(() => {
       HttpResponse.json({ open: rows.filter((row) => row.status === "Open").length, overdue: 1, today: 0 }),
     ),
     http.post("/api/commands/addItem", async ({ request }) => {
-      const body = (await request.json()) as { title: string; day: string };
+      const body = (await request.json()) as { title: string; day: string | null };
       added.push(body);
       if (body.title === "Taken") return invalidFields({ title: "Another item has that title" });
-      rows = [...rows, { ...AGENDA, id: "i-3", title: body.title, day: body.day || "2026-11-26", at: null }];
+      rows = [...rows, { ...AGENDA, id: "i-3", title: body.title, day: body.day ?? "2026-11-26", at: null }];
       return HttpResponse.json({ result: { id: "i-3" }, events: ["itemsChanged"] });
     }),
   );
@@ -93,7 +93,7 @@ describe("the items surface", () => {
     await userEvent.click(screen.getByRole("button", { name: "Add item" }));
 
     expect(await screen.findByRole("link", { name: "Order the venue" })).toBeInTheDocument();
-    expect(added).toEqual([{ title: "Order the venue", day: "", at: "" }]);
+    expect(added).toEqual([{ title: "Order the venue", day: null, at: null }]);
     expect(openCount()).toBe("2");
     expect(await screen.findByText("Item added")).toBeInTheDocument();
     expect(screen.getByLabelText<HTMLInputElement>(/^New item/).value).toBe("");
@@ -107,7 +107,7 @@ describe("the items surface", () => {
     await userEvent.click(screen.getByRole("button", { name: "Add item" }));
 
     expect(await screen.findByText("Item added")).toBeInTheDocument();
-    expect(added).toEqual([{ title: "Standup", day: "", at: "09:30" }]);
+    expect(added).toEqual([{ title: "Standup", day: null, at: "09:30" }]);
     expect(screen.getByLabelText<HTMLInputElement>(/^Time/).value).toBe("");
   });
 
@@ -117,7 +117,8 @@ describe("the items surface", () => {
     await userEvent.type(screen.getByLabelText(/New item/), "Taken");
     await userEvent.click(screen.getByRole("button", { name: "Add item" }));
     expect(await screen.findByText("Another item has that title")).toBeInTheDocument();
-    expect(added).toEqual([{ title: "Taken", day: "", at: "" }]);
+    expect(added).toEqual([{ title: "Taken", day: null, at: null }]);
+    expect(screen.queryByText("Could not save")).not.toBeInTheDocument();
   });
 
   it("sends nothing while a field's check fails, and says what is wrong", async () => {
@@ -126,5 +127,14 @@ describe("the items surface", () => {
     await userEvent.type(screen.getByLabelText(/New item/), "{Enter}");
     expect(await screen.findByText("Must not be blank")).toBeInTheDocument();
     expect(added).toEqual([]);
+  });
+
+  it("takes the contract's rules: the title is required and at most 120 characters", async () => {
+    open();
+    await screen.findByRole("table", {}, { timeout: 5000 });
+    const title = screen.getByLabelText(/^New item/);
+    expect(title).toBeRequired();
+    expect(title).toHaveAttribute("maxlength", "120");
+    expect(screen.getByLabelText(/^Time/)).not.toBeRequired();
   });
 });

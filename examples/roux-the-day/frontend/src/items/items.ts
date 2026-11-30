@@ -1,25 +1,20 @@
 import { mutationOptions, queryOptions } from "@tanstack/react-query";
 import { getJson, sendJson } from "@jwcarman/roux-web/api";
-import { date, text, time } from "@jwcarman/roux-web/form";
-import { z } from "zod";
+import type { z } from "zod";
 import type { ItemDetail } from "../api";
+import { commandSchemas } from "../contract.gen";
 import type { PageDto } from "@jwcarman/roux-web/paging";
 import type { User } from "@jwcarman/roux-web/users";
 import { queryKeys } from "../queryKeys";
 
-/** The longest title and notes, and the most assignees (internal/items/input.go). */
-const MAX_TITLE = 120;
-const MAX_NOTES = 2000;
-const MAX_ASSIGNEES = 50;
-
 /** What a write sends. */
 export interface ItemBody {
   title: string;
-  notes: string;
+  notes: string | null;
   day: string;
   at: string | null;
   assigneeIds: string[];
-  done: boolean;
+  done: boolean | null;
   version?: number;
 }
 
@@ -56,26 +51,8 @@ export const teamQuery = queryOptions({
     ).data,
 });
 
-const NOT_EMPTY = "Must not be empty";
-
-/** An item's form, in roux's words: a time is needed unless it is all day. */
-export const itemSchema = z
-  .object({
-    title: text().max(MAX_TITLE),
-    notes: text().max(MAX_NOTES).optional(),
-    day: date(),
-    allDay: z.boolean(),
-    at: time().optional(),
-    assigneeIds: z
-      .array(z.string())
-      .min(1, { error: NOT_EMPTY })
-      .max(MAX_ASSIGNEES, { error: `Must be at most ${MAX_ASSIGNEES}` }),
-    done: z.boolean(),
-  })
-  .refine((item) => item.allDay || item.at !== null, {
-    path: ["at"],
-    error: NOT_EMPTY,
-  });
+/** An item's form: updateItem's input in the contract (its rules and words), less what the page supplies. */
+export const itemSchema = commandSchemas.updateItem.omit({ id: true, version: true });
 
 export type ItemValues = z.input<typeof itemSchema>;
 type ItemOutput = z.output<typeof itemSchema>;
@@ -86,20 +63,19 @@ export function valuesOf(item: ItemDetail): ItemValues {
     title: item.title,
     notes: item.notes,
     day: item.day,
-    allDay: item.at === null,
     at: item.at ?? "",
     assigneeIds: item.assignees.map((person) => person.id),
     done: item.done,
   };
 }
 
-/** What the form's output sends; a browser may give a time with seconds, which the server refuses. */
+/** What the form's output sends: a blank time is all day; a browser may give seconds, which the server refuses. */
 export function bodyOf(values: ItemOutput, version?: number): ItemBody {
   return {
     title: values.title,
-    notes: values.notes ?? "",
+    notes: values.notes,
     day: values.day,
-    at: values.allDay ? null : (values.at as string).slice(0, 5),
+    at: values.at?.slice(0, 5) ?? null,
     assigneeIds: values.assigneeIds,
     done: values.done,
     version,

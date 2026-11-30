@@ -93,10 +93,16 @@ test("the owner adds an item for today, sees the counts move, and finds it by se
   /** A chip of a filter group, such as "When" > "Overdue". */
   const chip = (group: string, name: string) =>
     page.getByRole("group", { name: group }).getByRole("button", { name });
-  await expect(chip("When", "Any time")).toHaveAttribute("aria-pressed", "true");
+  await expect(chip("When", "Any time")).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
   await chip("When", "Overdue").click();
   await expect(chip("When", "Overdue")).toHaveAttribute("aria-pressed", "true");
-  await expect(chip("When", "Any time")).toHaveAttribute("aria-pressed", "false");
+  await expect(chip("When", "Any time")).toHaveAttribute(
+    "aria-pressed",
+    "false",
+  );
   await expect(page.getByText("No items yet")).toBeVisible();
   await chip("When", "Today").click();
   await expect(row).toHaveCount(1);
@@ -107,7 +113,10 @@ test("the owner adds an item for today, sees the counts move, and finds it by se
   await expect(row).toHaveCount(1);
   await expect(row.getByRole("cell", { name: "All day" })).toBeVisible();
   await chip("Assigned to", "Mine").click();
-  await expect(chip("Assigned to", "Mine")).toHaveAttribute("aria-pressed", "true");
+  await expect(chip("Assigned to", "Mine")).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
   await chip("Assigned to", "Anyone").click();
   await expect(row).toHaveCount(1);
 
@@ -140,7 +149,7 @@ test("the list pages and sorts by title", async ({ page, request }) => {
   await expect(dataRows(page).first()).toContainText(titles[20]);
 });
 
-test("a blank title is caught on the page, and the server's word on a field shows under it", async ({
+test("the add form takes its rules from the contract: a blank title is caught, and the title stops at 120", async ({
   page,
   request,
 }) => {
@@ -153,18 +162,16 @@ test("a blank title is caught on the page, and the server's word on a field show
     if (sent.url().includes("/api/commands/addItem")) adds.push(sent.url());
   });
 
-  // The surface's own check, on leaving the field: no request yet.
+  // The contract's rule, on leaving the field: no request yet.
   await draftTitle.focus();
   await draftTitle.blur();
   await expect(addForm.getByText("Must not be blank")).toBeVisible();
   expect(adds).toEqual([]);
 
-  // Too long a title: only the server knows the limit, and its message goes under Title.
+  // The contract's limit: the field takes no more than 120 characters.
   await draftTitle.fill("x".repeat(121));
+  await expect(draftTitle).toHaveValue("x".repeat(120));
   await page.getByRole("button", { name: "Add item" }).click();
-  await expect(
-    addForm.getByText("Must be between 1 and 120 characters"),
-  ).toBeVisible();
-  await expect(draftTitle).toHaveValue("x".repeat(121));
+  await expect(page.getByText("Item added")).toBeVisible();
   expect(adds).toHaveLength(1);
 });

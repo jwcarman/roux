@@ -13,11 +13,6 @@ export interface ItemsSurfaceData {
     day: string;
     at: string;
   };
-  errors: {
-    title: string;
-    day: string;
-    at: string;
-  };
   itemsArgs: {
     search: string;
     assignee: string;

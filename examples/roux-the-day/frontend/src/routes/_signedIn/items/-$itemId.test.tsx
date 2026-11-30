@@ -169,11 +169,19 @@ describe("/items/$itemId", () => {
     expect(screen.queryByRole("button", { name: "Delete" })).toBeNull();
   });
 
-  it("shows an all-day item without a time", async () => {
+  it("shows an item with no time as a blank Time, with no All day box", async () => {
     serve({ ...ITEM, at: null });
     await open();
-    expect(await screen.findByRole("checkbox", { name: "All day" })).toBeChecked();
-    expect(screen.queryByLabelText(/^Time/)).toBeNull();
+    expect(await screen.findByLabelText<HTMLInputElement>(/^Time/)).toHaveValue("");
+    expect(screen.queryByRole("checkbox", { name: "All day" })).toBeNull();
+  });
+
+  it("saves a cleared Time as no time, all day", async () => {
+    const { user } = await open();
+    await user.clear(await screen.findByLabelText(/^Time/));
+    await user.click(screen.getByRole("button", { name: "Save item" }));
+    await waitFor(() => expect(saved).toHaveLength(1));
+    expect(saved[0]).toMatchObject({ at: null });
   });
 
   it("is not found when the item does not exist", async () => {

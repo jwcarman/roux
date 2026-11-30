@@ -20,7 +20,6 @@ const VALUES: ItemValues = {
   title: "Draft the agenda",
   notes: "",
   day: "2026-11-25",
-  allDay: false,
   at: "10:30",
   assigneeIds: ["u-1"],
   done: false,
@@ -38,9 +37,12 @@ function errorsOf(values: Partial<ItemValues>) {
 }
 
 describe("an item's form", () => {
-  it("needs a time unless it is all day", () => {
-    expect(errorsOf({ at: "" })).toEqual({ at: "Must not be empty" });
-    expect(errorsOf({ at: "", allDay: true })).toEqual({});
+  it("takes a blank time: the item is all day", () => {
+    expect(errorsOf({ at: "" })).toEqual({});
+  });
+
+  it("speaks the contract's words for a title over its limit", () => {
+    expect(errorsOf({ title: "x".repeat(121) })).toEqual({ title: "Must be between 1 and 120 characters" });
   });
 
   it("needs someone to be assigned, and at most 50", () => {
@@ -66,7 +68,7 @@ describe("what a save sends", () => {
     const parsed = itemSchema.parse({ ...VALUES, at: "10:30:15" });
     expect(bodyOf(parsed, 3)).toEqual({
       title: "Draft the agenda",
-      notes: "",
+      notes: null,
       day: "2026-11-25",
       at: "10:30",
       assigneeIds: ["u-1"],
@@ -75,9 +77,9 @@ describe("what a save sends", () => {
     });
   });
 
-  it("sends no time for an all-day item, and empty notes as empty", () => {
-    const parsed = itemSchema.parse({ ...VALUES, allDay: true, notes: "  " });
-    expect(bodyOf(parsed)).toMatchObject({ at: null, notes: "" });
+  it("sends a blank time as none (all day), and blank notes as none", () => {
+    const parsed = itemSchema.parse({ ...VALUES, at: "", notes: "  " });
+    expect(bodyOf(parsed)).toMatchObject({ at: null, notes: null });
     expect(bodyOf(parsed).version).toBeUndefined();
   });
 });
@@ -101,15 +103,11 @@ describe("an item's values", () => {
       title: "Retrospective",
       notes: "bring cake",
       day: "2026-12-02",
-      allDay: true,
       at: "",
       assigneeIds: ["u-2"],
       done: true,
     });
-    expect(valuesOf({ ...item, at: "09:15" })).toMatchObject({
-      allDay: false,
-      at: "09:15",
-    });
+    expect(valuesOf({ ...item, at: "09:15" })).toMatchObject({ at: "09:15" });
   });
 });
 
