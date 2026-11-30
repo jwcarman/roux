@@ -1,6 +1,7 @@
 -- The team's items: something planned for a day (all day, or at a time of day in the team's
 -- zone), assigned to one or more people. Any member may add or change one; only its author or
 -- an owner may delete it (items.delete.any).
+-- The length checks are the last line of defence: the limits are items.contract.json's, checked first.
 create table item (
     id          uuid        primary key default gen_random_uuid(),
     title       text        not null check (char_length(title) between 1 and 120),

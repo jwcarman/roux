@@ -10,6 +10,8 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/jwcarman/roux/problem"
+
 	"roux-the-day/internal/items"
 )
 
@@ -107,6 +109,28 @@ func TestAnItemNeedsATitleADayAndAnAssignee(t *testing.T) {
 func TestATitleOf120IsFine(t *testing.T) {
 	f := setup(t)
 	f.add(f.asAda, item{"title": strings.Repeat("é", 120), "notes": strings.Repeat("é", 2000)})
+}
+
+// The limits are the contract's (items.contract.json), in the words the browser uses too.
+func TestTheLimitsSpeakTheContractsWords(t *testing.T) {
+	f := setup(t)
+	id := f.add(f.asAda, nil)["id"].(string)
+	many := make([]string, 51)
+	for i := range many {
+		many[i] = uuid.NewString()
+	}
+	full := item{"id": id, "version": 1, "title": strings.Repeat("x", 121), "notes": strings.Repeat("x", 2001),
+		"day": "2026-11-24", "assigneeIds": many}
+	body := string(f.edit(f.asAda, full).Want(t, 400, "every limit").Body)
+	for _, want := range []string{
+		`{"field":"title","message":"` + problem.MustBeBetween(1, 120) + `"}`,
+		`{"field":"notes","message":"` + problem.MustBeBetween(0, 2000) + `"}`,
+		`{"field":"assigneeIds","message":"` + problem.MustBeAtMost(50) + `"}`,
+	} {
+		if !strings.Contains(body, want) {
+			t.Errorf("lacks %s: %s", want, body)
+		}
+	}
 }
 
 func TestDuplicateAssigneesCountOnce(t *testing.T) {

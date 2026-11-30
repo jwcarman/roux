@@ -23,8 +23,9 @@ import (
 type Service struct {
 	Clock func() time.Time
 
-	mu   sync.Mutex
-	rows []ThingRow
+	mu    sync.Mutex
+	rows  []ThingRow
+	notes []NoteThing
 }
 
 func (s *Service) Now() time.Time { return s.Clock() }
@@ -81,3 +82,21 @@ func (in AddThing) Validate() (AddThing, error) {
 func (s *Service) ThingHistory(ctx context.Context, db page.Querier, _ *authn.Principal, req page.Request, args ThingHistoryArgs) (page.Page[activity.Entry], error) {
 	return activity.History(ctx, db, nil, args.ID, req)
 }
+
+// NoteThing keeps the clean input, so a test sees what the generated checks hand the handler.
+func (s *Service) NoteThing(_ context.Context, _ pgx.Tx, _ *authn.Principal, in NoteThing) (Added, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.notes = append(s.notes, in)
+	return Added{ID: uuid.New()}, nil
+}
+
+// Notes is every noteThing input the service was handed.
+func (s *Service) Notes() []NoteThing {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return slices.Clone(s.notes)
+}
+
+// Validate is noteThing's own rule: none; the contract's limits are all it has.
+func (in NoteThing) Validate() (NoteThing, error) { return in, nil }

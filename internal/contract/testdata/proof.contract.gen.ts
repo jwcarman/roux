@@ -25,6 +25,14 @@ export interface Added {
 
 export type NoArgs = Record<string, never>;
 
+export interface NoteThing {
+  title: string;
+  note?: string | null;
+  ids?: string[];
+  count: number;
+  weight: number;
+}
+
 export interface ThingArgs {
   id: string;
 }
@@ -61,6 +69,7 @@ export interface Queries {
 
 export interface Commands {
   addThing: { input: AddThing; result: Added; emits: ["thingsChanged", "activityRecorded"] };
+  noteThing: { input: NoteThing; result: Added; emits: ["thingsChanged"] };
 }
 
 /** Each query's events and each command's, for the runtime (the types above are for the compiler). */
@@ -73,5 +82,6 @@ export const contract = {
   },
   commands: {
     addThing: { emits: ["thingsChanged", "activityRecorded"] },
+    noteThing: { emits: ["thingsChanged"] },
   },
 } as const;

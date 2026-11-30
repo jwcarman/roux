@@ -201,3 +201,53 @@ func TestAQuerysPageSizesAreTheContracts(t *testing.T) {
 		}
 	}
 }
+
+func setupWith(t *testing.T) (*proof.Service, *authntest.Browser) {
+	t.Helper()
+	a := rouxtest.New(t, "contract_proof", cqrs.Module{}.Migrations()...)
+	a.Role("WRITER", proof.ThingsRead, proof.ThingsWrite)
+	svc := &proof.Service{Clock: a.Clock.Now}
+	cqrs.Mount(a.Kit(), proof.Endpoints(svc)...)
+	a.Serve()
+	return svc, a.SignedIn(a.Person("Wren Writer", "WRITER"))
+}
+
+func note(over map[string]any) map[string]any {
+	body := map[string]any{"title": "Mug", "ids": []string{uuid.NewString()}, "count": 1, "weight": 2}
+	maps.Copy(body, over)
+	return body
+}
+
+func TestACommandChecksTheContractsLimitsAllAtOnce(t *testing.T) {
+	_, wren := setupWith(t)
+	got := wren.Post("/api/commands/noteThing", note(map[string]any{"title": " abcdef ", "ids": []string{}, "count": 0, "weight": 10.5})).
+		Want(t, 400, "every limit broken").JSON(t)
+	want := map[string]string{
+		"title": problem.MustBeBetween(1, 5), "ids": problem.MustNotBeEmpty,
+		"count": problem.MustBeAtLeast(1), "weight": problem.MustBeAtMost(10),
+	}
+	if v := violations(t, got); !maps.Equal(v, want) {
+		t.Errorf("violations = %v, want %v", v, want)
+	}
+}
+
+func TestACommandRefusesAListOverItsMaxAndOptionalTextOverItsMax(t *testing.T) {
+	_, wren := setupWith(t)
+	got := wren.Post("/api/commands/noteThing", note(map[string]any{
+		"ids": []string{uuid.NewString(), uuid.NewString(), uuid.NewString()}, "note": "abcdef",
+	})).Want(t, 400, "too many").JSON(t)
+	want := map[string]string{"ids": problem.MustBeAtMost(2), "note": problem.MustBeBetween(0, 5)}
+	if v := violations(t, got); !maps.Equal(v, want) {
+		t.Errorf("violations = %v, want %v", v, want)
+	}
+}
+
+func TestACommandHandsItsHandlerTrimmedTextAndNilForBlank(t *testing.T) {
+	svc, wren := setupWith(t)
+	wren.Post("/api/commands/noteThing", note(map[string]any{"title": " ab ", "note": "   "})).Want(t, 200, "clean")
+	wren.Post("/api/commands/noteThing", note(map[string]any{"title": "😀😀😀😀😀", "note": " x "})).Want(t, 200, "emoji are one each")
+	notes := svc.Notes()
+	if len(notes) != 2 || notes[0].Title != "ab" || notes[0].Note != nil || notes[1].Title != "😀😀😀😀😀" || *notes[1].Note != "x" {
+		t.Errorf("notes = %+v", notes)
+	}
+}

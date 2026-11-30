@@ -56,7 +56,7 @@
     "addItem": {
       "permission": "items.write",
       "emits": ["itemsChanged"],
-      "input": { "title": "text", "day": "date?", "at": "time?" },
+      "input": { "title": { "type": "text", "max": 120 }, "day": "date?", "at": "time?" },
       "result": "Added"
     },
     "updateItem": {
@@ -64,11 +64,11 @@
       "emits": ["itemsChanged"],
       "input": {
         "id": "id",
-        "title": "text",
-        "notes": "text?",
+        "title": { "type": "text", "max": 120 },
+        "notes": { "type": "text", "max": 2000, "optional": true },
         "day": "date",
         "at": "time?",
-        "assigneeIds": "id[]",
+        "assigneeIds": { "type": "id[]", "min": 1, "max": 50 },
         "done": "boolean?",
         "version": "integer"
       },

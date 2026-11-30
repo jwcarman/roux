@@ -255,10 +255,16 @@ type addItemWire struct {
 func (w addItemWire) Validate() (addItemWire, error) {
 	var in AddItem
 	var bad []problem.Violation
-	if w.Title == nil {
+	if w.Title != nil {
+		if s := strings.TrimSpace(*w.Title); s != "" {
+			if m := problem.TextLength(s, 1, 120); m != "" {
+				bad = append(bad, problem.Violation{Field: "title", Message: m})
+			}
+			in.Title = s
+		}
+	}
+	if in.Title == "" {
 		bad = append(bad, problem.Violation{Field: "title", Message: problem.MustNotBeBlank})
-	} else {
-		in.Title = *w.Title
 	}
 	if s := strings.TrimSpace(contractString(w.Day)); s != "" {
 		if v, err := time.Parse(time.DateOnly, s); err != nil {
@@ -325,12 +331,25 @@ func (w updateItemWire) Validate() (updateItemWire, error) {
 			in.ID = v
 		}
 	}
-	if w.Title == nil {
-		bad = append(bad, problem.Violation{Field: "title", Message: problem.MustNotBeBlank})
-	} else {
-		in.Title = *w.Title
+	if w.Title != nil {
+		if s := strings.TrimSpace(*w.Title); s != "" {
+			if m := problem.TextLength(s, 1, 120); m != "" {
+				bad = append(bad, problem.Violation{Field: "title", Message: m})
+			}
+			in.Title = s
+		}
 	}
-	in.Notes = w.Notes
+	if in.Title == "" {
+		bad = append(bad, problem.Violation{Field: "title", Message: problem.MustNotBeBlank})
+	}
+	if w.Notes != nil {
+		if s := strings.TrimSpace(*w.Notes); s != "" {
+			if m := problem.TextLength(s, 0, 2000); m != "" {
+				bad = append(bad, problem.Violation{Field: "notes", Message: m})
+			}
+			in.Notes = &s
+		}
+	}
 	if s := strings.TrimSpace(contractString(w.Day)); s == "" {
 		bad = append(bad, problem.Violation{Field: "day", Message: problem.MustNotBeBlank})
 	} else {
@@ -367,6 +386,11 @@ func (w updateItemWire) Validate() (updateItemWire, error) {
 			break
 		}
 		in.AssigneeIDs = append(in.AssigneeIDs, one)
+	}
+	if len(w.AssigneeIDs) == 0 {
+		bad = append(bad, problem.Violation{Field: "assigneeIds", Message: problem.MustNotBeEmpty})
+	} else if m := problem.Range(float64(len(w.AssigneeIDs)), new(int64(1)), new(int64(50))); m != "" {
+		bad = append(bad, problem.Violation{Field: "assigneeIds", Message: m})
 	}
 	in.Done = w.Done
 	if w.Version == nil {

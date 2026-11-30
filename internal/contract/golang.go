@@ -523,6 +523,7 @@ func (g *goGen) inputField(fl Field, owner string) {
 	switch {
 	case t.List && (t.Kind == Integer || t.Kind == Number || t.Kind == Boolean):
 		g.p("in.%s = append(%s{}, w.%s...)", field, goType(t, owner, fl.Name, inClean), field)
+		g.listLimits(fl)
 	case t.List:
 		g.p("in.%s = %s{}", field, goType(t, owner, fl.Name, inClean))
 		g.p("for _, s := range w.%s {", field)
@@ -533,21 +534,69 @@ func (g *goGen) inputField(fl Field, owner string) {
 		g.p("if len(bad) > before { bad = bad[:before]; bad = append(bad, problem.Violation{Field: %q, Message: problem.InvalidValue}); break }", fl.Name)
 		g.p("in.%s = append(in.%s, one)", field, field)
 		g.p("}")
+		g.listLimits(fl)
 	case t.Kind == Integer || t.Kind == Number || t.Kind == Boolean:
 		if t.Optional {
 			g.p("in.%s = w.%s", field, field)
 		} else {
 			g.p("if w.%s == nil { bad = append(bad, problem.Violation{Field: %q, Message: problem.MustNotBeBlank}) } else { in.%s = *w.%s }", field, fl.Name, field, field)
 		}
+		if t.Min != nil || t.Max != nil {
+			g.p("if w.%s != nil {", field)
+			g.p("if m := problem.Range(float64(*w.%s), %s); m != \"\" { bad = append(bad, problem.Violation{Field: %q, Message: m}) }", field, limitArgs(t), fl.Name)
+			g.p("}")
+		}
 	case t.Kind == Text:
+		// Text is trimmed: the handler gets what the person meant, and optional blank text is nil.
+		g.p("if w.%s != nil {", field)
+		g.p("if s := strings.TrimSpace(*w.%s); s != \"\" {", field)
+		if t.Max != nil {
+			least := int64(1)
+			if t.Optional {
+				least = 0
+			}
+			if t.Min != nil {
+				least = *t.Min
+			}
+			g.p("if m := problem.TextLength(s, %d, %d); m != \"\" { bad = append(bad, problem.Violation{Field: %q, Message: m}) }", least, *t.Max, fl.Name)
+		}
 		if t.Optional {
-			g.p("in.%s = w.%s", field, field)
+			g.p("in.%s = &s", field)
 		} else {
-			g.p("if w.%s == nil { bad = append(bad, problem.Violation{Field: %q, Message: problem.MustNotBeBlank}) } else { in.%s = *w.%s }", field, fl.Name, field, field)
+			g.p("in.%s = s", field)
+		}
+		g.p("}")
+		g.p("}")
+		if !t.Optional {
+			g.p("if in.%s == \"\" { bad = append(bad, problem.Violation{Field: %q, Message: problem.MustNotBeBlank}) }", field, fl.Name)
 		}
 	default:
 		g.scalar("contractString(w."+field+")", "in."+field, fl, owner)
 	}
+}
+
+// listLimits writes a list's length check: empty with a min is MustNotBeEmpty, else problem.Range.
+func (g *goGen) listLimits(fl Field) {
+	t := fl.Type
+	if t.Min == nil && t.Max == nil {
+		return
+	}
+	field := exported(fl.Name)
+	if t.Min != nil {
+		g.p("if len(w.%s) == 0 { bad = append(bad, problem.Violation{Field: %q, Message: problem.MustNotBeEmpty}) } else", field, fl.Name)
+	}
+	g.p("if m := problem.Range(float64(len(w.%s)), %s); m != \"\" { bad = append(bad, problem.Violation{Field: %q, Message: m}) }", field, limitArgs(t), fl.Name)
+}
+
+// limitArgs is a TypeRef's limits as problem.Range's least and most.
+func limitArgs(t TypeRef) string {
+	arg := func(v *int64) string {
+		if v == nil {
+			return "nil"
+		}
+		return fmt.Sprintf("new(int64(%d))", *v)
+	}
+	return arg(t.Min) + ", " + arg(t.Max)
 }
 
 // activityName is the Go name of a command's activity record: thing.added is ThingAdded.

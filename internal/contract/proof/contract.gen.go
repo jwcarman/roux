@@ -218,10 +218,13 @@ type addThingWire struct {
 func (w addThingWire) Validate() (addThingWire, error) {
 	var in AddThing
 	var bad []problem.Violation
-	if w.Name == nil {
+	if w.Name != nil {
+		if s := strings.TrimSpace(*w.Name); s != "" {
+			in.Name = s
+		}
+	}
+	if in.Name == "" {
 		bad = append(bad, problem.Violation{Field: "name", Message: problem.MustNotBeBlank})
-	} else {
-		in.Name = *w.Name
 	}
 	if s := strings.TrimSpace(contractString(w.Size)); s == "" {
 		bad = append(bad, problem.Violation{Field: "size", Message: problem.MustNotBeBlank})
@@ -309,6 +312,105 @@ func (a ThingAdded) Describe() string { return "Added " + a.Name }
 
 func init() { activity.Register[ThingAdded]() }
 
+// NoteThing is the noteThing command's input, its shape checked. Its Validate, written beside the
+// handlers, checks the rest (a length, a range) and answers the clean input Run is given.
+type NoteThing struct {
+	Title  string
+	Note   *string
+	IDs    []uuid.UUID
+	Count  int64
+	Weight float64
+}
+
+// noteThingWire is the noteThing command's input as JSON brings it.
+type noteThingWire struct {
+	Title  *string  `json:"title"`
+	Note   *string  `json:"note"`
+	IDs    []string `json:"ids"`
+	Count  *int64   `json:"count"`
+	Weight *float64 `json:"weight"`
+	clean  NoteThing
+}
+
+// Validate checks the input's shape, every field at once, then NoteThing's own rules.
+func (w noteThingWire) Validate() (noteThingWire, error) {
+	var in NoteThing
+	var bad []problem.Violation
+	if w.Title != nil {
+		if s := strings.TrimSpace(*w.Title); s != "" {
+			if m := problem.TextLength(s, 1, 5); m != "" {
+				bad = append(bad, problem.Violation{Field: "title", Message: m})
+			}
+			in.Title = s
+		}
+	}
+	if in.Title == "" {
+		bad = append(bad, problem.Violation{Field: "title", Message: problem.MustNotBeBlank})
+	}
+	if w.Note != nil {
+		if s := strings.TrimSpace(*w.Note); s != "" {
+			if m := problem.TextLength(s, 0, 5); m != "" {
+				bad = append(bad, problem.Violation{Field: "note", Message: m})
+			}
+			in.Note = &s
+		}
+	}
+	in.IDs = []uuid.UUID{}
+	for _, s := range w.IDs {
+		var one uuid.UUID
+		before := len(bad)
+		if s := strings.TrimSpace(s); s == "" {
+			bad = append(bad, problem.Violation{Field: "ids", Message: problem.MustNotBeBlank})
+		} else {
+			if v, err := uuid.Parse(s); err != nil {
+				bad = append(bad, problem.Violation{Field: "ids", Message: problem.InvalidValue})
+			} else {
+				one = v
+			}
+		}
+		if len(bad) > before {
+			bad = bad[:before]
+			bad = append(bad, problem.Violation{Field: "ids", Message: problem.InvalidValue})
+			break
+		}
+		in.IDs = append(in.IDs, one)
+	}
+	if len(w.IDs) == 0 {
+		bad = append(bad, problem.Violation{Field: "ids", Message: problem.MustNotBeEmpty})
+	} else if m := problem.Range(float64(len(w.IDs)), new(int64(1)), new(int64(2))); m != "" {
+		bad = append(bad, problem.Violation{Field: "ids", Message: m})
+	}
+	if w.Count == nil {
+		bad = append(bad, problem.Violation{Field: "count", Message: problem.MustNotBeBlank})
+	} else {
+		in.Count = *w.Count
+	}
+	if w.Count != nil {
+		if m := problem.Range(float64(*w.Count), new(int64(1)), nil); m != "" {
+			bad = append(bad, problem.Violation{Field: "count", Message: m})
+		}
+	}
+	if w.Weight == nil {
+		bad = append(bad, problem.Violation{Field: "weight", Message: problem.MustNotBeBlank})
+	} else {
+		in.Weight = *w.Weight
+	}
+	if w.Weight != nil {
+		if m := problem.Range(float64(*w.Weight), nil, new(int64(10))); m != "" {
+			bad = append(bad, problem.Violation{Field: "weight", Message: m})
+		}
+	}
+	if len(bad) > 0 {
+		return w, problem.Validation(bad...)
+	}
+	clean, err := in.Validate()
+	if err != nil {
+		return w, err
+	}
+	w.clean = clean
+	return w, nil
+}
+
 // Handlers are the feature's endpoints, one method each, as its contract types them.
 // The feature's Service implements them; Endpoints serves them.
 type Handlers interface {
@@ -317,6 +419,7 @@ type Handlers interface {
 	Thing(ctx context.Context, db page.Querier, caller *authn.Principal, args ThingArgs) (ThingRow, error)
 	ThingCount(ctx context.Context, db page.Querier, caller *authn.Principal) (Added, error)
 	AddThing(ctx context.Context, tx pgx.Tx, caller *authn.Principal, in AddThing) (Added, error)
+	NoteThing(ctx context.Context, tx pgx.Tx, caller *authn.Principal, in NoteThing) (Added, error)
 	// Now is the moment an activity is recorded at.
 	Now() time.Time
 }
@@ -378,6 +481,12 @@ func Endpoints(h Handlers) []cqrs.Endpoint {
 					return out, err
 				}
 				return out, nil
+			},
+		},
+		cqrs.Command[noteThingWire, Added]{
+			Name: "noteThing", Permission: "things.write", Emits: []string{"thingsChanged"},
+			Run: func(ctx context.Context, tx pgx.Tx, caller *authn.Principal, w noteThingWire) (Added, error) {
+				return h.NoteThing(ctx, tx, caller, w.clean)
 			},
 		},
 	}
