@@ -22,7 +22,7 @@ them.
   with v1.0's checks), `.document` (the A2UI catalog JSON; typing under `metadata.extensions.roux`),
   `.promptEntries` (a `PromptEntry` each: `name`, `description`, `schema`).
 - `CATALOG_ID` (`https://jwcarman.github.io/roux/a2ui/catalog-v1.json`), `CATALOG_VERSION`, `PRIMITIVES`: Column,
-  Row, Heading, Text, Card, Stat, Button, DataTable, CardList, Form, InputField, SelectField. Row and Column take
+  Row, Heading, Text, Card, Stat, Button, DataTable, CardList, Form, InputField, SelectField, FilterChips, Calendar. Row and Column take
   `gap`, `justify` (start, center, end, spaceBetween, spaceAround, spaceEvenly, stretch), `align` (start, center,
   end, stretch); their children take `weight`. A Row's children share its width unless `justify` is set: then each
   takes its own width (a weighted child still grows). A Form has one solid Button, its submit: a click or Enter in a

@@ -19,6 +19,13 @@ All notable changes to this project are documented in this file. The format foll
   and the front end's `contract.gen.ts` and `permissions.gen.ts`. `-check` only says what is stale.
   A service that doesn't implement `Handlers` as the contract says fails to compile.
 - **`rouxtest.Generated(t, root)`** fails naming each stale generated file and `make generate`.
+- **`Calendar` in the A2UI catalog** (catalog 0.4.0): a query's rows over time in day, work week,
+  week, month and agenda views, stacked or on a time grid, with a switch when more than one is
+  offered. It writes the range it shows to its `from` and `to` paths, which its query reads, and the
+  runtime fetches every page of that range. A Calendar bound so it can't work (rows not a query,
+  `from`/`to` not read, a switch with no path) is refused, naming the fix.
+- **`url(param, initial)`** in a binding: a path kept in the URL's search parameter, so a refresh,
+  Back and a shared link keep it.
 - **`activity.Register[A]()`**: a registered activity type's sentence is rendered from its stored
   details when it is read, so a type's wording can change without rewriting the log. Contract
   files register theirs.

@@ -35,11 +35,13 @@ one.
   - `surfaces<Queries, Commands>(contract)` → `{ bind }`, made once in `src/surfaces.ts` from
     `contract.gen.ts` (`contract` is a `ContractEvents`: each query's `kind` and `dependsOn`, each
     command's `emits`).
-  - `bind<XSurfaceData, XSurfaceEvents>(({ d, query, local, command, navigate, none }) => ({ data, events }))`
+  - `bind<XSurfaceData, XSurfaceEvents>(({ d, query, local, url, command, navigate, none }) => ({ data, events }))`
     → a `Binding`. `d` is the surface's data as typed paths (a `Ref`): `d.labelsArgs.colour` is
     `/labelsArgs/colour`.
-  - `data`: every top-level path is `query(name, args?)` (args are values or `d` paths) or
-    `local(initial)`.
+  - `data`: every top-level path is `query(name, args?)` (args are values or `d` paths),
+    `local(initial)`, or `url(param, initial)`: text kept in the URL's `?param=` (a change is a new
+    history entry; Back undoes it; at `initial` it is left out). Use `url` for what a shared link
+    or a refresh should keep: a calendar's date and view.
   - `events`: every event is `command(name, (context) => input, { errors?, onSuccess? })`,
     `navigate(to)` (goes to that page; no command) or `none()` (bound later; clicking it says so).
     `errors` is a `d` path: each field problem the server answers is written to `<errors>/<field>`.
@@ -66,8 +68,17 @@ Components (`a2ui-catalog.md` has their definitions): `Column`, `Row` (`children
 `sortDirection`, `emptyText`: `lists.md`), `CardList` (`rows`, `title`, `lines`, `badge`,
 `emptyText`), `Form` (`children`), `InputField` (`label`, `value`, `type` text/email/tel/date/time,
 `required`, `helperText`, `serverError`, `@checks`), `SelectField` (`label`, `value`, `options`
-`[{value, label}]`, `placeholder`, `required`, `helperText`, `serverError`, `@checks`). Every
-`InputField` and `SelectField` is inside a `Form`.
+`[{value, label}]`, `placeholder`, `required`, `helperText`, `serverError`, `@checks`), `FilterChips` (`label`, `value`, `options`; no
+`Form`), `Calendar` (`rows`, `views` of `day`/`workWeek`/`week`/`month`/`agenda`, `layouts` of
+`stacked`/`timeGrid`, `date`, `view`, `layout`, `from`, `to`, `fields` `{day, time?, title}`,
+`badge` `{field, tones}`, `link` `{to, params}`, `navigation`, `emptyText`). Every `InputField` and
+`SelectField` is inside a `Form`.
+
+A Calendar writes the first and last day it shows to `from` and `to` (always paths); its query takes
+`from`/`to` as `date?` args and the binding reads them: `query("items", { from: d.itemsArgs.from,
+to: d.itemsArgs.to })`. The runtime fetches every page (no pager; 1,000 items at most). One entry in
+`views` (or `layouts`) fixes it; two or more give a switch, and `view` (or `layout`) is then a path.
+Bind `date` and `view` with `url(...)` so a link keeps them.
 
 A prop is bound with `{ "@path": "/draft/name" }`; a button's action is
 `{ "event": { "name": "addLabel", "context": { "name": { "@path": "/draft/name" } } } }`, and the
@@ -139,5 +150,11 @@ so `surfaceComponents` has it), tests to roux-web's 100% coverage and mutation s
 - Two fields with one label on a surface: tests that find by label fail; give each its own.
 - A `link` column outside the app's router: render surfaces in routes.
 - A `DataTable` whose paging paths are missing, or that its query doesn't read: refused, never a dead
-  pager (`lists.md`, Pitfalls). A missing prop the catalog requires: `npm run surfaces` refuses,
+  pager (`lists.md`, Pitfalls).
+- A `Calendar` whose `rows` aren't a query's answer: refused; bind `rows` to a path filled by
+  `query(...)`.
+- A `Calendar` whose query doesn't read its `from` or `to`: refused, naming the arg to pass
+  (`from: d.itemsArgs.from`).
+- A `Calendar` with two or more `views` (or `layouts`) and `view` (or `layout`) not a path: refused;
+  bind it (`url("view", "week")`). A missing prop the catalog requires: `npm run surfaces` refuses,
   naming the component and the prop.

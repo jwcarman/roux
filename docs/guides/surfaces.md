@@ -109,6 +109,20 @@ values from the data to it. A field's `@checks` are its client rules (`required`
 A `FilterChips` bound to a query's arg (`"value": {"@path": "/itemsArgs/when"}`) filters that query: choosing a
 chip writes its value to the arg, and the list answers again. It needs no `Form`.
 
+A `Calendar` writes the range it shows to its `from` and `to` paths, and its query reads them, as a table's query
+reads its pager's `pageIndex`. The query takes `from` and `to` as dates (`date?` args in its contract), and the binding
+passes them:
+
+```ts
+items: query("items", { from: d.itemsArgs.from, to: d.itemsArgs.to }),
+itemsArgs: local({ from: "", to: "" }),
+week: url("week", ""),
+view: url("view", "week"),
+```
+
+The runtime fetches the whole range, page after page, and refuses a Calendar whose rows are not a query's answer,
+whose query doesn't read its `from` and `to`, or that offers a switch (two views or layouts) with no path for it.
+
 The catalog's components and their props are listed in [The A2UI catalog](a2ui-catalog.md). A
 misspelled prop passes A2UI's validation and draws nothing, so copy props from there.
 
@@ -189,6 +203,9 @@ export const itemsBinding = bind<ItemsSurfaceData, ItemsSurfaceEvents>(({ d, que
   declared with `cqrs.NoArgs` still takes these (and `pageSize`, `search`); it takes no filters.
 - `data` names every top-level path. `query(name, args)` fills it from a query or lookup; each arg
   is a value, or a path the arg is read from. `local(initial)` is a value the surface keeps itself.
+  `url(param, initial)` is a text value kept in the URL's search parameter `param`: it starts from
+  the URL (or `initial`), each change is a new history entry, so Back undoes it and a shared link
+  or a refresh keeps it, and at `initial` it is left out of the URL.
 - `events` names every event. `command(name, build, { errors, onSuccess })` runs the command with
   the input `build` makes from what the event carries; `navigate(to)` goes to another page of the
   app, with no command; `none()` leaves an event for later, and clicking it says it isn't bound yet.

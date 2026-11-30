@@ -37,7 +37,7 @@ const prompt = rouxCatalog.promptEntries;        // each component's description
   agent reads about each one.
 
 `PRIMITIVES` is the list of definitions behind it: Column, Row, Heading, Text, Card, Stat, Button, DataTable,
-CardList, Form, InputField, SelectField and FilterChips. Row and Column lay out like flexbox: `gap`, `justify` (start, center,
+CardList, Form, InputField, SelectField, FilterChips and Calendar. Row and Column lay out like flexbox: `gap`, `justify` (start, center,
 end, spaceBetween, spaceAround, spaceEvenly, stretch), `align` (start, center, end, stretch), and a child's
 `weight` (its share of the spare space). A Row's children share its width equally; once the Row sets `justify`,
 each takes its own width and `justify` places them, while a weighted child still grows.
@@ -71,6 +71,34 @@ Use it for a short fixed list (up to about five) and `SelectField` for a longer 
 ```json
 { "id": "when", "component": "FilterChips", "label": "When", "value": { "@path": "/args/when" },
   "options": [{ "value": "today", "label": "Today" }, { "value": "week", "label": "This week" }] }
+```
+
+`Calendar` shows a query's rows over time, as a calendar app does. Its `views` are a list of `day`, `workWeek` (Monday
+to Friday), `week`, `month` and `agenda` (a row a day); its `layouts` a list of `stacked` (the days one under another)
+and `timeGrid` (an hour a row, for day, workWeek and week). One entry fixes it; two or more give a switch, the first the
+default, and then `view` (or `layout`) is bound to the path the switch writes. `rows` is bound to a query's answer,
+and the runtime fetches every page of it: a calendar has no pager. Past 1,000 items it shows the first and says so.
+
+- `fields` names the row's fields: `day` (an `IsoDate`), `time` (optional; none, or a `null` time, is all day) and
+  `title`, the text shown.
+- `date` is a day in the range shown, bound to a path: Previous, Next and Today write it, and so may anything else on
+  the page. Empty is today.
+- `from` and `to` are always bound to paths: the Calendar writes the first and last day it shows there, and its
+  query's args read them. A week follows the organization's first day of the week (`ORG_WEEK_START`); a work week is
+  always Monday to Friday; a month is the whole weeks that hold it.
+- `badge` colours an item by one of its fields (`{"field": "status", "tones": {"Done": "success"}}`); `link` makes each
+  item a link to an app route, its params read from the row (`{"to": "/jobs/$id", "params": {"id": "id"}}`).
+- `navigation: false` hides Previous, Today and Next, for a page that moves the date itself; `emptyText` is what an
+  empty day says.
+
+On a phone, week, workWeek and agenda draw as the agenda, and a month shows a dot an item.
+
+```json
+{ "id": "calendar", "component": "Calendar", "rows": { "@path": "/items" },
+  "views": ["week", "month"], "view": { "@path": "/view" }, "date": { "@path": "/week" },
+  "from": { "@path": "/itemsArgs/from" }, "to": { "@path": "/itemsArgs/to" },
+  "fields": { "day": "day", "time": "at", "title": "title" },
+  "badge": { "field": "status", "tones": { "Done": "success" } } }
 ```
 
 ## Defining a component
