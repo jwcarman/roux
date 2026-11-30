@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { ownerEmail, signInByLink } from "./helpers";
 
-test("an item added for today is in today's column of the week, and a link to the item", async ({
+test("an item added for today is on today in Week, Agenda and Month, and a link to the item", async ({
   page,
   request,
 }) => {
@@ -19,10 +19,47 @@ test("an item added for today is in today's column of the week, and a link to th
   ).toBeVisible();
 
   await nav.getByRole("link", { name: "Week" }).click();
-  const today = page
-    .getByRole("group", { name: "Days of the week" })
-    .locator('section[aria-current="date"]');
-  await expect(today.getByText("Today")).toBeVisible();
+  const today = page.locator('[aria-current="date"]');
+  await expect(today.getByRole("link", { name: title })).toBeVisible();
+
+  const views = page.getByRole("group", { name: "View" });
+  await views.getByRole("button", { name: "Agenda" }).click();
+  await expect(today.getByRole("link", { name: title })).toBeVisible();
+
+  await views.getByRole("button", { name: "Month" }).click();
+  await expect(today.getByRole("link", { name: title })).toBeVisible();
   await today.getByRole("link", { name: title }).click();
   await expect(page.getByRole("heading", { name: title })).toBeVisible();
+});
+
+test("the week shown and the view stay through a reload", async ({
+  page,
+  request,
+}) => {
+  await page.goto("/");
+  await signInByLink(page, request, ownerEmail);
+  await page
+    .getByRole("navigation", { name: "Main" })
+    .getByRole("link", { name: "Week" })
+    .click();
+
+  // The range shown, "Nov 29 – Dec 5, 2026": the only heading with a dash.
+  const range = page.getByRole("heading", { name: / – / });
+  const thisWeek = await range.textContent();
+  await page.getByRole("button", { name: "Next" }).click();
+  await expect(range).not.toHaveText(thisWeek ?? "");
+  const nextWeek = await range.textContent();
+  await page
+    .getByRole("group", { name: "View" })
+    .getByRole("button", { name: "Agenda" })
+    .click();
+
+  await page.reload();
+  await expect(range).toHaveText(nextWeek ?? "");
+  await expect(
+    page.getByRole("group", { name: "View" }).getByRole("button", { name: "Agenda" }),
+  ).toHaveAttribute("aria-pressed", "true");
+
+  await page.getByRole("button", { name: "Previous" }).click();
+  await expect(range).toHaveText(thisWeek ?? "");
 });

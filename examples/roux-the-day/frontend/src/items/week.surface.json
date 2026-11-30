@@ -1,0 +1,41 @@
+{
+  "id": "week",
+  "components": [
+    {
+      "id": "root",
+      "component": "Column",
+      "children": ["title", "whose", "calendar"]
+    },
+    {
+      "id": "title",
+      "component": "Heading",
+      "text": "Week",
+      "size": "xl"
+    },
+    {
+      "id": "whose",
+      "component": "FilterChips",
+      "label": "Whose",
+      "value": { "@path": "/whose" },
+      "options": [
+        { "value": "anyone", "label": "Everyone" },
+        { "value": "me", "label": "Mine" }
+      ]
+    },
+    {
+      "id": "calendar",
+      "component": "Calendar",
+      "rows": { "@path": "/items" },
+      "views": ["week", "workWeek", "day", "month", "agenda"],
+      "layouts": ["stacked"],
+      "date": { "@path": "/week" },
+      "view": { "@path": "/view" },
+      "from": { "@path": "/itemsArgs/from" },
+      "to": { "@path": "/itemsArgs/to" },
+      "fields": { "day": "day", "time": "at", "title": "title" },
+      "badge": { "field": "status", "tones": { "Done": "success" } },
+      "link": { "to": "/items/$itemId", "params": { "itemId": "id" } },
+      "emptyText": "Nothing planned"
+    }
+  ]
+}

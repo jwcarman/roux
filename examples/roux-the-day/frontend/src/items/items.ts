@@ -1,22 +1,11 @@
 import { mutationOptions, queryOptions } from "@tanstack/react-query";
 import { getJson, sendJson } from "@jwcarman/roux-web/api";
 import { date, text, time } from "@jwcarman/roux-web/form";
-import type { PageDto, PageParams } from "@jwcarman/roux-web/paging";
 import { z } from "zod";
-import type { ItemDetail, ItemRow } from "../api";
+import type { ItemDetail } from "../api";
+import type { PageDto } from "@jwcarman/roux-web/paging";
 import type { User } from "@jwcarman/roux-web/users";
 import { queryKeys } from "../queryKeys";
-
-/** The list's filters, as the items query takes them. `assignee` is `me` or `anyone`. */
-export type ItemFilters = {
-  search?: string;
-  when?: string;
-  assignee?: string;
-  status?: string;
-  /** The first and last day, both included (`2026-11-23`). */
-  from?: string;
-  to?: string;
-};
 
 /** The longest title and notes, and the most assignees (internal/items/input.go). */
 const MAX_TITLE = 120;
@@ -39,8 +28,6 @@ type Answer<T> = { result: T };
 
 /** The items' queries and commands (internal/items/cqrs.go): one function each. */
 export const itemsApi = {
-  list: (params: PageParams & ItemFilters, signal?: AbortSignal) =>
-    getJson<PageDto<ItemRow>>("queries/items", { params, signal }),
   get: (id: string, signal?: AbortSignal) => getJson<ItemDetail>("queries/item", { params: { id }, signal }),
   update: async (id: string, body: ItemBody) =>
     (await sendJson<Answer<ItemDetail>>("POST", "commands/updateItem", { ...body, id })).result,
@@ -48,27 +35,6 @@ export const itemsApi = {
     await sendJson<Answer<{ id: string }>>("POST", "commands/deleteItem", { id });
   },
 };
-
-/** The most items a week shows: one page, the most the server sends at once. */
-export const WEEK_LIMIT = 100;
-
-/** The week from `monday` to its Sunday, by day then time, for everyone or for `me`. */
-export function weekQuery(monday: string, sunday: string, assignee?: "me") {
-  const filters = { from: monday, to: sunday, assignee };
-  return queryOptions({
-    queryKey: queryKeys.items.list(filters),
-    queryFn: ({ signal }) =>
-      itemsApi.list(
-        {
-          ...filters,
-          pageSize: WEEK_LIMIT,
-          sortBy: "DAY",
-          sortDirection: "ASC",
-        },
-        signal,
-      ),
-  });
-}
 
 /** An item, for its page's loader and the page. */
 export function itemQuery(id: string) {
