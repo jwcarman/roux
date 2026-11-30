@@ -25,6 +25,13 @@ var (
 	hole       = regexp.MustCompile(`\{([a-z]+)\.([A-Za-z0-9]+)\}`)
 )
 
+// otherModule is whether dir is the root of a module of its own: its contracts are its own
+// generate's.
+func otherModule(dir string) bool {
+	_, err := os.Stat(filepath.Join(dir, "go.mod"))
+	return err == nil
+}
+
 // Load finds every *.contract.json under root, reads each with the Go package beside it, and
 // checks them together. The error lists every problem, each naming its file.
 func Load(root string) (Set, error) {
@@ -33,7 +40,7 @@ func Load(root string) (Set, error) {
 		if err != nil {
 			return err
 		}
-		if d.IsDir() && path != root && slices.Contains(skipped, d.Name()) {
+		if d.IsDir() && path != root && (slices.Contains(skipped, d.Name()) || otherModule(path)) {
 			return filepath.SkipDir
 		}
 		if !d.IsDir() && strings.HasSuffix(d.Name(), ".contract.json") {

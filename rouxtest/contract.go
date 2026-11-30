@@ -1,24 +1,19 @@
 package rouxtest
 
 import (
-	"os"
-
-	"github.com/jwcarman/roux/cqrs"
+	"github.com/jwcarman/roux/internal/contract"
 )
 
-// ContractFile keeps the front end's contract (frontend/src/contract.gen.ts) the same as the
-// server's queries and commands, so it is never written by hand: its text is
-// cqrs.TypeScript(endpoints). When the file is not that text, it rewrites the file and fails, so
-// the change is seen and committed.
-func ContractFile(t T, path string, endpoints ...cqrs.Endpoint) {
+// Generated fails unless every file the contracts under root generate is up to date (each
+// feature's contract.gen.go, the front end's contract.gen.ts and permissions.gen.ts), naming each
+// stale one and `make generate`. An app's cmd/server test calls it with the module's root ("../..").
+func Generated(t T, root string) {
 	t.Helper()
-	want := cqrs.TypeScript(endpoints)
-	got, err := os.ReadFile(path)
-	if err == nil && string(got) == want {
-		return
+	msg, err := contract.StaleMessage(root)
+	switch {
+	case err != nil:
+		t.Errorf("rouxtest: %v", err)
+	case msg != "":
+		t.Errorf("rouxtest: %s", msg)
 	}
-	if err := os.WriteFile(path, []byte(want), 0o600); err != nil {
-		t.Fatalf("rouxtest: writing %s: %v", path, err)
-	}
-	t.Errorf("rouxtest: %s did not match the server's queries and commands; it is rewritten: commit it", path)
 }

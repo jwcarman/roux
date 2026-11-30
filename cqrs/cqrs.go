@@ -9,6 +9,7 @@ import (
 	"embed"
 	"fmt"
 	"reflect"
+	"strings"
 
 	"github.com/jwcarman/roux/app"
 	"github.com/jwcarman/roux/pgdb"
@@ -95,4 +96,8 @@ func checkArgs(d Description) {
 			panic(fmt.Sprintf("cqrs: %s %q arg %s has type %s; query args are strings — make it a string (with oneof for a fixed set)", d.Kind, d.Name, f.Name, f.Type))
 		}
 	}
+}
+
+func lowerFirst(s string) string {
+	return strings.ToLower(s[:1]) + s[1:]
 }
