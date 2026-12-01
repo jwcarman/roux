@@ -34,7 +34,7 @@ app already has all of it; read this when changing it.
 3. Sign in as the owner with the link from the inbox.
 4. Add features with `feature.md`.
 
-`make check` runs gofmt, `go vet`, golangci-lint (the Makefile's pinned version, downloaded once per machine, checked against its pinned SHA-256, into Go's bin directory) and the Go tests; `make e2e` the Playwright suite (after `make services`, or with the services' addresses: tests.md); `make verify` all of them, front end included; `make build` the one-file binary
+`make check` runs gofmt, `go vet`, golangci-lint (the Makefile's pinned version, downloaded once per machine, checked against its pinned SHA-256, into Go's bin directory) and the Go tests; `make e2e` the Playwright suite (after `make services`, or with the services' addresses: screen-tests.md); `make verify` all of them, front end included; `make build` the one-file binary
 with the front end inside; `make image` the container image; `make up` that image beside Postgres (emails in the inbox) at
 <http://localhost:8080>, the app as deployed (`make down` stops it; not while `make dev` runs: both use port 8080); `make db-reset`
 drops and recreates the dev database (`app`), its data gone. `npm run lint`/`format` install

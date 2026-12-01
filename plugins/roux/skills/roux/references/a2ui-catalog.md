@@ -89,6 +89,80 @@ A screen drawn from this catalog is a surface: its JSON (`SurfaceJson`), its gen
 `surfaces.md`. A component the catalog lacks is added as a primitive (`surfaces.md`, "Adding a
 primitive").
 
+## roux-web's React layer
+
+What the catalog's primitives and roux's built-in pages (users, sign-in, appearance) are drawn with.
+A feature's screen never uses it: it is a surface. It matters when adding a primitive.
+
+### Lists
+
+- `/paging`: `PageParams`, `PageDto`, `PaginationDto`, `SortDirection`, `PageQuery`, `pageQuery`,
+  `TableSearch`, `tableSearchOf`, `enumSearchOf`, `idSearchOf`, `dateSearchOf`, `searchTermOf`,
+  `pageParamsOf`, `nextPageIndex`, `rowRange`, `queryStringOf`,
+  `fetchAllPages(fetcher, params?, { maxPages })` (pages of `MAX_PAGE_SIZE`, at most `MAX_PAGES`), `InfiniteList`
+  (`InfiniteListProps`), `InfiniteSelect` (`InfiniteSelectProps`), `LoadMode`.
+- `/table`: `QueryTable` (`QueryTableProps`), `SimpleQueryTable` (`SimpleQueryTableProps`),
+  `DebouncedSearchInput` (`DebouncedSearchInputProps`), `FilterChips` (`FilterChipsProps`,
+  `FilterOption`), `SearchInput` (`SearchInputProps`), `useDebounce(value, ms)`,
+  `DEFAULT_PAGE_SIZE`, `PAGE_SIZES`, `TableParams`, `useQueryTable` (`UseQueryTableOptions`,
+  `UseQueryTableResult`), `TanstackTable` (`TanstackTableProps`), `TableView` (`TableViewProps`),
+  `TablePagination`, `TableStatus`, `TablePageSizeSelect` (`TablePageSizeSelectProps`),
+  `createSelectColumn` (`SelectColumnOptions`).
+
+### Forms
+
+`@jwcarman/roux-web/form`.
+
+- Rule helpers, each in the server's words (`commandSchemas` is built from them): `text()`,
+  `email()`, `url()`, `phone()`, `date()`, `time()`, `moment()`, `number()`, `integer()`,
+  `boolean()`, `oneOf(values)`, `id()`, `list(rule)`, `money()` (`money.md`), with `.max(n)`,
+  `.min(n)`, `.notInFuture()`, `.optional()`; `after(schema, { field, other, otherLabel })` for two
+  in order. Rule types: `TextRule`, `DateRule`, `TimeRule`, `MomentRule`, `ChoiceRule`,
+  `NumberRule`, `BooleanRule`, `ListRule`, `AfterRule`; `fieldRules` holds each schema's
+  `FieldRule` (`{ required, maxLength?, maxItems?, kind? }`; `maxItems` is a list's `.max(n)`; `kind` is what the rule reads: `text`, `date`, `time`,
+  `choice`, `number`, `list`, `boolean`, `moment`, `money`).
+- A form outside a surface (roux's own pages) takes a command's rules the same way:
+  `commandSchemas.updateItem.omit({ id: true, version: true })` is a page's schema.
+- `useSchemaForm({ schema, defaultValues, mutation, onSuccess?, failure? })` (`SchemaFormOptions`)
+  returns a `SchemaForm<S>` (`restart()`, `onSaved(listener)`); `FormDialog` (`FormDialogProps`)
+  takes a `DialogForm`; `useAppForm` for a form that doesn't save; `fieldErrorsOf(problem)`. A
+  long form's sections take a `SchemaForm<typeof schema>`, not `withForm` (which takes only
+  `useAppForm` forms).
+- Fields: `InputField`, `TextAreaField`, `NumberField`, `SelectField` (values are `SelectValue`,
+  options `Option`), `MultiSelectField` (a `list(...)` field's `string[]`; options
+  `MultiSelectOption` `{ value, label, inactive? }`, an inactive one shown when chosen, never offered;
+  `maxItems` from the rule), `RadioGroupField`, `CheckboxField`, `MoneyField`, `DateTimeField` (an ISO instant
+  as a `datetime-local` input in the organization's time zone; `DateTimeFieldProps`), with `InputFieldProps`,
+  `TextAreaFieldProps`, `NumberFieldProps`, `SelectFieldProps`, `MultiSelectFieldProps`, `RadioGroupFieldProps`,
+  `CheckboxFieldProps`, `FormFieldProps`; `Form`, `SubmitButton`, `ResetButton`,
+  `SubmittingIndicator`.
+- A custom control: `FormField` with `useFieldContext<T>()`; `useFormContext()`;
+  `errorMessages(errors)`; `fieldContext` and `formContext`.
+- Inputs from records: `inputOf(v)`, `numberInputOf(v)`, `timeInputOf(iso)`, `moneyInputOf(m)`; a moment's
+  `DateTimeField` takes the record's instant as it is (`item.finishedAt ?? ""`). `InputField`'s `type` is an
+  `InputFieldType` (`text`, `email`, `tel`, `url`, `password`, `search`, `date`, `time`): never a moment
+  (`datetime-local` does not compile; the browser's zone is not the organization's).
+- Dates on the wire: `parseIsoDate`, `formatIsoDate`, `parseIsoTime`, `formatIsoTime` (`/dates`).
+
+### Problems
+
+`@jwcarman/roux-web/problem`: `Problem` (`type`, `title`, `status`, `detail?`, `instance?`,
+`errors?: FieldProblem[]`, `errorId?`), `FieldProblem` (`field`, `message`), and
+`problemOf(response)` (never throws). `getJson`/`sendJson` reject with `ApiError` (`status`,
+`problem`, `message` = `detail`): branch on `error instanceof ApiError` and `error.status`.
+
+What the user sees (`failure` = the toast title passed, default `Could not save`):
+
+| Answer | `useSchemaForm` | `useServerAction` |
+| --- | --- | --- |
+| 400 with `errors` | messages under their fields; unknown fields toasted | toast `failure` + `detail` (field messages not shown) |
+| 400 / 403 / 404 / 409 | toast `failure` + `detail`; a 409 restarts the form from the refreshed record | toast `failure` + `detail` |
+| 401 | nothing; sign-in takes over | nothing |
+| 500 | toast + `Reference: <errorId>` | same |
+| no answer | toast `failure` alone | same |
+
+Outside those hooks: `notify.problem(problem, title)` (`/feedback`), `fieldErrorsOf(problem)` (`/form`).
+
 ## Pitfalls
 
 - `fieldOf(U)` without `.generic(U)` throws at `.build()`, naming the fix; so do duplicate props and a missing

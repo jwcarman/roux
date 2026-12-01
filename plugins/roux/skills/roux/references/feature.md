@@ -1,8 +1,8 @@
 # Add a feature: the recipe
 
-A new resource end to end: the table, the domain service, the feature's queries and commands
-(`cqrs`), its tests, then its screen: a surface drawn from roux's catalog, its generated types, its
-binding, the route and the nav entry. **No feature-specific React.** The example is `labels` (a name
+A new resource's server side end to end: the table, the domain service, the feature's queries and
+commands (`cqrs`) and its Go tests. Its pages come after, from the contract: `surfaces.md`,
+"Starting a page". The example is `labels` (a name
 and a colour) in an app whose Go module is `roux-app`; replace `label`/`Label`/`labels` with the
 feature's names throughout, and `roux-app` with the module line of the app's `go.mod`.
 
@@ -26,9 +26,6 @@ the first feature adds only its own files.
   checked (the contract's shape, then `Validate`), so it calls the domain service, where the rules
   live (`Service.Add`). A command's handler gets the `pgx.Tx` because roux is Postgres-only and the
   command log must commit with the change.
-- **The screen is a surface** (`surfaces.md`): `<id>.surface.json` drawn only from roux's catalog,
-  `<id>.surface.gen.ts` generated from it, `<id>.binding.ts` written. A thing the catalog can't
-  draw is a new primitive (`surfaces.md`, "Adding a primitive"), never a hand-written screen.
 - Refusals are `*problem.Problem` values returned as the error (`problem.Validation`,
   `problem.InvalidField`, `problem.NotFound`, `problem.Conflict`). Never write an error response:
   roux answers a problem as itself and anything else as a `500`. A field problem shows under its
@@ -581,57 +578,10 @@ A later feature adds one more argument to `permissions()`. The front end's
 `permissions.gen.ts` (`LABELS_READ`, `LABELS_MANAGE`) and `contract.gen.ts` (the `labels` query,
 the `addLabel` command and their types) were written by `make generate` in step 2.
 
-### 7. The pages: `go tool roux new surface`
+### Next: the pages
 
-Never draw a list or a record page by hand: `roux new surface` writes each from the contract, the
-roux way (a DataTable over the query, an add Dialog, a record's Details card and its edit Dialog),
-with its route and its route test. Then generate the surfaces' types:
-
-<!-- run: . -->
-```bash
-go tool roux new surface /labels --query labels --command addLabel
-go tool roux new surface '/labels/$labelId' --lookup label --command editLabel
-```
-
-<!-- run: frontend -->
-```bash
-npm run surfaces
-```
-
-- `/labels` (a list: `--query`, its add command optional) writes `frontend/src/labels/labels.surface.json`,
-  `labels.binding.ts`, the route `frontend/src/routes/_signedIn/labels/index.tsx` and its test
-  `-index.test.tsx`. `'/labels/$labelId'` (one record: `--lookup`, its edit command optional) writes
-  `label.surface.json`, `label.binding.ts`, `$labelId.tsx` and `-$labelId.test.tsx`. Quote a route
-  with a `$`.
-- The add Dialog's fields are the command's inputs; the edit Dialog's are the record's fields, copied into a `draft` that saves with the
-  version it was loaded at.
-- It refuses what it can't draw, naming the fix: a list's query in a fixed order (no sorts), a
-  query arg the route doesn't have (that list is a Card on its parent's page), an edit without
-  `version`, an input the record lacks, a file that exists. It never overwrites.
-- The files are the app's from then on: edit them like any other (a column's `format`, a filter
-  field, a heading), then `npm run surfaces` again after every change to a surface's JSON.
-  `surfaces.md` lists every component and prop.
-- The route tests answer with MSW (`server.use`), never by mocking roux or the surface, with the
-  contract's example values; a request no handler answers fails. Coverage is 100%: add a test for
-  each event a hand edit adds.
-
-### 8. The nav entry
-
-`frontend/src/shell/nav.ts`, one more entry (`icon` from `react-icons/lu` only; `permission` the
-one the route checks):
-
-<!-- fragment: nav -->
-```ts
-import { LuHouse, LuPalette, LuTag, LuUsers } from "react-icons/lu"; // LuTag added to nav.ts's one icon import
-
-{
-  label: "Labels",
-  to: "/labels",
-  icon: LuTag,
-  permission: "labels.read",
-  description: "The tags an item can carry.",
-},
-```
+The server is done; its pages come from the contract: `surfaces.md`, "Starting a page". A session
+building only the server stops here.
 
 ## Add a field to an existing feature
 
@@ -642,11 +592,8 @@ import { LuHouse, LuPalette, LuTag, LuUsers } from "react-icons/lu"; // LuTag ad
    `Validate`, the service's method and its SQL (a row's field is the view's column of
    that name in snake_case).
 3. The compiler names every handler and caller the change breaks: fix each.
-4. The surface: the field (`InputField`, `SelectField`) in the form and its member in the button's
-   `context`, the column in the table; `npm run surfaces`; the binding's `local` draft gets the
-   member.
-5. Tests: the server's refusal for the new rule; the request body in the surface's test; every MSW
-   answer that builds the row gets the field.
+4. A Go test for the new rule's refusal.
+5. The pages: `surfaces.md`, "Adding a field to a page".
 
 ## Check
 
@@ -662,16 +609,11 @@ before `a.Migrate`.
 
 ## Pitfalls
 
-- A hand-written React page or form for a feature: draw it as a surface. What the catalog can't
-  draw is a new primitive in roux-web (`surfaces.md`), not app React.
 - Rules in a handler: it calls the service; a rule there is lost to every other adapter.
 - Go types written by hand for what the contract declares (a row, an input, a permission): the
   contract's are generated; a second one clashes or drifts.
 - A command without `cqrs.Module{}` turned on (or turned on after the feature): the command log's
   table is missing and every command is a `500`.
-- `bind()` inside a component: the surface restarts on each render.
-- A surface edited without `npm run surfaces`: the build and `surfaces:check` fail on the stale
-  `*.surface.gen.ts`.
 - A migration without `After: []string{"roux-users", "app-roles"}`, or `rouxtest.New` without
   `a.Role("USER")` before `a.Migrate(...)`: the grant to `USER` silently grants nothing.
 - A choice spelled differently in the contract and the surface's options: a `400`.

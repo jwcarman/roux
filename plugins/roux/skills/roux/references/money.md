@@ -62,7 +62,7 @@ database, the wire and the browser. An app has one currency, `ORG_CURRENCY`.
    is `nil`); the view's `price` column scans into the row's `money.Money`.
 5. Surface: a `MoneyField` sent as the input, its draft `""` (`surfaces.md`). A React form: `money()` in
    its schema, `moneyInputOf(record.price)` for its default, `f.MoneyField`.
-6. Table column: `format: "money"` (`lists.md`); elsewhere `formatMoney(price)`.
+6. Table column: `format: "money"` (`surfaces.md`, "A table"); elsewhere `formatMoney(price)`.
 
 ## Check
 

@@ -26,6 +26,15 @@ All notable changes to this project are documented in this file. The format foll
 
 ### Changed
 
+- **The skill is read by side.** A server session reads only server references, and a screens session
+  only screen ones. The index in `SKILL.md` has a table for the server (`feature.md` first), the
+  screens (`surfaces.md` first), both sides, and the app. `feature.md` ends at the server and hands
+  over to `surfaces.md`, "Starting a page", which now holds the pages and the nav entry. A
+  `DataTable`'s columns move from `lists.md` to `surfaces.md`. The Vitest and Playwright material
+  moves from `tests.md` to a new `screen-tests.md`. An emailed link's endpoints move from
+  `cqrs.md` to `email.md`. roux-web's React layer (lists, forms, problems in the browser) moves to
+  `a2ui-catalog.md`, for adding a primitive. A server feature's reading drops by about 30%.
+
 - A `local(...)` draft whose Button sends a path no field edits and its first value lacks is refused
   when the surface renders, naming the path and the fix (add it to the first value, or use `draft(...)`).
 - A contract command or lookup with no `result` is refused naming it ("command add has no result: name

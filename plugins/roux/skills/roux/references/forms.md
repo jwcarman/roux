@@ -1,11 +1,10 @@
 # Forms: fields on a surface, rules in the contract
 
-A form is part of a surface (`feature.md` step 7): a `Form` holding `InputField`s, `SelectField`s and
+A form is part of a surface (`surfaces.md`): a `Form` holding `InputField`s, `SelectField`s and
 `MultiSelectField`s bound to a `local` draft, and a solid `Button` whose event runs a command. The rules are the
 command's input in the contract (`cqrs.md`): the generated Go checks them on the server, and the
 generated `commandSchemas` are the same rules, in the same words, for the browser. A field takes its
-rule from the input it is sent as. This card is the fields, the rules on both sides, and the names
-of the React form layer the catalog is built on.
+rule from the input it is sent as. This card is the fields and the rules on both sides.
 
 ## Rules
 
@@ -91,49 +90,12 @@ sends `version` from the draft (`surfaces.md`, "Editing a record"). The command'
 `version` and the service answers `problem.StaleVersion()` (`409`) when it no longer matches
 (`cqrs.md`, "Stale writes").
 
-## The React form layer
-
-`@jwcarman/roux-web/form` is what the catalog's `Form`, `InputField` and `SelectField` and roux's
-built-in pages (sign-in, users, appearance) are built with. A feature's screen does not use it:
-it matters when adding a primitive (`surfaces.md`).
-
-- Rule helpers, each in the server's words (`commandSchemas` is built from them): `text()`,
-  `email()`, `url()`, `phone()`, `date()`, `time()`, `moment()`, `number()`, `integer()`,
-  `boolean()`, `oneOf(values)`, `id()`, `list(rule)`, `money()` (`money.md`), with `.max(n)`,
-  `.min(n)`, `.notInFuture()`, `.optional()`; `after(schema, { field, other, otherLabel })` for two
-  in order. Rule types: `TextRule`, `DateRule`, `TimeRule`, `MomentRule`, `ChoiceRule`,
-  `NumberRule`, `BooleanRule`, `ListRule`, `AfterRule`; `fieldRules` holds each schema's
-  `FieldRule` (`{ required, maxLength?, maxItems?, kind? }`; `maxItems` is a list's `.max(n)`; `kind` is what the rule reads: `text`, `date`, `time`,
-  `choice`, `number`, `list`, `boolean`, `moment`, `money`).
-- A form outside a surface (roux's own pages) takes a command's rules the same way:
-  `commandSchemas.updateItem.omit({ id: true, version: true })` is a page's schema.
-- `useSchemaForm({ schema, defaultValues, mutation, onSuccess?, failure? })` (`SchemaFormOptions`)
-  returns a `SchemaForm<S>` (`restart()`, `onSaved(listener)`); `FormDialog` (`FormDialogProps`)
-  takes a `DialogForm`; `useAppForm` for a form that doesn't save; `fieldErrorsOf(problem)`. A
-  long form's sections take a `SchemaForm<typeof schema>`, not `withForm` (which takes only
-  `useAppForm` forms).
-- Fields: `InputField`, `TextAreaField`, `NumberField`, `SelectField` (values are `SelectValue`,
-  options `Option`), `MultiSelectField` (a `list(...)` field's `string[]`; options
-  `MultiSelectOption` `{ value, label, inactive? }`, an inactive one shown when chosen, never offered;
-  `maxItems` from the rule), `RadioGroupField`, `CheckboxField`, `MoneyField`, `DateTimeField` (an ISO instant
-  as a `datetime-local` input in the organization's time zone; `DateTimeFieldProps`), with `InputFieldProps`,
-  `TextAreaFieldProps`, `NumberFieldProps`, `SelectFieldProps`, `MultiSelectFieldProps`, `RadioGroupFieldProps`,
-  `CheckboxFieldProps`, `FormFieldProps`; `Form`, `SubmitButton`, `ResetButton`,
-  `SubmittingIndicator`.
-- A custom control: `FormField` with `useFieldContext<T>()`; `useFormContext()`;
-  `errorMessages(errors)`; `fieldContext` and `formContext`.
-- Inputs from records: `inputOf(v)`, `numberInputOf(v)`, `timeInputOf(iso)`, `moneyInputOf(m)`; a moment's
-  `DateTimeField` takes the record's instant as it is (`item.finishedAt ?? ""`). `InputField`'s `type` is an
-  `InputFieldType` (`text`, `email`, `tel`, `url`, `password`, `search`, `date`, `time`): never a moment
-  (`datetime-local` does not compile; the browser's zone is not the organization's).
-- Dates on the wire: `parseIsoDate`, `formatIsoDate`, `parseIsoTime`, `formatIsoTime` (`/dates`).
-
 ## Check
 
 Go: a test per limit you added (`400` naming the field), per rule of `Validate`, and per service
 rule. Vitest, through the route: the command's body (`added`: trimmed, `null` for a blank optional),
 a server field error under its field (`invalidFields`), the draft cleared and the toast after a
-success (extend the route test `roux new surface` wrote, `feature.md` step 7).
+success (extend the route test `roux new surface` wrote, `screen-tests.md`).
 
 ## Pitfalls
 

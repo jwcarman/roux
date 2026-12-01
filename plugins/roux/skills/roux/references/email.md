@@ -157,6 +157,29 @@ names (Resend, SMTP, or the inbox in development), its status joinable per recor
   `routes/customer/estimate.$token.tsx` a `Surface` whose binding sends `param("token")`. A 410
   shows "This link no longer works", no Retry.
 
+### The endpoints a link opens
+
+An endpoint for whoever holds an emailed link names the link's kind
+in place of a permission: `"link": "estimate"`, on a query, lookup or command.
+
+- Its handler gets `link links.Link` in place of `caller`: `link.Subject` is the record's id. Read
+  or change that record only.
+
+  ```go
+  CustomerEstimate(ctx context.Context, db page.Querier, link links.Link) (CustomerEstimate, error)
+  CustomerAcceptEstimate(ctx context.Context, tx pgx.Tx, link links.Link, in CustomerAcceptEstimate) (EstimateChanged, error)
+  ```
+
+- The generated TypeScript adds `token: string` to its args or input: a binding sends
+  `param("token")` on reads and `(input, route) => ({ ...input, token: route.token })` on commands.
+- A token that opens nothing of the kind is a `410` before the handler runs. A record that no
+  longer takes its link (an estimate past its date) is the handler's own 410
+  (`problem.New(http.StatusGone, ...)` naming when).
+- No command log: an `Idempotency-Key` is ignored, so a link command's rules refuse a repeat
+  themselves (accepted once). Who-columns (`modified_by`) are null for the customer's change.
+- Runtime names, for reading the generated code: `cqrs.LinkQuery[A, R]`, `cqrs.LinkLookup[A, R]`,
+  `cqrs.LinkCommand[I, O]` (`Link` in place of `Permission`), and `Description.Link`.
+
 ## Steps: reword an email
 
 1. Copy roux's `<name>.txt` and `<name>.html` from `authn/emaillink/templates` in the roux module

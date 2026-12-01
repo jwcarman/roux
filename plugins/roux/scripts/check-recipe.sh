@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Proves the skill's recipe (plugins/roux/skills/roux/references/feature.md, then the list tests of
-# references/lists.md added to the same feature): builds its `labels` feature (a migration, a domain
+# references/lists.md and the pages of references/surfaces.md, added to the same feature): builds its `labels` feature (a migration, a domain
 # service, its contract file and handlers, a surface and its binding) into a fresh copy of template/
 # and runs that app's checks: gofmt, the recipe's make generate, go vet, golangci-lint, the Go tests
 # (rouxtest.Generated among them), and the front end's format check, surface types check, tests with their 100% coverage gate,
@@ -20,7 +20,7 @@
 set -euo pipefail
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd -P)"
-recipes=("$root/plugins/roux/skills/roux/references/feature.md" "$root/plugins/roux/skills/roux/references/lists.md")
+recipes=("$root/plugins/roux/skills/roux/references/feature.md" "$root/plugins/roux/skills/roux/references/lists.md" "$root/plugins/roux/skills/roux/references/surfaces.md")
 app="$root/recipe-app"
 
 cd "$root"
@@ -39,7 +39,7 @@ import re, subprocess, sys
 from pathlib import Path
 
 mode, app = sys.argv[1], Path(sys.argv[2])
-recipe = "\n".join(Path(name).read_text() for name in sys.argv[3:])  # in order: lists.md builds on feature.md
+recipe = "\n".join(Path(name).read_text() for name in sys.argv[3:])  # in order: lists.md and surfaces.md build on feature.md
 blocks = re.findall(r"<!-- (file|fragment|run): (\S+) -->\n( *)```\w*\n(.*?)\n\3```", recipe, re.S)
 if not blocks:
     sys.exit("check-recipe: no marked blocks in the recipe")

@@ -1,7 +1,9 @@
 # Errors: refusing a request, and what the browser shows
 
 Every refusal is a Problem Detail (`application/problem+json`) the browser already knows how to
-show. On the server it is a `*problem.Problem` returned as the handler's error.
+show. On the server it is a `*problem.Problem` returned as the handler's error. On a surface a
+field's problem shows under the field that sends it, and any other is roux's toast
+(`surfaces.md`, "What the runtime does").
 
 ## Rules
 
@@ -108,25 +110,6 @@ added := tag.RowsAffected() == 1 // false: it was already there, which is succes
 
 Never insert and then catch the violation in the same transaction: the failed statement aborts the
 transaction, and everything after it fails.
-
-## In the browser
-
-`@jwcarman/roux-web/problem`: `Problem` (`type`, `title`, `status`, `detail?`, `instance?`,
-`errors?: FieldProblem[]`, `errorId?`), `FieldProblem` (`field`, `message`), and
-`problemOf(response)` (never throws). `getJson`/`sendJson` reject with `ApiError` (`status`,
-`problem`, `message` = `detail`): branch on `error instanceof ApiError` and `error.status`.
-
-What the user sees (`failure` = the toast title passed, default `Could not save`):
-
-| Answer | `useSchemaForm` | `useServerAction` |
-| --- | --- | --- |
-| 400 with `errors` | messages under their fields; unknown fields toasted | toast `failure` + `detail` (field messages not shown) |
-| 400 / 403 / 404 / 409 | toast `failure` + `detail`; a 409 restarts the form from the refreshed record | toast `failure` + `detail` |
-| 401 | nothing; sign-in takes over | nothing |
-| 500 | toast + `Reference: <errorId>` | same |
-| no answer | toast `failure` alone | same |
-
-Outside those hooks: `notify.problem(problem, title)` (`/feedback`), `fieldErrorsOf(problem)` (`/form`).
 
 ## Check
 

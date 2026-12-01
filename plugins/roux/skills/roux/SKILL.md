@@ -75,26 +75,48 @@ name anything wrong. The TypeScript language server may not start (TypeScript 7 
 
 ## Which reference
 
+Work one side at a time: the server first (the contract, then Go), then its pages. Start each side
+with its first file; it names what to read next, and the rest of its table is for when the task
+needs it.
+
+**The server** (Go, `internal/<feature>/`)
+
 | The task | Read |
 | --- | --- |
-| **A new resource, list, form, screen or endpoint; adding a field to one** | `references/feature.md` (~7,400 tokens) — start here |
-| A surface: starting a list or record page (`go tool roux new surface`), its JSON, the catalog's components and props, generated types, `bind`, `<Surface>`, loading and errors, known limits, adding a primitive | `references/surfaces.md` (~3,700 tokens) |
-| Queries, lookups and commands: the contract file, `make generate`, `Handlers`, args, events, idempotency, stale writes | `references/cqrs.md` (~2,900 tokens) |
-| A refusal: 404, a rule, a field, a 409, a stale save, another feature holds it, "already done"; what the browser shows | `references/errors.md` (~1,800 tokens) |
-| A form's fields on a surface, the contract's rules and limits on both sides, `Validate`'s rules, two fields in order, roux-web's React form layer | `references/forms.md` (~2,100 tokens) |
-| A list paged by the server (`page.New`), its view, args and filters, a `DataTable`'s columns, ordered rows, a column only some see | `references/lists.md` (~2,200 tokens) |
-| Permissions, roles, `permissions.gen.ts`, invitable roles, the last administrator | `references/permissions.md` (~1,300 tokens) |
-| Users, invitations, referring to people, a table per user, roux's users endpoints | `references/users.md` (~1,500 tokens) |
-| Toasts, confirmations, a button that runs a mutation, a control that saves on change, error pages | `references/feedback.md` (~1,300 tokens) |
-| `rouxtest`, browsers and the clock in Go tests, MSW answers, route tests, Playwright | `references/tests.md` (~1,900 tokens) |
-| A new app, modules, environment settings, `main.tsx`, the session and guards, navigation, theme, sign-in, CSP | `references/app-setup.md` (~2,800 tokens) |
-| Telemetry: where it goes (the collector), tagging everything (`solution.id`), what each query and command records, what never leaves the app | `references/telemetry.md` (~520 tokens) |
-| Money | `references/money.md` (~1,100 tokens) |
-| Today, the organization's zone and week, dates and times in columns, a date in the URL, formatting | `references/dates.md` (~1,500 tokens) |
+| **A new feature's server side, or a field added to one: the table, the contract, the service, handlers, Go tests** | `references/feature.md` (~6,600 tokens) — start here |
+| The contract file in full: every field type and limit, args, events, the generated names, idempotency, stale writes | `references/cqrs.md` (~3,000 tokens) |
+| A list paged by the server (`page.New`): its view, args, filters, sorts, ordered rows, a column only some see | `references/lists.md` (~1,400 tokens) |
+| A refusal: 404, a rule, a field, a 409, a stale save, another feature holds it, "already done" | `references/errors.md` (~1,600 tokens) |
+| Go tests beyond the recipe: `rouxtest`, people and browsers, the clock | `references/tests.md` (~950 tokens) |
+| Permissions, roles, `permissions.gen.ts`, invitable roles, the last administrator | `references/permissions.md` (~1,400 tokens) |
+| Users, invitations, referring to people, a table per user, roux's users endpoints | `references/users.md` (~1,600 tokens) |
 | A record's history, an activity feed | `references/activity-log.md` (~2,000 tokens) |
-| The emails roux sends, rewording one, the app's own emails (`mail`), texts to customers and opt-outs (`sms`, Twilio), whether they arrived (`outbox`, `roux_delivery`), bounces, an emailed link to a customer's page (`links`), the mail and SMS providers, the inbox | `references/email.md` (~3,400 tokens) |
-| roux's A2UI catalog: defining a component, its types and props, translating for the A2UI SDK, `surfaceComponents` | `references/a2ui-catalog.md` (~1,400 tokens) |
-| Upgrading the app to a new roux release | `references/upgrading.md` (~3,000 tokens) |
+| The emails roux sends, rewording one, the app's own emails (`mail`), texts to customers and opt-outs (`sms`, Twilio), whether they arrived (`outbox`, `roux_delivery`), bounces, an emailed link to a customer's page and its endpoints (`links`), the mail and SMS providers, the inbox | `references/email.md` (~3,800 tokens) |
+| Telemetry: where it goes (the collector), tagging everything (`solution.id`), what each query and command records, what never leaves the app | `references/telemetry.md` (~590 tokens) |
+
+**The screens** (surfaces, `frontend/src/<feature>/`)
+
+| The task | Read |
+| --- | --- |
+| **A page: starting a list or record page (`go tool roux new surface`), the nav entry, its JSON, the catalog, `bind`, `<Surface>`, a table, dialogs, editing a record, a field added to a page** | `references/surfaces.md` (~5,800 tokens) — start here |
+| A form's fields and the contract's rules on both sides, two fields in order | `references/forms.md` (~1,700 tokens) |
+| Route tests beyond the generated one, MSW answers, problems, Playwright | `references/screen-tests.md` (~1,500 tokens) |
+| Toasts, confirmations, a button that runs a mutation, a control that saves on change, error pages | `references/feedback.md` (~1,300 tokens) |
+
+**Both sides**
+
+| The task | Read |
+| --- | --- |
+| Money | `references/money.md` (~1,300 tokens) |
+| Today, the organization's zone and week, dates and times in columns, a date in the URL, formatting | `references/dates.md` (~1,600 tokens) |
+
+**The app, and roux itself**
+
+| The task | Read |
+| --- | --- |
+| A new app, modules, environment settings, `main.tsx`, the session and guards, navigation, theme, sign-in, CSP | `references/app-setup.md` (~3,300 tokens) |
+| Upgrading the app to a new roux release | `references/upgrading.md` (~3,700 tokens) |
+| Adding a primitive to roux's catalog: defining a component, its types and props, translating for the A2UI SDK, `surfaceComponents`, roux-web's React layer (lists, forms, problems) | `references/a2ui-catalog.md` (~3,000 tokens) |
 
 ## Before you finish
 

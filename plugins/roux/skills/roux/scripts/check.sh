@@ -64,7 +64,7 @@ if [ -n "${TEST_DATABASE_URL:-}" ] || docker info >/dev/null 2>&1; then
   step "go test"
   go test ./... >"$log" 2>&1 || fail "go test" "a test fails: fix the code (or the test's data), never delete the test"
 else
-  skipped+=("the Go tests (no TEST_DATABASE_URL and no Docker): read each test against the recipe's step 7")
+  skipped+=("the Go tests (no TEST_DATABASE_URL and no Docker): read each test against the recipe's step 5 (feature.md)")
 fi
 
 # 5. The frontend.
