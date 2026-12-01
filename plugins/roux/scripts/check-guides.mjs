@@ -34,7 +34,7 @@ const excludedGo = new Set([
   "api.ErrorRenderer", "api.HandlerFunc", "api.Prefix", "api.Recoverer", "api.RouxPrefix", "api.NewMux",
   "authz.Service", "page.DefaultTiebreak", "organization.NewCalendar", "organization.NewContext",
   "pgdb.RegisterErrors", "pgdb.Order", "authntest.NewClock", "authntest.NewWith", "authntest.NewWithConfig",
-  "links.Migration", "mail.Config", "mail.New",
+  "links.Migration", "mail.Config", "mail.New", "mail.SMTP", "mail.SenderFunc", "mail.Layout",
 ]);
 
 const problems = [];

@@ -25,6 +25,7 @@ import (
 	"github.com/jwcarman/roux/authn"
 	"github.com/jwcarman/roux/authn/emaillink"
 	"github.com/jwcarman/roux/authz"
+	"github.com/jwcarman/roux/mail"
 	"github.com/jwcarman/roux/pgdb"
 	"github.com/jwcarman/roux/pgtest"
 )
@@ -51,11 +52,11 @@ func (c *clock) advance(d time.Duration) {
 // outbox is the Sender: it keeps what would have been emailed.
 type outbox struct {
 	mu   sync.Mutex
-	msgs []emaillink.Message
+	msgs []mail.Message
 	fail bool
 }
 
-func (o *outbox) Send(_ context.Context, m emaillink.Message) error {
+func (o *outbox) Send(_ context.Context, m mail.Message) error {
 	o.mu.Lock()
 	defer o.mu.Unlock()
 	if o.fail {
@@ -65,10 +66,10 @@ func (o *outbox) Send(_ context.Context, m emaillink.Message) error {
 	return nil
 }
 
-func (o *outbox) all() []emaillink.Message {
+func (o *outbox) all() []mail.Message {
 	o.mu.Lock()
 	defer o.mu.Unlock()
-	return append([]emaillink.Message(nil), o.msgs...)
+	return append([]mail.Message(nil), o.msgs...)
 }
 
 var (
@@ -76,7 +77,7 @@ var (
 	codeRe  = regexp.MustCompile(`Or enter this code: ([0-9A-Z-]+)`)
 )
 
-func tokenOf(t *testing.T, m emaillink.Message) string {
+func tokenOf(t *testing.T, m mail.Message) string {
 	t.Helper()
 	g := tokenRe.FindStringSubmatch(m.Text)
 	if g == nil {
@@ -85,7 +86,7 @@ func tokenOf(t *testing.T, m emaillink.Message) string {
 	return g[1]
 }
 
-func codeOf(t *testing.T, m emaillink.Message) string {
+func codeOf(t *testing.T, m mail.Message) string {
 	t.Helper()
 	g := codeRe.FindStringSubmatch(m.Text)
 	if g == nil {
@@ -166,7 +167,7 @@ func setup(t *testing.T, mutate ...func(*emaillink.Config)) *env {
 
 // waitForMail waits until n emails have been "sent", then lets any send still
 // in flight finish, so a test that expects no more can say so.
-func (e *env) waitForMail(n int) []emaillink.Message {
+func (e *env) waitForMail(n int) []mail.Message {
 	e.t.Helper()
 	deadline := time.Now().Add(5 * time.Second)
 	for len(e.out.all()) < n {
@@ -295,7 +296,7 @@ func (r reply) failedSignIn(t *testing.T) {
 }
 
 // issueFor asks for a link and returns the email it produced.
-func (e *env) issueFor(b *browser, address string) emaillink.Message {
+func (e *env) issueFor(b *browser, address string) mail.Message {
 	e.t.Helper()
 	before := e.settle()
 	if r := b.send(address); r.StatusCode != 202 {
@@ -341,7 +342,7 @@ func TestSendIsAlwaysAccepted(t *testing.T) {
 	}
 }
 
-func tokenLink(t *testing.T, m emaillink.Message) string {
+func tokenLink(t *testing.T, m mail.Message) string {
 	t.Helper()
 	return "http://app.test/signin/link#token=" + tokenOf(t, m)
 }
@@ -529,7 +530,7 @@ func TestEveryFailureLooksTheSame(t *testing.T) {
 		{"non-string members", func() reply { return e.browser().post("/api/roux/auth/email/sign-in", `{"token": 7}`) }},
 	}
 	// An inactive identity's link: issue it while active, then disable them.
-	var disabledMsg emaillink.Message
+	var disabledMsg mail.Message
 	{
 		before := e.settle()
 		e.browser().send("disabled@example.test").Want(t, 202, "send disabled@example.test")
@@ -845,7 +846,7 @@ func TestRegisteringAddresses(t *testing.T) {
 
 func TestAMethodNeedsAPool(t *testing.T) {
 	m, err := emaillink.New(emaillink.Config{
-		LinkBaseURL: "http://x/y", CodeSecret: strings.Repeat("s", 32), Sender: emaillink.SenderFunc(func(context.Context, emaillink.Message) error { return nil }),
+		LinkBaseURL: "http://x/y", CodeSecret: strings.Repeat("s", 32), Sender: mail.SenderFunc(func(context.Context, mail.Message) error { return nil }),
 	})
 	if err != nil {
 		t.Fatal(err)

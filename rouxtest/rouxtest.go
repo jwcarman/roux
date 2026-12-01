@@ -43,10 +43,10 @@ type App struct {
 // outbox keeps the emails the app sends, for Emails.
 type outbox struct {
 	mu   sync.Mutex
-	sent []emaillink.Message
+	sent []mail.Message
 }
 
-func (o *outbox) Send(_ context.Context, m emaillink.Message) error {
+func (o *outbox) Send(_ context.Context, m mail.Message) error {
 	o.mu.Lock()
 	defer o.mu.Unlock()
 	o.sent = append(o.sent, m)
@@ -82,7 +82,7 @@ func (a *App) Kit() *app.Kit {
 
 // Emails is every email the app has sent (mail.Email's Send, once its command committed), oldest
 // first: To, Subject, Text and HTML.
-func (a *App) Emails() []emaillink.Message {
+func (a *App) Emails() []mail.Message {
 	a.mailer.Wait()
 	a.outbox.mu.Lock()
 	defer a.outbox.mu.Unlock()

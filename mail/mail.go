@@ -28,7 +28,6 @@ import (
 	"sync"
 	texttemplate "text/template"
 
-	"github.com/jwcarman/roux/authn/emaillink"
 	"github.com/jwcarman/roux/pgdb"
 )
 
@@ -42,7 +41,7 @@ type Config struct {
 	// Layout is the HTML every email sits in, calling {{template "body" .}} (default roux's).
 	Layout string
 	// Sender delivers the emails. Required.
-	Sender emaillink.Sender
+	Sender Sender
 }
 
 // Mailer sends an app's emails: Kit.Mail.
@@ -59,7 +58,7 @@ func New(cfg Config) (*Mailer, error) {
 		return nil, errors.New("mail: Sender is required: there must be a way to deliver the emails")
 	}
 	if cfg.Layout == "" {
-		stock, err := emaillink.Layout(nil)
+		stock, err := Layout(nil)
 		if err != nil {
 			return nil, err
 		}
@@ -136,30 +135,30 @@ func define[Values any](files fs.FS, name string, sample Values) (Email[Values],
 }
 
 // render fills the email in, its body framed by layout.
-func (e Email[Values]) render(layout *htmltemplate.Template, to string, d data[Values]) (emaillink.Message, error) {
+func (e Email[Values]) render(layout *htmltemplate.Template, to string, d data[Values]) (Message, error) {
 	page, err := layout.Clone()
 	if err != nil {
-		return emaillink.Message{}, err
+		return Message{}, err
 	}
 	if _, err := page.New(e.name + ".html").Parse(e.body); err != nil {
-		return emaillink.Message{}, err
+		return Message{}, err
 	}
 	if page.Lookup("body") == nil {
-		return emaillink.Message{}, fmt.Errorf(`%s.html has no body: write it as {{define "body"}}...{{end}}`, e.name)
+		return Message{}, fmt.Errorf(`%s.html has no body: write it as {{define "body"}}...{{end}}`, e.name)
 	}
 	var subject, text, html bytes.Buffer
 	if err := e.text.ExecuteTemplate(&subject, "subject", d); err != nil {
-		return emaillink.Message{}, err
+		return Message{}, err
 	}
 	if err := e.text.Execute(&text, d); err != nil {
-		return emaillink.Message{}, err
+		return Message{}, err
 	}
 	if err := page.ExecuteTemplate(&html, "layout.html", d); err != nil {
-		return emaillink.Message{}, err
+		return Message{}, err
 	}
 	// A subject is one header line: a line break in it would end the header.
 	oneLine := strings.Join(strings.Fields(subject.String()), " ")
-	return emaillink.Message{To: to, Subject: oneLine, Text: strings.TrimSpace(text.String()), HTML: html.String()}, nil
+	return Message{To: to, Subject: oneLine, Text: strings.TrimSpace(text.String()), HTML: html.String()}, nil
 }
 
 // Send renders the email to the address now and hands it to the mail server once the transaction in

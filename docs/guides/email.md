@@ -146,6 +146,10 @@ name and logo, a Print button, and the record as a sheet that prints without the
 
 ## Delivery
 
+Every email, sign-in's and the app's own, is a `mail.Message` (`To`, `Subject`, `Text`, `HTML`) handed to
+a `mail.Sender`: SMTP in an app, set up from the variables below, and a capture in `rouxtest`. An app
+never builds one.
+
 | Variable | What it is |
 | --- | --- |
 | `SMTP_ADDR` | The mail server, `host:port` (default `localhost:1025`: Mailpit, from `compose.yaml`). On port `465` the connection is TLS from the first byte; on any other port (`587`, the usual one) it is upgraded with STARTTLS. |

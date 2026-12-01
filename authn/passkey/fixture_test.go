@@ -15,6 +15,7 @@ import (
 	"github.com/jwcarman/roux/authn/emaillink"
 	"github.com/jwcarman/roux/authn/passkey"
 	"github.com/jwcarman/roux/authn/passkey/passkeytest"
+	"github.com/jwcarman/roux/mail"
 )
 
 const (
@@ -24,11 +25,11 @@ const (
 
 type outbox struct {
 	mu   sync.Mutex
-	msgs []emaillink.Message
+	msgs []mail.Message
 	fail bool
 }
 
-func (o *outbox) Send(_ context.Context, m emaillink.Message) error {
+func (o *outbox) Send(_ context.Context, m mail.Message) error {
 	o.mu.Lock()
 	defer o.mu.Unlock()
 	if o.fail {
@@ -38,10 +39,10 @@ func (o *outbox) Send(_ context.Context, m emaillink.Message) error {
 	return nil
 }
 
-func (o *outbox) all() []emaillink.Message {
+func (o *outbox) all() []mail.Message {
 	o.mu.Lock()
 	defer o.mu.Unlock()
-	return append([]emaillink.Message(nil), o.msgs...)
+	return append([]mail.Message(nil), o.msgs...)
 }
 
 func (o *outbox) failing(v bool) { o.mu.Lock(); o.fail = v; o.mu.Unlock() }

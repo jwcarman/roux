@@ -131,7 +131,7 @@ func plainHTTPOffThisMachine(address string) bool {
 type EmailLink struct {
 	Method *emaillink.Method
 
-	mail   *emaillink.SMTPSender
+	mail   *mail.SMTP
 	mailer *mail.Mailer
 	checks sync.WaitGroup
 }
@@ -214,7 +214,7 @@ func EmailLinkFromEnv(appName string, emails fs.FS) (*EmailLink, error) {
 	if (user == "") != (password == "") {
 		return nil, errors.New("SMTP_USERNAME and SMTP_PASSWORD go together: set both to sign in to the mail server, or neither")
 	}
-	sender := &emaillink.SMTPSender{
+	sender := &mail.SMTP{
 		Addr:           Getenv("SMTP_ADDR", "localhost:1025"),
 		From:           Getenv("MAIL_FROM", "no-reply@localhost"),
 		Username:       user,
@@ -236,7 +236,7 @@ func EmailLinkFromEnv(appName string, emails fs.FS) (*EmailLink, error) {
 	if err != nil {
 		return nil, err
 	}
-	layout, err := emaillink.Layout(emails)
+	layout, err := mail.Layout(emails)
 	if err != nil {
 		return nil, err
 	}
@@ -248,7 +248,7 @@ func EmailLinkFromEnv(appName string, emails fs.FS) (*EmailLink, error) {
 }
 
 // checkMailSettings refuses SMTP_ADDR and MAIL_FROM that could never work: typos, not outages.
-func checkMailSettings(s *emaillink.SMTPSender) error {
+func checkMailSettings(s *mail.SMTP) error {
 	host, port, err := net.SplitHostPort(s.Addr)
 	if n, perr := strconv.Atoi(port); err != nil || host == "" || perr != nil || n < 1 || n > 65535 {
 		return fmt.Errorf("SMTP_ADDR is %q: it must be the mail server's host:port, such as smtp.example.com:587 "+

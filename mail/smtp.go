@@ -1,4 +1,4 @@
-package emaillink
+package mail
 
 import (
 	"bytes"
@@ -13,20 +13,20 @@ import (
 	"mime/multipart"
 	"mime/quotedprintable"
 	"net"
-	"net/mail"
+	netmail "net/mail"
 	"net/smtp"
 	"net/textproto"
 	"strings"
 	"time"
 )
 
-// SMTPSender delivers email over SMTP, encrypted, authenticating when Username is set. On port
+// SMTP delivers email over SMTP, encrypted, authenticating when Username is set. On port
 // 465 it speaks TLS from the first byte (implicit TLS, RFC 8314); on any other port (587, the
 // usual submission port) it upgrades with STARTTLS. Without either it sends only to a server on
 // this machine (Mailpit, on localhost:1025 for local development, offers neither), unless
 // AllowPlaintext says the network between is trusted: a sign-in link sent in the clear can be
 // read and used.
-type SMTPSender struct {
+type SMTP struct {
 	// Addr is host:port of the SMTP server.
 	Addr string
 	// From is the sender's address.
@@ -56,7 +56,7 @@ func loopback(host string) bool {
 }
 
 // Send delivers one message.
-func (s *SMTPSender) Send(ctx context.Context, m Message) error {
+func (s *SMTP) Send(ctx context.Context, m Message) error {
 	body, err := s.build(m)
 	if err != nil {
 		return err
@@ -87,7 +87,7 @@ func (s *SMTPSender) Send(ctx context.Context, m Message) error {
 
 // Check does everything Send does before the message, connecting, securing the connection and
 // signing in, then says goodbye without sending anything. An error names the step that failed.
-func (s *SMTPSender) Check(ctx context.Context) error {
+func (s *SMTP) Check(ctx context.Context) error {
 	c, err := s.open(ctx)
 	if err != nil {
 		return err
@@ -98,7 +98,7 @@ func (s *SMTPSender) Check(ctx context.Context) error {
 
 // open connects, secures the connection (TLS from the first byte on port 465, else STARTTLS) and
 // signs in: a client ready for MAIL FROM.
-func (s *SMTPSender) open(ctx context.Context) (*smtp.Client, error) {
+func (s *SMTP) open(ctx context.Context) (*smtp.Client, error) {
 	timeout := s.Timeout
 	if timeout <= 0 {
 		timeout = 30 * time.Second
@@ -155,7 +155,7 @@ func (s *SMTPSender) open(ctx context.Context) (*smtp.Client, error) {
 
 // startTLS upgrades the conversation to TLS, or refuses to go on in the clear to a server off this
 // machine unless the network is trusted.
-func (s *SMTPSender) startTLS(c *smtp.Client, host string, config *tls.Config) error {
+func (s *SMTP) startTLS(c *smtp.Client, host string, config *tls.Config) error {
 	if ok, _ := c.Extension("STARTTLS"); ok {
 		if err := c.StartTLS(config); err != nil {
 			return fmt.Errorf("smtp: starttls: %w", err)
@@ -169,17 +169,17 @@ func (s *SMTPSender) startTLS(c *smtp.Client, host string, config *tls.Config) e
 }
 
 // build writes the message as MIME: multipart/alternative, text first, then HTML.
-func (s *SMTPSender) build(m Message) ([]byte, error) {
+func (s *SMTP) build(m Message) ([]byte, error) {
 	for _, v := range []string{s.From, m.To, m.Subject} {
 		if strings.ContainsAny(v, "\r\n") {
 			return nil, errors.New("smtp: header value contains a line break")
 		}
 	}
-	from, err := mail.ParseAddress(s.From)
+	from, err := netmail.ParseAddress(s.From)
 	if err != nil {
 		return nil, fmt.Errorf("smtp: bad From %q: %w", s.From, err)
 	}
-	to, err := mail.ParseAddress(m.To)
+	to, err := netmail.ParseAddress(m.To)
 	if err != nil {
 		return nil, fmt.Errorf("smtp: bad recipient: %w", err)
 	}

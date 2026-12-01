@@ -38,9 +38,10 @@ open a record to its customer, no sign-in (`links`). Delivery is SMTP, set by th
   the service has verified. No code, and no sender of the app's own.
 - The app's name is `APP_NAME`, or the owner's saved theme's; the colour is the theme's brand
   colour.
-- Package `github.com/jwcarman/roux/authn/emaillink`: `Message` (`To`, `Subject`, `Text`, `HTML`),
-  `Sender` (`Send(ctx, m)`), `SenderFunc`, `SMTPSender`, `Config` (`Templates`).
-  `app.EmailLinkFromEnv(appName, emails)` builds it from the environment; an app rarely names these.
+- Delivery is package `github.com/jwcarman/roux/mail`'s: `mail.Message` (`To`, `Subject`, `Text`, `HTML`)
+  goes out through a `mail.Sender` (`Send(ctx, m)`), SMTP in an app and a capture in `rouxtest`.
+  `app.EmailLinkFromEnv(appName, emails)` builds it from the environment (sign-in's
+  `emaillink.Config.Templates` is the app's wording); an app rarely names these.
 - An email goes after the change that causes it commits: an invitation stands even if its email
   fails, and the answer says so (`linkSent`). Emails accepted just before shutdown still go out.
 

@@ -7,6 +7,8 @@ import (
 	"io/fs"
 	"strings"
 	"time"
+
+	"github.com/jwcarman/roux/mail"
 )
 
 const (
@@ -57,7 +59,7 @@ type Config struct {
 	// stops startup naming its file. Copy roux's from authn/emaillink/templates to start.
 	Templates fs.FS
 	// Sender delivers the emails. Required.
-	Sender Sender
+	Sender mail.Sender
 	// Clock is the time source; default time.Now.
 	Clock func() time.Time
 }
@@ -111,7 +113,7 @@ func (c Config) problems() []error {
 		errs = append(errs, fmt.Errorf("ResendInterval (%s) must not be longer than TokenTTL (%s)", c.ResendInterval, c.TokenTTL))
 	}
 	if c.Sender == nil {
-		errs = append(errs, errors.New("Sender is required: there must be a way to deliver the emails"))
+		errs = append(errs, errors.New("a Sender is required: there must be a way to deliver the emails"))
 	}
 	return errs
 }

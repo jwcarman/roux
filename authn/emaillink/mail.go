@@ -12,26 +12,9 @@ import (
 	texttemplate "text/template"
 	"time"
 	"unicode/utf8"
+
+	"github.com/jwcarman/roux/mail"
 )
-
-// Message is one email to send.
-type Message struct {
-	To      string
-	Subject string
-	Text    string
-	HTML    string
-}
-
-// Sender delivers emails. Rendering and delivery are separate, so what the
-// emails say can change without touching how they go out.
-type Sender interface {
-	Send(ctx context.Context, m Message) error
-}
-
-// SenderFunc adapts a function to Sender.
-type SenderFunc func(ctx context.Context, m Message) error
-
-func (f SenderFunc) Send(ctx context.Context, m Message) error { return f(ctx, m) }
 
 // expiresIn writes a duration for a person: "5 minutes", "1 minute", "30 seconds".
 func expiresIn(d time.Duration) string {
@@ -68,22 +51,6 @@ var emailNames = []string{emailSignIn, emailInvitation, emailAddressConfirmation
 
 //go:embed templates
 var stockFiles embed.FS
-
-// Layout is the layout.html every email's HTML sits in: own's when it has one (an app's emails
-// folder, Config.Templates), roux's otherwise. The mail package frames an app's own emails in it.
-func Layout(own fs.FS) (string, error) {
-	if own != nil {
-		b, err := fs.ReadFile(own, layoutFile)
-		if err == nil {
-			return string(b), nil
-		}
-		if !errors.Is(err, fs.ErrNotExist) {
-			return "", fmt.Errorf("emaillink: reading %s from Templates: %w", layoutFile, err)
-		}
-	}
-	b, err := fs.ReadFile(stockFiles, "templates/"+layoutFile)
-	return string(b), err
-}
 
 // mailData is what every template is given. App and BrandColor are always set; the rest only in
 // the emails that use them (documented on Config.Templates).
@@ -132,7 +99,7 @@ func loadTemplates(own fs.FS) (mailTemplates, error) {
 	if err := unknownFiles(own); err != nil {
 		return nil, err
 	}
-	layout, err := read(layoutFile)
+	layout, err := mail.Layout(own)
 	if err != nil {
 		return nil, err
 	}
@@ -209,24 +176,24 @@ var sampleData = mailData{
 	ExpiresIn: "5 minutes", Passkey: "Phone", Provider: "google", APIKey: "CI", Address: "n***@example.com",
 }
 
-func (t emailTemplate) render(to string, d mailData) (Message, error) {
+func (t emailTemplate) render(to string, d mailData) (mail.Message, error) {
 	var subject, text, page bytes.Buffer
 	if err := t.text.ExecuteTemplate(&subject, "subject", d); err != nil {
-		return Message{}, err
+		return mail.Message{}, err
 	}
 	if err := t.text.Execute(&text, d); err != nil {
-		return Message{}, err
+		return mail.Message{}, err
 	}
 	if err := t.html.ExecuteTemplate(&page, layoutFile, d); err != nil {
-		return Message{}, err
+		return mail.Message{}, err
 	}
 	// A subject is one header line: a line break in it would end the header.
 	oneLine := strings.Join(strings.Fields(subject.String()), " ")
-	return Message{To: to, Subject: oneLine, Text: text.String(), HTML: page.String()}, nil
+	return mail.Message{To: to, Subject: oneLine, Text: text.String(), HTML: page.String()}, nil
 }
 
 // mail renders the named email for this method's app.
-func (m *Method) mail(name, to string, d mailData) (Message, error) {
+func (m *Method) mail(name, to string, d mailData) (mail.Message, error) {
 	d.App, d.BrandColor = m.cfg.AppName, m.cfg.BrandColor
 	return m.templates[name].render(to, d)
 }

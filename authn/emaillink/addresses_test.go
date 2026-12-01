@@ -12,11 +12,12 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/jwcarman/roux/authn/emaillink"
+	"github.com/jwcarman/roux/mail"
 )
 
 var confirmRe = regexp.MustCompile(`#confirm-address=([A-Za-z0-9_-]+)`)
 
-func confirmTokenOf(t *testing.T, m emaillink.Message) string {
+func confirmTokenOf(t *testing.T, m mail.Message) string {
 	t.Helper()
 	g := confirmRe.FindStringSubmatch(m.Text)
 	if g == nil {
@@ -26,7 +27,7 @@ func confirmTokenOf(t *testing.T, m emaillink.Message) string {
 }
 
 // ask requests an address and returns the email it produced (the last one sent).
-func (e *env) ask(b *browser, address string, replaces any) emaillink.Message {
+func (e *env) ask(b *browser, address string, replaces any) mail.Message {
 	e.t.Helper()
 	before := e.settle()
 	body := map[string]any{"address": address}
@@ -369,7 +370,7 @@ func TestChangingAnAddress(t *testing.T) {
 	}
 	// The old address hears about it, with the new one masked.
 	mails := e.waitForMail(3)
-	var last emaillink.Message
+	var last mail.Message
 	for _, m := range mails {
 		if m.To == owner && strings.HasPrefix(m.Subject, "Your ") {
 			last = m

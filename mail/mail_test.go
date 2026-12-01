@@ -8,7 +8,6 @@ import (
 	"testing"
 	"testing/fstest"
 
-	"github.com/jwcarman/roux/authn/emaillink"
 	"github.com/jwcarman/roux/mail"
 	"github.com/jwcarman/roux/pgdb"
 )
@@ -27,10 +26,10 @@ var sample = sent{Number: "EST-0001", Link: "https://example.test/estimate/t"}
 
 type outbox struct {
 	mu   sync.Mutex
-	sent []emaillink.Message
+	sent []mail.Message
 }
 
-func (o *outbox) Send(_ context.Context, m emaillink.Message) error {
+func (o *outbox) Send(_ context.Context, m mail.Message) error {
 	o.mu.Lock()
 	defer o.mu.Unlock()
 	o.sent = append(o.sent, m)
