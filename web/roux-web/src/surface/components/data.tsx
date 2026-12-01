@@ -246,22 +246,35 @@ const CardList = defineComponent(CardListApi, ({ props }) => {
 /** What a DataList shows for a missing value when its item names no emptyText: a dash, not a blank. */
 const NO_VALUE = "—";
 
+/**
+ * One record's fields, each label beside its value. The labels share one column, as wide as the longest, so the values
+ * line up whatever the labels say: each item lays its label and value straight into the list's grid.
+ */
 const DataListC = defineComponent(DataListApi, ({ props }) => {
   const shown = (props.record ?? {}) as Record;
   return (
-    <DataList.Root data-component-id={useComponentId()} orientation="horizontal" gap="3">
-      {props.items.map((item) => (
-        <DataList.Item key={item.field}>
-          <DataList.ItemLabel>{item.label}</DataList.ItemLabel>
-          <DataList.ItemValue>
-            <Cell
-              column={{ ...item, header: item.label, emptyText: item.emptyText ?? NO_VALUE }}
-              value={shown[item.field]}
-              row={shown}
-            />
-          </DataList.ItemValue>
-        </DataList.Item>
-      ))}
+    <DataList.Root
+      data-component-id={useComponentId()}
+      orientation="horizontal"
+      display="grid"
+      gridTemplateColumns="max-content 1fr"
+      columnGap="4"
+      rowGap="3"
+    >
+      {props.items
+        .filter((item) => item.hideWhenEmpty !== true || !isEmpty(shown[item.field]))
+        .map((item) => (
+          <DataList.Item key={item.field} display="contents">
+            <DataList.ItemLabel>{item.label}</DataList.ItemLabel>
+            <DataList.ItemValue>
+              <Cell
+                column={{ ...item, header: item.label, emptyText: item.emptyText ?? NO_VALUE }}
+                value={shown[item.field]}
+                row={shown}
+              />
+            </DataList.ItemValue>
+          </DataList.Item>
+        ))}
     </DataList.Root>
   );
 });

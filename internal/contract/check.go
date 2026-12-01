@@ -96,6 +96,18 @@ func (r *reader) endpoint(kind string, kv member, v any) bool {
 	return r.strict(where, kv.value, v)
 }
 
+// opener checks what opens an endpoint: a permission, or for whoever holds an emailed link, a link.
+func (r *reader) opener(where, permission, link string) {
+	switch {
+	case permission != "" && link != "":
+		r.bad(where, `it has a permission and a link: a link endpoint is for whoever holds the link, signed in or not, so keep "link" or "permission"`)
+	case permission == "" && link == "":
+		r.bad(where, `it names no permission: give it "permission" (items.read), or "link" (estimate) for whoever holds an emailed link`)
+	case link != "" && (len(link) > 50 || !linkKind.MatchString(link)):
+		r.bad(where, "link %q is a kind of link: a lower-case word of at most 50 characters (estimate)", link)
+	}
+}
+
 // fields reads an object of field types; limits says whether a field may carry min and max (a command's input).
 func (r *reader) fields(where string, data json.RawMessage, limits bool) []Field {
 	var out []Field
@@ -385,7 +397,7 @@ func across(set Set) []string {
 				problems = append(problems, fmt.Sprintf("%s: %q is also an endpoint of %s: endpoint names are unique in the app", f.Path, n, other))
 			}
 			owner[n] = f.Dir
-			if !declared[permission] {
+			if permission != "" && !declared[permission] {
 				problems = append(problems, fmt.Sprintf("%s: %s: permission %s is not declared: add it under \"permissions\" in its feature's contract", f.Path, n, strconv.Quote(permission)))
 			}
 		}

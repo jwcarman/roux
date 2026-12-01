@@ -33,6 +33,7 @@ import (
 	"github.com/jwcarman/roux/api"
 	"github.com/jwcarman/roux/authn"
 	"github.com/jwcarman/roux/authz"
+	"github.com/jwcarman/roux/mail"
 	"github.com/jwcarman/roux/organization"
 	"github.com/jwcarman/roux/pgdb"
 	"github.com/jwcarman/roux/spa"
@@ -91,6 +92,9 @@ type Kit struct {
 	// today, currency): pass it to spa.Config.Context. The users module sets it from ORG_*
 	// before any other module mounts; an application without the users module has UTC and en-US.
 	Organization func() organization.Context
+	// Mail sends the app's own emails (mail.Email's Send). The email module sets it before any other
+	// module mounts; nil without one.
+	Mail *mail.Mailer
 
 	// MeterProvider counts roux.operations (HandleOperation); nil is OpenTelemetry's global
 	// provider, which telemetry.Setup sets.

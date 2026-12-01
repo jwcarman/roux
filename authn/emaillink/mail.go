@@ -69,6 +69,22 @@ var emailNames = []string{emailSignIn, emailInvitation, emailAddressConfirmation
 //go:embed templates
 var stockFiles embed.FS
 
+// Layout is the layout.html every email's HTML sits in: own's when it has one (an app's emails
+// folder, Config.Templates), roux's otherwise. The mail package frames an app's own emails in it.
+func Layout(own fs.FS) (string, error) {
+	if own != nil {
+		b, err := fs.ReadFile(own, layoutFile)
+		if err == nil {
+			return string(b), nil
+		}
+		if !errors.Is(err, fs.ErrNotExist) {
+			return "", fmt.Errorf("emaillink: reading %s from Templates: %w", layoutFile, err)
+		}
+	}
+	b, err := fs.ReadFile(stockFiles, "templates/"+layoutFile)
+	return string(b), err
+}
+
 // mailData is what every template is given. App and BrandColor are always set; the rest only in
 // the emails that use them (documented on Config.Templates).
 type mailData struct {

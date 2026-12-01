@@ -10,6 +10,7 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as SignedInRouteImport } from './routes/_signedIn'
+import { Route as CustomerRouteImport } from './routes/customer'
 import { Route as SignedInIndexRouteImport } from './routes/_signedIn/index'
 import { Route as SignedInAppearanceRouteImport } from './routes/_signedIn/appearance'
 import { Route as SignedInDashboardRouteImport } from './routes/_signedIn/dashboard'
@@ -29,9 +30,16 @@ import { Route as SignedInTodayIndexRouteImport } from './routes/_signedIn/today
 import { Route as SignedInTodayJobIdRouteImport } from './routes/_signedIn/today/$jobId'
 import { Route as SignedInUsersIndexRouteImport } from './routes/_signedIn/users/index'
 import { Route as SignedInUsersUserIdRouteImport } from './routes/_signedIn/users/$userId'
+import { Route as CustomerEstimateTokenRouteImport } from './routes/customer/estimate.$token'
+import { Route as CustomerInvoiceTokenRouteImport } from './routes/customer/invoice.$token'
 
 const SignedInRoute = SignedInRouteImport.update({
   id: '/_signedIn',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const CustomerRoute = CustomerRouteImport.update({
+  id: '/customer',
+  path: '/customer',
   getParentRoute: () => rootRouteImport,
 } as any)
 const SignedInIndexRoute = SignedInIndexRouteImport.update({
@@ -132,9 +140,20 @@ const SignedInUsersUserIdRoute = SignedInUsersUserIdRouteImport.update({
   path: '/users/$userId',
   getParentRoute: () => SignedInRoute,
 } as any)
+const CustomerEstimateTokenRoute = CustomerEstimateTokenRouteImport.update({
+  id: '/estimate/$token',
+  path: '/estimate/$token',
+  getParentRoute: () => CustomerRoute,
+} as any)
+const CustomerInvoiceTokenRoute = CustomerInvoiceTokenRouteImport.update({
+  id: '/invoice/$token',
+  path: '/invoice/$token',
+  getParentRoute: () => CustomerRoute,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof SignedInIndexRoute
+  '/customer': typeof CustomerRouteWithChildren
   '/appearance': typeof SignedInAppearanceRoute
   '/dashboard': typeof SignedInDashboardRoute
   '/price-book': typeof SignedInPriceBookRoute
@@ -147,6 +166,8 @@ export interface FileRoutesByFullPath {
   '/jobs/$jobId': typeof SignedInJobsJobIdRoute
   '/today/$jobId': typeof SignedInTodayJobIdRoute
   '/users/$userId': typeof SignedInUsersUserIdRoute
+  '/customer/estimate/$token': typeof CustomerEstimateTokenRoute
+  '/customer/invoice/$token': typeof CustomerInvoiceTokenRoute
   '/customers/': typeof SignedInCustomersIndexRoute
   '/estimates/': typeof SignedInEstimatesIndexRoute
   '/invoices/': typeof SignedInInvoicesIndexRoute
@@ -155,6 +176,7 @@ export interface FileRoutesByFullPath {
   '/users/': typeof SignedInUsersIndexRoute
 }
 export interface FileRoutesByTo {
+  '/customer': typeof CustomerRouteWithChildren
   '/appearance': typeof SignedInAppearanceRoute
   '/dashboard': typeof SignedInDashboardRoute
   '/price-book': typeof SignedInPriceBookRoute
@@ -168,6 +190,8 @@ export interface FileRoutesByTo {
   '/jobs/$jobId': typeof SignedInJobsJobIdRoute
   '/today/$jobId': typeof SignedInTodayJobIdRoute
   '/users/$userId': typeof SignedInUsersUserIdRoute
+  '/customer/estimate/$token': typeof CustomerEstimateTokenRoute
+  '/customer/invoice/$token': typeof CustomerInvoiceTokenRoute
   '/customers': typeof SignedInCustomersIndexRoute
   '/estimates': typeof SignedInEstimatesIndexRoute
   '/invoices': typeof SignedInInvoicesIndexRoute
@@ -178,6 +202,7 @@ export interface FileRoutesByTo {
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/_signedIn': typeof SignedInRouteWithChildren
+  '/customer': typeof CustomerRouteWithChildren
   '/_signedIn/appearance': typeof SignedInAppearanceRoute
   '/_signedIn/dashboard': typeof SignedInDashboardRoute
   '/_signedIn/price-book': typeof SignedInPriceBookRoute
@@ -191,6 +216,8 @@ export interface FileRoutesById {
   '/_signedIn/jobs/$jobId': typeof SignedInJobsJobIdRoute
   '/_signedIn/today/$jobId': typeof SignedInTodayJobIdRoute
   '/_signedIn/users/$userId': typeof SignedInUsersUserIdRoute
+  '/customer/estimate/$token': typeof CustomerEstimateTokenRoute
+  '/customer/invoice/$token': typeof CustomerInvoiceTokenRoute
   '/_signedIn/customers/': typeof SignedInCustomersIndexRoute
   '/_signedIn/estimates/': typeof SignedInEstimatesIndexRoute
   '/_signedIn/invoices/': typeof SignedInInvoicesIndexRoute
@@ -202,6 +229,7 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/customer'
     | '/appearance'
     | '/dashboard'
     | '/price-book'
@@ -214,6 +242,8 @@ export interface FileRouteTypes {
     | '/jobs/$jobId'
     | '/today/$jobId'
     | '/users/$userId'
+    | '/customer/estimate/$token'
+    | '/customer/invoice/$token'
     | '/customers/'
     | '/estimates/'
     | '/invoices/'
@@ -222,6 +252,7 @@ export interface FileRouteTypes {
     | '/users/'
   fileRoutesByTo: FileRoutesByTo
   to:
+    | '/customer'
     | '/appearance'
     | '/dashboard'
     | '/price-book'
@@ -235,6 +266,8 @@ export interface FileRouteTypes {
     | '/jobs/$jobId'
     | '/today/$jobId'
     | '/users/$userId'
+    | '/customer/estimate/$token'
+    | '/customer/invoice/$token'
     | '/customers'
     | '/estimates'
     | '/invoices'
@@ -244,6 +277,7 @@ export interface FileRouteTypes {
   id:
     | '__root__'
     | '/_signedIn'
+    | '/customer'
     | '/_signedIn/appearance'
     | '/_signedIn/dashboard'
     | '/_signedIn/price-book'
@@ -257,6 +291,8 @@ export interface FileRouteTypes {
     | '/_signedIn/jobs/$jobId'
     | '/_signedIn/today/$jobId'
     | '/_signedIn/users/$userId'
+    | '/customer/estimate/$token'
+    | '/customer/invoice/$token'
     | '/_signedIn/customers/'
     | '/_signedIn/estimates/'
     | '/_signedIn/invoices/'
@@ -267,6 +303,7 @@ export interface FileRouteTypes {
 }
 export interface RootRouteChildren {
   SignedInRoute: typeof SignedInRouteWithChildren
+  CustomerRoute: typeof CustomerRouteWithChildren
   SigninLinkRoute: typeof SigninLinkRoute
   SigninIndexRoute: typeof SigninIndexRoute
 }
@@ -278,6 +315,13 @@ declare module '@tanstack/react-router' {
       path: ''
       fullPath: '/'
       preLoaderRoute: typeof SignedInRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/customer': {
+      id: '/customer'
+      path: '/customer'
+      fullPath: '/customer'
+      preLoaderRoute: typeof CustomerRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/_signedIn/': {
@@ -413,6 +457,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SignedInUsersUserIdRouteImport
       parentRoute: typeof SignedInRoute
     }
+    '/customer/estimate/$token': {
+      id: '/customer/estimate/$token'
+      path: '/estimate/$token'
+      fullPath: '/customer/estimate/$token'
+      preLoaderRoute: typeof CustomerEstimateTokenRouteImport
+      parentRoute: typeof CustomerRoute
+    }
+    '/customer/invoice/$token': {
+      id: '/customer/invoice/$token'
+      path: '/invoice/$token'
+      fullPath: '/customer/invoice/$token'
+      preLoaderRoute: typeof CustomerInvoiceTokenRouteImport
+      parentRoute: typeof CustomerRoute
+    }
   }
 }
 
@@ -460,8 +518,23 @@ const SignedInRouteWithChildren = SignedInRoute._addFileChildren(
   SignedInRouteChildren,
 )
 
+interface CustomerRouteChildren {
+  CustomerEstimateTokenRoute: typeof CustomerEstimateTokenRoute
+  CustomerInvoiceTokenRoute: typeof CustomerInvoiceTokenRoute
+}
+
+const CustomerRouteChildren: CustomerRouteChildren = {
+  CustomerEstimateTokenRoute: CustomerEstimateTokenRoute,
+  CustomerInvoiceTokenRoute: CustomerInvoiceTokenRoute,
+}
+
+const CustomerRouteWithChildren = CustomerRoute._addFileChildren(
+  CustomerRouteChildren,
+)
+
 const rootRouteChildren: RootRouteChildren = {
   SignedInRoute: SignedInRouteWithChildren,
+  CustomerRoute: CustomerRouteWithChildren,
   SigninLinkRoute: SigninLinkRoute,
   SigninIndexRoute: SigninIndexRoute,
 }

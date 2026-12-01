@@ -15,11 +15,14 @@ create table estimate (
     expires_on     date,
     decided_at     timestamptz,
     decline_reason text        check (char_length(decline_reason) <= 500),
+    -- The name the customer typed to accept it by its emailed link; null when someone here recorded it.
+    signed_by      text        check (char_length(signed_by) between 1 and 100),
     version        bigint      not null default 0,
     created_at     timestamptz not null,
     created_by     uuid        not null references roux_identity (id),
     modified_at    timestamptz not null,
-    modified_by    uuid        not null references roux_identity (id),
+    -- Null when the customer changed it by its emailed link (accepted or declined it).
+    modified_by    uuid        references roux_identity (id),
     check ((state = 'draft') = (sent_at is null)),
     check ((state in ('accepted', 'declined')) = (decided_at is not null))
 );
@@ -64,7 +67,9 @@ select e.id,
 create view estimate_list as
 select e.id, e.number, e.customer_id, c.name as customer_name, p.label as property_label,
        initcap(e.state) as status, e.tax_rate, e.expires_on as expires_date,
-       to_char(e.expires_on, 'YYYY-MM-DD') as expires_on, e.decline_reason, e.version,
+       to_char(e.expires_on, 'YYYY-MM-DD') as expires_on, e.decline_reason, e.signed_by, e.version,
+       e.sent_at, e.decided_at,
+       l.first_viewed_at as viewed_at,
        to_money(a.subtotal, e.currency) as subtotal,
        to_money(a.tax, e.currency) as tax,
        to_money(a.subtotal + a.tax, e.currency) as total,
@@ -74,7 +79,9 @@ select e.id, e.number, e.customer_id, c.name as customer_name, p.label as proper
   from estimate e
   join customer c on c.id = e.customer_id
   join property_list p on p.id = e.property_id
-  join estimate_amounts a on a.id = e.id;
+  join estimate_amounts a on a.id = e.id
+  -- The live emailed link's first opening: "viewed by the customer". A new link starts it again.
+  left join roux_link l on l.kind = 'estimate' and l.subject = e.id and l.revoked_at is null;
 
 insert into roux_role_permission (role_id, permission)
 select r.id, p.permission

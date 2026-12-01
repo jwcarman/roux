@@ -24,7 +24,7 @@
     {
       "id": "actions",
       "component": "Row",
-      "children": ["send", "paying", "void", "reissue"]
+      "children": ["send", "resend", "paying", "void", "reissue"]
     },
     {
       "id": "send",
@@ -36,6 +36,20 @@
       "action": {
         "event": {
           "name": "sendInvoice"
+        }
+      }
+    },
+    {
+      "id": "resend",
+      "component": "Button",
+      "label": "Send again",
+      "variant": "outline",
+      "when": {
+        "@path": "/invoice/canResend"
+      },
+      "action": {
+        "event": {
+          "name": "resendInvoice"
         }
       }
     },
@@ -199,6 +213,12 @@
           "field": "dueOn",
           "format": "date",
           "emptyText": "30 days after sending"
+        },
+        {
+          "label": "Viewed by customer",
+          "field": "viewedAt",
+          "format": "moment",
+          "emptyText": "Not yet"
         }
       ]
     },

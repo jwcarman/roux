@@ -19,6 +19,7 @@ import (
 	"github.com/jwcarman/roux/cqrs"
 	"github.com/jwcarman/roux/internal/contract"
 	"github.com/jwcarman/roux/internal/contract/proof"
+	"github.com/jwcarman/roux/links"
 	"github.com/jwcarman/roux/money"
 	"github.com/jwcarman/roux/organization"
 	"github.com/jwcarman/roux/page"
@@ -28,11 +29,38 @@ import (
 
 func setup(t *testing.T) (*rouxtest.App, *authntest.Browser) {
 	t.Helper()
+	a, _ := setupLinks(t)
+	return a, a.SignedIn(a.Person("Wren Writer", "WRITER"))
+}
+
+// setupLinks serves the proof and hands back its service, for tests of what nobody signs in for.
+func setupLinks(t *testing.T) (*rouxtest.App, *proof.Service) {
+	t.Helper()
 	a := rouxtest.New(t, "contract_proof", cqrs.Module{}.Migrations()...)
 	a.Role("WRITER", proof.ThingsRead, proof.ThingsWrite)
-	cqrs.Mount(kitIn(t, a, "USD"), proof.Endpoints(&proof.Service{Clock: a.Clock.Now})...)
+	svc := &proof.Service{Clock: a.Clock.Now}
+	cqrs.Mount(kitIn(t, a, "USD"), proof.Endpoints(svc)...)
 	a.Serve()
-	return a, a.SignedIn(a.Person("Wren Writer", "WRITER"))
+	return a, svc
+}
+
+func TestLinkEndpointsServeWhoeverHoldsTheLink(t *testing.T) {
+	a, svc := setupLinks(t)
+	thing := uuid.New()
+	token, err := links.Issue(context.Background(), a.Pool, a.Clock.Now(), "thing", thing)
+	if err != nil {
+		t.Fatal(err)
+	}
+	stranger := a.Browser()
+	stranger.Get("/api/queries/sharedThing?token="+token).Want(t, 200, thing.String())
+	stranger.Get("/api/queries/sharedThings?token="+token).Want(t, 200, `"name":"Shared"`)
+	stranger.Get("/api/queries/sharedPart?token="+token+"&part=lid").Want(t, 200, thing.String())
+	stranger.Get("/api/queries/sharedPart?token="+token).Want(t, 400, "part")
+	stranger.Post("/api/commands/likeThing", map[string]any{"token": token, "note": " Lovely "}).Want(t, 200, thing.String())
+	stranger.Post("/api/commands/likeThing", map[string]any{"token": token, "note": strings.Repeat("x", 21)}).Want(t, 400, "note")
+	if got := svc.Likes(); !slices.Equal(got, []string{"Lovely"}) {
+		t.Fatalf("likes = %q", got)
+	}
 }
 
 // kitIn is a's kit for an organization that deals in currency ("" for none).

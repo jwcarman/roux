@@ -22,7 +22,8 @@ builds a query and a command.
   the command log must commit with the change, so the service writes in that transaction. Never
   begin another.
 - Every endpoint has a name (camelCase, unique in the app; a command's is a verb) and a
-  `permission` the contract declares (or roux's, `app.RouxPermissions()`).
+  `permission` the contract declares (or roux's, `app.RouxPermissions()`), or, for a customer's
+  page opened by an emailed link, a `link` (see "Emailed links"): one of the two, never both.
 - A rule about one input field (required, a length, a number's range, a list's size) is the
   contract's limit (`{ "type": "text", "max": 120 }`): the generated Go checks it and
   `commandSchemas` gives it to the browser's forms. Never a check in `Validate`.
@@ -131,8 +132,31 @@ builds a query and a command.
 The runtime the generated code builds, for reading it: `cqrs.Query[A, R]`, `cqrs.Lookup[A, R]`,
 `cqrs.Command[I, O]` (each a `cqrs.Endpoint`, whose `Describe()` is a `cqrs.Description`: `Kind`,
 `Name`, `Permission`, `Events`, `In`, `Out`; `cqrs.Kind` is `cqrs.KindQuery`, `cqrs.KindLookup` or
-`cqrs.KindCommand`), `cqrs.Input[I]`, `cqrs.NoArgs`, `cqrs.Mount`, `cqrs.Module` (the command log:
-`Name`, `Migrations`, `Mount`), and `cqrs.IdempotencyKey`, the `Idempotency-Key` request header.
+`cqrs.KindCommand`), `cqrs.Input[I]`, `cqrs.NoArgs`, `cqrs.Mount`, `cqrs.Module` (the command log
+and the emailed links' table: `Name`, `Migrations`, `Mount`), and `cqrs.IdempotencyKey`, the `Idempotency-Key` request header.
+
+## Emailed links
+
+An endpoint for whoever holds an emailed link (`email.md`, "Emailed links") names the link's kind
+in place of a permission: `"link": "estimate"`, on a query, lookup or command.
+
+- Its handler gets `link links.Link` in place of `caller`: `link.Subject` is the record's id. Read
+  or change that record only.
+
+  ```go
+  CustomerEstimate(ctx context.Context, db page.Querier, link links.Link) (CustomerEstimate, error)
+  CustomerAcceptEstimate(ctx context.Context, tx pgx.Tx, link links.Link, in CustomerAcceptEstimate) (EstimateChanged, error)
+  ```
+
+- The generated TypeScript adds `token: string` to its args or input: a binding sends
+  `param("token")` on reads and `(input, route) => ({ ...input, token: route.token })` on commands.
+- A token that opens nothing of the kind is a `410` before the handler runs. A record that no
+  longer takes its link (an estimate past its date) is the handler's own 410
+  (`problem.New(http.StatusGone, ...)` naming when).
+- No command log: an `Idempotency-Key` is ignored, so a link command's rules refuse a repeat
+  themselves (accepted once). Who-columns (`modified_by`) are null for the customer's change.
+- Runtime names, for reading the generated code: `cqrs.LinkQuery[A, R]`, `cqrs.LinkLookup[A, R]`,
+  `cqrs.LinkCommand[I, O]` (`Link` in place of `Permission`), and `Description.Link`.
 
 ## Idempotency
 
@@ -183,3 +207,4 @@ service's rules, the args' refusals.
 - A permission no role holds: start-up stops, naming the route.
 - A contract edited without `make generate`: `rouxtest.Generated` fails, naming the stale file.
 - A sort in the contract with no term in the paginator: a `500` when it is asked for.
+- An endpoint with both `permission` and `link`, or neither: `make generate` refuses it, naming it.

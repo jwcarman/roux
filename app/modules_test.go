@@ -506,3 +506,26 @@ func TestTheOwnersChoicesKeepWhileTheRestFollowTheLook(t *testing.T) {
 		t.Fatalf("the owner's shape, the look's rest: %+v %v", th, err)
 	}
 }
+
+func TestTheEmailModuleGivesTheKitItsMailerBeforeTheFeaturesMount(t *testing.T) {
+	e := emailLink(t)
+	k := &app.Kit{}
+	if err := e.Mount(context.Background(), k); err != nil {
+		t.Fatal(err)
+	}
+	if k.Mail == nil {
+		t.Fatal("the kit has no mailer")
+	}
+	e.Drain()
+}
+
+func TestPublicURLIsWhereBrowsersReachTheAppWithNoTrailingSlash(t *testing.T) {
+	t.Setenv("PUBLIC_URL", "")
+	if got := app.PublicURL(); got != "http://localhost:8080" {
+		t.Fatalf("default %q", got)
+	}
+	t.Setenv("PUBLIC_URL", "https://plumbing.example/")
+	if got := app.PublicURL(); got != "https://plumbing.example" {
+		t.Fatalf("got %q", got)
+	}
+}

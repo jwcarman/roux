@@ -161,6 +161,12 @@ catalog is 0.8.0. What changes:
 - A moment read from Postgres is in UTC (`2026-11-24T15:30:00Z`), not the machine's zone. A test that
   matched an offset (`-05:00`) names itself.
 
+**Emailed links and the app's own emails.** The catalog is 0.13.0. Nothing to change: `links`,
+`mail`, `pgdb.AfterCommit`, `app.PublicURL`, the contract's `"link"` endpoints, `PublicFrame` and a
+DataList item's `hideWhenEmpty` are new ([Email](email.md#the-apps-own-emails)). `cqrs.Module` now
+migrates the links' table (`roux-links`) too, on the next start. A DataList's values now line up in
+one column. No template file changed.
+
 **Start places, moments, card links.** The catalog is 0.12.0. Nothing to change: a `moment` column format, a
 CardList's `link`, a Dialog's `adds` and `variant`, several `start` places in the navigation (one per role; the
 first one the caller may open wins), and `users.ActiveMembersWith` and `users.MustBeActiveWith` are new. A

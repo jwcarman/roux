@@ -411,7 +411,9 @@ What the runtime does, so the drawing doesn't have to:
   reads refetches; a change to any arg but the page sets the page back to 0, since page 3 of the old
   filter is not a page of the new one. The last page stays on screen while the next loads.
 - **Loading.** This round the surface shows a skeleton until each of its queries has answered once.
-  A first-load failure shows the error with Retry in its place. (A skeleton and an error at each
+  A first-load failure shows the error with Retry in its place; a `410` (an [emailed
+  link](email.md#emailed-links) that no longer works) shows "This link no longer works", with no
+  Retry, since trying again can't help. (A skeleton and an error at each
   query's own place on the surface come later.)
 - **Commands** run one at a time per event, each with an `Idempotency-Key`: a fresh key per attempt,
   kept after a failure so a retry reuses it, renewed after a success. A key reused after a network

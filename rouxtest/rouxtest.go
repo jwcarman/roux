@@ -13,6 +13,8 @@ package rouxtest
 
 import (
 	"context"
+	"slices"
+	"sync"
 	"testing"
 	"time"
 
@@ -24,6 +26,8 @@ import (
 	"github.com/jwcarman/roux/authn/authntest"
 	"github.com/jwcarman/roux/authn/emaillink"
 	"github.com/jwcarman/roux/authz"
+	"github.com/jwcarman/roux/links"
+	"github.com/jwcarman/roux/mail"
 	"github.com/jwcarman/roux/organization"
 	"github.com/jwcarman/roux/pgdb"
 	"github.com/jwcarman/roux/users"
@@ -32,26 +36,62 @@ import (
 // App is an application's features under test. The clock starts at 2026-11-24 12:00 UTC.
 type App struct {
 	*authntest.Env
+	mailer *mail.Mailer
+	outbox *outbox
 }
 
-// New migrates roux's tables (identities, roles, sign-in by email, users, the activity log) and the
+// outbox keeps the emails the app sends, for Emails.
+type outbox struct {
+	mu   sync.Mutex
+	sent []emaillink.Message
+}
+
+func (o *outbox) Send(_ context.Context, m emaillink.Message) error {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	o.sent = append(o.sent, m)
+	return nil
+}
+
+// New migrates roux's tables (identities, roles, sign-in by email, users, the activity log, links) and the
 // application's migrations into a fresh schema named schema. Add roles, register the routes on
 // Kit(), then call Serve.
 func New(t *testing.T, schema string, migrations ...pgdb.Migration) *App {
 	t.Helper()
-	all := append([]pgdb.Migration{activity.Migration, emaillink.Migration, users.Migration}, migrations...)
-	return &App{Env: authntest.New(t, schema, all...)}
+	all := []pgdb.Migration{activity.Migration, emaillink.Migration, users.Migration, links.Migration}
+	for _, m := range migrations {
+		// A module may bring one of roux's own (cqrs.Module brings links'): it is migrated once.
+		if !slices.ContainsFunc(all, func(x pgdb.Migration) bool { return x.Name == m.Name }) {
+			all = append(all, m)
+		}
+	}
+	o := &outbox{}
+	mailer, err := mail.New(mail.Config{App: "Test App", Sender: o})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return &App{Env: authntest.New(t, schema, all...), mailer: mailer, outbox: o}
 }
 
 // Kit is what an application's modules mount their routes on (Kit.Handle and the rest). Its organization
 // is a test one: UTC, en-US, dealing in USD (so a contract that takes money mounts), today the clock's.
+// Its Mail keeps what the app sends for Emails, delivering nothing.
 func (a *App) Kit() *app.Kit {
 	calendar, err := organization.NewCalendar("UTC", "en-US", a.Clock.Now)
 	if err != nil {
 		a.T.Fatal(err)
 	}
 	return &app.Kit{Mux: a.Mux, Host: a.Host, Pool: a.Pool, AppName: "Test App",
-		Organization: calendar.WithCurrency("USD").Context}
+		Organization: calendar.WithCurrency("USD").Context, Mail: a.mailer}
+}
+
+// Emails is every email the app has sent (mail.Email's Send, once its command committed), oldest
+// first: To, Subject, Text and HTML.
+func (a *App) Emails() []emaillink.Message {
+	a.mailer.Wait()
+	a.outbox.mu.Lock()
+	defer a.outbox.mu.Unlock()
+	return slices.Clone(a.outbox.sent)
 }
 
 // Role makes a role, if there is none of that name, and grants it the permissions. OWNER exists

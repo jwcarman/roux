@@ -71,7 +71,7 @@ server caught the mistake ([Errors](errors.md#refuse-one-field-the-client-sent))
 | Helper | The field's value | Output | Messages | The server's check |
 | --- | --- | --- | --- | --- |
 | `text()` | an input's string, trimmed | `string` | `Must not be blank` | trimmed, then `problem.MustNotBeBlank` when empty |
-| `email()` | an input's string, trimmed | `string` | `Must not be blank`, `Must be a valid email address` | `net/mail.ParseAddress`, then `problem.ValidEmail` |
+| `email()` | an input's string, trimmed | `string` | `Must not be blank`, `Must be a valid email address` | Go's `net/mail` `ParseAddress`, then `problem.ValidEmail` |
 | `url()` | an input's string, trimmed; `http` or `https` only | `string` | `Must not be blank`, `Must be a valid web address` | `net/url.Parse` with an `http` or `https` scheme and a host, then `problem.ValidURL` |
 | `phone()` | an input's string, trimmed: digits, spaces and `+ - ( ) .`, at least 7 digits | `string` | `Must not be blank`, `Is not in the expected format` | none yet: write the pattern in `contracts/phone.json` as a Go `regexp` |
 | `date()` | a `type="date"` input's `YYYY-MM-DD` | `string` (unchanged) | `Must not be empty`, `Is not in the expected format` | `time.Parse(time.DateOnly, s)`, else `problem.BadFormat` |

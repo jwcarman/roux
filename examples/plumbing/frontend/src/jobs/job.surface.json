@@ -257,7 +257,8 @@
         },
         {
           "label": "Why cancelled",
-          "field": "cancelReason"
+          "field": "cancelReason",
+          "hideWhenEmpty": true
         }
       ]
     },

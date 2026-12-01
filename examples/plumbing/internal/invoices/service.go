@@ -10,6 +10,8 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/jwcarman/roux/authn"
+	"github.com/jwcarman/roux/links"
+	"github.com/jwcarman/roux/mail"
 	"github.com/jwcarman/roux/money"
 	"github.com/jwcarman/roux/page"
 	"github.com/jwcarman/roux/problem"
@@ -42,6 +44,8 @@ const (
 type Service struct {
 	Clock        func() time.Time
 	Organization orgContext
+	// Mail sends the invoice to its customer (Kit.Mail).
+	Mail *mail.Mailer
 }
 
 // header is what the rules need to know of an invoice, read under a lock.
@@ -175,7 +179,8 @@ func (s Service) RemoveLineOf(ctx context.Context, tx pgx.Tx, caller *authn.Prin
 	return invoice, s.touch(ctx, tx, caller, invoice)
 }
 
-// Send fixes a draft that has a line, gives it the next number and makes it due DueAfterDays after today.
+// Send fixes a draft that has a line, gives it the next number, makes it due DueAfterDays after today and emails
+// the customer its link. A customer with no email address is refused.
 func (s Service) Send(ctx context.Context, tx pgx.Tx, caller *authn.Principal, id uuid.UUID) error {
 	h, err := lock(ctx, tx, id)
 	if err != nil {
@@ -204,10 +209,14 @@ func (s Service) Send(ctx context.Context, tx pgx.Tx, caller *authn.Principal, i
 		id, number, today, today.AddDate(0, 0, DueAfterDays)); err != nil {
 		return err
 	}
+	if err := s.email(ctx, tx, id); err != nil {
+		return err
+	}
 	return s.touch(ctx, tx, caller, id)
 }
 
-// Void marks a sent invoice with no payments void; it keeps its number, and its job may be invoiced again.
+// Void marks a sent invoice with no payments void; it keeps its number, its job may be invoiced again, and its
+// emailed link stops working.
 func (s Service) Void(ctx context.Context, tx pgx.Tx, caller *authn.Principal, id uuid.UUID) error {
 	h, err := lock(ctx, tx, id)
 	if err != nil {
@@ -224,6 +233,9 @@ func (s Service) Void(ctx context.Context, tx pgx.Tx, caller *authn.Principal, i
 		return problem.Conflict(HasPayments)
 	}
 	if _, err := tx.Exec(ctx, `update invoice set state = 'void', voided_at = $2 where id = $1`, id, s.Clock()); err != nil {
+		return err
+	}
+	if err := links.Revoke(ctx, tx, s.Clock(), LinkKind, id); err != nil {
 		return err
 	}
 	return s.touch(ctx, tx, caller, id)
@@ -328,6 +340,7 @@ type detailRow struct {
 	DueDate       *time.Time  `db:"due_date"`
 	DueOn         *string     `db:"due_on"`
 	ReissuedAsID  *uuid.UUID  `db:"reissued_as_id"`
+	ViewedAt      *time.Time  `db:"viewed_at"`
 	Version       int64       `db:"version"`
 }
 
@@ -335,7 +348,7 @@ type detailRow struct {
 func (s Service) Get(ctx context.Context, db page.Querier, id uuid.UUID) (Invoice, error) {
 	rows, err := db.Query(ctx, `
 		select id, reference, job_id, job_number, job_reference, customer_id, customer_name, property_label, status, subtotal, tax, total,
-		       paid, balance, line_count, sent_on, due_date, due_on, reissued_as_id, version
+		       paid, balance, line_count, sent_on, due_date, due_on, reissued_as_id, viewed_at, version
 		  from invoice_list where id = $1`, id)
 	if err != nil {
 		return Invoice{}, err
@@ -364,7 +377,7 @@ func (s Service) Get(ctx context.Context, db page.Querier, id uuid.UUID) (Invoic
 	return Invoice{ID: r.ID, Title: title, Reference: r.Reference, JobID: r.JobID, JobReference: r.JobReference,
 		CustomerID: r.CustomerID, CustomerName: r.CustomerName, PropertyLabel: r.PropertyLabel, Status: status,
 		Subtotal: r.Subtotal, Tax: r.Tax, Total: r.Total, Paid: r.Paid, Balance: r.Balance, LineCount: r.LineCount,
-		SentOn: r.SentOn, DueOn: r.DueOn, ReissuedAsID: r.ReissuedAsID,
-		CanEdit: draft, CanSend: draft && r.LineCount > 0, CanVoid: open && r.Paid.MinorUnits == 0,
+		SentOn: r.SentOn, DueOn: r.DueOn, ReissuedAsID: r.ReissuedAsID, ViewedAt: r.ViewedAt,
+		CanEdit: draft, CanSend: draft && r.LineCount > 0, CanResend: open || status == InvoiceStatusPaid, CanVoid: open && r.Paid.MinorUnits == 0,
 		CanReissue: status == InvoiceStatusVoid && r.ReissuedAsID == nil, CanPay: open, Version: r.Version}, nil
 }

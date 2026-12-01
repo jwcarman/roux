@@ -83,12 +83,19 @@ func (s Service) SendEstimate(ctx context.Context, tx pgx.Tx, caller *authn.Prin
 func (a AcceptEstimate) Validate() (AcceptEstimate, error) { return a, nil }
 
 func (s Service) AcceptEstimate(ctx context.Context, tx pgx.Tx, caller *authn.Principal, in AcceptEstimate) (EstimateChanged, error) {
-	return EstimateChanged(in), s.Decide(ctx, tx, caller, in.ID, true, nil)
+	return EstimateChanged(in), s.Decide(ctx, tx, caller, in.ID, Decision{Accepted: true})
+}
+
+// Validate is resendEstimate's own rules: none.
+func (a ResendEstimate) Validate() (ResendEstimate, error) { return a, nil }
+
+func (s Service) ResendEstimate(ctx context.Context, tx pgx.Tx, caller *authn.Principal, in ResendEstimate) (EstimateChanged, error) {
+	return EstimateChanged(in), s.Resend(ctx, tx, caller, in.ID)
 }
 
 // Validate is declineEstimate's own rules: none.
 func (a DeclineEstimate) Validate() (DeclineEstimate, error) { return a, nil }
 
 func (s Service) DeclineEstimate(ctx context.Context, tx pgx.Tx, caller *authn.Principal, in DeclineEstimate) (EstimateChanged, error) {
-	return EstimateChanged{ID: in.ID}, s.Decide(ctx, tx, caller, in.ID, false, in.Reason)
+	return EstimateChanged{ID: in.ID}, s.Decide(ctx, tx, caller, in.ID, Decision{Reason: in.Reason})
 }

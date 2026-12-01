@@ -15,6 +15,7 @@ import (
 
 	"github.com/jwcarman/roux/activity"
 	"github.com/jwcarman/roux/authn"
+	"github.com/jwcarman/roux/links"
 	"github.com/jwcarman/roux/page"
 	"github.com/jwcarman/roux/problem"
 )
@@ -27,6 +28,7 @@ type Service struct {
 	rows   []ThingRow
 	notes  []NoteThing
 	prices []PriceThing
+	likes  []string
 }
 
 func (s *Service) Now() time.Time { return s.Clock() }
@@ -60,6 +62,37 @@ func (s *Service) Thing(_ context.Context, _ page.Querier, _ *authn.Principal, a
 func (s *Service) ThingCount(context.Context, page.Querier, *authn.Principal) (Added, error) {
 	return Added{}, nil
 }
+
+func (s *Service) SharedThings(_ context.Context, _ page.Querier, link links.Link, req page.Request) (page.Page[ThingRow], error) {
+	return page.Slice([]ThingRow{{ID: link.Subject, Name: "Shared"}}, req), nil
+}
+
+func (s *Service) SharedThing(_ context.Context, _ page.Querier, link links.Link) (Added, error) {
+	return Added{ID: link.Subject}, nil
+}
+
+func (s *Service) SharedPart(_ context.Context, _ page.Querier, link links.Link, args SharedPartArgs) (Added, error) {
+	if args.Part != "lid" {
+		return Added{}, problem.NotFound("")
+	}
+	return Added{ID: link.Subject}, nil
+}
+
+func (s *Service) LikeThing(_ context.Context, _ pgx.Tx, link links.Link, in LikeThing) (Added, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.likes = append(s.likes, in.Note)
+	return Added{ID: link.Subject}, nil
+}
+
+// Likes is what likeThing was handed.
+func (s *Service) Likes() []string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return slices.Clone(s.likes)
+}
+
+func (in LikeThing) Validate() (LikeThing, error) { return in, nil }
 
 func (s *Service) AddThing(_ context.Context, _ pgx.Tx, _ *authn.Principal, in AddThing) (Added, error) {
 	s.mu.Lock()

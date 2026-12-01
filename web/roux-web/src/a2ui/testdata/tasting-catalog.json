@@ -287,6 +287,9 @@
               "emptyText": {
                 "type": "string"
               },
+              "hideWhenEmpty": {
+                "type": "boolean"
+              },
               "tones": {
                 "type": "object",
                 "additionalProperties": {

@@ -243,9 +243,13 @@ function readBy(rule: z.core.$ZodType, value: unknown): unknown {
 /** The input a problem's field names: its first segment (`assigneeIds` for `assigneeIds.0`). */
 const inputOf = (field: string): string => field.split(".")[0];
 
+/** A 410: an emailed link that no longer works (revoked, or its record no longer stands). Asking again won't help. */
+const gone = (error: Error): boolean => error instanceof ApiError && error.status === 410;
+
 /**
  * Renders `surface` (its JSON, as drawn) live: `binding` (from `bind`) fills its paths from queries, and each event runs
- * a command or goes to another page. It renders inside the app's router. A skeleton shows until every query's first answer; a failed query shows an inline error with Retry.
+ * a command or goes to another page. It renders inside the app's router. A skeleton shows until every query's first answer; a failed query shows an inline error with Retry,
+ * or, for an emailed link that no longer works (a 410), the server's message with no Retry.
  */
 export function Surface({ surface, binding }: Readonly<{ surface: SurfaceJson; binding: Binding }>) {
   // Outside a router (a test of the surface alone) the page has no route, so no params.
@@ -412,7 +416,8 @@ function Live({
         <Answer key={wiring.ports[i].path} data={result.data} path={wiring.ports[i].path} write={write} />
       ))}
       {wiring.urls.length > 0 && <UrlSync urls={wiring.urls} live={live} />}
-      {failure && (
+      {failure && gone(failure) && <ErrorMessage title="This link no longer works">{failure.message}</ErrorMessage>}
+      {failure && !gone(failure) && (
         <Stack gap="2" align="start">
           <ErrorMessage title="Could not load this">{failure.message}</ErrorMessage>
           <Button

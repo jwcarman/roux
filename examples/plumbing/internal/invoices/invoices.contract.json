@@ -4,6 +4,21 @@
     "invoices.write": "Make, send and void invoices, and record payments"
   },
   "types": {
+    "CustomerInvoice": {
+      "id": "id",
+      "title": "text",
+      "customerName": "text",
+      "propertyLabel": "text",
+      "status": { "choice": ["Due", "Overdue", "Paid"] },
+      "sentOn": "date",
+      "dueOn": "date",
+      "subtotal": "money",
+      "tax": "money",
+      "total": "money",
+      "paid": "money",
+      "balance": "money",
+      "taxRate": "number"
+    },
     "InvoiceRow": {
       "id": "id",
       "reference": "text",
@@ -35,8 +50,10 @@
       "sentOn": "date?",
       "dueOn": "date?",
       "reissuedAsId": "id?",
+      "viewedAt": "moment?",
       "canEdit": "boolean",
       "canSend": "boolean",
+      "canResend": "boolean",
       "canVoid": "boolean",
       "canReissue": "boolean",
       "canPay": "boolean",
@@ -78,6 +95,22 @@
     "InvoiceChanged": { "id": "id" }
   },
   "queries": {
+    "customerInvoiceLines": {
+      "link": "invoice",
+      "dependsOn": ["invoicesChanged"],
+      "row": "InvoiceLineRow",
+      "sorts": ["POSITION"],
+      "defaultSort": "POSITION",
+      "pageSize": 100
+    },
+    "customerPayments": {
+      "link": "invoice",
+      "dependsOn": ["invoicesChanged"],
+      "row": "PaymentRow",
+      "sorts": ["PAID_ON"],
+      "defaultSort": "PAID_ON",
+      "pageSize": 100
+    },
     "invoices": {
       "permission": "invoices.read",
       "dependsOn": ["invoicesChanged"],
@@ -125,9 +158,16 @@
       "args": { "id": "id" },
       "result": "Invoice"
     },
-    "invoiceSummary": { "permission": "invoices.read", "dependsOn": ["invoicesChanged"], "result": "InvoiceSummary" }
+    "invoiceSummary": { "permission": "invoices.read", "dependsOn": ["invoicesChanged"], "result": "InvoiceSummary" },
+    "customerInvoice": { "link": "invoice", "dependsOn": ["invoicesChanged"], "result": "CustomerInvoice" }
   },
   "commands": {
+    "resendInvoice": {
+      "permission": "invoices.write",
+      "emits": ["invoicesChanged"],
+      "input": { "id": "id" },
+      "result": "InvoiceChanged"
+    },
     "createInvoice": {
       "permission": "invoices.write",
       "emits": ["invoicesChanged"],

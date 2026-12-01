@@ -110,6 +110,9 @@ func TestLoadRefuses(t *testing.T) {
 		{"a list of amounts", `{"types": {"R": {"id": "id", "prices": "money[]"}}}`, `a list of amounts of money is not supported`},
 		{"an amount as a placeholder", `{"types": {"R": {"id": "id"}}, "commands": {"add": {"permission": "users.read", "input": {"price": "money"}, "result": "R", "activity": {"type": "thing.added", "text": "Added {input.price}", "anchor": "result.id"}}}}`, `{input.price} is an amount of money`},
 		{"an input named like a Priced method", `{"types": {"R": {"id": "id"}}, "commands": {"add": {"permission": "users.read", "input": {"amounts": "text"}, "result": "R"}}}`, `"amounts" is the name of a method of an input that takes money`},
+		{"a permission and a link", `{"lookups": {"thing": {"permission": "users.read", "link": "thing", "result": "users.Member"}}}`, `it has a permission and a link`},
+		{"neither permission nor link", `{"lookups": {"thing": {"result": "users.Member"}}}`, `it names no permission`},
+		{"a link that is not a word", `{"types": {"R": {"id": "id"}}, "commands": {"like": {"link": "Thing Link", "input": {}, "result": "R"}}}`, `link "Thing Link" is a kind of link`},
 		{"sorts with no default", `{"types": {"R": {"id": "id"}}, "queries": {"rows": {"permission": "users.read", "row": "R", "sorts": ["A"]}}}`, `defaultSort "" is not one of its sorts`},
 	}
 	for _, c := range cases {

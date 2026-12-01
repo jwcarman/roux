@@ -20,9 +20,10 @@ create table job (
     cancel_reason      text        check (char_length(cancel_reason) <= 500),
     version            bigint      not null default 0,
     created_at         timestamptz not null,
-    created_by         uuid        not null references roux_identity (id),
+    -- Null when the customer made it, accepting its estimate by the emailed link.
+    created_by         uuid        references roux_identity (id),
     modified_at        timestamptz not null,
-    modified_by        uuid        not null references roux_identity (id),
+    modified_by        uuid        references roux_identity (id),
     -- A schedule is whole: a day, a time, a length and a plumber, or none of them.
     check ((day is null) = (at is null) and (at is null) = (minutes is null) and (minutes is null) = (plumber_id is null)),
     check (state <> 'to_schedule' or day is null),

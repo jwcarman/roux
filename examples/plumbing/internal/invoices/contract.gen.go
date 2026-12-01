@@ -14,6 +14,7 @@ import (
 
 	"github.com/jwcarman/roux/authn"
 	"github.com/jwcarman/roux/cqrs"
+	"github.com/jwcarman/roux/links"
 	"github.com/jwcarman/roux/money"
 	"github.com/jwcarman/roux/page"
 	"github.com/jwcarman/roux/problem"
@@ -33,6 +34,33 @@ const (
 	InvoicesChanged = "invoicesChanged"
 	JobsChanged     = "jobsChanged"
 )
+
+// CustomerInvoiceStatus is CustomerInvoice's status: one of Due, Overdue, Paid.
+type CustomerInvoiceStatus string
+
+const (
+	CustomerInvoiceStatusDue     CustomerInvoiceStatus = "Due"
+	CustomerInvoiceStatusOverdue CustomerInvoiceStatus = "Overdue"
+	CustomerInvoiceStatusPaid    CustomerInvoiceStatus = "Paid"
+)
+
+// CustomerInvoice is a type of the contract. Each field's db tag is its column, snake_case, for a
+// paginator or a scan of a view with those columns.
+type CustomerInvoice struct {
+	ID            uuid.UUID             `json:"id" db:"id"`
+	Title         string                `json:"title" db:"title"`
+	CustomerName  string                `json:"customerName" db:"customer_name"`
+	PropertyLabel string                `json:"propertyLabel" db:"property_label"`
+	Status        CustomerInvoiceStatus `json:"status" db:"status"`
+	SentOn        string                `json:"sentOn" db:"sent_on"`
+	DueOn         string                `json:"dueOn" db:"due_on"`
+	Subtotal      money.Money           `json:"subtotal" db:"subtotal"`
+	Tax           money.Money           `json:"tax" db:"tax"`
+	Total         money.Money           `json:"total" db:"total"`
+	Paid          money.Money           `json:"paid" db:"paid"`
+	Balance       money.Money           `json:"balance" db:"balance"`
+	TaxRate       float64               `json:"taxRate" db:"tax_rate"`
+}
 
 // InvoiceRowStatus is InvoiceRow's status: one of Draft, Sent, Overdue, Paid, Void.
 type InvoiceRowStatus string
@@ -92,8 +120,10 @@ type Invoice struct {
 	SentOn        *string       `json:"sentOn" db:"sent_on"`
 	DueOn         *string       `json:"dueOn" db:"due_on"`
 	ReissuedAsID  *uuid.UUID    `json:"reissuedAsId" db:"reissued_as_id"`
+	ViewedAt      *time.Time    `json:"viewedAt" db:"viewed_at"`
 	CanEdit       bool          `json:"canEdit" db:"can_edit"`
 	CanSend       bool          `json:"canSend" db:"can_send"`
+	CanResend     bool          `json:"canResend" db:"can_resend"`
 	CanVoid       bool          `json:"canVoid" db:"can_void"`
 	CanReissue    bool          `json:"canReissue" db:"can_reissue"`
 	CanPay        bool          `json:"canPay" db:"can_pay"`
@@ -180,6 +210,20 @@ type InvoiceCreated struct {
 type InvoiceChanged struct {
 	ID uuid.UUID `json:"id" db:"id"`
 }
+
+// CustomerInvoiceLinesSort is how the customerInvoiceLines query may be sorted: the sortBy words a client sends.
+type CustomerInvoiceLinesSort string
+
+const (
+	CustomerInvoiceLinesSortPosition CustomerInvoiceLinesSort = "POSITION"
+)
+
+// CustomerPaymentsSort is how the customerPayments query may be sorted: the sortBy words a client sends.
+type CustomerPaymentsSort string
+
+const (
+	CustomerPaymentsSortPaidOn CustomerPaymentsSort = "PAID_ON"
+)
 
 // InvoicesArgsStatus is InvoicesArgs's status: one of draft, sent, overdue, paid, void.
 type InvoicesArgsStatus string
@@ -336,6 +380,42 @@ func (w invoiceArgsWire) parse() (InvoiceArgs, error) {
 		return a, problem.Validation(bad...)
 	}
 	return a, nil
+}
+
+// ResendInvoice is the resendInvoice command's input, its shape checked. Its Validate, written beside the
+// handlers, checks the rest (a length, a range) and answers the clean input Run is given.
+type ResendInvoice struct {
+	ID uuid.UUID
+}
+
+// resendInvoiceWire is the resendInvoice command's input as JSON brings it.
+type resendInvoiceWire struct {
+	ID    *string `json:"id"`
+	clean ResendInvoice
+}
+
+// Validate checks the input's shape, every field at once, then ResendInvoice's own rules.
+func (w resendInvoiceWire) Validate() (resendInvoiceWire, error) {
+	var in ResendInvoice
+	var bad []problem.Violation
+	if s := strings.TrimSpace(contractString(w.ID)); s == "" {
+		bad = append(bad, problem.Violation{Field: "id", Message: problem.MustNotBeEmpty})
+	} else {
+		if v, err := uuid.Parse(s); err != nil {
+			bad = append(bad, problem.Violation{Field: "id", Message: problem.InvalidValue})
+		} else {
+			in.ID = v
+		}
+	}
+	if len(bad) > 0 {
+		return w, problem.Validation(bad...)
+	}
+	clean, err := in.Validate()
+	if err != nil {
+		return w, err
+	}
+	w.clean = clean
+	return w, nil
 }
 
 // CreateInvoice is the createInvoice command's input, its shape checked. Its Validate, written beside the
@@ -753,12 +833,16 @@ func (w *recordPaymentWire) UseCurrency(c money.Currency) { w.currency = c }
 // Handlers are the feature's endpoints, one method each, as its contract types them.
 // The feature's Service implements them; Endpoints serves them.
 type Handlers interface {
+	CustomerInvoiceLines(ctx context.Context, db page.Querier, link links.Link, req page.Request) (page.Page[InvoiceLineRow], error)
+	CustomerPayments(ctx context.Context, db page.Querier, link links.Link, req page.Request) (page.Page[PaymentRow], error)
 	Invoices(ctx context.Context, db page.Querier, caller *authn.Principal, req page.Request, search string, args InvoicesArgs) (page.Page[InvoiceRow], error)
 	InvoiceLines(ctx context.Context, db page.Querier, caller *authn.Principal, req page.Request, args InvoiceLinesArgs) (page.Page[InvoiceLineRow], error)
 	Payments(ctx context.Context, db page.Querier, caller *authn.Principal, req page.Request, args PaymentsArgs) (page.Page[PaymentRow], error)
 	ReadyToInvoice(ctx context.Context, db page.Querier, caller *authn.Principal, req page.Request) (page.Page[ReadyJobRow], error)
 	Invoice(ctx context.Context, db page.Querier, caller *authn.Principal, args InvoiceArgs) (Invoice, error)
 	InvoiceSummary(ctx context.Context, db page.Querier, caller *authn.Principal) (InvoiceSummary, error)
+	CustomerInvoice(ctx context.Context, db page.Querier, link links.Link) (CustomerInvoice, error)
+	ResendInvoice(ctx context.Context, tx pgx.Tx, caller *authn.Principal, in ResendInvoice) (InvoiceChanged, error)
 	CreateInvoice(ctx context.Context, tx pgx.Tx, caller *authn.Principal, in CreateInvoice) (InvoiceCreated, error)
 	AddInvoicePriceBookLine(ctx context.Context, tx pgx.Tx, caller *authn.Principal, in AddInvoicePriceBookLine) (InvoiceChanged, error)
 	AddInvoiceCustomLine(ctx context.Context, tx pgx.Tx, caller *authn.Principal, in AddInvoiceCustomLine) (InvoiceChanged, error)
@@ -772,6 +856,20 @@ type Handlers interface {
 // Endpoints serves h with the contract's names, permissions and events.
 func Endpoints(h Handlers) []cqrs.Endpoint {
 	return []cqrs.Endpoint{
+		cqrs.LinkQuery[cqrs.NoArgs, InvoiceLineRow]{
+			Name: "customerInvoiceLines", Link: "invoice", DependsOn: []string{"invoicesChanged"},
+			Paging: page.Config{SortFields: []string{"POSITION"}, DefaultSort: "POSITION", DefaultSize: 100, MaxSize: 0, NoTiebreak: true},
+			Run: func(ctx context.Context, db page.Querier, link links.Link, req page.Request, _ string, _ cqrs.NoArgs) (page.Page[InvoiceLineRow], error) {
+				return h.CustomerInvoiceLines(ctx, db, link, req)
+			},
+		},
+		cqrs.LinkQuery[cqrs.NoArgs, PaymentRow]{
+			Name: "customerPayments", Link: "invoice", DependsOn: []string{"invoicesChanged"},
+			Paging: page.Config{SortFields: []string{"PAID_ON"}, DefaultSort: "PAID_ON", DefaultSize: 100, MaxSize: 0, NoTiebreak: true},
+			Run: func(ctx context.Context, db page.Querier, link links.Link, req page.Request, _ string, _ cqrs.NoArgs) (page.Page[PaymentRow], error) {
+				return h.CustomerPayments(ctx, db, link, req)
+			},
+		},
 		cqrs.Query[invoicesArgsWire, InvoiceRow]{
 			Name: "invoices", Permission: "invoices.read", DependsOn: []string{"invoicesChanged"},
 			Paging: page.Config{SortFields: []string{"NUMBER", "CUSTOMER", "DUE", "BALANCE"}, DefaultSort: "NUMBER", DefaultSize: 25, MaxSize: 0, NoTiebreak: true},
@@ -827,6 +925,18 @@ func Endpoints(h Handlers) []cqrs.Endpoint {
 			Name: "invoiceSummary", Permission: "invoices.read", DependsOn: []string{"invoicesChanged"},
 			Run: func(ctx context.Context, db page.Querier, caller *authn.Principal, _ cqrs.NoArgs) (InvoiceSummary, error) {
 				return h.InvoiceSummary(ctx, db, caller)
+			},
+		},
+		cqrs.LinkLookup[cqrs.NoArgs, CustomerInvoice]{
+			Name: "customerInvoice", Link: "invoice", DependsOn: []string{"invoicesChanged"},
+			Run: func(ctx context.Context, db page.Querier, link links.Link, _ cqrs.NoArgs) (CustomerInvoice, error) {
+				return h.CustomerInvoice(ctx, db, link)
+			},
+		},
+		cqrs.Command[resendInvoiceWire, InvoiceChanged]{
+			Name: "resendInvoice", Permission: "invoices.write", Emits: []string{"invoicesChanged"},
+			Run: func(ctx context.Context, tx pgx.Tx, caller *authn.Principal, w resendInvoiceWire) (InvoiceChanged, error) {
+				return h.ResendInvoice(ctx, tx, caller, w.clean)
 			},
 		},
 		cqrs.Command[createInvoiceWire, InvoiceCreated]{

@@ -6,6 +6,7 @@ export interface InvoiceSurfaceData {
   invoice: {
     title: string;
     canSend: boolean;
+    canResend: boolean;
     canPay: boolean;
     canVoid: boolean;
     canReissue: boolean;
@@ -15,6 +16,7 @@ export interface InvoiceSurfaceData {
     status: string | null;
     sentOn: IsoDate | null;
     dueOn: IsoDate | null;
+    viewedAt: string | null;
     subtotal: Money | null;
     tax: Money | null;
     total: Money | null;
@@ -82,6 +84,7 @@ export interface InvoiceSurfaceEvents {
     id: string;
   };
   sendInvoice: Record<string, never>;
+  resendInvoice: Record<string, never>;
   recordPayment: {
     amount: string;
     paidOn: string;

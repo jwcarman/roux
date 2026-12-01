@@ -10,6 +10,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/jwcarman/roux/authn"
+	"github.com/jwcarman/roux/mail"
 	"github.com/jwcarman/roux/money"
 	"github.com/jwcarman/roux/page"
 	"github.com/jwcarman/roux/problem"
@@ -36,6 +37,8 @@ type Service struct {
 	Organization orgContext
 	// TaxRate is the percentage a new estimate copies ("7.25").
 	TaxRate string
+	// Mail sends the estimate to its customer (Kit.Mail).
+	Mail *mail.Mailer
 }
 
 // header is what the rules need to know of an estimate, read under a lock.
@@ -139,7 +142,8 @@ func (s Service) RemoveLineOf(ctx context.Context, tx pgx.Tx, caller *authn.Prin
 	return estimate, s.touch(ctx, tx, caller, estimate)
 }
 
-// Send fixes a draft that has a line; it stands through ExpiresAfterDays after today.
+// Send fixes a draft that has a line, and emails the customer its link; it stands through ExpiresAfterDays after
+// today. A customer with no email address is refused.
 func (s Service) Send(ctx context.Context, tx pgx.Tx, caller *authn.Principal, id uuid.UUID) error {
 	h, err := lock(ctx, tx, id)
 	if err != nil {
@@ -164,11 +168,23 @@ func (s Service) Send(ctx context.Context, tx pgx.Tx, caller *authn.Principal, i
 	if err != nil {
 		return err
 	}
+	if err := s.email(ctx, tx, id); err != nil {
+		return err
+	}
 	return s.touch(ctx, tx, caller, id)
 }
 
-// Decide accepts or declines a sent estimate that has not expired; reason is a decline's. Accepting makes its job.
-func (s Service) Decide(ctx context.Context, tx pgx.Tx, caller *authn.Principal, id uuid.UUID, accepted bool, reason *string) error {
+// Decision is how a sent estimate is settled: accepted, signed by the customer's typed name when they accept
+// it by its link, or declined, with their reason if they give one.
+type Decision struct {
+	Accepted bool
+	SignedBy *string
+	Reason   *string
+}
+
+// Decide accepts or declines a sent estimate that has not expired. Accepting makes its job. caller is nil when the
+// customer decides by the estimate's emailed link.
+func (s Service) Decide(ctx context.Context, tx pgx.Tx, caller *authn.Principal, id uuid.UUID, d Decision) error {
 	h, err := lock(ctx, tx, id)
 	if err != nil {
 		return err
@@ -184,14 +200,14 @@ func (s Service) Decide(ctx context.Context, tx pgx.Tx, caller *authn.Principal,
 		return problem.Conflict(ExpiredOnPrefix + h.expiresOn.Format(time.DateOnly))
 	}
 	state := "declined"
-	if accepted {
+	if d.Accepted {
 		state = "accepted"
 	}
-	if _, err := tx.Exec(ctx, `update estimate set state = $2, decided_at = $3, decline_reason = $4 where id = $1`,
-		id, state, s.Clock(), reason); err != nil {
+	if _, err := tx.Exec(ctx, `update estimate set state = $2, decided_at = $3, decline_reason = $4, signed_by = $5 where id = $1`,
+		id, state, s.Clock(), d.Reason, d.SignedBy); err != nil {
 		return err
 	}
-	if accepted {
+	if d.Accepted {
 		// Accepting sells the work: its job waits to be scheduled.
 		if _, err := jobs.FromEstimate(ctx, tx, caller, id, s.Clock()); err != nil {
 			return err
@@ -206,7 +222,7 @@ func expired(expiresOn *time.Time, today time.Time) bool {
 
 func (s Service) touch(ctx context.Context, tx pgx.Tx, caller *authn.Principal, id uuid.UUID) error {
 	_, err := tx.Exec(ctx, `update estimate set version = version + 1, modified_at = $2, modified_by = $3 where id = $1`,
-		id, s.Clock(), caller.IdentityID)
+		id, s.Clock(), jobs.By(caller))
 	return err
 }
 
@@ -226,6 +242,8 @@ type detailRow struct {
 	ExpiresDate   *time.Time  `db:"expires_date"`
 	ExpiresOn     *string     `db:"expires_on"`
 	DeclineReason *string     `db:"decline_reason"`
+	SignedBy      *string     `db:"signed_by"`
+	ViewedAt      *time.Time  `db:"viewed_at"`
 	Version       int64       `db:"version"`
 }
 
@@ -233,7 +251,7 @@ type detailRow struct {
 func (s Service) Get(ctx context.Context, db page.Querier, id uuid.UUID) (Estimate, error) {
 	rows, err := db.Query(ctx, `
 		select id, number, customer_id, customer_name, property_label, status, subtotal, tax, total, tax_rate::float8 as tax_rate,
-		       line_count, expires_date, expires_on, decline_reason, version
+		       line_count, expires_date, expires_on, decline_reason, signed_by, viewed_at, version
 		  from estimate_list where id = $1`, id)
 	if err != nil {
 		return Estimate{}, err
@@ -257,5 +275,6 @@ func (s Service) Get(ctx context.Context, db page.Querier, id uuid.UUID) (Estima
 	return Estimate{ID: r.ID, Number: r.Number, Title: fmt.Sprintf("Estimate %d", r.Number), CustomerID: r.CustomerID, CustomerName: r.CustomerName,
 		PropertyLabel: r.PropertyLabel, Status: status, Subtotal: r.Subtotal, Tax: r.Tax, Total: r.Total,
 		TaxRate: r.TaxRate, LineCount: r.LineCount, ExpiresOn: r.ExpiresOn, DeclineReason: r.DeclineReason,
-		CanEdit: draft, CanSend: draft && r.LineCount > 0, CanDecide: status == EstimateStatusSent, Version: r.Version}, nil
+		SignedBy: r.SignedBy, ViewedAt: r.ViewedAt, CanEdit: draft, CanSend: draft && r.LineCount > 0,
+		CanResend: status == EstimateStatusSent, CanDecide: status == EstimateStatusSent, Version: r.Version}, nil
 }

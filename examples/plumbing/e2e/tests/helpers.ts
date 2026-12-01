@@ -102,6 +102,24 @@ export async function nextSignInLink(
   );
 }
 
+/** Waits for a link to one of the customer's documents (`estimate` or `invoice`) in a message not in `seen`, and returns it. */
+export async function nextCustomerLink(
+  request: APIRequestContext,
+  address: string,
+  seen: Set<string>,
+  document: "estimate" | "invoice",
+  timeout = 15_000,
+): Promise<string> {
+  return nextMatch(
+    request,
+    address,
+    seen,
+    new RegExp(`https?://[^\\s"'<>]+/customer/${document}/[A-Za-z0-9_-]+`),
+    `a link to the ${document}`,
+    timeout,
+  );
+}
+
 /**
  * Checks that every message to the address that is not in `seen` has the subject, and names the app
  * (`appName`) in its text and its HTML: roux's finished emails, not who's plain ones.

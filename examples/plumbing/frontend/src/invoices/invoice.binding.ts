@@ -47,6 +47,9 @@ export const invoiceBinding = bind<InvoiceSurfaceData, InvoiceSurfaceEvents>(({ 
     sendInvoice: command("sendInvoice", (_, route) => ({ id: route.invoiceId }), {
       onSuccess: [{ toast: "Invoice sent" }],
     }),
+    resendInvoice: command("resendInvoice", (_, route) => ({ id: route.invoiceId }), {
+      onSuccess: [{ toast: "Invoice sent again: the old link no longer works" }],
+    }),
     recordPayment: command("recordPayment", (payment, route) => ({ ...payment, invoiceId: route.invoiceId }), {
       onSuccess: [{ reset: d.paymentDraft }, { toast: "Payment recorded" }],
     }),

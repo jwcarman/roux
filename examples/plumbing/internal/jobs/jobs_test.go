@@ -50,14 +50,14 @@ func setup(t *testing.T) *fx {
 	}
 	cqrs.Mount(k, customers.Endpoints(customers.Service{Clock: a.Clock.Now})...)
 	cqrs.Mount(k, pricebook.Endpoints(pricebook.Service{Clock: a.Clock.Now, Locale: func() string { return "en-US" }})...)
-	cqrs.Mount(k, estimates.Endpoints(estimates.Service{Clock: a.Clock.Now, Organization: k.Organization, TaxRate: "0"})...)
+	cqrs.Mount(k, estimates.Endpoints(estimates.Service{Clock: a.Clock.Now, Organization: k.Organization, TaxRate: "0", Mail: k.Mail})...)
 	cqrs.Mount(k, jobs.Endpoints(jobs.Service{Clock: a.Clock.Now, Organization: newYork.WithCurrency("USD").Context})...)
 	a.Serve()
 	f := &fx{App: a, olive: a.Person("Olive Owner", "OWNER"), rosa: a.Person("Rosa Diaz", "PLUMBER"),
 		tom: a.Person("Tom Becker", "PLUMBER")}
 	f.signIn()
 	f.pat = a.SignedIn(a.Person("Pat Office", "USER"))
-	f.customer = f.id(t, "/api/commands/addCustomer", map[string]any{"name": "Dana Diaz", "phone": "614-555-0142",
+	f.customer = f.id(t, "/api/commands/addCustomer", map[string]any{"name": "Dana Diaz", "email": "dana@example.com", "phone": "614-555-0142",
 		"address": "12 Elm St", "city": "Columbus", "postalCode": "43215"})
 	if _, err := a.Pool.Exec(t.Context(), `update property set note = 'Dog in the yard'`); err != nil {
 		t.Fatal(err)
@@ -93,8 +93,12 @@ func (f *fx) id(t *testing.T, path string, body map[string]any) string {
 func (f *fx) sold(t *testing.T) string {
 	t.Helper()
 	estimate := f.id(t, "/api/commands/createEstimate", map[string]any{"customerId": f.customer, "propertyId": f.property})
-	for item, quantity := range map[string]int{f.rebuild: 1, f.call: 2} {
-		f.owner.Post("/api/commands/addPriceBookLine", map[string]any{"estimateId": estimate, "priceItemId": item, "quantity": quantity}).
+	// In this order, every time: a map's would vary, and the work lists the lines in order.
+	for _, line := range []struct {
+		item     string
+		quantity int
+	}{{f.rebuild, 1}, {f.call, 2}} {
+		f.owner.Post("/api/commands/addPriceBookLine", map[string]any{"estimateId": estimate, "priceItemId": line.item, "quantity": line.quantity}).
 			Want(t, 200, "line")
 	}
 	f.owner.Post("/api/commands/sendEstimate", map[string]any{"id": estimate}).Want(t, 200, "send")

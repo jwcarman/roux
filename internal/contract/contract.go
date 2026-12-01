@@ -81,11 +81,13 @@ func (r TypeRef) Scalar() bool { return r.Kind != Named && !r.List }
 // Query is a paged read.
 type Query struct {
 	Name, Permission string
-	DependsOn        []string
-	Args             []Field
-	Row              string
-	Sorts            []string
-	DefaultSort      string
+	// Link is the kind of emailed link that opens it, in place of a permission ("estimate").
+	Link        string
+	DependsOn   []string
+	Args        []Field
+	Row         string
+	Sorts       []string
+	DefaultSort string
 	// PageSize and MaxPageSize are a page's size when none is asked for, and the most it may
 	// be; page's defaults (20 and 100) when zero.
 	PageSize, MaxPageSize int
@@ -95,18 +97,22 @@ type Query struct {
 // Lookup is a read of one value.
 type Lookup struct {
 	Name, Permission string
-	DependsOn        []string
-	Args             []Field
-	Result           TypeRef
+	// Link is the kind of emailed link that opens it, in place of a permission ("estimate").
+	Link      string
+	DependsOn []string
+	Args      []Field
+	Result    TypeRef
 }
 
 // Command is a change.
 type Command struct {
 	Name, Permission string
-	Emits            []string
-	Input            []Field
-	Result           string
-	Activity         *Activity
+	// Link is the kind of emailed link that opens it, in place of a permission ("estimate").
+	Link     string
+	Emits    []string
+	Input    []Field
+	Result   string
+	Activity *Activity
 }
 
 // Activity is the line a command records.

@@ -24,7 +24,7 @@
     {
       "id": "actions",
       "component": "Row",
-      "children": ["send", "accept", "decline"]
+      "children": ["send", "resend", "accept", "decline"]
     },
     {
       "id": "send",
@@ -36,6 +36,20 @@
       "action": {
         "event": {
           "name": "sendEstimate"
+        }
+      }
+    },
+    {
+      "id": "resend",
+      "component": "Button",
+      "label": "Send again",
+      "variant": "outline",
+      "when": {
+        "@path": "/estimate/canResend"
+      },
+      "action": {
+        "event": {
+          "name": "resendEstimate"
         }
       }
     },
@@ -109,6 +123,22 @@
           "field": "expiresOn",
           "format": "date",
           "emptyText": "When sent"
+        },
+        {
+          "label": "Viewed by customer",
+          "field": "viewedAt",
+          "format": "moment",
+          "emptyText": "Not yet"
+        },
+        {
+          "label": "Accepted by",
+          "field": "signedBy",
+          "hideWhenEmpty": true
+        },
+        {
+          "label": "Why declined",
+          "field": "declineReason",
+          "hideWhenEmpty": true
         }
       ]
     },

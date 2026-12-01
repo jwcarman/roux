@@ -540,6 +540,35 @@ describe("DataList", () => {
     expect(within(valueOf("Email")).getByText("No email")).toBeInTheDocument();
   });
 
+  it("lines every value up in one column, however long a label is", () => {
+    renderSurface(
+      list([
+        { label: "Name", field: "name" },
+        { label: "Viewed by the customer", field: "status" },
+      ]),
+      { customer },
+    );
+    const root = screen.getByText("Name").closest("[data-component-id]") as HTMLElement;
+    expect(getComputedStyle(root).display).toBe("grid");
+    expect(getComputedStyle(root).gridTemplateColumns).toBe("max-content 1fr");
+    expect(getComputedStyle(screen.getByText("Name").parentElement as HTMLElement).display).toBe("contents");
+  });
+
+  it("leaves out an item marked hideWhenEmpty while its value is missing, and shows it once there is one", () => {
+    renderSurface(
+      list([
+        { label: "Name", field: "name", hideWhenEmpty: true },
+        { label: "Phone", field: "phone", hideWhenEmpty: true },
+        { label: "Email", field: "email", emptyText: "No email", hideWhenEmpty: true },
+      ]),
+      { customer },
+    );
+    expect(within(valueOf("Name")).getByText("Dana Diaz")).toBeInTheDocument();
+    expect(screen.queryByText("Phone")).not.toBeInTheDocument();
+    expect(screen.queryByText("Email")).not.toBeInTheDocument();
+    expect(screen.queryByText("No email")).not.toBeInTheDocument();
+  });
+
   it("formats a value as a DataTable column does", () => {
     renderSurface(
       list([

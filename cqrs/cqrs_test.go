@@ -218,9 +218,9 @@ func TestMountRefusesBadQueryArgs(t *testing.T) {
 	}
 }
 
-func TestModuleIsNamedAndMigratesAfterUsers(t *testing.T) {
+func TestModuleIsNamedAndMigratesAfterUsersWithTheLinksTable(t *testing.T) {
 	m := cqrs.Module{}.Migrations()
-	if (cqrs.Module{}).Name() != "roux-cqrs" || len(m) != 1 || m[0].Name != "roux-cqrs" || m[0].After[0] != "roux-users" {
+	if (cqrs.Module{}).Name() != "roux-cqrs" || len(m) != 2 || m[0].Name != "roux-cqrs" || m[0].After[0] != "roux-users" || m[1].Name != "roux-links" {
 		t.Fatalf("module: %+v", m)
 	}
 }

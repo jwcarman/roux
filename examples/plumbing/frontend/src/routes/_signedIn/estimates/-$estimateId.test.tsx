@@ -25,6 +25,9 @@ const draft = (changes: Partial<Estimate> = {}): Estimate => ({
   lineCount: 1,
   expiresOn: null,
   declineReason: null,
+  signedBy: null,
+  viewedAt: null,
+  canResend: false,
   canEdit: true,
   canSend: true,
   canDecide: false,
@@ -119,6 +122,43 @@ describe("/estimates/$estimateId", () => {
 
     expect(await screen.findByText("Estimate sent")).toBeInTheDocument();
     expect(sent).toEqual([{ command: "sendEstimate", body: { id: "e-1" } }]);
+  });
+
+  it("sends a sent estimate again, and says when the customer viewed it and who accepted it", async () => {
+    estimate = draft({
+      status: "Accepted",
+      canEdit: false,
+      canSend: false,
+      canResend: true,
+      viewedAt: "2026-12-01T15:30:00Z",
+      signedBy: "Priya Shah",
+    });
+    renderRoute("/estimates/e-1", { permissions: [ESTIMATES_READ, ESTIMATES_WRITE] });
+    await screen.findByRole("heading", { name: "Estimate 1001" });
+
+    expect(within(valueOf("Viewed by customer")).getByText(/Dec 1, 2026/)).toBeInTheDocument();
+    expect(within(valueOf("Accepted by")).getByText("Priya Shah")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Send again" }));
+
+    expect(await screen.findByText("Estimate sent again: the old link no longer works")).toBeInTheDocument();
+    expect(sent).toEqual([{ command: "resendEstimate", body: { id: "e-1" } }]);
+  });
+
+  it("says why the customer declined", async () => {
+    estimate = draft({ status: "Declined", canEdit: false, canSend: false, declineReason: "Too dear" });
+    renderRoute("/estimates/e-1", { permissions: [ESTIMATES_READ] });
+    await screen.findByRole("heading", { name: "Estimate 1001" });
+
+    expect(within(valueOf("Why declined")).getByText("Too dear")).toBeInTheDocument();
+  });
+
+  it("says a draft is not yet viewed, and offers no Send again or Accepted by", async () => {
+    renderRoute("/estimates/e-1", { permissions: [ESTIMATES_READ, ESTIMATES_WRITE] });
+    await screen.findByRole("heading", { name: "Estimate 1001" });
+
+    expect(within(valueOf("Viewed by customer")).getByText("Not yet")).toBeInTheDocument();
+    expect(screen.queryByText("Accepted by")).not.toBeInTheDocument();
+    expect(button("Send again")).not.toBeInTheDocument();
   });
 
   it("accepts the estimate named by the path", async () => {

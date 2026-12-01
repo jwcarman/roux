@@ -19,3 +19,4 @@ export {
   type AccountMenuProps,
 } from "./AccountMenu";
 export { PageHeader, type PageHeaderProps } from "./PageHeader";
+export { PublicFrame, type PublicFrameProps } from "./PublicFrame";

@@ -227,7 +227,7 @@ func (g *goGen) file() {
 	g.p("")
 	for _, imp := range []struct{ use, path string }{
 		{"activity.", "github.com/jwcarman/roux/activity"}, {"authn.", "github.com/jwcarman/roux/authn"},
-		{"cqrs.", "github.com/jwcarman/roux/cqrs"}, {"money.", "github.com/jwcarman/roux/money"}, {"page.", "github.com/jwcarman/roux/page"},
+		{"cqrs.", "github.com/jwcarman/roux/cqrs"}, {"links.", "github.com/jwcarman/roux/links"}, {"money.", "github.com/jwcarman/roux/money"}, {"page.", "github.com/jwcarman/roux/page"},
 		{"problem.", "github.com/jwcarman/roux/problem"}, {"users.", "github.com/jwcarman/roux/users"},
 	} {
 		if strings.Contains(text, imp.use) {
@@ -730,6 +730,9 @@ func (g *goGen) handlers() {
 	g.p("type Handlers interface {")
 	for _, q := range g.f.Queries {
 		params := "ctx context.Context, db page.Querier, caller *authn.Principal, req page.Request"
+		if q.Link != "" {
+			params = "ctx context.Context, db page.Querier, link links.Link, req page.Request"
+		}
 		if q.Search {
 			params += ", search string"
 		}
@@ -740,13 +743,20 @@ func (g *goGen) handlers() {
 	}
 	for _, l := range g.f.Lookups {
 		params := "ctx context.Context, db page.Querier, caller *authn.Principal"
+		if l.Link != "" {
+			params = "ctx context.Context, db page.Querier, link links.Link"
+		}
 		if len(l.Args) > 0 {
 			params += ", args " + exported(l.Name) + "Args"
 		}
 		g.p("%s(%s) (%s, error)", exported(l.Name), params, goType(l.Result, "", "", inResult))
 	}
 	for _, c := range g.f.Commands {
-		g.p("%s(ctx context.Context, tx pgx.Tx, caller *authn.Principal, in %s) (%s, error)", exported(c.Name), exported(c.Name), c.Result)
+		opener := "caller *authn.Principal"
+		if c.Link != "" {
+			opener = "link links.Link"
+		}
+		g.p("%s(ctx context.Context, tx pgx.Tx, %s, in %s) (%s, error)", exported(c.Name), opener, exported(c.Name), c.Result)
 	}
 	if g.recording() {
 		g.p("// Now is the moment an activity is recorded at.")
@@ -792,11 +802,15 @@ func (g *goGen) endpoints() {
 		if len(q.Args) > 0 {
 			wire = unexported(q.Name) + "ArgsWire"
 		}
-		g.p("cqrs.Query[%s, %s]{", wire, q.Row)
-		g.p("Name: %q, Permission: %q, DependsOn: []string{%s},", q.Name, q.Permission, quoted(q.DependsOn))
+		kind, opener, param, arg := "Query", fmt.Sprintf("Permission: %q", q.Permission), "caller *authn.Principal", "caller"
+		if q.Link != "" {
+			kind, opener, param, arg = "LinkQuery", fmt.Sprintf("Link: %q", q.Link), "link links.Link", "link"
+		}
+		g.p("cqrs.%s[%s, %s]{", kind, wire, q.Row)
+		g.p("Name: %q, %s, DependsOn: []string{%s},", q.Name, opener, quoted(q.DependsOn))
 		g.p("Paging: page.Config{SortFields: []string{%s}, DefaultSort: %q, DefaultSize: %d, MaxSize: %d, NoTiebreak: true},", quoted(q.Sorts), q.DefaultSort, q.PageSize, q.MaxPageSize)
 		searchName, wName := "_", "_"
-		call := "ctx, db, caller, req"
+		call := "ctx, db, " + arg + ", req"
 		if q.Search {
 			searchName = "search"
 			call += ", search"
@@ -805,7 +819,7 @@ func (g *goGen) endpoints() {
 			wName = "w"
 			call += ", args"
 		}
-		g.p("Run: func(ctx context.Context, db page.Querier, caller *authn.Principal, req page.Request, %s string, %s %s) (page.Page[%s], error) {", searchName, wName, wire, q.Row)
+		g.p("Run: func(ctx context.Context, db page.Querier, %s, req page.Request, %s string, %s %s) (page.Page[%s], error) {", param, searchName, wName, wire, q.Row)
 		if len(q.Args) > 0 {
 			g.p("args, err := w.parse()")
 			g.p("if err != nil { return page.Page[%s]{}, err }", q.Row)
@@ -820,16 +834,20 @@ func (g *goGen) endpoints() {
 			wire = unexported(l.Name) + "ArgsWire"
 		}
 		result := goType(l.Result, "", "", inResult)
-		g.p("cqrs.Lookup[%s, %s]{", wire, result)
-		g.p("Name: %q, Permission: %q, DependsOn: []string{%s},", l.Name, l.Permission, quoted(l.DependsOn))
+		kind, opener, param, arg := "Lookup", fmt.Sprintf("Permission: %q", l.Permission), "caller *authn.Principal", "caller"
+		if l.Link != "" {
+			kind, opener, param, arg = "LinkLookup", fmt.Sprintf("Link: %q", l.Link), "link links.Link", "link"
+		}
+		g.p("cqrs.%s[%s, %s]{", kind, wire, result)
+		g.p("Name: %q, %s, DependsOn: []string{%s},", l.Name, opener, quoted(l.DependsOn))
 		if len(l.Args) > 0 {
-			g.p("Run: func(ctx context.Context, db page.Querier, caller *authn.Principal, w %s) (%s, error) {", wire, result)
+			g.p("Run: func(ctx context.Context, db page.Querier, %s, w %s) (%s, error) {", param, wire, result)
 			g.p("args, err := w.parse()")
 			g.p("if err != nil { var zero %s; return zero, err }", result)
-			g.p("return h.%s(ctx, db, caller, args)", exported(l.Name))
+			g.p("return h.%s(ctx, db, %s, args)", exported(l.Name), arg)
 		} else {
-			g.p("Run: func(ctx context.Context, db page.Querier, caller *authn.Principal, _ cqrs.NoArgs) (%s, error) {", result)
-			g.p("return h.%s(ctx, db, caller)", exported(l.Name))
+			g.p("Run: func(ctx context.Context, db page.Querier, %s, _ cqrs.NoArgs) (%s, error) {", param, result)
+			g.p("return h.%s(ctx, db, %s)", exported(l.Name), arg)
 		}
 		g.p("},")
 		g.p("},")
@@ -840,13 +858,17 @@ func (g *goGen) endpoints() {
 		if c.Activity != nil {
 			emits = append(slices.Clone(emits), "activityRecorded")
 		}
-		g.p("cqrs.Command[%s, %s]{", wire, c.Result)
-		g.p("Name: %q, Permission: %q, Emits: []string{%s},", c.Name, c.Permission, quoted(emits))
-		g.p("Run: func(ctx context.Context, tx pgx.Tx, caller *authn.Principal, w %s) (%s, error) {", wire, c.Result)
+		kind, opener, param, arg := "Command", fmt.Sprintf("Permission: %q", c.Permission), "caller *authn.Principal", "caller"
+		if c.Link != "" {
+			kind, opener, param, arg = "LinkCommand", fmt.Sprintf("Link: %q", c.Link), "link links.Link", "link"
+		}
+		g.p("cqrs.%s[%s, %s]{", kind, wire, c.Result)
+		g.p("Name: %q, %s, Emits: []string{%s},", c.Name, opener, quoted(emits))
+		g.p("Run: func(ctx context.Context, tx pgx.Tx, %s, w %s) (%s, error) {", param, wire, c.Result)
 		if c.Activity == nil {
-			g.p("return h.%s(ctx, tx, caller, w.clean)", exported(c.Name))
+			g.p("return h.%s(ctx, tx, %s, w.clean)", exported(c.Name), arg)
 		} else {
-			g.p("out, err := h.%s(ctx, tx, caller, w.clean)", exported(c.Name))
+			g.p("out, err := h.%s(ctx, tx, %s, w.clean)", exported(c.Name), arg)
 			g.p("if err != nil { return out, err }")
 			g.recordActivity(c)
 			g.p("return out, nil")

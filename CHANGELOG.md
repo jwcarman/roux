@@ -56,8 +56,30 @@ All notable changes to this project are documented in this file. The format foll
   details when it is read, so a type's wording can change without rewriting the log. Contract
   files register theirs.
 
+- **Emailed links.** A link in an email opens one record to whoever holds it, with no sign-in: a
+  customer's estimate, which they accept by typing their name, or an invoice to read and print.
+  `links.Issue` makes a record's link (a 256-bit token, stored hashed) and stops its earlier one;
+  `links.Revoke` stops it; the first view is recorded (`roux_link.first_viewed_at`). A contract
+  endpoint names `"link": "<kind>"` in place of a permission, and its handler gets the `links.Link`
+  in place of the caller (`cqrs.LinkQuery`, `cqrs.LinkLookup`, `cqrs.LinkCommand`,
+  `Description.Link`); the TypeScript adds `token: string`. A token that opens nothing is a `410`,
+  which a surface shows as "This link no longer works", with no Retry.
+- **The app's own emails** (`mail`): `mail.Define(emails, "estimate-sent", sample)` reads
+  `emails/estimate-sent.txt` and `.html` (`.App`, `.BrandColor`, `.Values`) and renders the sample at
+  start-up, panicking with the fix; `Send(ctx, k.Mail, to, values)` renders at once and delivers once
+  the command commits. `Kit.Mail` is the app's mailer, and `rouxtest`'s `a.Emails()` the emails sent.
+- **`pgdb.AfterCommit`**: work that runs once a command's transaction commits, never on rollback;
+  `pgdb.ErrNoTransaction` outside a command. cqrs gives every command's `Run` the context for it.
+- **`app.PublicURL()`**, where browsers reach the app, for an email's links.
+- **`PublicFrame`** (`@jwcarman/roux-web/navigation`): a customer's page, in the app's name, with a
+  Print button, as a sheet that prints alone.
+- **A DataList item's `hideWhenEmpty`** (catalog 0.13.0) leaves it out until its field has a value.
+
 ### Changed
 
+- **A DataList's values line up**: its labels share one column, as wide as the longest.
+- **`cqrs.Module` brings the emailed links' table** (`roux-links`) beside the command log, and the
+  email module mounts before every other module, so `k.Mail` is set for a feature's `Mount`.
 - **`contract.gen.ts` is stricter.** A command input's required member is required, and a row's or
   an arg's choice is a union of its words (a command input's choice stays `string`, as a form sends
   it).

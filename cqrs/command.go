@@ -16,6 +16,7 @@ import (
 	"github.com/jwcarman/roux/app"
 	"github.com/jwcarman/roux/authn"
 	"github.com/jwcarman/roux/money"
+	"github.com/jwcarman/roux/pgdb"
 	"github.com/jwcarman/roux/problem"
 )
 
@@ -99,12 +100,14 @@ func (c Command[I, O]) register(k *app.Kit) {
 			key = &parsed
 		}
 		caller := authn.PrincipalFrom(r.Context())
+		// Work the command queues with pgdb.AfterCommit runs once its transaction commits, never after a rollback.
+		ctx, afterCommit := pgdb.WithAfterCommit(r.Context())
 		var answer Answer[O]
 		replayed := false
-		err = pgx.BeginFunc(r.Context(), k.Pool, func(tx pgx.Tx) error {
+		err = pgx.BeginFunc(ctx, k.Pool, func(tx pgx.Tx) error {
 			if key != nil {
 				// A second request with the key waits here until the first commits or rolls back.
-				tag, err := tx.Exec(r.Context(), `insert into command_log (key, name, caller) values ($1, $2, $3) on conflict do nothing`,
+				tag, err := tx.Exec(ctx, `insert into command_log (key, name, caller) values ($1, $2, $3) on conflict do nothing`,
 					*key, c.Name, caller.IdentityID)
 				if err != nil {
 					return err
@@ -114,7 +117,7 @@ func (c Command[I, O]) register(k *app.Kit) {
 					var stored []byte
 					var name string
 					var owner uuid.UUID
-					if err := tx.QueryRow(r.Context(), `select name, caller, result from command_log where key = $1`, *key).Scan(&name, &owner, &stored); err != nil {
+					if err := tx.QueryRow(ctx, `select name, caller, result from command_log where key = $1`, *key).Scan(&name, &owner, &stored); err != nil {
 						return err
 					}
 					if owner != caller.IdentityID {
@@ -126,7 +129,7 @@ func (c Command[I, O]) register(k *app.Kit) {
 					return json.Unmarshal(stored, &answer)
 				}
 			}
-			out, err := c.Run(r.Context(), tx, caller, in)
+			out, err := c.Run(ctx, tx, caller, in)
 			if err != nil {
 				return err
 			}
@@ -136,7 +139,7 @@ func (c Command[I, O]) register(k *app.Kit) {
 				if err != nil {
 					return err
 				}
-				_, err = tx.Exec(r.Context(), `update command_log set result = $2 where key = $1`, *key, stored)
+				_, err = tx.Exec(ctx, `update command_log set result = $2 where key = $1`, *key, stored)
 				return err
 			}
 			return nil
@@ -148,6 +151,7 @@ func (c Command[I, O]) register(k *app.Kit) {
 		if err != nil {
 			return err
 		}
+		afterCommit(ctx)
 		if replayed {
 			w.Header().Set("Idempotent-Replayed", "true")
 		}

@@ -42,6 +42,10 @@ test("the owner schedules a sold job, the plumber checks in and out from a phone
   await nav.getByRole("link", { name: "Customers" }).click();
   const addCustomer = await openDialog(page, "New customer", "Add a customer");
   await addCustomer.getByLabel("Name").fill(customer);
+  // Sending needs an address: the estimate and the invoice go to the customer by email.
+  await addCustomer
+    .getByLabel("Email")
+    .fill(`customer-${Date.now()}@example.test`);
   await addCustomer.getByLabel("Property address").fill("12 Elm St");
   await addCustomer.getByLabel("City").fill("Dublin");
   await addCustomer.getByLabel("Postal code").fill("43017");

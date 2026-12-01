@@ -25,7 +25,7 @@ import {
 import { toA2ui } from "./translate";
 
 export const CATALOG_ID = "https://jwcarman.github.io/roux/a2ui/catalog-v1.json";
-export const CATALOG_VERSION = "0.12.0";
+export const CATALOG_VERSION = "0.13.0";
 
 const tone = oneOf(["neutral", "info", "success", "warning", "danger"]);
 const justify = optional(
@@ -229,6 +229,7 @@ const DataList = component("DataList")
           field: fieldOf(ListedRecord),
           format: optional(oneOf(["text", "number", "money", "date", "time", "moment", "badge", "list"])),
           emptyText: optional(text),
+          hideWhenEmpty: optional(boolean),
           tones: optional(map(tone)),
         }),
       ),
@@ -239,7 +240,9 @@ const DataList = component("DataList")
     "One record's fields as labelled values, a label beside each: how a detail page shows its record " +
       '(record bound to a lookup\'s answer, {"@path": "/customer"}). Each item shows one field under its label, ' +
       "formatted as a DataTable column's format says (money, date, time, moment, badge with tones, list, number). " +
-      'A missing value (null, "" or an empty list) shows emptyText, or a muted dash without one.',
+      'A missing value (null, "" or an empty list) shows emptyText, or a muted dash without one; ' +
+      "an item with hideWhenEmpty: true is left out, label and all, until its field has a value " +
+      '(an estimate\'s "Accepted by" before anyone has accepted it).',
   )
   .build();
 

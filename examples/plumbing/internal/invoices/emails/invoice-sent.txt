@@ -1,0 +1,9 @@
+{{define "subject"}}{{.Values.Title}} from {{.App}}: {{.Values.Balance}} due {{.Values.DueOn}}{{end -}}
+Hello {{.Values.CustomerName}},
+
+Here is your invoice for the work at {{.Values.Property}}: {{.Values.Balance}}, due {{.Values.DueOn}}.
+
+See it, and what you have paid, here: {{.Values.Link}}
+
+Thank you for your business,
+{{.App}}

@@ -356,6 +356,25 @@ describe("Surface", () => {
     expect(counts).toBe(1);
   });
 
+  it("saysALinkThatNoLongerWorksIsGoneWithNoRetry", async () => {
+    answerQueries();
+    server.use(
+      http.get("/api/queries/items", () =>
+        HttpResponse.json(
+          { title: "Gone", status: 410, detail: "This link no longer works: ask whoever sent it for a new one" },
+          { status: 410, headers: { "Content-Type": "application/problem+json" } },
+        ),
+      ),
+    );
+    renderItems();
+
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent("This link no longer works");
+    expect(alert).toHaveTextContent("ask whoever sent it for a new one");
+    expect(alert).not.toHaveTextContent("Could not load this");
+    expect(screen.queryByRole("button", { name: "Retry" })).not.toBeInTheDocument();
+  });
+
   it("aLaterFailureKeepsWhatItShowsBesideTheError", async () => {
     answerQueries();
     renderItems();

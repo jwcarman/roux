@@ -1,8 +1,10 @@
 # Email
 
 roux sends the emails that sign-in needs, finished: each names the app, wears its brand colour,
-and comes as plain text and as HTML. The app writes none of them, and may reword any of them. Delivery
-is SMTP, configured from the environment.
+and comes as plain text and as HTML. The app writes none of them, and may reword any of them. The
+app's own emails (an estimate sent to a customer) are two template files and one `Send`, in the same
+card; a link in one can open a record to its customer with no sign-in. Delivery is SMTP, configured
+from the environment.
 
 ## The emails
 
@@ -52,6 +54,96 @@ The server renders every email once as it starts. A file named after no email (`
 stops startup with an error naming the file. A subject is always one line. The emails are sent in
 one language: the app's templates choose it.
 
+## The app's own emails
+
+An email the app sends itself (an estimate to a customer, a reminder) belongs to the feature that
+sends it: package `github.com/jwcarman/roux/mail`. Each is two files in the feature's `emails/`
+folder, written as roux's are, and one `mail.Define`:
+
+```text
+internal/estimates/emails/estimate-sent.txt    {{define "subject"}}...{{end}} then the text body
+internal/estimates/emails/estimate-sent.html   {{define "body"}}...{{end}}, framed by the layout
+```
+
+```text
+{{define "subject"}}{{.Values.Title}} from {{.App}}: {{.Values.Total}}{{end -}}
+Hello {{.Values.CustomerName}},
+
+See your estimate, and accept or decline it, here: {{.Values.Link}}
+```
+
+```go
+//go:embed emails
+var emails embed.FS
+
+// SentEmail is what the estimate-sent email says.
+type SentEmail struct {
+	CustomerName, Title, Total, Link string
+}
+
+var estimateSent = mail.Define(emails, "estimate-sent", SentEmail{
+	CustomerName: "Dana Diaz", Title: "Estimate 1042", Total: "$1,234.00", Link: "https://example.test/e",
+})
+```
+
+Templates read `.App` and `.BrandColor`, as roux's do, and `.Values`, what the email is sent with.
+`mail.Define` reads `emails/<name>.txt` and `emails/<name>.html` and renders both with the sample
+`Values` once, as the server starts: a missing file, a missing subject or body, or a value the
+sample doesn't have (`{{.Values.Totl}}`) panics, naming the file and the fix, so a broken email
+never reaches a customer. The HTML sits in the same card as roux's emails (the app's own
+`layout.html` in `cmd/server/emails/`, when it has one).
+
+`Send` sends it, from a command's `Run`:
+
+```go
+err := estimateSent.Send(ctx, s.Mail, customerEmail, SentEmail{...})
+```
+
+`s.Mail` is the app's `*mail.Mailer`, `k.Mail` on the Kit, handed to the feature's service when it
+mounts, as `k.Pool` is. `Send` renders the email at once (so one that cannot render fails the
+command) and delivers it after the command's transaction commits: a refused or failed command sends
+nothing, and a slow mail server never holds a command up. An address that is not one is refused; a
+failed delivery is logged as an ERROR, and the change stands. Called outside a command it is
+`pgdb.ErrNoTransaction`: there is no commit to wait for.
+
+That wait is `pgdb.AfterCommit(ctx, fn)`, which `Send` uses and an app may too, for any work that
+must not happen unless the change is kept: `fn` runs once the transaction commits and never if it
+rolls back. cqrs gives every command's `Run` the context for it (`pgdb.WithAfterCommit`, which an
+app never calls).
+
+Dates and money in an email are the app's to write, as text in `Values`: `money.Money.Format` with
+the organization's locale, and a `time.Time`'s `Format("January 2, 2006")`.
+
+In tests, `rouxtest.App`'s Kit sends to an outbox in memory, and `a.Emails()` returns every email
+sent so far, oldest first (`To`, `Subject`, `Text`, `HTML`), once its command committed.
+
+## Emailed links
+
+A link in an email can open one record to whoever holds it, with no sign-in: a customer's estimate,
+which they accept by typing their name; an invoice, which they read and print. Package
+`github.com/jwcarman/roux/links`:
+
+- `links.Issue(ctx, tx, now, kind, id)` makes the record's link and returns its token, a 256-bit
+  URL-safe value; the record's earlier link stops working, so sending again kills the old email's
+  link. Call it in the command that sends the record, and put the token in the email's link:
+  `app.PublicURL() + "/customer/estimate/" + token`.
+- `links.Revoke(ctx, tx, now, kind, id)` stops the record's link: when the record no longer stands
+  (an invoice voided).
+- Only the token's hash is stored (`roux_link`, which cqrs's module brings), with when it was issued
+  and when it was first opened (`first_viewed_at`): join it to show the owner "Viewed by customer".
+
+The customer's page reads and acts through contract endpoints that name the link's kind in place of
+a permission ([Queries and commands](cqrs.md#emailed-links)): `"link": "estimate"`. Their handlers
+get the `links.Link` the token opens (`Kind`, `Subject`, the record's id) in place of the caller,
+and a token that opens nothing (never issued, replaced, revoked) is a `410 Gone`: "This link no
+longer works: ask whoever sent it for a new one". A handler refuses with its own 410 when the record
+no longer takes the link (an estimate past its date). A link's page shows a 410 as "This link no
+longer works", with no Retry.
+
+The page itself is a route outside the signed-in ones (`routes/customer/estimate.$token.tsx`), with
+the token in its path, drawn in `PublicFrame` ([The shell](shell.md#a-customers-page)): the app's
+name and logo, a Print button, and the record as a sheet that prints without the frame.
+
 ## Delivery
 
 | Variable | What it is |
@@ -62,7 +154,7 @@ one language: the app's templates choose it.
 | `SMTP_ALLOW_PLAINTEXT` | `true` to send without STARTTLS to a server off this machine, on a network you trust. Without it, such a server must offer STARTTLS. |
 | `EMAIL_RESEND_INTERVAL` | The least time between two emails to one address (default `60s`). |
 | `EMAIL_TOKEN_TTL` | How long a link and code stay valid (default `5m`). |
-| `PUBLIC_URL` | Where links point: `PUBLIC_URL/signin/link#token=...`. |
+| `PUBLIC_URL` | Where links point: `PUBLIC_URL/signin/link#token=...`; `app.PublicURL()` gives it to the app's own links. |
 
 An email is sent after the change that causes it commits (an invitation stands even if its email
 fails, and the answer says whether it went: `linkSent`). Emails accepted a moment before the server
@@ -102,4 +194,7 @@ MAIL_FROM=no-reply@yourdomain.com         # an address or domain the service has
 
 - Don't send sign-in links or codes from the app's own code: ask roux (the sign-in page, an
   invitation through `users.Service.Invite`).
-- Don't put a password or a token in an email of the app's own.
+- Don't put a password or a sign-in token in an email of the app's own. The one token an app's email
+  carries is a record's link, from `links.Issue`.
+- Don't send an app's email from outside a command, or straight through SMTP: `mail.Email.Send`
+  waits for the commit.

@@ -12,19 +12,21 @@ import (
 	"strings"
 
 	"github.com/jwcarman/roux/app"
+	"github.com/jwcarman/roux/links"
 	"github.com/jwcarman/roux/pgdb"
 )
 
 //go:embed migrations/*.sql
 var migrations embed.FS
 
-// Module is the command log's table. Turn it on before any module that registers commands.
+// Module is the command log's table and emailed links' (links.Migration). Turn it on before any module
+// that registers commands.
 type Module struct{}
 
 func (Module) Name() string { return "roux-cqrs" }
 
 func (Module) Migrations() []pgdb.Migration {
-	return []pgdb.Migration{{Name: "roux-cqrs", FS: migrations, Dir: "migrations", After: []string{"roux-users"}}}
+	return []pgdb.Migration{{Name: "roux-cqrs", FS: migrations, Dir: "migrations", After: []string{"roux-users"}}, links.Migration}
 }
 
 func (Module) Mount(context.Context, *app.Kit) error { return nil }
@@ -43,6 +45,9 @@ type Description struct {
 	Kind       Kind
 	Name       string
 	Permission string
+	// Link is the kind of emailed link that opens a link endpoint (LinkLookup, LinkCommand), which
+	// has no Permission.
+	Link string
 	// Events a command emits, or a query depends on.
 	Events []string
 	// In is the query's args or the command's input; Out is the row, the lookup's value or the

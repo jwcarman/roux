@@ -7,7 +7,7 @@ import (
 	"io/fs"
 	"log/slog"
 	"net"
-	"net/mail"
+	netmail "net/mail"
 	"net/url"
 	"os"
 	"strconv"
@@ -26,6 +26,7 @@ import (
 	"github.com/jwcarman/roux/authn/oidc"
 	"github.com/jwcarman/roux/authn/passkey"
 	"github.com/jwcarman/roux/authz"
+	"github.com/jwcarman/roux/mail"
 	"github.com/jwcarman/roux/money"
 	"github.com/jwcarman/roux/organization"
 	"github.com/jwcarman/roux/pgdb"
@@ -131,8 +132,17 @@ type EmailLink struct {
 	Method *emaillink.Method
 
 	mail   *emaillink.SMTPSender
+	mailer *mail.Mailer
 	checks sync.WaitGroup
 }
+
+// Mount sets Kit.Mail, the app's own emails' mailer, before the app's features mount.
+func (e *EmailLink) Mount(_ context.Context, k *Kit) error {
+	k.Mail = e.mailer
+	return nil
+}
+
+func (*EmailLink) mountsFirst() {}
 
 // mailCheckTimeout bounds the startup check of the mail server.
 const mailCheckTimeout = 10 * time.Second
@@ -158,6 +168,7 @@ func (e *EmailLink) Start(ctx context.Context, _ *Kit) error {
 func (e *EmailLink) Drain() {
 	e.checks.Wait()
 	e.Method.Wait()
+	e.mailer.Wait()
 }
 
 func (*EmailLink) Name() string                 { return "email-link" }
@@ -225,7 +236,15 @@ func EmailLinkFromEnv(appName string, emails fs.FS) (*EmailLink, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &EmailLink{Method: m, mail: sender}, nil
+	layout, err := emaillink.Layout(emails)
+	if err != nil {
+		return nil, err
+	}
+	mailer, err := mail.New(mail.Config{App: appName, Layout: layout, Sender: sender})
+	if err != nil {
+		return nil, err
+	}
+	return &EmailLink{Method: m, mail: sender, mailer: mailer}, nil
 }
 
 // checkMailSettings refuses SMTP_ADDR and MAIL_FROM that could never work: typos, not outages.
@@ -235,7 +254,7 @@ func checkMailSettings(s *emaillink.SMTPSender) error {
 		return fmt.Errorf("SMTP_ADDR is %q: it must be the mail server's host:port, such as smtp.example.com:587 "+
 			"(STARTTLS) or smtp.example.com:465 (TLS)", s.Addr)
 	}
-	if _, err := mail.ParseAddress(s.From); err != nil {
+	if _, err := netmail.ParseAddress(s.From); err != nil {
 		return fmt.Errorf("MAIL_FROM is %q: it must be an email address, such as no-reply@example.com or "+
 			"\"Acme <no-reply@example.com>\"", s.From)
 	}
@@ -529,3 +548,7 @@ func weekday(name string) (time.Weekday, error) {
 
 // publicURL is where browsers reach the app (PUBLIC_URL), http://localhost:8080 in development.
 func publicURL() string { return Getenv("PUBLIC_URL", "http://localhost:8080") }
+
+// PublicURL is where browsers reach the app, PUBLIC_URL (default http://localhost:8080), with no
+// trailing slash: the start of a link an email carries (PublicURL() + "/customer/estimate/" + token).
+func PublicURL() string { return strings.TrimRight(publicURL(), "/") }

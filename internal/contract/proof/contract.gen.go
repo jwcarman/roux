@@ -16,6 +16,7 @@ import (
 	"github.com/jwcarman/roux/activity"
 	"github.com/jwcarman/roux/authn"
 	"github.com/jwcarman/roux/cqrs"
+	"github.com/jwcarman/roux/links"
 	"github.com/jwcarman/roux/money"
 	"github.com/jwcarman/roux/page"
 	"github.com/jwcarman/roux/problem"
@@ -152,6 +153,13 @@ const (
 	ThingsSortName ThingsSort = "NAME"
 )
 
+// SharedThingsSort is how the sharedThings query may be sorted: the sortBy words a client sends.
+type SharedThingsSort string
+
+const (
+	SharedThingsSortName SharedThingsSort = "NAME"
+)
+
 // ThingHistoryArgs are the thingHistory endpoint's args.
 type ThingHistoryArgs struct {
 	ID uuid.UUID
@@ -199,6 +207,29 @@ func (w thingArgsWire) parse() (ThingArgs, error) {
 		} else {
 			a.ID = v
 		}
+	}
+	if len(bad) > 0 {
+		return a, problem.Validation(bad...)
+	}
+	return a, nil
+}
+
+// SharedPartArgs are the sharedPart endpoint's args.
+type SharedPartArgs struct {
+	Part string
+}
+
+type sharedPartArgsWire struct {
+	Part string `query:"part"`
+}
+
+func (w sharedPartArgsWire) parse() (SharedPartArgs, error) {
+	var a SharedPartArgs
+	var bad []problem.Violation
+	if s := strings.TrimSpace(w.Part); s == "" {
+		bad = append(bad, problem.Violation{Field: "part", Message: problem.MustNotBeBlank})
+	} else {
+		a.Part = s
 	}
 	if len(bad) > 0 {
 		return a, problem.Validation(bad...)
@@ -491,6 +522,44 @@ func (*priceThingWire) Amounts() []string { return []string{"price", "tip"} }
 // UseCurrency is the organization's currency, which every amount must be in (cqrs.Priced).
 func (w *priceThingWire) UseCurrency(c money.Currency) { w.currency = c }
 
+// LikeThing is the likeThing command's input, its shape checked. Its Validate, written beside the
+// handlers, checks the rest (a length, a range) and answers the clean input Run is given.
+type LikeThing struct {
+	Note string
+}
+
+// likeThingWire is the likeThing command's input as JSON brings it.
+type likeThingWire struct {
+	Note  *string `json:"note"`
+	clean LikeThing
+}
+
+// Validate checks the input's shape, every field at once, then LikeThing's own rules.
+func (w likeThingWire) Validate() (likeThingWire, error) {
+	var in LikeThing
+	var bad []problem.Violation
+	if w.Note != nil {
+		if s := strings.TrimSpace(*w.Note); s != "" {
+			if m := problem.TextLength(s, 1, 20); m != "" {
+				bad = append(bad, problem.Violation{Field: "note", Message: m})
+			}
+			in.Note = s
+		}
+	}
+	if in.Note == "" {
+		bad = append(bad, problem.Violation{Field: "note", Message: problem.MustNotBeBlank})
+	}
+	if len(bad) > 0 {
+		return w, problem.Validation(bad...)
+	}
+	clean, err := in.Validate()
+	if err != nil {
+		return w, err
+	}
+	w.clean = clean
+	return w, nil
+}
+
 // ShapeThingSize is ShapeThing's size: one of small, large.
 type ShapeThingSize string
 
@@ -640,12 +709,16 @@ func (w shapeThingWire) Validate() (shapeThingWire, error) {
 // The feature's Service implements them; Endpoints serves them.
 type Handlers interface {
 	Things(ctx context.Context, db page.Querier, caller *authn.Principal, req page.Request, search string, args ThingsArgs) (page.Page[ThingRow], error)
+	SharedThings(ctx context.Context, db page.Querier, link links.Link, req page.Request) (page.Page[ThingRow], error)
 	ThingHistory(ctx context.Context, db page.Querier, caller *authn.Principal, req page.Request, args ThingHistoryArgs) (page.Page[activity.Entry], error)
 	Thing(ctx context.Context, db page.Querier, caller *authn.Principal, args ThingArgs) (ThingRow, error)
 	ThingCount(ctx context.Context, db page.Querier, caller *authn.Principal) (Added, error)
+	SharedThing(ctx context.Context, db page.Querier, link links.Link) (Added, error)
+	SharedPart(ctx context.Context, db page.Querier, link links.Link, args SharedPartArgs) (Added, error)
 	AddThing(ctx context.Context, tx pgx.Tx, caller *authn.Principal, in AddThing) (Added, error)
 	NoteThing(ctx context.Context, tx pgx.Tx, caller *authn.Principal, in NoteThing) (Added, error)
 	PriceThing(ctx context.Context, tx pgx.Tx, caller *authn.Principal, in PriceThing) (Added, error)
+	LikeThing(ctx context.Context, tx pgx.Tx, link links.Link, in LikeThing) (Added, error)
 	ShapeThing(ctx context.Context, tx pgx.Tx, caller *authn.Principal, in ShapeThing) (Added, error)
 	// Now is the moment an activity is recorded at.
 	Now() time.Time
@@ -663,6 +736,13 @@ func Endpoints(h Handlers) []cqrs.Endpoint {
 					return page.Page[ThingRow]{}, err
 				}
 				return h.Things(ctx, db, caller, req, search, args)
+			},
+		},
+		cqrs.LinkQuery[cqrs.NoArgs, ThingRow]{
+			Name: "sharedThings", Link: "thing", DependsOn: []string{},
+			Paging: page.Config{SortFields: []string{"NAME"}, DefaultSort: "NAME", DefaultSize: 0, MaxSize: 0, NoTiebreak: true},
+			Run: func(ctx context.Context, db page.Querier, link links.Link, req page.Request, _ string, _ cqrs.NoArgs) (page.Page[ThingRow], error) {
+				return h.SharedThings(ctx, db, link, req)
 			},
 		},
 		cqrs.Query[thingHistoryArgsWire, activity.Entry]{
@@ -693,6 +773,23 @@ func Endpoints(h Handlers) []cqrs.Endpoint {
 				return h.ThingCount(ctx, db, caller)
 			},
 		},
+		cqrs.LinkLookup[cqrs.NoArgs, Added]{
+			Name: "sharedThing", Link: "thing", DependsOn: []string{"thingsChanged"},
+			Run: func(ctx context.Context, db page.Querier, link links.Link, _ cqrs.NoArgs) (Added, error) {
+				return h.SharedThing(ctx, db, link)
+			},
+		},
+		cqrs.LinkLookup[sharedPartArgsWire, Added]{
+			Name: "sharedPart", Link: "thing", DependsOn: []string{},
+			Run: func(ctx context.Context, db page.Querier, link links.Link, w sharedPartArgsWire) (Added, error) {
+				args, err := w.parse()
+				if err != nil {
+					var zero Added
+					return zero, err
+				}
+				return h.SharedPart(ctx, db, link, args)
+			},
+		},
 		cqrs.Command[addThingWire, Added]{
 			Name: "addThing", Permission: "things.write", Emits: []string{"thingsChanged", "activityRecorded"},
 			Run: func(ctx context.Context, tx pgx.Tx, caller *authn.Principal, w addThingWire) (Added, error) {
@@ -720,6 +817,12 @@ func Endpoints(h Handlers) []cqrs.Endpoint {
 			Name: "priceThing", Permission: "things.write", Emits: []string{"thingsChanged"},
 			Run: func(ctx context.Context, tx pgx.Tx, caller *authn.Principal, w priceThingWire) (Added, error) {
 				return h.PriceThing(ctx, tx, caller, w.clean)
+			},
+		},
+		cqrs.LinkCommand[likeThingWire, Added]{
+			Name: "likeThing", Link: "thing", Emits: []string{"thingsChanged"},
+			Run: func(ctx context.Context, tx pgx.Tx, link links.Link, w likeThingWire) (Added, error) {
+				return h.LikeThing(ctx, tx, link, w.clean)
 			},
 		},
 		cqrs.Command[shapeThingWire, Added]{

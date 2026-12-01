@@ -35,7 +35,7 @@ func (Module) Name() string { return "estimates" }
 
 func (Module) Migrations() []pgdb.Migration {
 	return []pgdb.Migration{{Name: "estimates", FS: migrations, Dir: "migrations",
-		After: []string{"roux-users", "app-roles", "customers", "pricebook"}}}
+		After: []string{"roux-users", "roux-links", "app-roles", "customers", "pricebook"}}}
 }
 
 func (m Module) Mount(_ context.Context, k *app.Kit) error {
@@ -47,7 +47,7 @@ func (m Module) Mount(_ context.Context, k *app.Kit) error {
 	if err != nil {
 		return err
 	}
-	cqrs.Mount(k, Endpoints(Service{Clock: now, Organization: k.Organization, TaxRate: rate})...)
+	cqrs.Mount(k, Endpoints(Service{Clock: now, Organization: k.Organization, TaxRate: rate, Mail: k.Mail})...)
 	return nil
 }
 

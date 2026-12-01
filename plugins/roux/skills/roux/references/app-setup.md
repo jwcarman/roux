@@ -156,7 +156,11 @@ createRoot(document.getElementById("root")!).render(
   `AppShell` (`AppShellProps`: `nav`, `permissions`, `appName`, `logo`, `account` as an
   `AccountLayout`), `useWidePage()` (the wide `6xl` column while mounted; `Surface` calls it), `NavLinks` (`NavLinksProps`), `RAIL_LABELS`; `AccountMenu` (`AccountMenuProps`)
   with `AccountMenuLink`, `AccountMenuItem`, `AccountMenuSwitch`, `AccountMenuSeparator`;
-  `PageHeader` (`PageHeaderProps`: `title`, actions as children).
+  `PageHeader` (`PageHeaderProps`: `title`, actions as children); `PublicFrame` (`PublicFrameProps`:
+  `appName`, `logo`, `children`), a customer's page opened by an emailed link: the app's name, a
+  Print button (`window.print()`), the page as a sheet that prints alone. Its routes sit beside
+  `_signedIn` (`routes/customer.tsx` draws it around `<Outlet />`), and the root `Layout` returns
+  `<Outlet />` first for `/customer/...` (`useRouterState`), signed in or not.
 - Colour mode (`/theme`): `ColorModeProvider` around the app (system mode until the visitor
   picks), `ColorModeButton` (an icon button, in the sign-in frame's `tools`), `ColorModeSwitch`
   ("Dark mode" in the account menu). The owner's theme is a `ShellTheme`.

@@ -1,11 +1,16 @@
 package cqrs_test
 
 import (
+	"context"
 	"net/http"
 	"strings"
 	"testing"
 
+	"github.com/jwcarman/roux/authn"
 	"github.com/jwcarman/roux/authn/authntest"
+	"github.com/jwcarman/roux/cqrs"
+	"github.com/jwcarman/roux/pgdb"
+	"github.com/jwcarman/roux/problem"
 )
 
 func idem(key string) map[string]string { return map[string]string{"Idempotency-Key": key} }
@@ -145,5 +150,36 @@ func TestConcurrentRequestsWithOneKeyWriteOnce(t *testing.T) {
 	}
 	if w.thingCount() != 1 {
 		t.Fatalf("want one row, got %d", w.thingCount())
+	}
+}
+
+// committing is a command that queues work for after its commit, then fails when its title says to.
+func committing(did *[]string) cqrs.Endpoint {
+	return cqrs.Command[addThing, thingRow]{
+		Name: "addAndTell", Permission: thingsPermission,
+		Run: func(ctx context.Context, tx pgxTx, _ *authn.Principal, in addThing) (thingRow, error) {
+			if err := pgdb.AfterCommit(ctx, func(context.Context) { *did = append(*did, in.Title) }); err != nil {
+				return thingRow{}, err
+			}
+			if in.Title == "fail" {
+				return thingRow{}, problem.Conflict("No")
+			}
+			_, err := tx.Exec(ctx, `insert into things (title) values ($1)`, in.Title)
+			return thingRow{Title: in.Title}, err
+		},
+	}
+}
+
+func TestACommandsAfterCommitWorkRunsOnlyWhenItCommits(t *testing.T) {
+	var did []string
+	w := setup(t, committing(&did))
+
+	w.ada.Post("/api/commands/addAndTell", map[string]string{"title": "fail"}).Want(t, http.StatusConflict, "refused")
+	if len(did) != 0 {
+		t.Fatalf("a refused command's work ran: %v", did)
+	}
+	w.ada.Post("/api/commands/addAndTell", map[string]string{"title": "kept"}).Want(t, http.StatusOK, "kept")
+	if len(did) != 1 || did[0] != "kept" {
+		t.Fatalf("did %v", did)
 	}
 }

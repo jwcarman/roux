@@ -51,6 +51,13 @@ func (k *Kit) HandleOperation(op Operation, pattern, permission string, fn api.H
 	k.Mux.HandleGuarded(pattern, k.counter().around(op, k.Host, k.Host.Guard(permission, callerOf(fn))))
 }
 
+// HandlePublicOperation is HandleOperation for an operation anybody may call, signed in or not: an
+// emailed link's (cqrs.LinkLookup, cqrs.LinkCommand), which opens its link itself. CSRF-checked and
+// counted like every operation.
+func (k *Kit) HandlePublicOperation(op Operation, pattern string, fn api.HandlerFunc) {
+	k.Mux.HandleGuarded(pattern, k.counter().around(op, k.Host, k.Host.Open(callerOf(fn))))
+}
+
 // operations counts every operation; its attributes are names from a short fixed list, so the
 // count stays cheap to keep and to read.
 type operations struct{ count metric.Int64Counter }

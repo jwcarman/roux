@@ -66,7 +66,7 @@ func TypeScriptFile(s Set) ([]byte, error) {
 			return n
 		}
 		for _, q := range f.Queries {
-			a := args(q.Name, q.Args)
+			a := args(q.Name, withToken(q.Link, q.Args))
 			pkg, name, ok := strings.Cut(q.Row, ".")
 			if !ok {
 				pkg, name = "", q.Row
@@ -76,11 +76,12 @@ func TypeScriptFile(s Set) ([]byte, error) {
 			qTable = append(qTable, fmt.Sprintf("    %s: { kind: \"query\", dependsOn: %s },\n", q.Name, tsList(q.DependsOn)))
 		}
 		for _, l := range f.Lookups {
-			a := args(l.Name, l.Args)
+			a := args(l.Name, withToken(l.Link, l.Args))
 			queries = append(queries, fmt.Sprintf("  %s: { kind: \"lookup\"; args: %s; row: %s; dependsOn: %s };\n", l.Name, a, tsRef(l.Result, types), tsList(l.DependsOn)))
 			qTable = append(qTable, fmt.Sprintf("    %s: { kind: \"lookup\", dependsOn: %s },\n", l.Name, tsList(l.DependsOn)))
 		}
 		for _, c := range f.Commands {
+			c.Input = withToken(c.Link, c.Input)
 			in := exported(c.Name)
 			add(f, in, tsInterface(in, c.Input, tsInput, types))
 			emits := c.Emits
@@ -289,6 +290,14 @@ func tsInterface(name string, fields []Field, side tsSide, types map[string]stri
 	}
 	b.WriteString("}\n")
 	return b.String()
+}
+
+// withToken is a link endpoint's args or input as the browser sends them: the link's token first.
+func withToken(link string, fields []Field) []Field {
+	if link == "" {
+		return fields
+	}
+	return append([]Field{{Name: "token", Type: TypeRef{Kind: Text}}}, fields...)
 }
 
 // tsPermission is a permission's constant: upper case, dots as underscores, roux's prefix dropped.

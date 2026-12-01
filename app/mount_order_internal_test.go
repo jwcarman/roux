@@ -42,3 +42,10 @@ func TestTheUsersModuleMountsFirst(t *testing.T) {
 		t.Fatal("the users module sets what the others read while mounting: it must mount first")
 	}
 }
+
+func TestTheEmailModuleMountsFirst(t *testing.T) {
+	var m Module = &EmailLink{}
+	if _, ok := m.(mountsFirst); !ok {
+		t.Fatal("the email module sets Kit.Mail, which features read while mounting: it must mount first")
+	}
+}

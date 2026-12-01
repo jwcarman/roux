@@ -34,6 +34,9 @@ export const estimateBinding = bind<EstimateSurfaceData, EstimateSurfaceEvents>(
       sendEstimate: command("sendEstimate", (_, route) => ({ id: route.estimateId }), {
         onSuccess: [{ toast: "Estimate sent" }],
       }),
+      resendEstimate: command("resendEstimate", (_, route) => ({ id: route.estimateId }), {
+        onSuccess: [{ toast: "Estimate sent again: the old link no longer works" }],
+      }),
       acceptEstimate: command("acceptEstimate", (_, route) => ({ id: route.estimateId }), {
         onSuccess: [{ toast: "Estimate accepted" }],
       }),

@@ -1,0 +1,165 @@
+{
+  "id": "customerEstimate",
+  "components": [
+    {
+      "id": "root",
+      "component": "Column",
+      "children": ["header", "detailsRow", "linesCard"]
+    },
+    {
+      "id": "header",
+      "component": "Row",
+      "justify": "spaceBetween",
+      "align": "center",
+      "children": ["title", "actions"]
+    },
+    {
+      "id": "title",
+      "component": "Heading",
+      "text": { "@path": "/estimate/title" },
+      "size": "xl"
+    },
+    {
+      "id": "actions",
+      "component": "Row",
+      "children": ["accepting", "declining"]
+    },
+    {
+      "id": "accepting",
+      "component": "Dialog",
+      "label": "Accept",
+      "title": "Accept this estimate",
+      "adds": false,
+      "when": { "@path": "/estimate/canDecide" },
+      "children": ["acceptForm"]
+    },
+    {
+      "id": "acceptForm",
+      "component": "Form",
+      "children": ["acceptTerms", "signedBy", "accept"]
+    },
+    {
+      "id": "acceptTerms",
+      "component": "Text",
+      "text": "Type your name to accept the work and the total on this estimate. We'll be in touch to schedule it."
+    },
+    {
+      "id": "signedBy",
+      "component": "InputField",
+      "label": "Your name",
+      "value": { "@path": "/acceptDraft/signedBy" }
+    },
+    {
+      "id": "accept",
+      "component": "Button",
+      "label": "Accept estimate",
+      "action": {
+        "event": {
+          "name": "customerAcceptEstimate",
+          "context": { "signedBy": { "@path": "/acceptDraft/signedBy" } }
+        }
+      }
+    },
+    {
+      "id": "declining",
+      "component": "Dialog",
+      "label": "Decline",
+      "title": "Decline this estimate",
+      "adds": false,
+      "variant": "outline",
+      "when": { "@path": "/estimate/canDecide" },
+      "children": ["declineForm"]
+    },
+    {
+      "id": "declineForm",
+      "component": "Form",
+      "children": ["reason", "decline"]
+    },
+    {
+      "id": "reason",
+      "component": "InputField",
+      "label": "Tell us why (optional)",
+      "value": { "@path": "/declineDraft/reason" }
+    },
+    {
+      "id": "decline",
+      "component": "Button",
+      "label": "Decline estimate",
+      "action": {
+        "event": {
+          "name": "customerDeclineEstimate",
+          "context": { "reason": { "@path": "/declineDraft/reason" } }
+        }
+      }
+    },
+    {
+      "id": "detailsRow",
+      "component": "Row",
+      "children": ["detailsCard", "totalsCard"]
+    },
+    {
+      "id": "detailsCard",
+      "component": "Card",
+      "title": "Details",
+      "children": ["details"]
+    },
+    {
+      "id": "details",
+      "component": "DataList",
+      "record": { "@path": "/estimate" },
+      "items": [
+        { "label": "Prepared for", "field": "customerName" },
+        { "label": "Property", "field": "propertyLabel" },
+        {
+          "label": "Status",
+          "field": "status",
+          "format": "badge",
+          "tones": { "Open": "info", "Accepted": "success", "Declined": "danger" }
+        },
+        { "label": "Sent", "field": "sentOn", "format": "date" },
+        { "label": "Good until", "field": "expiresOn", "format": "date" },
+        { "label": "Accepted by", "field": "signedBy", "hideWhenEmpty": true },
+        { "label": "Decided", "field": "decidedOn", "format": "date", "hideWhenEmpty": true },
+        { "label": "Reason", "field": "declineReason", "hideWhenEmpty": true }
+      ]
+    },
+    {
+      "id": "totalsCard",
+      "component": "Card",
+      "title": "Totals",
+      "children": ["totals"]
+    },
+    {
+      "id": "totals",
+      "component": "DataList",
+      "record": { "@path": "/estimate" },
+      "items": [
+        { "label": "Subtotal", "field": "subtotal", "format": "money" },
+        { "label": "Tax", "field": "tax", "format": "money" },
+        { "label": "Total", "field": "total", "format": "money" }
+      ]
+    },
+    {
+      "id": "linesCard",
+      "component": "Card",
+      "title": "The work",
+      "children": ["lines"]
+    },
+    {
+      "id": "lines",
+      "component": "DataTable",
+      "rows": { "@path": "/lines" },
+      "pageIndex": { "@path": "/linesArgs/pageIndex" },
+      "sortBy": { "@path": "/linesArgs/sortBy" },
+      "sortDirection": { "@path": "/linesArgs/sortDirection" },
+      "emptyText": "No lines",
+      "columns": [
+        { "header": "Service", "field": "name" },
+        { "header": "Description", "field": "description", "emptyText": "" },
+        { "header": "Qty", "field": "quantity", "format": "number" },
+        { "header": "Unit price", "field": "unitPrice", "format": "money" },
+        { "header": "Amount", "field": "amount", "format": "money" }
+      ]
+    }
+  ]
+}

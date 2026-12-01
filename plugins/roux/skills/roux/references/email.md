@@ -2,13 +2,17 @@
 
 roux sends the emails sign-in needs, finished: each names the app, uses its brand colour, and comes
 as plain text and HTML. The app writes none of them; it may reword any by overriding its templates.
-Delivery is SMTP, set by the environment.
+The app's own emails (an estimate to a customer) are `mail.Define` and `Send`; a link in one can
+open a record to its customer, no sign-in (`links`). Delivery is SMTP, set by the environment.
 
 ## Rules
 
 - Don't send sign-in links or codes from the app's own code: ask roux (the sign-in page; an
   invitation through `POST /api/roux/users/invitations` or `users.Service.Invite`).
-- Never put a password or a token in an email of the app's own.
+- Never put a password or a sign-in token in an email of the app's own. The one token it carries is
+  a record's link, from `links.Issue`.
+- An app's own email is `mail.Define` plus `Send` from a command's `Run`; never SMTP by hand, never
+  outside a command (`pgdb.ErrNoTransaction`).
 - To change an email's wording or language, copy roux's template files for it into
   `cmd/server/emails/` and edit them; never build or send the email yourself.
 
@@ -39,6 +43,46 @@ Delivery is SMTP, set by the environment.
   `app.EmailLinkFromEnv(appName, emails)` builds it from the environment; an app rarely names these.
 - An email goes after the change that causes it commits: an invitation stands even if its email
   fails, and the answer says so (`linkSent`). Emails accepted just before shutdown still go out.
+
+## The app's own emails (package `github.com/jwcarman/roux/mail`)
+
+- Files: `internal/<feature>/emails/<name>.txt` (`{{define "subject"}}...{{end}}` then the text)
+  and `<name>.html` (`{{define "body"}}...{{end}}`, framed by the card). They read `.App`,
+  `.BrandColor` and `.Values.<Field>`.
+- Define once, at package level, with a sample of every value:
+
+  ```go
+  //go:embed emails
+  var emails embed.FS
+
+  var estimateSent = mail.Define(emails, "estimate-sent", SentEmail{CustomerName: "Dana Diaz", Link: "https://example.test/e"})
+  ```
+
+  `mail.Define` renders the sample at start-up and panics naming the file and the fix (no file, no
+  subject or body, a `.Values.X` the type lacks). The embed is `//go:embed emails`, the folder.
+- Send from the command's `Run`: `estimateSent.Send(ctx, s.Mail, address, SentEmail{...})`.
+  `s.Mail` is the service's `*mail.Mailer`, set from `k.Mail` when the module mounts (and in tests
+  from `a.Kit().Mail`). It renders now and delivers after the commit (`pgdb.AfterCommit`): a
+  refused command sends nothing. A failed delivery is logged; the change stands.
+- `pgdb.AfterCommit(ctx, fn)` runs `fn` after the command commits, never on rollback; outside a
+  command it is `pgdb.ErrNoTransaction`. `pgdb.WithAfterCommit` is cqrs's, not the app's.
+- Dates and money are text in `Values`: `money.Money.Format(locale)`, `t.Format("January 2, 2006")`.
+- Tests: `a.Emails()` (`rouxtest`) is every email sent, oldest first (`To`, `Subject`, `Text`,
+  `HTML`).
+
+## Emailed links (package `github.com/jwcarman/roux/links`)
+
+- `links.Issue(ctx, tx, now, kind, id)` returns the record's new token and kills its earlier link
+  (sending again). Call it in the sending command; the email's link is
+  `app.PublicURL() + "/customer/<kind>/" + token`.
+- `links.Revoke(ctx, tx, now, kind, id)` when the record no longer stands (an invoice voided).
+- `links.Open` and `links.Link` (`Kind`, `Subject`) are what cqrs uses for a `"link"` endpoint
+  (`cqrs.md`, "Emailed links"); the app's handler just receives the `links.Link`.
+- Table `roux_link` (cqrs's module brings it): `kind`, `subject`, `first_viewed_at`. Left join it to
+  show the owner "Viewed by customer".
+- The page: `routes/customer.tsx` draws `PublicFrame` (`appName`, `logo`; `app-setup.md`), and
+  `routes/customer/estimate.$token.tsx` a `Surface` whose binding sends `param("token")`. A 410
+  shows "This link no longer works", no Retry.
 
 ## Steps: reword an email
 
@@ -72,3 +116,7 @@ sign-in link from Mailpit's API.
 - Copying only the `.txt` changes the subject and text; the HTML stays roux's. Copy both.
 - A mail server off this machine without STARTTLS refuses to send unless `SMTP_ALLOW_PLAINTEXT=true`.
 - A `PUBLIC_URL` that browsers cannot reach makes every link in every email dead.
+- `//go:embed emails/*.txt` or a path other than the folder: `mail.Define` panics naming
+  `//go:embed emails`.
+- A customer with no email address: the sending command must refuse, naming them; there is nobody
+  to send the link to.

@@ -7,12 +7,14 @@ import (
 	"encoding/json"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
 	"github.com/jwcarman/roux/authn"
 	"github.com/jwcarman/roux/cqrs"
+	"github.com/jwcarman/roux/links"
 	"github.com/jwcarman/roux/money"
 	"github.com/jwcarman/roux/page"
 	"github.com/jwcarman/roux/problem"
@@ -84,10 +86,42 @@ type Estimate struct {
 	LineCount     int64          `json:"lineCount" db:"line_count"`
 	ExpiresOn     *string        `json:"expiresOn" db:"expires_on"`
 	DeclineReason *string        `json:"declineReason" db:"decline_reason"`
+	SignedBy      *string        `json:"signedBy" db:"signed_by"`
+	ViewedAt      *time.Time     `json:"viewedAt" db:"viewed_at"`
 	CanEdit       bool           `json:"canEdit" db:"can_edit"`
 	CanSend       bool           `json:"canSend" db:"can_send"`
+	CanResend     bool           `json:"canResend" db:"can_resend"`
 	CanDecide     bool           `json:"canDecide" db:"can_decide"`
 	Version       int64          `json:"version" db:"version"`
+}
+
+// CustomerEstimateStatus is CustomerEstimate's status: one of Open, Accepted, Declined.
+type CustomerEstimateStatus string
+
+const (
+	CustomerEstimateStatusOpen     CustomerEstimateStatus = "Open"
+	CustomerEstimateStatusAccepted CustomerEstimateStatus = "Accepted"
+	CustomerEstimateStatusDeclined CustomerEstimateStatus = "Declined"
+)
+
+// CustomerEstimate is a type of the contract. Each field's db tag is its column, snake_case, for a
+// paginator or a scan of a view with those columns.
+type CustomerEstimate struct {
+	ID            uuid.UUID              `json:"id" db:"id"`
+	Title         string                 `json:"title" db:"title"`
+	CustomerName  string                 `json:"customerName" db:"customer_name"`
+	PropertyLabel string                 `json:"propertyLabel" db:"property_label"`
+	Status        CustomerEstimateStatus `json:"status" db:"status"`
+	SentOn        string                 `json:"sentOn" db:"sent_on"`
+	ExpiresOn     string                 `json:"expiresOn" db:"expires_on"`
+	DecidedOn     *string                `json:"decidedOn" db:"decided_on"`
+	Subtotal      money.Money            `json:"subtotal" db:"subtotal"`
+	Tax           money.Money            `json:"tax" db:"tax"`
+	Total         money.Money            `json:"total" db:"total"`
+	TaxRate       float64                `json:"taxRate" db:"tax_rate"`
+	SignedBy      *string                `json:"signedBy" db:"signed_by"`
+	DeclineReason *string                `json:"declineReason" db:"decline_reason"`
+	CanDecide     bool                   `json:"canDecide" db:"can_decide"`
 }
 
 // EstimateLineRow is a type of the contract. Each field's db tag is its column, snake_case, for a
@@ -227,6 +261,13 @@ type EstimateLinesSort string
 
 const (
 	EstimateLinesSortPosition EstimateLinesSort = "POSITION"
+)
+
+// CustomerEstimateLinesSort is how the customerEstimateLines query may be sorted: the sortBy words a client sends.
+type CustomerEstimateLinesSort string
+
+const (
+	CustomerEstimateLinesSortPosition CustomerEstimateLinesSort = "POSITION"
 )
 
 // EstimateArgs are the estimate endpoint's args.
@@ -524,6 +565,42 @@ func (w sendEstimateWire) Validate() (sendEstimateWire, error) {
 	return w, nil
 }
 
+// ResendEstimate is the resendEstimate command's input, its shape checked. Its Validate, written beside the
+// handlers, checks the rest (a length, a range) and answers the clean input Run is given.
+type ResendEstimate struct {
+	ID uuid.UUID
+}
+
+// resendEstimateWire is the resendEstimate command's input as JSON brings it.
+type resendEstimateWire struct {
+	ID    *string `json:"id"`
+	clean ResendEstimate
+}
+
+// Validate checks the input's shape, every field at once, then ResendEstimate's own rules.
+func (w resendEstimateWire) Validate() (resendEstimateWire, error) {
+	var in ResendEstimate
+	var bad []problem.Violation
+	if s := strings.TrimSpace(contractString(w.ID)); s == "" {
+		bad = append(bad, problem.Violation{Field: "id", Message: problem.MustNotBeEmpty})
+	} else {
+		if v, err := uuid.Parse(s); err != nil {
+			bad = append(bad, problem.Violation{Field: "id", Message: problem.InvalidValue})
+		} else {
+			in.ID = v
+		}
+	}
+	if len(bad) > 0 {
+		return w, problem.Validation(bad...)
+	}
+	clean, err := in.Validate()
+	if err != nil {
+		return w, err
+	}
+	w.clean = clean
+	return w, nil
+}
+
 // AcceptEstimate is the acceptEstimate command's input, its shape checked. Its Validate, written beside the
 // handlers, checks the rest (a length, a range) and answers the clean input Run is given.
 type AcceptEstimate struct {
@@ -606,20 +683,98 @@ func (w declineEstimateWire) Validate() (declineEstimateWire, error) {
 	return w, nil
 }
 
+// CustomerAcceptEstimate is the customerAcceptEstimate command's input, its shape checked. Its Validate, written beside the
+// handlers, checks the rest (a length, a range) and answers the clean input Run is given.
+type CustomerAcceptEstimate struct {
+	SignedBy string
+}
+
+// customerAcceptEstimateWire is the customerAcceptEstimate command's input as JSON brings it.
+type customerAcceptEstimateWire struct {
+	SignedBy *string `json:"signedBy"`
+	clean    CustomerAcceptEstimate
+}
+
+// Validate checks the input's shape, every field at once, then CustomerAcceptEstimate's own rules.
+func (w customerAcceptEstimateWire) Validate() (customerAcceptEstimateWire, error) {
+	var in CustomerAcceptEstimate
+	var bad []problem.Violation
+	if w.SignedBy != nil {
+		if s := strings.TrimSpace(*w.SignedBy); s != "" {
+			if m := problem.TextLength(s, 1, 100); m != "" {
+				bad = append(bad, problem.Violation{Field: "signedBy", Message: m})
+			}
+			in.SignedBy = s
+		}
+	}
+	if in.SignedBy == "" {
+		bad = append(bad, problem.Violation{Field: "signedBy", Message: problem.MustNotBeBlank})
+	}
+	if len(bad) > 0 {
+		return w, problem.Validation(bad...)
+	}
+	clean, err := in.Validate()
+	if err != nil {
+		return w, err
+	}
+	w.clean = clean
+	return w, nil
+}
+
+// CustomerDeclineEstimate is the customerDeclineEstimate command's input, its shape checked. Its Validate, written beside the
+// handlers, checks the rest (a length, a range) and answers the clean input Run is given.
+type CustomerDeclineEstimate struct {
+	Reason *string
+}
+
+// customerDeclineEstimateWire is the customerDeclineEstimate command's input as JSON brings it.
+type customerDeclineEstimateWire struct {
+	Reason *string `json:"reason"`
+	clean  CustomerDeclineEstimate
+}
+
+// Validate checks the input's shape, every field at once, then CustomerDeclineEstimate's own rules.
+func (w customerDeclineEstimateWire) Validate() (customerDeclineEstimateWire, error) {
+	var in CustomerDeclineEstimate
+	var bad []problem.Violation
+	if w.Reason != nil {
+		if s := strings.TrimSpace(*w.Reason); s != "" {
+			if m := problem.TextLength(s, 0, 500); m != "" {
+				bad = append(bad, problem.Violation{Field: "reason", Message: m})
+			}
+			in.Reason = &s
+		}
+	}
+	if len(bad) > 0 {
+		return w, problem.Validation(bad...)
+	}
+	clean, err := in.Validate()
+	if err != nil {
+		return w, err
+	}
+	w.clean = clean
+	return w, nil
+}
+
 // Handlers are the feature's endpoints, one method each, as its contract types them.
 // The feature's Service implements them; Endpoints serves them.
 type Handlers interface {
 	Estimates(ctx context.Context, db page.Querier, caller *authn.Principal, req page.Request, search string, args EstimatesArgs) (page.Page[EstimateRow], error)
 	EstimateLines(ctx context.Context, db page.Querier, caller *authn.Principal, req page.Request, args EstimateLinesArgs) (page.Page[EstimateLineRow], error)
+	CustomerEstimateLines(ctx context.Context, db page.Querier, link links.Link, req page.Request) (page.Page[EstimateLineRow], error)
 	Estimate(ctx context.Context, db page.Querier, caller *authn.Principal, args EstimateArgs) (Estimate, error)
 	EstimateSummary(ctx context.Context, db page.Querier, caller *authn.Principal) (EstimateSummary, error)
+	CustomerEstimate(ctx context.Context, db page.Querier, link links.Link) (CustomerEstimate, error)
 	CreateEstimate(ctx context.Context, tx pgx.Tx, caller *authn.Principal, in CreateEstimate) (EstimateCreated, error)
 	AddPriceBookLine(ctx context.Context, tx pgx.Tx, caller *authn.Principal, in AddPriceBookLine) (EstimateChanged, error)
 	AddCustomLine(ctx context.Context, tx pgx.Tx, caller *authn.Principal, in AddCustomLine) (EstimateChanged, error)
 	RemoveLine(ctx context.Context, tx pgx.Tx, caller *authn.Principal, in RemoveLine) (EstimateChanged, error)
 	SendEstimate(ctx context.Context, tx pgx.Tx, caller *authn.Principal, in SendEstimate) (EstimateChanged, error)
+	ResendEstimate(ctx context.Context, tx pgx.Tx, caller *authn.Principal, in ResendEstimate) (EstimateChanged, error)
 	AcceptEstimate(ctx context.Context, tx pgx.Tx, caller *authn.Principal, in AcceptEstimate) (EstimateChanged, error)
 	DeclineEstimate(ctx context.Context, tx pgx.Tx, caller *authn.Principal, in DeclineEstimate) (EstimateChanged, error)
+	CustomerAcceptEstimate(ctx context.Context, tx pgx.Tx, link links.Link, in CustomerAcceptEstimate) (EstimateChanged, error)
+	CustomerDeclineEstimate(ctx context.Context, tx pgx.Tx, link links.Link, in CustomerDeclineEstimate) (EstimateChanged, error)
 }
 
 // Endpoints serves h with the contract's names, permissions and events.
@@ -647,6 +802,13 @@ func Endpoints(h Handlers) []cqrs.Endpoint {
 				return h.EstimateLines(ctx, db, caller, req, args)
 			},
 		},
+		cqrs.LinkQuery[cqrs.NoArgs, EstimateLineRow]{
+			Name: "customerEstimateLines", Link: "estimate", DependsOn: []string{"estimatesChanged"},
+			Paging: page.Config{SortFields: []string{"POSITION"}, DefaultSort: "POSITION", DefaultSize: 100, MaxSize: 0, NoTiebreak: true},
+			Run: func(ctx context.Context, db page.Querier, link links.Link, req page.Request, _ string, _ cqrs.NoArgs) (page.Page[EstimateLineRow], error) {
+				return h.CustomerEstimateLines(ctx, db, link, req)
+			},
+		},
 		cqrs.Lookup[estimateArgsWire, Estimate]{
 			Name: "estimate", Permission: "estimates.read", DependsOn: []string{"estimatesChanged"},
 			Run: func(ctx context.Context, db page.Querier, caller *authn.Principal, w estimateArgsWire) (Estimate, error) {
@@ -662,6 +824,12 @@ func Endpoints(h Handlers) []cqrs.Endpoint {
 			Name: "estimateSummary", Permission: "estimates.read", DependsOn: []string{"estimatesChanged"},
 			Run: func(ctx context.Context, db page.Querier, caller *authn.Principal, _ cqrs.NoArgs) (EstimateSummary, error) {
 				return h.EstimateSummary(ctx, db, caller)
+			},
+		},
+		cqrs.LinkLookup[cqrs.NoArgs, CustomerEstimate]{
+			Name: "customerEstimate", Link: "estimate", DependsOn: []string{"estimatesChanged"},
+			Run: func(ctx context.Context, db page.Querier, link links.Link, _ cqrs.NoArgs) (CustomerEstimate, error) {
+				return h.CustomerEstimate(ctx, db, link)
 			},
 		},
 		cqrs.Command[createEstimateWire, EstimateCreated]{
@@ -694,6 +862,12 @@ func Endpoints(h Handlers) []cqrs.Endpoint {
 				return h.SendEstimate(ctx, tx, caller, w.clean)
 			},
 		},
+		cqrs.Command[resendEstimateWire, EstimateChanged]{
+			Name: "resendEstimate", Permission: "estimates.write", Emits: []string{"estimatesChanged"},
+			Run: func(ctx context.Context, tx pgx.Tx, caller *authn.Principal, w resendEstimateWire) (EstimateChanged, error) {
+				return h.ResendEstimate(ctx, tx, caller, w.clean)
+			},
+		},
 		cqrs.Command[acceptEstimateWire, EstimateChanged]{
 			Name: "acceptEstimate", Permission: "estimates.write", Emits: []string{"estimatesChanged"},
 			Run: func(ctx context.Context, tx pgx.Tx, caller *authn.Principal, w acceptEstimateWire) (EstimateChanged, error) {
@@ -704,6 +878,18 @@ func Endpoints(h Handlers) []cqrs.Endpoint {
 			Name: "declineEstimate", Permission: "estimates.write", Emits: []string{"estimatesChanged"},
 			Run: func(ctx context.Context, tx pgx.Tx, caller *authn.Principal, w declineEstimateWire) (EstimateChanged, error) {
 				return h.DeclineEstimate(ctx, tx, caller, w.clean)
+			},
+		},
+		cqrs.LinkCommand[customerAcceptEstimateWire, EstimateChanged]{
+			Name: "customerAcceptEstimate", Link: "estimate", Emits: []string{"estimatesChanged"},
+			Run: func(ctx context.Context, tx pgx.Tx, link links.Link, w customerAcceptEstimateWire) (EstimateChanged, error) {
+				return h.CustomerAcceptEstimate(ctx, tx, link, w.clean)
+			},
+		},
+		cqrs.LinkCommand[customerDeclineEstimateWire, EstimateChanged]{
+			Name: "customerDeclineEstimate", Link: "estimate", Emits: []string{"estimatesChanged"},
+			Run: func(ctx context.Context, tx pgx.Tx, link links.Link, w customerDeclineEstimateWire) (EstimateChanged, error) {
+				return h.CustomerDeclineEstimate(ctx, tx, link, w.clean)
 			},
 		},
 	}

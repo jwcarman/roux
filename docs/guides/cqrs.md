@@ -239,7 +239,7 @@ is enough: a feature's list and its counts both depend on it.
 
 ## The command log and idempotency
 
-`cqrs.Module{}` is the command log's table. An app turns it on once, in `cmd/server/modules.go`,
+`cqrs.Module{}` is the command log's table, and the emailed links' (`roux_link`). An app turns it on once, in `cmd/server/modules.go`,
 before any module that registers commands.
 
 A command request may carry an `Idempotency-Key` header (`cqrs.IdempotencyKey`), a UUID. The key,
@@ -263,6 +263,48 @@ takes the `version` it read in its input; the service selects the row `for updat
 versions first, and answers `problem.StaleVersion()` (a `409`) when they differ, as a hand-written
 handler does ([Errors](errors.md)).
 
+## Emailed links
+
+An endpoint for whoever holds an emailed link ([Email](email.md#emailed-links)), signed in or not,
+names the link's kind where others name a permission:
+
+```json
+"queries": {
+  "customerEstimateLines": { "link": "estimate", "dependsOn": ["estimatesChanged"], "row": "EstimateLineRow", "sorts": ["POSITION"], "defaultSort": "POSITION" }
+},
+"lookups": {
+  "customerEstimate": { "link": "estimate", "dependsOn": ["estimatesChanged"], "result": "CustomerEstimate" }
+},
+"commands": {
+  "customerAcceptEstimate": {
+    "link": "estimate",
+    "emits": ["estimatesChanged"],
+    "input": { "signedBy": { "type": "text", "max": 100 } },
+    "result": "EstimateChanged"
+  }
+}
+```
+
+- An endpoint has a `permission` or a `link`, never both and never neither. A `link` is a lowerCamel
+  word, the kind `links.Issue` was given (`"estimate"`).
+- Its handler gets the `links.Link` the token opens in place of the caller: `Link.Subject` is the
+  record's id, so it reads or changes that record and no other.
+
+  ```go
+  CustomerEstimate(ctx context.Context, db page.Querier, link links.Link) (CustomerEstimate, error)
+  CustomerAcceptEstimate(ctx context.Context, tx pgx.Tx, link links.Link, in CustomerAcceptEstimate) (EstimateChanged, error)
+  ```
+
+- The token is the client's to send: a `token` arg on a read (`?token=...`), a `token` member beside
+  a command's input. The generated TypeScript adds `token: string` to the args and the input, so a
+  binding passes the route's `$token` and the compiler says when it doesn't.
+- A token that opens nothing of the kind (never issued, sent again since, revoked) is a `410`. Link
+  endpoints are CSRF-checked like the rest, keep no command log (an `Idempotency-Key` is ignored: a
+  repeat is the command's own rules' to refuse, as an estimate is accepted once), and are counted
+  under `roux.role` `anonymous`.
+- A command's who-columns have no person to name: the change was the customer's, by the link. Leave
+  `modified_by` null for it.
+
 ## The runtime underneath
 
 The generated `Endpoints` builds the values of package `github.com/jwcarman/roux/cqrs`, which serve
@@ -270,13 +312,16 @@ them:
 
 - `cqrs.Query[A, R]` (`Name`, `Permission`, `DependsOn`, `Paging`, `Run`), `cqrs.Lookup[A, R]` and
   `cqrs.Command[I, O]` (`Name`, `Permission`, `Emits`, `Run`), each a `cqrs.Endpoint`;
+- `cqrs.LinkQuery[A, R]` (`Name`, `Link`, `DependsOn`, `Paging`, `Run`), `cqrs.LinkLookup[A, R]` and
+  `cqrs.LinkCommand[I, O]` (`Name`, `Link`, `Emits`, `Run`), the same for an [emailed
+  link](#emailed-links): `Run` gets the `links.Link`, and `Description.Link` is its kind;
 - `cqrs.Input[I]`, the `Validate() (I, error)` a command's input implements;
 - `cqrs.NoArgs`, the args of a read that takes none; `cqrs.Answer[O]`, a command's `{result,
   events}`;
 - `cqrs.Mount(k, endpoints...)`, which serves them behind roux's sign-in, permission and CSRF
   checks; a repeated name stops the app at start-up, naming it;
-- `Describe()` on each endpoint, a `cqrs.Description` (`Kind`, `Name`, `Permission`, `Events`,
-  `In`, `Out`), whose `cqrs.Kind` is `cqrs.KindQuery`, `cqrs.KindLookup` or `cqrs.KindCommand`.
+- `Describe()` on each endpoint, a `cqrs.Description` (`Kind`, `Name`, `Permission` or `Link`,
+  `Events`, `In`, `Out`), whose `cqrs.Kind` is `cqrs.KindQuery`, `cqrs.KindLookup` or `cqrs.KindCommand`.
 
 An app doesn't write these by hand: its contract file is the one way to add an endpoint.
 

@@ -29,8 +29,8 @@ const prompt = rouxCatalog.promptEntries;        // each component's description
   `schema`). A renderer passes it to `createComponentImplementation`; the schema's type is the props it receives.
 - `rouxCatalog.componentApis` — the same APIs, in order.
 - `rouxCatalog.catalog()` — a new web_core `Catalog` of the components and A2UI v1.0's check functions, under
-  `CATALOG_ID` (`https://jwcarman.github.io/roux/a2ui/catalog-v1.json`). `CATALOG_VERSION` (`0.12.0`) is the catalog's
-  version (0.12.0: a `moment` format, a CardList's `link`, a Dialog's `adds` and `variant`; 0.11.0: `BarChart` is new; 0.10.0: `DataList` is new, a Button and a Dialog take `when`, and a click on a DataTable's row opens its first
+  `CATALOG_ID` (`https://jwcarman.github.io/roux/a2ui/catalog-v1.json`). `CATALOG_VERSION` (`0.13.0`) is the catalog's
+  version (0.13.0: a DataList item's `hideWhenEmpty`; 0.12.0: a `moment` format, a CardList's `link`, a Dialog's `adds` and `variant`; 0.11.0: `BarChart` is new; 0.10.0: `DataList` is new, a Button and a Dialog take `when`, and a click on a DataTable's row opens its first
   link column's route; 0.9.0: `Dialog` is new, a DataTable takes `actions` and a `number` column, an InputField `search` and
   `url`; 0.8.0: `MoneyField` and `DateTimeField` are new; 0.7.0: `NumberField` and `CheckboxField` are new; 0.6.0: `MultiSelectField` is new; 0.5.0: `InputField` and `SelectField` lost `required`,
   `serverError` and `@checks`; a field's rules come from its command's input).
@@ -97,7 +97,9 @@ so the page never offers what the server would refuse; a hidden Button takes no 
 
 `DataList` shows one record's fields as labelled values, a label beside each: how a detail page shows its record.
 `record` binds to the record (a lookup's answer), and each of its `items` names a field under a `label`, with a
-DataTable column's `format`, `tones` and `emptyText`. A missing value shows `emptyText`, or a muted dash without one:
+DataTable column's `format`, `tones` and `emptyText`. A missing value shows `emptyText`, or a muted dash without one;
+an item with `hideWhenEmpty: true` is left out, label and all, until its field has a value (an estimate's "Accepted
+by" before anyone has accepted it). The labels share one column, as wide as the longest, so the values line up:
 
 ```json
 { "id": "contact", "component": "DataList", "record": { "@path": "/customer" },

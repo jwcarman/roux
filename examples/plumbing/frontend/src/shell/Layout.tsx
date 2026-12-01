@@ -1,4 +1,4 @@
-import { Outlet } from "@tanstack/react-router";
+import { Outlet, useRouterState } from "@tanstack/react-router";
 import { LuLogOut, LuSettings } from "react-icons/lu";
 import {
   AccountMenu,
@@ -17,11 +17,17 @@ import { useSession } from "@jwcarman/roux-web/session";
 /**
  * The app's frame. Signed in: roux's `AppShell` (a sidebar, an icon rail and a drawer) with this
  * app's account area. Signed out: roux's `SignInFrame`, a card centred on the page, with the mode
- * switch in the corner.
+ * switch in the corner. A customer's page (`/customer/...`, opened from a link we emailed) draws its
+ * own frame, the same whoever is signed in.
  */
 export function Layout() {
   const { me } = useSession();
   const appName = useShellTheme().shown.appName;
+  const customerPage = useRouterState({ select: (state) => state.location.pathname.startsWith("/customer/") });
+
+  if (customerPage) {
+    return <Outlet />;
+  }
 
   if (!me) {
     return (

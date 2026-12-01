@@ -27,6 +27,11 @@ export interface Added {
   id: string;
 }
 
+export interface LikeThing {
+  token: string;
+  note: string;
+}
+
 export type NoArgs = Record<string, never>;
 
 export interface NoteThing {
@@ -55,6 +60,19 @@ export interface ShapeThing {
   label: string;
   mail: string;
   call: string;
+}
+
+export interface SharedPartArgs {
+  token: string;
+  part: string;
+}
+
+export interface SharedThingArgs {
+  token: string;
+}
+
+export interface SharedThingsArgs {
+  token: string;
 }
 
 export interface ThingArgs {
@@ -88,6 +106,9 @@ export interface ThingsArgs {
 }
 
 export interface Queries {
+  sharedPart: { kind: "lookup"; args: SharedPartArgs; row: Added; dependsOn: [] };
+  sharedThing: { kind: "lookup"; args: SharedThingArgs; row: Added; dependsOn: ["thingsChanged"] };
+  sharedThings: { kind: "query"; args: SharedThingsArgs; row: ThingRow; dependsOn: [] };
   thing: { kind: "lookup"; args: ThingArgs; row: ThingRow; dependsOn: ["thingsChanged"] };
   thingCount: { kind: "lookup"; args: NoArgs; row: Added; dependsOn: ["thingsChanged"] };
   thingHistory: { kind: "query"; args: ThingHistoryArgs; row: ActivityEntry; dependsOn: ["thingsChanged"] };
@@ -96,6 +117,7 @@ export interface Queries {
 
 export interface Commands {
   addThing: { input: AddThing; result: Added; emits: ["thingsChanged", "activityRecorded"] };
+  likeThing: { input: LikeThing; result: Added; emits: ["thingsChanged"] };
   noteThing: { input: NoteThing; result: Added; emits: ["thingsChanged"] };
   priceThing: { input: PriceThing; result: Added; emits: ["thingsChanged"] };
   shapeThing: { input: ShapeThing; result: Added; emits: ["thingsChanged"] };
@@ -110,6 +132,10 @@ export const commandSchemas = {
     at: time().optional(),
     tags: list(text()),
     ownerIds: list(id()),
+  }),
+  likeThing: z.object({
+    token: text(),
+    note: text().max(20),
   }),
   noteThing: z.object({
     title: text().max(5),
@@ -141,6 +167,9 @@ export const commandSchemas = {
 /** Each query's events and each command's events and input rules, for the runtime (the types above are for the compiler). */
 export const contract = {
   queries: {
+    sharedPart: { kind: "lookup", dependsOn: [] },
+    sharedThing: { kind: "lookup", dependsOn: ["thingsChanged"] },
+    sharedThings: { kind: "query", dependsOn: [] },
     thing: { kind: "lookup", dependsOn: ["thingsChanged"] },
     thingCount: { kind: "lookup", dependsOn: ["thingsChanged"] },
     thingHistory: { kind: "query", dependsOn: ["thingsChanged"] },
@@ -148,6 +177,7 @@ export const contract = {
   },
   commands: {
     addThing: { emits: ["thingsChanged", "activityRecorded"], input: commandSchemas.addThing },
+    likeThing: { emits: ["thingsChanged"], input: commandSchemas.likeThing },
     noteThing: { emits: ["thingsChanged"], input: commandSchemas.noteThing },
     priceThing: { emits: ["thingsChanged"], input: commandSchemas.priceThing },
     shapeThing: { emits: ["thingsChanged"], input: commandSchemas.shapeThing },

@@ -90,12 +90,76 @@ export interface Customer {
   version: number;
 }
 
+export interface CustomerAcceptEstimate {
+  token: string;
+  signedBy: string;
+}
+
 export interface CustomerAdded {
   id: string;
 }
 
 export interface CustomerArgs {
   id: string;
+}
+
+export interface CustomerDeclineEstimate {
+  token: string;
+  reason?: string | null;
+}
+
+export interface CustomerEstimate {
+  id: string;
+  title: string;
+  customerName: string;
+  propertyLabel: string;
+  status: "Open" | "Accepted" | "Declined";
+  sentOn: string;
+  expiresOn: string;
+  decidedOn: string | null;
+  subtotal: Money;
+  tax: Money;
+  total: Money;
+  taxRate: number;
+  signedBy: string | null;
+  declineReason: string | null;
+  canDecide: boolean;
+}
+
+export interface CustomerEstimateArgs {
+  token: string;
+}
+
+export interface CustomerEstimateLinesArgs {
+  token: string;
+}
+
+export interface CustomerInvoice {
+  id: string;
+  title: string;
+  customerName: string;
+  propertyLabel: string;
+  status: "Due" | "Overdue" | "Paid";
+  sentOn: string;
+  dueOn: string;
+  subtotal: Money;
+  tax: Money;
+  total: Money;
+  paid: Money;
+  balance: Money;
+  taxRate: number;
+}
+
+export interface CustomerInvoiceArgs {
+  token: string;
+}
+
+export interface CustomerInvoiceLinesArgs {
+  token: string;
+}
+
+export interface CustomerPaymentsArgs {
+  token: string;
 }
 
 export interface CustomerRow {
@@ -128,8 +192,11 @@ export interface Estimate {
   lineCount: number;
   expiresOn: string | null;
   declineReason: string | null;
+  signedBy: string | null;
+  viewedAt: string | null;
   canEdit: boolean;
   canSend: boolean;
+  canResend: boolean;
   canDecide: boolean;
   version: number;
 }
@@ -211,8 +278,10 @@ export interface Invoice {
   sentOn: string | null;
   dueOn: string | null;
   reissuedAsId: string | null;
+  viewedAt: string | null;
   canEdit: boolean;
   canSend: boolean;
+  canResend: boolean;
   canVoid: boolean;
   canReissue: boolean;
   canPay: boolean;
@@ -507,6 +576,14 @@ export interface RemoveLine {
   id: string;
 }
 
+export interface ResendEstimate {
+  id: string;
+}
+
+export interface ResendInvoice {
+  id: string;
+}
+
 export interface RestorePriceItem {
   id: string;
 }
@@ -537,6 +614,11 @@ export interface VoidInvoice {
 
 export interface Queries {
   customer: { kind: "lookup"; args: CustomerArgs; row: Customer; dependsOn: ["customersChanged"] };
+  customerEstimate: { kind: "lookup"; args: CustomerEstimateArgs; row: CustomerEstimate; dependsOn: ["estimatesChanged"] };
+  customerEstimateLines: { kind: "query"; args: CustomerEstimateLinesArgs; row: EstimateLineRow; dependsOn: ["estimatesChanged"] };
+  customerInvoice: { kind: "lookup"; args: CustomerInvoiceArgs; row: CustomerInvoice; dependsOn: ["invoicesChanged"] };
+  customerInvoiceLines: { kind: "query"; args: CustomerInvoiceLinesArgs; row: InvoiceLineRow; dependsOn: ["invoicesChanged"] };
+  customerPayments: { kind: "query"; args: CustomerPaymentsArgs; row: PaymentRow; dependsOn: ["invoicesChanged"] };
   customers: { kind: "query"; args: NoArgs; row: CustomerRow; dependsOn: ["customersChanged"] };
   estimate: { kind: "lookup"; args: EstimateArgs; row: Estimate; dependsOn: ["estimatesChanged"] };
   estimateLines: { kind: "query"; args: EstimateLinesArgs; row: EstimateLineRow; dependsOn: ["estimatesChanged"] };
@@ -573,6 +655,8 @@ export interface Commands {
   correctTimes: { input: CorrectTimes; result: JobChanged; emits: ["jobsChanged"] };
   createEstimate: { input: CreateEstimate; result: EstimateCreated; emits: ["estimatesChanged"] };
   createInvoice: { input: CreateInvoice; result: InvoiceCreated; emits: ["invoicesChanged"] };
+  customerAcceptEstimate: { input: CustomerAcceptEstimate; result: EstimateChanged; emits: ["estimatesChanged"] };
+  customerDeclineEstimate: { input: CustomerDeclineEstimate; result: EstimateChanged; emits: ["estimatesChanged"] };
   declineEstimate: { input: DeclineEstimate; result: EstimateChanged; emits: ["estimatesChanged"] };
   markArrived: { input: MarkArrived; result: JobChanged; emits: ["jobsChanged"] };
   markDone: { input: MarkDone; result: JobChanged; emits: ["jobsChanged"] };
@@ -580,6 +664,8 @@ export interface Commands {
   reissueInvoice: { input: ReissueInvoice; result: InvoiceCreated; emits: ["invoicesChanged"] };
   removeInvoiceLine: { input: RemoveInvoiceLine; result: InvoiceChanged; emits: ["invoicesChanged"] };
   removeLine: { input: RemoveLine; result: EstimateChanged; emits: ["estimatesChanged"] };
+  resendEstimate: { input: ResendEstimate; result: EstimateChanged; emits: ["estimatesChanged"] };
+  resendInvoice: { input: ResendInvoice; result: InvoiceChanged; emits: ["invoicesChanged"] };
   restorePriceItem: { input: RestorePriceItem; result: PriceItemChanged; emits: ["priceBookChanged"] };
   retirePriceItem: { input: RetirePriceItem; result: PriceItemChanged; emits: ["priceBookChanged"] };
   scheduleJob: { input: ScheduleJob; result: JobChanged; emits: ["jobsChanged"] };
@@ -656,6 +742,14 @@ export const commandSchemas = {
   createInvoice: z.object({
     jobId: id(),
   }),
+  customerAcceptEstimate: z.object({
+    token: text(),
+    signedBy: text().max(100),
+  }),
+  customerDeclineEstimate: z.object({
+    token: text(),
+    reason: text().max(500).optional(),
+  }),
   declineEstimate: z.object({
     id: id(),
     reason: text().max(500).optional(),
@@ -681,6 +775,12 @@ export const commandSchemas = {
     id: id(),
   }),
   removeLine: z.object({
+    id: id(),
+  }),
+  resendEstimate: z.object({
+    id: id(),
+  }),
+  resendInvoice: z.object({
     id: id(),
   }),
   restorePriceItem: z.object({
@@ -711,6 +811,11 @@ export const commandSchemas = {
 export const contract = {
   queries: {
     customer: { kind: "lookup", dependsOn: ["customersChanged"] },
+    customerEstimate: { kind: "lookup", dependsOn: ["estimatesChanged"] },
+    customerEstimateLines: { kind: "query", dependsOn: ["estimatesChanged"] },
+    customerInvoice: { kind: "lookup", dependsOn: ["invoicesChanged"] },
+    customerInvoiceLines: { kind: "query", dependsOn: ["invoicesChanged"] },
+    customerPayments: { kind: "query", dependsOn: ["invoicesChanged"] },
     customers: { kind: "query", dependsOn: ["customersChanged"] },
     estimate: { kind: "lookup", dependsOn: ["estimatesChanged"] },
     estimateLines: { kind: "query", dependsOn: ["estimatesChanged"] },
@@ -746,6 +851,8 @@ export const contract = {
     correctTimes: { emits: ["jobsChanged"], input: commandSchemas.correctTimes },
     createEstimate: { emits: ["estimatesChanged"], input: commandSchemas.createEstimate },
     createInvoice: { emits: ["invoicesChanged"], input: commandSchemas.createInvoice },
+    customerAcceptEstimate: { emits: ["estimatesChanged"], input: commandSchemas.customerAcceptEstimate },
+    customerDeclineEstimate: { emits: ["estimatesChanged"], input: commandSchemas.customerDeclineEstimate },
     declineEstimate: { emits: ["estimatesChanged"], input: commandSchemas.declineEstimate },
     markArrived: { emits: ["jobsChanged"], input: commandSchemas.markArrived },
     markDone: { emits: ["jobsChanged"], input: commandSchemas.markDone },
@@ -753,6 +860,8 @@ export const contract = {
     reissueInvoice: { emits: ["invoicesChanged"], input: commandSchemas.reissueInvoice },
     removeInvoiceLine: { emits: ["invoicesChanged"], input: commandSchemas.removeInvoiceLine },
     removeLine: { emits: ["estimatesChanged"], input: commandSchemas.removeLine },
+    resendEstimate: { emits: ["estimatesChanged"], input: commandSchemas.resendEstimate },
+    resendInvoice: { emits: ["invoicesChanged"], input: commandSchemas.resendInvoice },
     restorePriceItem: { emits: ["priceBookChanged"], input: commandSchemas.restorePriceItem },
     retirePriceItem: { emits: ["priceBookChanged"], input: commandSchemas.retirePriceItem },
     scheduleJob: { emits: ["jobsChanged"], input: commandSchemas.scheduleJob },

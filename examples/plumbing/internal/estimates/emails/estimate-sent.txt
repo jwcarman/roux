@@ -1,0 +1,11 @@
+{{define "subject"}}{{.Values.Title}} from {{.App}}: {{.Values.Total}}{{end -}}
+Hello {{.Values.CustomerName}},
+
+Here is your estimate for the work at {{.Values.Property}}: {{.Values.Total}}.
+
+See it, and accept or decline it, here: {{.Values.Link}}
+
+It stands until {{.Values.ExpiresOn}}.
+
+Thank you,
+{{.App}}

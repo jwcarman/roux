@@ -17,8 +17,10 @@ import (
 var skipped = []string{"node_modules", ".git", "frontend", "dist", "bin", "testdata"}
 
 var (
-	pascal     = regexp.MustCompile(`^[A-Z][A-Za-z0-9]*$`)
-	camel      = regexp.MustCompile(`^[a-z][A-Za-z0-9]*$`)
+	pascal = regexp.MustCompile(`^[A-Z][A-Za-z0-9]*$`)
+	camel  = regexp.MustCompile(`^[a-z][A-Za-z0-9]*$`)
+	// linkKind is an emailed link's kind: a lower-case word (links.Issue's kind).
+	linkKind   = regexp.MustCompile(`^[a-z][a-z0-9]*$`)
 	upper      = regexp.MustCompile(`^[A-Z][A-Z0-9_]*$`)
 	dotted     = regexp.MustCompile(`^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)+$`)
 	permission = regexp.MustCompile(`^[a-z][a-z0-9]*(\.[a-z][a-z0-9]*)+$`)
@@ -83,6 +85,7 @@ type file struct {
 
 type queryJSON struct {
 	Permission  string          `json:"permission"`
+	Link        string          `json:"link"`
 	DependsOn   []string        `json:"dependsOn"`
 	Args        json.RawMessage `json:"args"`
 	Row         string          `json:"row"`
@@ -95,6 +98,7 @@ type queryJSON struct {
 
 type lookupJSON struct {
 	Permission string          `json:"permission"`
+	Link       string          `json:"link"`
 	DependsOn  []string        `json:"dependsOn"`
 	Args       json.RawMessage `json:"args"`
 	Result     string          `json:"result"`
@@ -102,6 +106,7 @@ type lookupJSON struct {
 
 type commandJSON struct {
 	Permission string          `json:"permission"`
+	Link       string          `json:"link"`
 	Emits      []string        `json:"emits"`
 	Input      json.RawMessage `json:"input"`
 	Result     string          `json:"result"`
@@ -171,7 +176,8 @@ func read(path, rel string) (Feature, []string) {
 	for _, kv := range r.object("queries", raw.Queries) {
 		var q queryJSON
 		if r.endpoint("query", kv, &q) {
-			f.Queries = append(f.Queries, Query{Name: kv.key, Permission: q.Permission, DependsOn: q.DependsOn,
+			r.opener("query "+kv.key, q.Permission, q.Link)
+			f.Queries = append(f.Queries, Query{Name: kv.key, Permission: q.Permission, Link: q.Link, DependsOn: q.DependsOn,
 				Args: r.fields("query "+kv.key+" args", q.Args, false), Row: q.Row, Sorts: q.Sorts, DefaultSort: q.DefaultSort, Search: q.Search,
 				PageSize: q.PageSize, MaxPageSize: q.MaxPageSize})
 		}
@@ -179,7 +185,8 @@ func read(path, rel string) (Feature, []string) {
 	for _, kv := range r.object("lookups", raw.Lookups) {
 		var l lookupJSON
 		if r.endpoint("lookup", kv, &l) {
-			f.Lookups = append(f.Lookups, Lookup{Name: kv.key, Permission: l.Permission, DependsOn: l.DependsOn,
+			r.opener("lookup "+kv.key, l.Permission, l.Link)
+			f.Lookups = append(f.Lookups, Lookup{Name: kv.key, Permission: l.Permission, Link: l.Link, DependsOn: l.DependsOn,
 				Args: r.fields("lookup "+kv.key+" args", l.Args, false), Result: r.typeRef("lookup "+kv.key+" result", l.Result)})
 		}
 	}
@@ -189,7 +196,8 @@ func read(path, rel string) (Feature, []string) {
 		if !r.endpoint("command", kv, &c) {
 			continue
 		}
-		cmd := Command{Name: kv.key, Permission: c.Permission, Emits: c.Emits,
+		r.opener("command "+kv.key, c.Permission, c.Link)
+		cmd := Command{Name: kv.key, Permission: c.Permission, Link: c.Link, Emits: c.Emits,
 			Input: r.fields("command "+kv.key+" input", c.Input, true), Result: c.Result}
 		if c.Activity != nil {
 			raws[len(f.Commands)] = *c.Activity

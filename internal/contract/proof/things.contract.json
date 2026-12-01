@@ -31,6 +31,12 @@
       "pageSize": 2,
       "maxPageSize": 3
     },
+    "sharedThings": {
+      "link": "thing",
+      "row": "ThingRow",
+      "sorts": ["NAME"],
+      "defaultSort": "NAME"
+    },
     "thingHistory": {
       "permission": "things.read",
       "dependsOn": ["thingsChanged"],
@@ -40,7 +46,9 @@
   },
   "lookups": {
     "thing": { "permission": "things.read", "dependsOn": ["thingsChanged"], "args": { "id": "id" }, "result": "ThingRow" },
-    "thingCount": { "permission": "things.read", "dependsOn": ["thingsChanged"], "result": "Added" }
+    "thingCount": { "permission": "things.read", "dependsOn": ["thingsChanged"], "result": "Added" },
+    "sharedThing": { "link": "thing", "dependsOn": ["thingsChanged"], "result": "Added" },
+    "sharedPart": { "link": "thing", "args": { "part": "text" }, "result": "Added" }
   },
   "commands": {
     "addThing": {
@@ -66,6 +74,12 @@
       "permission": "things.write",
       "emits": ["thingsChanged"],
       "input": { "name": "text", "price": "money", "tip": "money?" },
+      "result": "Added"
+    },
+    "likeThing": {
+      "link": "thing",
+      "emits": ["thingsChanged"],
+      "input": { "note": { "type": "text", "max": 20 } },
       "result": "Added"
     },
     "shapeThing": {

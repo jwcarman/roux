@@ -159,7 +159,7 @@ made overnight without James are marked *call*, for his review.
 - **The Schedule dialog starts empty when rescheduling.** A surface Form's draft is local, not the lookup's
   answer. *roux could:* a Form drafted from a record (edit forms), the next gap for a detail page.
 - **A DataList item has no `when`**: "Cancel reason" shows a dash on every job that wasn't cancelled. *roux
-  could:* per-item `when`.
+  could:* per-item `when`. *Done in round 5:* an item's `hideWhenEmpty`.
 - *roux could:* ask for a cancel reason (the command takes one; the page sends none yet, as the Button has no
   Form).
 - **A plumber couldn't be invited.** PLUMBER exists (a migration makes it) but `INVITABLE_ROLES` defaults to
@@ -198,3 +198,44 @@ made overnight without James are marked *call*, for his review.
 - **The dev server had applied the first draft of the invoices migration**, so editing it in place stopped startup
   ("modified after it was applied … make db-reset"): the message named the fix, and `make db-reset` then the seed
   took a minute. Fine for a young app.
+
+## Round 5: emailed links
+
+- **Nothing in roux sent an app's own email, or waited for a commit.** Sending an estimate must email the customer,
+  and only if the send is kept. *roux did:* `mail.Define` (two template files in the feature's `emails/`, rendered
+  with a sample at start-up, panicking with the fix) and `Send`, which renders now and delivers after the commit
+  through `pgdb.AfterCommit`; `k.Mail`, and `a.Emails()` in tests. The emails wear roux's card and the app's brand
+  colour, with no layout of the app's own.
+- **Nothing opened a record without a sign-in.** *roux did:* `links` (`Issue` replaces the record's earlier link,
+  `Revoke`, the token stored hashed, the first view recorded) and the contract's `"link": "estimate"` in place of a
+  permission: the handler gets the `links.Link`, the TypeScript a `token`, a dead token is a 410, and a surface
+  shows a 410 as "This link no longer works" with no Retry. `PublicFrame` draws the page: the business's name, a
+  Print button, a sheet that prints alone.
+- **The customer's change has no person for the who-columns.** *call:* `modified_by` (and jobs' `created_by`) are
+  nullable, null meaning "the customer, by the link"; the estimate records `signed_by`, the name they typed.
+  *roux could:* a principal for a link (`By(link)`), so who-columns stay not null.
+- **The template's root `Layout` knows only signed in and signed out.** A customer's page needed a third case
+  (`/customer/...` gets a bare `<Outlet />`, then `routes/customer.tsx` draws `PublicFrame`). *roux could:* the
+  template's Layout and a `public` route folder, so a public page is one file.
+- **The surface runtime always sends an `Idempotency-Key`**, and link commands have no command log to keep one in.
+  *roux did:* a link command ignores the key; its own rules refuse a repeat (an estimate is decided once).
+- **A link's page lists the record's lines**, and a DataTable wants a query's page, so the customer's lines are a
+  `LinkQuery` too. Fine: the same table as the owner's, read by token.
+- **The token is in the page's path**, where telemetry records `url.path` (the query string it leaves out). *call:*
+  the path, as the route's `$token`. *roux could:* scrub a `/customer/...` token from spans.
+- **Dates in an email are English only** (`January 2, 2006`), where money uses the organization's locale. *roux
+  could:* a locale-aware long date for emails.
+- **Every test that builds a Service by hand had to gain `Mail`** (estimates, jobs and invoices tests): a field
+  left out is a nil mailer and a refused send. *roux could:* nothing needed; the error names it.
+- **`//go:embed emails/*.txt` read nothing `Define` expected.** *roux did:* `Define` reads `emails/<name>` and its
+  panic names `//go:embed emails`.
+- *call:* a customer with no email address can't be sent an estimate or an invoice ("Marcus Reed has no email
+  address: add one on their page, then send"); the e2e jobs test now gives its customer one.
+- *call:* an estimate's link stops when it expires (a 410 naming the date) and an invoice's when it is voided;
+  sending again (Send again, on a sent estimate or invoice, paid ones too) makes a new link and kills the old.
+- **Blank items on a record that isn't decided yet** ("Accepted by", "Decided", "Reason") looked unfinished.
+  *roux did:* a DataList item's `hideWhenEmpty` (catalog 0.13.0); and a long label ("Viewed by customer") no longer
+  pushes its value out of line: the labels share one column.
+- **Vite kept roux-web's old build** after `npm run build` in `web/`: a new export (`PublicFrame`) was "not
+  provided" until `node_modules/.vite` was cleared and dev restarted. Only roux's own examples hit it (an app gets
+  roux-web from npm).

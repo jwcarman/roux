@@ -28,6 +28,8 @@ const draft = (changes: Partial<Invoice> = {}): Invoice => ({
   lineCount: 1,
   sentOn: null,
   dueOn: null,
+  viewedAt: null,
+  canResend: false,
   reissuedAsId: null,
   canEdit: true,
   canSend: true,
@@ -137,6 +139,26 @@ describe("/invoices/$invoiceId", () => {
     expect(button("Send to customer")).not.toBeInTheDocument();
     expect(button("Add service")).not.toBeInTheDocument();
     expect(button("Remove")).not.toBeInTheDocument();
+  });
+
+  it("sends a sent invoice again, and says when the customer viewed it", async () => {
+    invoice = draft({ ...SENT, canResend: true, viewedAt: "2026-12-01T15:30:00Z" });
+    renderRoute("/invoices/i-1", { permissions: [INVOICES_READ, INVOICES_WRITE] });
+    await screen.findByRole("heading", { name: "Invoice INV-0007" });
+
+    expect(within(valueOf("Viewed by customer")).getByText(/Dec 1, 2026/)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Send again" }));
+
+    expect(await screen.findByText("Invoice sent again: the old link no longer works")).toBeInTheDocument();
+    expect(sent).toEqual([{ command: "resendInvoice", body: { id: "i-1" } }]);
+  });
+
+  it("says a draft is not yet viewed, and offers no Send again", async () => {
+    renderRoute("/invoices/i-1", { permissions: [INVOICES_READ, INVOICES_WRITE] });
+    await screen.findByRole("heading", { name: "Draft invoice for job 2004" });
+
+    expect(within(valueOf("Viewed by customer")).getByText("Not yet")).toBeInTheDocument();
+    expect(button("Send again")).not.toBeInTheDocument();
   });
 
   it("sends the invoice named by the path", async () => {

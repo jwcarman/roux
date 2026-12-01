@@ -88,14 +88,24 @@ func (s Service) dayStarts(day time.Time) (time.Time, error) {
 	return time.Date(day.Year(), day.Month(), day.Day(), 0, 0, 0, 0, zone), nil
 }
 
-// FromEstimate makes the job an accepted estimate sells, waiting to be scheduled. The estimate's own rules (accepted
-// once) keep it to one job; the table's unique estimate refuses a second.
+// By is who made a change, for a created_by or modified_by: the caller's identity, or nil (null) when
+// there is no caller, the customer acting by an emailed link.
+func By(caller *authn.Principal) *uuid.UUID {
+	if caller == nil {
+		return nil
+	}
+	return &caller.IdentityID
+}
+
+// FromEstimate makes the job an accepted estimate sells, waiting to be scheduled; caller is nil when the
+// customer accepted it by its emailed link. The estimate's own rules (accepted once) keep it to one job; the
+// table's unique estimate refuses a second.
 func FromEstimate(ctx context.Context, tx pgx.Tx, caller *authn.Principal, estimate uuid.UUID, now time.Time) (uuid.UUID, error) {
 	var id uuid.UUID
 	err := tx.QueryRow(ctx, `
 		insert into job (estimate_id, created_at, created_by, modified_at, modified_by)
 		select e.id, $2, $3, $2, $3 from estimate e where e.id = $1 and e.state = 'accepted'
-		returning id`, estimate, now, caller.IdentityID).Scan(&id)
+		returning id`, estimate, now, By(caller)).Scan(&id)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return uuid.Nil, problem.Conflict(NoAcceptedForThat)
 	}

@@ -6,11 +6,15 @@ export interface EstimateSurfaceData {
   estimate: {
     title: string;
     canSend: boolean;
+    canResend: boolean;
     canDecide: boolean;
     customerName: string | null;
     propertyLabel: string | null;
     status: string | null;
     expiresOn: IsoDate | null;
+    viewedAt: string | null;
+    signedBy: string | null;
+    declineReason: string | null;
     subtotal: Money | null;
     tax: Money | null;
     total: Money | null;
@@ -58,6 +62,7 @@ export interface EstimateSurfaceEvents {
     id: string;
   };
   sendEstimate: Record<string, never>;
+  resendEstimate: Record<string, never>;
   acceptEstimate: Record<string, never>;
   declineEstimate: Record<string, never>;
   addPriceBookLine: {

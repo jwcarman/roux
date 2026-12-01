@@ -265,6 +265,40 @@ account={({ compact, close }) => (
 children at the far side (`<PageHeader title="Users"><InviteForm /></PageHeader>`). It stands as tall
 as a button with or without one, so the title sits in the same place on every page.
 
+## A customer's page
+
+A page a customer opens from an emailed link ([Email](email.md#emailed-links)) is no part of the
+app: no sidebar, no sign-in, the same whoever opens it. `<PublicFrame>` (`PublicFrameProps`:
+`appName`, `logo`, `children`) draws it: the app's logo and name at the top with a Print button, and
+the page as a sheet of paper below. Printing (the button calls `window.print()`) leaves out the top
+and every button, and prints the sheet alone, as the document it is.
+
+Its routes sit beside `_signedIn`, not inside it, with the link's token in the path; the layout
+route draws the frame, and the root `Layout` hands `/customer/...` straight to it:
+
+```tsx
+// routes/customer.tsx
+export const Route = createFileRoute("/customer")({ component: CustomerFrame });
+
+function CustomerFrame() {
+  const appName = useShellTheme().shown.appName;
+  return (
+    <PublicFrame appName={appName} logo={<Logo />}>
+      <Outlet />
+    </PublicFrame>
+  );
+}
+
+// routes/customer/estimate.$token.tsx: the page is a surface, its binding sending param("token")
+export const Route = createFileRoute("/customer/estimate/$token")({
+  component: () => <Surface surface={surface} binding={customerEstimateBinding} />,
+});
+
+// shell/Layout.tsx, first thing
+const customerPage = useRouterState({ select: (state) => state.location.pathname.startsWith("/customer/") });
+if (customerPage) return <Outlet />;
+```
+
 ## Don't
 
 - Don't mount `ChakraProvider` or Emotion's `CacheProvider` yourself next to `ThemeProvider`.

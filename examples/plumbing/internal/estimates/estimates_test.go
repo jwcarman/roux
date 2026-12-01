@@ -25,6 +25,7 @@ type fx struct {
 	olive                     uuid.UUID
 	owner, user               *authntest.Browser
 	customer, property, other string
+	marcus                    string
 	taxable, untaxed, retired string
 }
 
@@ -41,17 +42,17 @@ func setup(t *testing.T) *fx {
 	k := a.Kit()
 	cqrs.Mount(k, customers.Endpoints(customers.Service{Clock: a.Clock.Now})...)
 	cqrs.Mount(k, pricebook.Endpoints(pricebook.Service{Clock: a.Clock.Now, Locale: func() string { return "en-US" }})...)
-	cqrs.Mount(k, estimates.Endpoints(estimates.Service{Clock: a.Clock.Now, Organization: k.Organization, TaxRate: "7.25"})...)
+	cqrs.Mount(k, estimates.Endpoints(estimates.Service{Clock: a.Clock.Now, Organization: k.Organization, TaxRate: "7.25", Mail: k.Mail})...)
 	a.Serve()
 	f := &fx{App: a, olive: a.Person("Olive Owner", "OWNER")}
 	f.owner, f.user = a.SignedIn(f.olive), a.SignedIn(a.Person("Pat Plumber", "USER"))
-	f.customer = f.id(t, "/api/commands/addCustomer", map[string]any{"name": "Dana Diaz", "address": "12 Elm St", "city": "Columbus", "postalCode": "43215"})
+	f.customer = f.id(t, "/api/commands/addCustomer", map[string]any{"name": "Dana Diaz", "email": "dana@example.com", "address": "12 Elm St", "city": "Columbus", "postalCode": "43215"})
 	var choices customers.PropertyChoices
 	f.owner.Get("/api/queries/propertyChoices?customerId="+f.customer).Want(t, 200, "choices").Decode(t, &choices)
 	f.property = choices.Properties[0].Value.String()
 	someoneElse := f.id(t, "/api/commands/addCustomer", map[string]any{"name": "Marcus Reed", "address": "480 Oak Ave", "city": "Worthington", "postalCode": "43085"})
 	f.owner.Get("/api/queries/propertyChoices?customerId="+someoneElse).Want(t, 200, "choices").Decode(t, &choices)
-	f.other = choices.Properties[0].Value.String()
+	f.other, f.marcus = choices.Properties[0].Value.String(), someoneElse
 	f.taxable = f.id(t, "/api/commands/addPriceItem", item("Toilet rebuild", 16500, true))
 	f.untaxed = f.id(t, "/api/commands/addPriceItem", item("Service call", 8900, false))
 	f.retired = f.id(t, "/api/commands/addPriceItem", item("Water heater flush", 15000, false))
