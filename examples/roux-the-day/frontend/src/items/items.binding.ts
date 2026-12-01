@@ -28,7 +28,7 @@ export const itemsBinding = bind<ItemsSurfaceData, ItemsSurfaceEvents>(({ d, que
     counts: query("itemCounts"),
     assignable: query("assignable"),
     itemsArgs: local(FIRST_ARGS),
-    draft: local({ title: "", day: "", at: "", assigneeIds: [] }),
+    draft: local({ title: "", day: "", at: "", estimate: null, done: false, assigneeIds: [] }),
   },
   events: {
     addItem: command("addItem", (item) => item, {

@@ -17,6 +17,7 @@ export function ItemFields({
       <form.AppField name="assigneeIds">
         {(f) => <f.MultiSelectField label="Assigned to" options={people} placeholder="Search people" />}
       </form.AppField>
+      <form.AppField name="estimate">{(f) => <f.NumberField label="Estimate (minutes)" min={0} />}</form.AppField>
       <form.AppField name="notes">{(f) => <f.TextAreaField label="Notes" />}</form.AppField>
       <form.AppField name="done">{(f) => <f.CheckboxField label="Done" />}</form.AppField>
     </>

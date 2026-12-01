@@ -12,6 +12,8 @@ export interface ItemsSurfaceData {
     title: string;
     day: string;
     at: string;
+    estimate: number | null;
+    done: boolean;
     assigneeIds: string[];
   };
   assignable: {
@@ -49,5 +51,7 @@ export interface ItemsSurfaceEvents {
     day: string;
     at: string;
     assigneeIds: string[];
+    estimate: number | null;
+    done: boolean;
   };
 }

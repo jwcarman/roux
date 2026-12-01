@@ -31,6 +31,7 @@ const VALUES: ItemValues = {
   day: "2026-11-25",
   at: "10:30",
   assigneeIds: ["u-1"],
+  estimate: 45,
   done: false,
 };
 
@@ -81,6 +82,7 @@ describe("what a save sends", () => {
       day: "2026-11-25",
       at: "10:30",
       assigneeIds: ["u-1"],
+      estimate: 45,
       done: false,
       version: 3,
     });
@@ -89,6 +91,7 @@ describe("what a save sends", () => {
   it("sends a blank time as none (all day), and blank notes as none", () => {
     const parsed = itemSchema.parse({ ...VALUES, at: "", notes: "  " });
     expect(bodyOf(parsed)).toMatchObject({ at: null, notes: null });
+    expect(bodyOf(itemSchema.parse({ ...VALUES, estimate: undefined })).estimate).toBeNull();
     expect(bodyOf(parsed).version).toBeUndefined();
   });
 });
@@ -102,6 +105,7 @@ describe("an item's values", () => {
       day: "2026-12-02",
       at: null,
       done: true,
+      estimate: null,
       assigneeNames: ["Grace"],
       version: 2,
       assignees: [{ id: "u-2", name: "Grace", active: true }],
@@ -114,9 +118,11 @@ describe("an item's values", () => {
       day: "2026-12-02",
       at: "",
       assigneeIds: ["u-2"],
+      estimate: undefined,
       done: true,
     });
     expect(valuesOf({ ...item, at: "09:15" })).toMatchObject({ at: "09:15" });
+    expect(valuesOf({ ...item, estimate: 30 })).toMatchObject({ estimate: 30 });
   });
 });
 

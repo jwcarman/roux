@@ -189,3 +189,33 @@ test("the add form takes its rules from the contract: a blank title is caught, a
   await expect(page.getByText("Item added")).toBeVisible();
   expect(adds).toHaveLength(1);
 });
+
+test("an item added already done keeps its estimate, and its page shows both", async ({
+  page,
+  request,
+}) => {
+  const title = `Fixed the sink ${Date.now()}`;
+  await openItems(page, request);
+  await page.getByRole("textbox", { name: "New item" }).fill(title);
+  const estimate = page.getByRole("spinbutton", { name: /^Estimate/ });
+  await estimate.fill("30");
+  // Chakra's checkbox input is visually hidden: a person clicks its label.
+  await page.locator("[data-component-id=draftDone]").getByText("Done").click();
+  await expect(page.getByRole("checkbox", { name: "Done" })).toBeChecked();
+  await page.getByRole("button", { name: "Add item" }).click();
+  await expect(
+    page.getByRole("status").filter({ hasText: "Item added" }),
+  ).toBeVisible();
+  await expect(estimate).toHaveValue("");
+  await expect(page.getByRole("checkbox", { name: "Done" })).not.toBeChecked();
+
+  await page.getByRole("textbox", { name: "Search" }).fill(title);
+  await dataRows(page)
+    .filter({ hasText: title })
+    .getByRole("link", { name: title })
+    .click();
+  await expect(page.getByRole("spinbutton", { name: /^Estimate/ })).toHaveValue(
+    "30",
+  );
+  await expect(page.getByRole("checkbox", { name: "Done" })).toBeChecked();
+});

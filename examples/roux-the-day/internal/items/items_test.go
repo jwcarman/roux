@@ -59,6 +59,25 @@ func TestEditingAnItemAnswersItsDetail(t *testing.T) {
 	}
 }
 
+func TestAnEstimateIsKeptChangedAndCleared(t *testing.T) {
+	f := setup(t)
+	got := f.add(f.asAda, item{"estimate": 45})
+	if got["estimate"] != float64(45) {
+		t.Fatalf("estimate %v", got["estimate"])
+	}
+	id := got["id"].(string)
+	changed := result(t, f.edit(f.asAda, item{"id": id, "version": 1, "title": "X", "day": "2026-11-24",
+		"assigneeIds": []string{f.ada.String()}, "estimate": 90}).Want(t, 200, "a new estimate"))
+	if changed["estimate"] != float64(90) {
+		t.Errorf("estimate %v", changed["estimate"])
+	}
+	cleared := result(t, f.edit(f.asAda, item{"id": id, "version": 2, "title": "X", "day": "2026-11-24",
+		"assigneeIds": []string{f.ada.String()}, "estimate": nil}).Want(t, 200, "no estimate"))
+	if cleared["estimate"] != nil {
+		t.Errorf("estimate %v", cleared["estimate"])
+	}
+}
+
 func TestAnAllDayItemHasNoTime(t *testing.T) {
 	f := setup(t)
 	if got := f.add(f.asAda, item{"at": nil}); got["at"] != nil {

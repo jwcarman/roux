@@ -127,6 +127,26 @@ func TestAddItemRefusesADeactivatedAssignee(t *testing.T) {
 	}
 }
 
+func TestAddItemKeepsItsEstimateAndMayBeDone(t *testing.T) {
+	f := setup(t)
+	var out struct {
+		Result struct {
+			ID uuid.UUID `json:"id"`
+		} `json:"result"`
+	}
+	f.asG.Post("/api/commands/addItem", item{"title": "Logged", "estimate": 30, "done": true}).
+		Want(t, 200, "POST addItem").Decode(t, &out)
+	got := f.detail(f.asG, out.Result.ID.String()).Want(t, 200, "the item lookup").JSON(t)
+	if got["estimate"] != float64(30) || got["done"] != true {
+		t.Errorf("item %v", got)
+	}
+	f.asG.Post("/api/commands/addItem", item{"title": "Plain"}).Want(t, 200, "POST addItem").Decode(t, &out)
+	got = f.detail(f.asG, out.Result.ID.String()).Want(t, 200, "the item lookup").JSON(t)
+	if got["estimate"] != nil || got["done"] != false {
+		t.Errorf("item %v", got)
+	}
+}
+
 func TestAssignableIsTheActiveTeamByName(t *testing.T) {
 	f := setup(t)
 	f.Deactivate(f.grace)
@@ -204,6 +224,8 @@ func TestAddItemValidates(t *testing.T) {
 		"day format":  {item{"title": "X", "day": "24-11-2026"}, "day"},
 		"time format": {item{"title": "X", "day": "2026-11-25", "at": "9.30am"}, "at"},
 		"51 people":   {item{"title": "X", "assigneeIds": fiftyOne()}, "assigneeIds"},
+		"a day long":  {item{"title": "X", "estimate": 1441}, "estimate"},
+		"negative":    {item{"title": "X", "estimate": -1}, "estimate"},
 	} {
 		r := f.asAda.Post("/api/commands/addItem", c.body).Want(t, 400, name)
 		if !strings.Contains(string(r.Body), `"field":"`+c.field+`"`) {

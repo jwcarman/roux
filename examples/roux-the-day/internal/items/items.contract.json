@@ -20,6 +20,7 @@
       "day": "date",
       "at": "time?",
       "done": "boolean",
+      "estimate": "integer?",
       "assigneeNames": "text[]",
       "version": "integer",
       "notes": "text",
@@ -63,7 +64,9 @@
         "title": { "type": "text", "max": 120 },
         "day": "date?",
         "at": "time?",
-        "assigneeIds": { "type": "id[]", "max": 50 }
+        "assigneeIds": { "type": "id[]", "max": 50 },
+        "estimate": { "type": "integer", "min": 0, "max": 1440, "optional": true },
+        "done": "boolean?"
       },
       "result": "Added"
     },
@@ -77,6 +80,7 @@
         "day": "date",
         "at": "time?",
         "assigneeIds": { "type": "id[]", "min": 1, "max": 50 },
+        "estimate": { "type": "integer", "min": 0, "max": 1440, "optional": true },
         "done": "boolean?",
         "version": "integer"
       },

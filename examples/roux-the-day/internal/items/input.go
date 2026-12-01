@@ -14,6 +14,7 @@ type Input struct {
 	Day          time.Time   // a date, at midnight UTC
 	At           pgtype.Time // not Valid: all day
 	Assignees    []uuid.UUID // distinct; the contract checked there are 1 to 50
+	Estimate     *int64      // minutes, 0 to 1440 as the contract checked; nil: no estimate
 	Done         bool
 }
 
@@ -41,7 +42,7 @@ func distinct(ids []uuid.UUID) []uuid.UUID {
 }
 
 func (u UpdateItem) input() Input {
-	in := Input{Title: u.Title, Day: u.Day, Assignees: u.AssigneeIDs, Done: u.Done != nil && *u.Done}
+	in := Input{Title: u.Title, Day: u.Day, Assignees: u.AssigneeIDs, Estimate: u.Estimate, Done: u.Done != nil && *u.Done}
 	if u.Notes != nil {
 		in.Notes = *u.Notes
 	}

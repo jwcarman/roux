@@ -8,6 +8,8 @@ export interface AddItem {
   day?: string | null;
   at?: string | null;
   assigneeIds?: string[];
+  estimate?: number | null;
+  done?: boolean | null;
 }
 
 export interface Added {
@@ -37,6 +39,7 @@ export interface Detail {
   day: string;
   at: string | null;
   done: boolean;
+  estimate: number | null;
   assigneeNames: string[];
   version: number;
   notes: string;
@@ -88,6 +91,7 @@ export interface UpdateItem {
   day: string;
   at?: string | null;
   assigneeIds?: string[];
+  estimate?: number | null;
   done?: boolean | null;
   version: number;
 }
@@ -112,6 +116,8 @@ export const commandSchemas = {
     day: date().optional(),
     at: time().optional(),
     assigneeIds: list(id()).max(50),
+    estimate: integer().min(0).max(1440).optional(),
+    done: boolean().optional(),
   }),
   deleteItem: z.object({
     id: id(),
@@ -123,6 +129,7 @@ export const commandSchemas = {
     day: date(),
     at: time().optional(),
     assigneeIds: list(id()).min(1).max(50),
+    estimate: integer().min(0).max(1440).optional(),
     done: boolean().optional(),
     version: integer(),
   }),

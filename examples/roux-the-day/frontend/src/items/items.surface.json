@@ -177,7 +177,7 @@
     {
       "id": "addRow",
       "component": "Row",
-      "children": ["draftTitle", "draftDay", "draftAt", "draftAssignees", "add"]
+      "children": ["draftTitle", "draftDay", "draftAt", "draftEstimate", "draftDone", "draftAssignees", "add"]
     },
     {
       "id": "draftTitle",
@@ -204,6 +204,22 @@
       "type": "time",
       "value": {
         "@path": "/draft/at"
+      }
+    },
+    {
+      "id": "draftEstimate",
+      "component": "NumberField",
+      "label": "Estimate (minutes)",
+      "value": {
+        "@path": "/draft/estimate"
+      }
+    },
+    {
+      "id": "draftDone",
+      "component": "CheckboxField",
+      "label": "Done",
+      "value": {
+        "@path": "/draft/done"
       }
     },
     {
@@ -238,6 +254,12 @@
             },
             "assigneeIds": {
               "@path": "/draft/assigneeIds"
+            },
+            "estimate": {
+              "@path": "/draft/estimate"
+            },
+            "done": {
+              "@path": "/draft/done"
             }
           }
         }

@@ -101,7 +101,9 @@ describe("the items surface", () => {
     await userEvent.click(screen.getByRole("button", { name: "Add item" }));
 
     expect(await screen.findByRole("link", { name: "Order the venue" })).toBeInTheDocument();
-    expect(added).toEqual([{ title: "Order the venue", day: null, at: null, assigneeIds: [] }]);
+    expect(added).toEqual([
+      { title: "Order the venue", day: null, at: null, assigneeIds: [], estimate: null, done: false },
+    ]);
     expect(openCount()).toBe("2");
     expect(await screen.findByText("Item added")).toBeInTheDocument();
     expect(screen.getByLabelText<HTMLInputElement>(/^New item/).value).toBe("");
@@ -115,7 +117,7 @@ describe("the items surface", () => {
     await userEvent.click(screen.getByRole("button", { name: "Add item" }));
 
     expect(await screen.findByText("Item added")).toBeInTheDocument();
-    expect(added).toEqual([{ title: "Standup", day: null, at: "09:30", assigneeIds: [] }]);
+    expect(added).toEqual([{ title: "Standup", day: null, at: "09:30", assigneeIds: [], estimate: null, done: false }]);
     expect(screen.getByLabelText<HTMLInputElement>(/^Time/).value).toBe("");
   });
 
@@ -131,8 +133,26 @@ describe("the items surface", () => {
     await userEvent.click(screen.getByRole("button", { name: "Add item" }));
 
     expect(await screen.findByText("Item added")).toBeInTheDocument();
-    expect(added).toEqual([{ title: "Plan", day: null, at: null, assigneeIds: ["u-2", "u-1"] }]);
+    expect(added).toEqual([
+      { title: "Plan", day: null, at: null, assigneeIds: ["u-2", "u-1"], estimate: null, done: false },
+    ]);
     expect(screen.queryByRole("button", { name: /^Remove/ })).toBeNull();
+  });
+
+  it("adds an item already done, with its estimate, and both clear with the draft", async () => {
+    open();
+    await screen.findByRole("table", {}, { timeout: 5000 });
+    await userEvent.type(screen.getByLabelText(/^New item/), "Fixed the sink");
+    await userEvent.type(screen.getByRole("spinbutton", { name: /^Estimate/ }), "30");
+    await userEvent.click(screen.getByRole("checkbox", { name: "Done" }));
+    await userEvent.click(screen.getByRole("button", { name: "Add item" }));
+
+    expect(await screen.findByText("Item added")).toBeInTheDocument();
+    expect(added).toEqual([
+      { title: "Fixed the sink", day: null, at: null, assigneeIds: [], estimate: 30, done: true },
+    ]);
+    await waitFor(() => expect(screen.getByRole("spinbutton", { name: /^Estimate/ })).toHaveValue(""));
+    expect(screen.getByRole("checkbox", { name: "Done" })).not.toBeChecked();
   });
 
   it("shows the server's word on a field under that field", async () => {
@@ -141,7 +161,7 @@ describe("the items surface", () => {
     await userEvent.type(screen.getByLabelText(/New item/), "Taken");
     await userEvent.click(screen.getByRole("button", { name: "Add item" }));
     expect(await screen.findByText("Another item has that title")).toBeInTheDocument();
-    expect(added).toEqual([{ title: "Taken", day: null, at: null, assigneeIds: [] }]);
+    expect(added).toEqual([{ title: "Taken", day: null, at: null, assigneeIds: [], estimate: null, done: false }]);
     expect(screen.queryByText("Could not save")).not.toBeInTheDocument();
   });
 

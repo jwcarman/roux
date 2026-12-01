@@ -15,6 +15,8 @@ export interface ItemBody {
   day: string;
   at: string | null;
   assigneeIds: string[];
+  /** Minutes; null: no estimate. */
+  estimate: number | null;
   done: boolean | null;
   version?: number;
 }
@@ -66,6 +68,7 @@ export function valuesOf(item: ItemDetail): ItemValues {
     day: item.day,
     at: item.at ?? "",
     assigneeIds: item.assignees.map((person) => person.id),
+    estimate: item.estimate ?? undefined,
     done: item.done,
   };
 }
@@ -78,6 +81,7 @@ export function bodyOf(values: ItemOutput, version?: number): ItemBody {
     day: values.day,
     at: values.at?.slice(0, 5) ?? null,
     assigneeIds: values.assigneeIds,
+    estimate: values.estimate,
     done: values.done,
     version,
   };

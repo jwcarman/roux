@@ -72,6 +72,7 @@ type Detail struct {
 	Day           string         `json:"day" db:"day"`
 	At            *string        `json:"at" db:"at"`
 	Done          bool           `json:"done" db:"done"`
+	Estimate      *int64         `json:"estimate" db:"estimate"`
 	AssigneeNames []string       `json:"assigneeNames" db:"assignee_names"`
 	Version       int64          `json:"version" db:"version"`
 	Notes         string         `json:"notes" db:"notes"`
@@ -264,6 +265,8 @@ type AddItem struct {
 	Day         *time.Time
 	At          *string
 	AssigneeIDs []uuid.UUID
+	Estimate    *int64
+	Done        *bool
 }
 
 // addItemWire is the addItem command's input as JSON brings it.
@@ -272,6 +275,8 @@ type addItemWire struct {
 	Day         *string  `json:"day"`
 	At          *string  `json:"at"`
 	AssigneeIDs []string `json:"assigneeIds"`
+	Estimate    *int64   `json:"estimate"`
+	Done        *bool    `json:"done"`
 	clean       AddItem
 }
 
@@ -328,6 +333,13 @@ func (w addItemWire) Validate() (addItemWire, error) {
 	if m := problem.Range(float64(len(w.AssigneeIDs)), nil, new(int64(50))); m != "" {
 		bad = append(bad, problem.Violation{Field: "assigneeIds", Message: m})
 	}
+	in.Estimate = w.Estimate
+	if w.Estimate != nil {
+		if m := problem.Range(float64(*w.Estimate), new(int64(0)), new(int64(1440))); m != "" {
+			bad = append(bad, problem.Violation{Field: "estimate", Message: m})
+		}
+	}
+	in.Done = w.Done
 	if len(bad) > 0 {
 		return w, problem.Validation(bad...)
 	}
@@ -348,6 +360,7 @@ type UpdateItem struct {
 	Day         time.Time
 	At          *string
 	AssigneeIDs []uuid.UUID
+	Estimate    *int64
 	Done        *bool
 	Version     int64
 }
@@ -360,6 +373,7 @@ type updateItemWire struct {
 	Day         *string  `json:"day"`
 	At          *string  `json:"at"`
 	AssigneeIDs []string `json:"assigneeIds"`
+	Estimate    *int64   `json:"estimate"`
 	Done        *bool    `json:"done"`
 	Version     *int64   `json:"version"`
 	clean       UpdateItem
@@ -438,6 +452,12 @@ func (w updateItemWire) Validate() (updateItemWire, error) {
 		bad = append(bad, problem.Violation{Field: "assigneeIds", Message: problem.MustNotBeEmpty})
 	} else if m := problem.Range(float64(len(w.AssigneeIDs)), new(int64(1)), new(int64(50))); m != "" {
 		bad = append(bad, problem.Violation{Field: "assigneeIds", Message: m})
+	}
+	in.Estimate = w.Estimate
+	if w.Estimate != nil {
+		if m := problem.Range(float64(*w.Estimate), new(int64(0)), new(int64(1440))); m != "" {
+			bad = append(bad, problem.Violation{Field: "estimate", Message: m})
+		}
 	}
 	in.Done = w.Done
 	if w.Version == nil {
