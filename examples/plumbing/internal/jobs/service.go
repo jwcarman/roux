@@ -11,6 +11,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/jwcarman/roux/authn"
+	"github.com/jwcarman/roux/outbox"
 	"github.com/jwcarman/roux/page"
 	"github.com/jwcarman/roux/problem"
 	"github.com/jwcarman/roux/sms"
@@ -404,7 +405,7 @@ func (s Service) SayOnMyWay(ctx context.Context, tx pgx.Tx, caller *authn.Princi
 	if err != nil {
 		return err
 	}
-	err = onMyWay.Send(ctx, tx, s.SMS, *to.Phone, OnMyWayText{
+	err = onMyWay.Send(ctx, tx, s.SMS, *to.Phone, outbox.About{Kind: "job", ID: id}, OnMyWayText{
 		Plumber: *r.PlumberName, Arrival: arrival(s.Clock().In(zone), minutes).Format("3:04 PM"),
 	})
 	switch {

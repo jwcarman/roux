@@ -34,6 +34,11 @@ const (
 	EstimatesChanged = "estimatesChanged"
 )
 
+// Choice words that are more than a single word, named once.
+const (
+	wordNotDelivered = "Not delivered"
+)
+
 // What a violation says about a choice, in the browser's words.
 const (
 	mustBeOneOfDraftSentAcceptedDeclined = "Must be one of draft, sent, accepted, declined"
@@ -74,30 +79,43 @@ const (
 	EstimateStatusDeclined EstimateStatus = "Declined"
 )
 
+// EstimateDelivery is Estimate's delivery: one of Sending, Sent, Delivered, Not delivered.
+type EstimateDelivery string
+
+const (
+	EstimateDeliverySending      EstimateDelivery = "Sending"
+	EstimateDeliverySent         EstimateDelivery = "Sent"
+	EstimateDeliveryDelivered    EstimateDelivery = "Delivered"
+	EstimateDeliveryNotDelivered EstimateDelivery = wordNotDelivered
+)
+
 // Estimate is a type of the contract. Each field's db tag is its column, snake_case, for a
 // paginator or a scan of a view with those columns.
 type Estimate struct {
-	ID            uuid.UUID      `json:"id" db:"id"`
-	Number        int64          `json:"number" db:"number"`
-	Title         string         `json:"title" db:"title"`
-	CustomerID    uuid.UUID      `json:"customerId" db:"customer_id"`
-	CustomerName  string         `json:"customerName" db:"customer_name"`
-	PropertyLabel string         `json:"propertyLabel" db:"property_label"`
-	Status        EstimateStatus `json:"status" db:"status"`
-	Subtotal      money.Money    `json:"subtotal" db:"subtotal"`
-	Tax           money.Money    `json:"tax" db:"tax"`
-	Total         money.Money    `json:"total" db:"total"`
-	TaxRate       float64        `json:"taxRate" db:"tax_rate"`
-	LineCount     int64          `json:"lineCount" db:"line_count"`
-	ExpiresOn     *string        `json:"expiresOn" db:"expires_on"`
-	DeclineReason *string        `json:"declineReason" db:"decline_reason"`
-	SignedBy      *string        `json:"signedBy" db:"signed_by"`
-	ViewedAt      *time.Time     `json:"viewedAt" db:"viewed_at"`
-	CanEdit       bool           `json:"canEdit" db:"can_edit"`
-	CanSend       bool           `json:"canSend" db:"can_send"`
-	CanResend     bool           `json:"canResend" db:"can_resend"`
-	CanDecide     bool           `json:"canDecide" db:"can_decide"`
-	Version       int64          `json:"version" db:"version"`
+	ID              uuid.UUID         `json:"id" db:"id"`
+	Number          int64             `json:"number" db:"number"`
+	Title           string            `json:"title" db:"title"`
+	CustomerID      uuid.UUID         `json:"customerId" db:"customer_id"`
+	CustomerName    string            `json:"customerName" db:"customer_name"`
+	PropertyLabel   string            `json:"propertyLabel" db:"property_label"`
+	Status          EstimateStatus    `json:"status" db:"status"`
+	Subtotal        money.Money       `json:"subtotal" db:"subtotal"`
+	Tax             money.Money       `json:"tax" db:"tax"`
+	Total           money.Money       `json:"total" db:"total"`
+	TaxRate         float64           `json:"taxRate" db:"tax_rate"`
+	LineCount       int64             `json:"lineCount" db:"line_count"`
+	ExpiresOn       *string           `json:"expiresOn" db:"expires_on"`
+	DeclineReason   *string           `json:"declineReason" db:"decline_reason"`
+	SignedBy        *string           `json:"signedBy" db:"signed_by"`
+	ViewedAt        *time.Time        `json:"viewedAt" db:"viewed_at"`
+	Delivery        *EstimateDelivery `json:"delivery" db:"delivery"`
+	DeliveryWarning *string           `json:"deliveryWarning" db:"delivery_warning"`
+	DeliveryFailure *string           `json:"deliveryFailure" db:"delivery_failure"`
+	CanEdit         bool              `json:"canEdit" db:"can_edit"`
+	CanSend         bool              `json:"canSend" db:"can_send"`
+	CanResend       bool              `json:"canResend" db:"can_resend"`
+	CanDecide       bool              `json:"canDecide" db:"can_decide"`
+	Version         int64             `json:"version" db:"version"`
 }
 
 // CustomerEstimateStatus is CustomerEstimate's status: one of Open, Accepted, Declined.

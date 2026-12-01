@@ -281,3 +281,9 @@ made overnight without James are marked *call*, for his review.
 - **Left for later rounds:** signing in by text (`smslink`, inviting a plumber by phone); a conversation thread
   of replies on a customer; and carrier registration (A2P 10DLC), which is a step in setting up a client's
   Twilio number before going live, now in the guide.
+
+## Round 7: delivery
+
+- **A DataList item has no tone for plain text.** "Why not delivered: Email to dana@example.com bounced" reads
+  plain; only the Delivery badge beside it is red. *roux could:* `tone` on a DataList item (danger, warning), as a
+  Card and a Stat have.

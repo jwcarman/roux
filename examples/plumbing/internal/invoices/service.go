@@ -324,34 +324,38 @@ func overdue(dueOn *time.Time, today time.Time) bool {
 
 // detailRow is invoice_list's row as the invoice lookup reads it.
 type detailRow struct {
-	ID            uuid.UUID   `db:"id"`
-	Reference     string      `db:"reference"`
-	JobID         uuid.UUID   `db:"job_id"`
-	JobNumber     int64       `db:"job_number"`
-	JobReference  string      `db:"job_reference"`
-	CustomerID    uuid.UUID   `db:"customer_id"`
-	CustomerName  string      `db:"customer_name"`
-	PropertyLabel string      `db:"property_label"`
-	Status        string      `db:"status"`
-	Subtotal      money.Money `db:"subtotal"`
-	Tax           money.Money `db:"tax"`
-	Total         money.Money `db:"total"`
-	Paid          money.Money `db:"paid"`
-	Balance       money.Money `db:"balance"`
-	LineCount     int64       `db:"line_count"`
-	SentOn        *string     `db:"sent_on"`
-	DueDate       *time.Time  `db:"due_date"`
-	DueOn         *string     `db:"due_on"`
-	ReissuedAsID  *uuid.UUID  `db:"reissued_as_id"`
-	ViewedAt      *time.Time  `db:"viewed_at"`
-	Version       int64       `db:"version"`
+	ID              uuid.UUID        `db:"id"`
+	Reference       string           `db:"reference"`
+	JobID           uuid.UUID        `db:"job_id"`
+	JobNumber       int64            `db:"job_number"`
+	JobReference    string           `db:"job_reference"`
+	CustomerID      uuid.UUID        `db:"customer_id"`
+	CustomerName    string           `db:"customer_name"`
+	PropertyLabel   string           `db:"property_label"`
+	Status          string           `db:"status"`
+	Subtotal        money.Money      `db:"subtotal"`
+	Tax             money.Money      `db:"tax"`
+	Total           money.Money      `db:"total"`
+	Paid            money.Money      `db:"paid"`
+	Balance         money.Money      `db:"balance"`
+	LineCount       int64            `db:"line_count"`
+	SentOn          *string          `db:"sent_on"`
+	DueDate         *time.Time       `db:"due_date"`
+	DueOn           *string          `db:"due_on"`
+	ReissuedAsID    *uuid.UUID       `db:"reissued_as_id"`
+	ViewedAt        *time.Time       `db:"viewed_at"`
+	Delivery        *InvoiceDelivery `db:"delivery"`
+	DeliveryWarning *string          `db:"delivery_warning"`
+	DeliveryFailure *string          `db:"delivery_failure"`
+	Version         int64            `db:"version"`
 }
 
 // Get is one invoice, with what may be done with it today.
 func (s Service) Get(ctx context.Context, db page.Querier, id uuid.UUID) (Invoice, error) {
 	rows, err := db.Query(ctx, `
 		select id, reference, job_id, job_number, job_reference, customer_id, customer_name, property_label, status, subtotal, tax, total,
-		       paid, balance, line_count, sent_on, due_date, due_on, reissued_as_id, viewed_at, version
+		       paid, balance, line_count, sent_on, due_date, due_on, reissued_as_id, viewed_at,
+		       delivery, delivery_warning, delivery_failure, version
 		  from invoice_list where id = $1`, id)
 	if err != nil {
 		return Invoice{}, err
@@ -381,6 +385,7 @@ func (s Service) Get(ctx context.Context, db page.Querier, id uuid.UUID) (Invoic
 		CustomerID: r.CustomerID, CustomerName: r.CustomerName, PropertyLabel: r.PropertyLabel, Status: status,
 		Subtotal: r.Subtotal, Tax: r.Tax, Total: r.Total, Paid: r.Paid, Balance: r.Balance, LineCount: r.LineCount,
 		SentOn: r.SentOn, DueOn: r.DueOn, ReissuedAsID: r.ReissuedAsID, ViewedAt: r.ViewedAt,
+		Delivery: r.Delivery, DeliveryWarning: r.DeliveryWarning, DeliveryFailure: r.DeliveryFailure,
 		CanEdit: draft, CanSend: draft && r.LineCount > 0, CanResend: open || status == InvoiceStatusPaid, CanVoid: open && r.Paid.MinorUnits == 0,
 		CanReissue: status == InvoiceStatusVoid && r.ReissuedAsID == nil, CanPay: open, Version: r.Version}, nil
 }

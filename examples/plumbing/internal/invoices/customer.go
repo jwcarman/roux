@@ -15,6 +15,7 @@ import (
 	"github.com/jwcarman/roux/links"
 	"github.com/jwcarman/roux/mail"
 	"github.com/jwcarman/roux/money"
+	"github.com/jwcarman/roux/outbox"
 	"github.com/jwcarman/roux/page"
 	"github.com/jwcarman/roux/problem"
 	"github.com/jwcarman/roux/sms"
@@ -91,14 +92,15 @@ func (s Service) email(ctx context.Context, tx pgx.Tx, id uuid.UUID) error {
 		return err
 	}
 	link := app.PublicURL() + "/customer/invoice/" + token
+	about := outbox.About{Kind: LinkKind, ID: id}
 	owed := balance.Format(s.Organization().Locale)
 	return to.Send(func(address string) error {
-		return invoiceSent.Send(ctx, s.Mail, address, SentEmail{
+		return invoiceSent.Send(ctx, tx, s.Mail, address, about, SentEmail{
 			CustomerName: to.Name, Title: "Invoice " + reference, Property: property, Balance: owed,
 			DueOn: due.Format(longDate), Link: link,
 		})
 	}, func(phone string) error {
-		return invoiceTexted.Send(ctx, tx, s.SMS, phone, SentText{Number: reference, Total: owed, Link: link})
+		return invoiceTexted.Send(ctx, tx, s.SMS, phone, about, SentText{Number: reference, Total: owed, Link: link})
 	})
 }
 

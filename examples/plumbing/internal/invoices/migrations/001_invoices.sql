@@ -100,12 +100,17 @@ select i.id, i.number, i.state, i.job_id, j.number as job_number, j.reference as
        a.line_count,
        i.sent_on as sent_date, to_char(i.sent_on, 'YYYY-MM-DD') as sent_on,
        i.due_on as due_date, to_char(i.due_on, 'YYYY-MM-DD') as due_on,
-       i.reissued_as_id, i.version, i.tax_rate, l.first_viewed_at as viewed_at
+       i.reissued_as_id, i.version, i.tax_rate, l.first_viewed_at as viewed_at,
+       case d.state when 'delivered' then 'Delivered' when 'sent' then 'Sent' when 'sending' then 'Sending'
+                    when 'not_delivered' then 'Not delivered' end as delivery,
+       d.warning as delivery_warning, d.failure as delivery_failure
   from invoice i
   join job_list j on j.id = i.job_id
   join invoice_amounts a on a.id = i.id
   -- The live emailed link's first opening: "viewed by the customer". A new link starts it again.
-  left join roux_link l on l.kind = 'invoice' and l.subject = i.id and l.revoked_at is null;
+  left join roux_link l on l.kind = 'invoice' and l.subject = i.id and l.revoked_at is null
+  -- Whether the emails and texts sending it reached the customer: null until it is sent.
+  left join roux_delivery d on d.about_kind = 'invoice' and d.about_id = i.id;
 
 create view payment_list as
 select p.id, p.invoice_id, p.paid_on as paid_date, to_char(p.paid_on, 'YYYY-MM-DD') as paid_on, p.method,

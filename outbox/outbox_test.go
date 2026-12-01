@@ -159,3 +159,15 @@ func TestAboutCheck(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestTheLatestMessageWinsATieOnTheClock(t *testing.T) {
+	pool := migrated(t, "outbox_tie")
+	about := outbox.About{Kind: "estimate", ID: uuid.New()}
+	first := message(t, pool, about, "email", "dana@example.com", noon)
+	update(t, pool, first, outbox.Bounced, "mailbox does not exist")
+	second := message(t, pool, about, "email", "dana@example.com", noon) // sent again in the same instant
+	update(t, pool, second, outbox.Sent, "")
+	if d := rollup(t, pool, about); d.state != "sent" || d.failure != nil || d.warning != nil {
+		t.Fatalf("%+v", d)
+	}
+}

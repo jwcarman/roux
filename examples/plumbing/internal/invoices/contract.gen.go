@@ -35,6 +35,11 @@ const (
 	JobsChanged     = "jobsChanged"
 )
 
+// Choice words that are more than a single word, named once.
+const (
+	wordNotDelivered = "Not delivered"
+)
+
 // What a violation says about a choice, in the browser's words.
 const (
 	mustBeOneOfDraftSentOverduePaidVoid = "Must be one of draft, sent, overdue, paid, void"
@@ -105,35 +110,48 @@ const (
 	InvoiceStatusVoid    InvoiceStatus = "Void"
 )
 
+// InvoiceDelivery is Invoice's delivery: one of Sending, Sent, Delivered, Not delivered.
+type InvoiceDelivery string
+
+const (
+	InvoiceDeliverySending      InvoiceDelivery = "Sending"
+	InvoiceDeliverySent         InvoiceDelivery = "Sent"
+	InvoiceDeliveryDelivered    InvoiceDelivery = "Delivered"
+	InvoiceDeliveryNotDelivered InvoiceDelivery = wordNotDelivered
+)
+
 // Invoice is a type of the contract. Each field's db tag is its column, snake_case, for a
 // paginator or a scan of a view with those columns.
 type Invoice struct {
-	ID            uuid.UUID     `json:"id" db:"id"`
-	Title         string        `json:"title" db:"title"`
-	Reference     string        `json:"reference" db:"reference"`
-	JobID         uuid.UUID     `json:"jobId" db:"job_id"`
-	JobReference  string        `json:"jobReference" db:"job_reference"`
-	CustomerID    uuid.UUID     `json:"customerId" db:"customer_id"`
-	CustomerName  string        `json:"customerName" db:"customer_name"`
-	PropertyLabel string        `json:"propertyLabel" db:"property_label"`
-	Status        InvoiceStatus `json:"status" db:"status"`
-	Subtotal      money.Money   `json:"subtotal" db:"subtotal"`
-	Tax           money.Money   `json:"tax" db:"tax"`
-	Total         money.Money   `json:"total" db:"total"`
-	Paid          money.Money   `json:"paid" db:"paid"`
-	Balance       money.Money   `json:"balance" db:"balance"`
-	LineCount     int64         `json:"lineCount" db:"line_count"`
-	SentOn        *string       `json:"sentOn" db:"sent_on"`
-	DueOn         *string       `json:"dueOn" db:"due_on"`
-	ReissuedAsID  *uuid.UUID    `json:"reissuedAsId" db:"reissued_as_id"`
-	ViewedAt      *time.Time    `json:"viewedAt" db:"viewed_at"`
-	CanEdit       bool          `json:"canEdit" db:"can_edit"`
-	CanSend       bool          `json:"canSend" db:"can_send"`
-	CanResend     bool          `json:"canResend" db:"can_resend"`
-	CanVoid       bool          `json:"canVoid" db:"can_void"`
-	CanReissue    bool          `json:"canReissue" db:"can_reissue"`
-	CanPay        bool          `json:"canPay" db:"can_pay"`
-	Version       int64         `json:"version" db:"version"`
+	ID              uuid.UUID        `json:"id" db:"id"`
+	Title           string           `json:"title" db:"title"`
+	Reference       string           `json:"reference" db:"reference"`
+	JobID           uuid.UUID        `json:"jobId" db:"job_id"`
+	JobReference    string           `json:"jobReference" db:"job_reference"`
+	CustomerID      uuid.UUID        `json:"customerId" db:"customer_id"`
+	CustomerName    string           `json:"customerName" db:"customer_name"`
+	PropertyLabel   string           `json:"propertyLabel" db:"property_label"`
+	Status          InvoiceStatus    `json:"status" db:"status"`
+	Subtotal        money.Money      `json:"subtotal" db:"subtotal"`
+	Tax             money.Money      `json:"tax" db:"tax"`
+	Total           money.Money      `json:"total" db:"total"`
+	Paid            money.Money      `json:"paid" db:"paid"`
+	Balance         money.Money      `json:"balance" db:"balance"`
+	LineCount       int64            `json:"lineCount" db:"line_count"`
+	SentOn          *string          `json:"sentOn" db:"sent_on"`
+	DueOn           *string          `json:"dueOn" db:"due_on"`
+	ReissuedAsID    *uuid.UUID       `json:"reissuedAsId" db:"reissued_as_id"`
+	ViewedAt        *time.Time       `json:"viewedAt" db:"viewed_at"`
+	Delivery        *InvoiceDelivery `json:"delivery" db:"delivery"`
+	DeliveryWarning *string          `json:"deliveryWarning" db:"delivery_warning"`
+	DeliveryFailure *string          `json:"deliveryFailure" db:"delivery_failure"`
+	CanEdit         bool             `json:"canEdit" db:"can_edit"`
+	CanSend         bool             `json:"canSend" db:"can_send"`
+	CanResend       bool             `json:"canResend" db:"can_resend"`
+	CanVoid         bool             `json:"canVoid" db:"can_void"`
+	CanReissue      bool             `json:"canReissue" db:"can_reissue"`
+	CanPay          bool             `json:"canPay" db:"can_pay"`
+	Version         int64            `json:"version" db:"version"`
 }
 
 // InvoiceLineRow is a type of the contract. Each field's db tag is its column, snake_case, for a

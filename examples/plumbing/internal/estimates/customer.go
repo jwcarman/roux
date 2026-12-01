@@ -16,6 +16,7 @@ import (
 	"github.com/jwcarman/roux/links"
 	"github.com/jwcarman/roux/mail"
 	"github.com/jwcarman/roux/money"
+	"github.com/jwcarman/roux/outbox"
 	"github.com/jwcarman/roux/page"
 	"github.com/jwcarman/roux/problem"
 	"github.com/jwcarman/roux/sms"
@@ -87,13 +88,14 @@ func (s Service) email(ctx context.Context, tx pgx.Tx, id uuid.UUID) error {
 		return err
 	}
 	link := app.PublicURL() + "/customer/estimate/" + token
+	about := outbox.About{Kind: LinkKind, ID: id}
 	return to.Send(func(address string) error {
-		return estimateSent.Send(ctx, s.Mail, address, SentEmail{
+		return estimateSent.Send(ctx, tx, s.Mail, address, about, SentEmail{
 			CustomerName: to.Name, Title: fmt.Sprintf("Estimate %d", number), Property: property,
 			Total: total.Format(s.Organization().Locale), ExpiresOn: expires.Format(longDate), Link: link,
 		})
 	}, func(phone string) error {
-		return estimateTexted.Send(ctx, tx, s.SMS, phone, SentText{Number: fmt.Sprint(number), Link: link})
+		return estimateTexted.Send(ctx, tx, s.SMS, phone, about, SentText{Number: fmt.Sprint(number), Link: link})
 	})
 }
 

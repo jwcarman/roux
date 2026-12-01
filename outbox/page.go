@@ -50,7 +50,24 @@ func linked(text string) template.HTML {
 	return template.HTML(b.String()) // every piece of text is escaped above
 }
 
-var inboxPage = template.Must(template.New("inbox").Funcs(template.FuncMap{"linked": linked}).Parse(inboxHTML))
+// framed is an email's HTML as the inbox's frame shows it: its links open in a new tab, since the
+// sandbox (no scripts, no same origin) keeps the frame itself from navigating.
+func framed(html string) string { return `<base target="_blank">` + html }
+
+// snippetLength is how much of a message's text its line in the list shows, as a mail client does.
+const snippetLength = 100
+
+// snippet is the start of text on one line: its whitespace collapsed, cut at snippetLength with an ellipsis.
+func snippet(text string) string {
+	r := []rune(strings.Join(strings.Fields(text), " "))
+	if len(r) <= snippetLength {
+		return string(r)
+	}
+	return string(r[:snippetLength]) + "…"
+}
+
+var inboxPage = template.Must(template.New("inbox").
+	Funcs(template.FuncMap{"linked": linked, "framed": framed, "snippet": snippet}).Parse(inboxHTML))
 
 // InboxRoutes serves the inbox page, its messages as JSON (?to= one address or number), and its buttons.
 // They are open to anyone who reaches the server: the inbox is for development and test data only.

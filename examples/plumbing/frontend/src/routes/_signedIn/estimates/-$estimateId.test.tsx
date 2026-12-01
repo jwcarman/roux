@@ -27,6 +27,9 @@ const draft = (changes: Partial<Estimate> = {}): Estimate => ({
   declineReason: null,
   signedBy: null,
   viewedAt: null,
+  delivery: null,
+  deliveryWarning: null,
+  deliveryFailure: null,
   canResend: false,
   canEdit: true,
   canSend: true,
@@ -142,6 +145,30 @@ describe("/estimates/$estimateId", () => {
 
     expect(await screen.findByText("Estimate sent again: the old link no longer works")).toBeInTheDocument();
     expect(sent).toEqual([{ command: "resendEstimate", body: { id: "e-1" } }]);
+  });
+
+  it("says whether a sent estimate reached the customer, and why not", async () => {
+    estimate = draft({
+      status: "Sent",
+      canEdit: false,
+      canSend: false,
+      canResend: true,
+      delivery: "Not delivered",
+      deliveryFailure: "Email to dana@example.com bounced",
+    });
+    renderRoute("/estimates/e-1", { permissions: [ESTIMATES_READ] });
+    await screen.findByRole("heading", { name: "Estimate 1001" });
+
+    expect(within(valueOf("Delivery")).getByText("Not delivered")).toBeInTheDocument();
+    expect(within(valueOf("Why not delivered")).getByText("Email to dana@example.com bounced")).toBeInTheDocument();
+    expect(screen.queryByText("Delivery note")).not.toBeInTheDocument();
+  });
+
+  it("shows no delivery for a draft", async () => {
+    renderRoute("/estimates/e-1", { permissions: [ESTIMATES_READ] });
+    await screen.findByRole("heading", { name: "Estimate 1001" });
+
+    expect(screen.queryByText("Delivery")).not.toBeInTheDocument();
   });
 
   it("says why the customer declined", async () => {

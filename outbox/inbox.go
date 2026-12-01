@@ -58,7 +58,7 @@ func (i *Inbox) keep(ctx context.Context, m InboxMessage) (string, error) {
 // Messages is what the inbox received, newest first: all of it, or only what went to the address or
 // number to (compared without case).
 func (i *Inbox) Messages(ctx context.Context, to string) ([]InboxMessage, error) {
-	return i.query(ctx, `where $1 = '' or lower(i.to_address) = lower($1) order by i.at desc, i.id`, to)
+	return i.query(ctx, `where $1 = '' or lower(i.to_address) = lower($1) order by i.at desc, m.seq desc nulls last, i.id`, to)
 }
 
 // message is the one the inbox keeps as id, or pgx.ErrNoRows.

@@ -131,6 +131,28 @@
           "emptyText": "Not yet"
         },
         {
+          "label": "Delivery",
+          "field": "delivery",
+          "format": "badge",
+          "tones": {
+            "Sending": "neutral",
+            "Sent": "info",
+            "Delivered": "success",
+            "Not delivered": "danger"
+          },
+          "hideWhenEmpty": true
+        },
+        {
+          "label": "Why not delivered",
+          "field": "deliveryFailure",
+          "hideWhenEmpty": true
+        },
+        {
+          "label": "Delivery note",
+          "field": "deliveryWarning",
+          "hideWhenEmpty": true
+        },
+        {
           "label": "Accepted by",
           "field": "signedBy",
           "hideWhenEmpty": true

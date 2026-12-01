@@ -185,7 +185,7 @@ func latestMessage(a *App, channel, to string) (uuid.UUID, error) {
 	}
 	var id uuid.UUID
 	err := a.Pool.QueryRow(ctx, `select id from roux_message where channel = $1 and lower(to_address) = lower($2)
-		order by queued_at desc, id desc limit 1`, channel, to).Scan(&id)
+		order by queued_at desc, seq desc limit 1`, channel, to).Scan(&id)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return uuid.Nil, fmt.Errorf("rouxtest: the app sent no %s to %s", channel, to)
 	}

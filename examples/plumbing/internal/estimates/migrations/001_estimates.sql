@@ -70,6 +70,9 @@ select e.id, e.number, e.customer_id, c.name as customer_name, p.label as proper
        to_char(e.expires_on, 'YYYY-MM-DD') as expires_on, e.decline_reason, e.signed_by, e.version,
        e.sent_at, e.decided_at,
        l.first_viewed_at as viewed_at,
+       case d.state when 'delivered' then 'Delivered' when 'sent' then 'Sent' when 'sending' then 'Sending'
+                    when 'not_delivered' then 'Not delivered' end as delivery,
+       d.warning as delivery_warning, d.failure as delivery_failure,
        to_money(a.subtotal, e.currency) as subtotal,
        to_money(a.tax, e.currency) as tax,
        to_money(a.subtotal + a.tax, e.currency) as total,
@@ -81,7 +84,9 @@ select e.id, e.number, e.customer_id, c.name as customer_name, p.label as proper
   join property_list p on p.id = e.property_id
   join estimate_amounts a on a.id = e.id
   -- The live emailed link's first opening: "viewed by the customer". A new link starts it again.
-  left join roux_link l on l.kind = 'estimate' and l.subject = e.id and l.revoked_at is null;
+  left join roux_link l on l.kind = 'estimate' and l.subject = e.id and l.revoked_at is null
+  -- Whether the emails and texts sending it reached the customer: null until it is sent.
+  left join roux_delivery d on d.about_kind = 'estimate' and d.about_id = e.id;
 
 insert into roux_role_permission (role_id, permission)
 select r.id, p.permission

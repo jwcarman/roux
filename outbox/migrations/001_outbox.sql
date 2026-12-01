@@ -13,7 +13,9 @@ create table roux_message (
                 check (status in ('queued', 'sent', 'delivered', 'bounced', 'failed')),
     reason      text,
     queued_at   timestamptz not null,
-    updated_at  timestamptz not null
+    updated_at  timestamptz not null,
+    -- The order messages were queued in, where queued_at ties (one transaction, or one instant).
+    seq         bigint      generated always as identity
 );
 
 create index roux_message_about on roux_message (about_kind, about_id);
@@ -41,7 +43,7 @@ create view roux_delivery as
 with latest as (
     select distinct on (about_kind, about_id, channel) about_kind, about_id, channel, to_address, status
     from roux_message
-    order by about_kind, about_id, channel, queued_at desc
+    order by about_kind, about_id, channel, queued_at desc, seq desc
 ), words as (
     select about_kind, about_id, status,
            case when status in ('bounced', 'failed') then

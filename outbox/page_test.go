@@ -93,8 +93,9 @@ func TestTheInboxPageShowsEachMessage(t *testing.T) {
 	p.received(t, "text", "+16145550142")
 	w := p.serve(httptest.NewRequest(http.MethodGet, "/api/roux/inbox", nil))
 	body := w.Body.String()
-	for _, want := range []string{"Your estimate", "<iframe", `sandbox`, "&lt;p&gt;See it&lt;/p&gt;", `<a href="http://localhost:8080/e/1"`,
-		"On the way", "16145550142", "sent", "/bounced", "/reply"} {
+	for _, want := range []string{"Your estimate", "<iframe", `sandbox="allow-popups allow-popups-to-escape-sandbox"`, "&lt;base target=&#34;_blank&#34;&gt;", "&lt;p&gt;See it&lt;/p&gt;", `<a href="http://localhost:8080/e/1"`,
+		"On the way", "16145550142", "sent", "/bounced", "/reply",
+		`popovertarget="m-`, `popover id="m-`, `<span class="snippet">See it at http://localhost:8080/e/1</span>`} {
 		if !strings.Contains(body, want) {
 			t.Errorf("the page has no %q", want)
 		}
@@ -135,5 +136,17 @@ func TestTheInboxButtonsMoveTheMessage(t *testing.T) {
 	}
 	if w := post("/api/roux/inbox/"+uuid.NewString()+"/delivered", nil); w.Code != http.StatusNotFound {
 		t.Fatalf("an unknown message: %d", w.Code)
+	}
+}
+
+func TestASnippetIsTheTextsStartOnOneLine(t *testing.T) {
+	long := "Hello Dana,\n\n" + strings.Repeat("word ", 40)
+	got := outbox.Snippet(long)
+	if strings.Contains(got, "\n") || !strings.HasPrefix(got, "Hello Dana, word word") || !strings.HasSuffix(got, "…") ||
+		len([]rune(got)) != 101 {
+		t.Fatalf("%q (%d)", got, len([]rune(got)))
+	}
+	if outbox.Snippet("Short one") != "Short one" {
+		t.Fatal(outbox.Snippet("Short one"))
 	}
 }
