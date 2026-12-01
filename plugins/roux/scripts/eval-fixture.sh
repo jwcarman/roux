@@ -57,7 +57,7 @@ if [ -z "$(git -C "$root" branch -r --contains "$commit" 2>/dev/null)" ]; then
   exit 2
 fi
 if [ "$(GOTOOLCHAIN=local go env GOVERSION)" = "$EVAL_GO" ]; then
-  echo "eval-fixture: the installed Go is $EVAL_GO; set EVAL_GO in this script to another 1.27.x" >&2
+  echo "eval-fixture: the installed Go is $EVAL_GO; set EVAL_GO in this script to another 1.27.x the template takes, or, when $EVAL_GO is the newest, run this script and run-evals.sh under an older Go (mise exec go@1.27.3 -- ...)" >&2
   exit 2
 fi
 

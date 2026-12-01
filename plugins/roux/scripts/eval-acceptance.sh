@@ -70,7 +70,7 @@ else
     DATABASE_URL="$database_url" \
     OWNER_EMAIL=owner@example.test OWNER_NAME="Olive Owner" \
     ADDR="127.0.0.1:$APP_PORT" PUBLIC_URL="$url" EMAIL_RESEND_INTERVAL=1s \
-    MAIL_PROVIDER=inbox SMS_PROVIDER=inbox FRONTEND_DIR=frontend/dist LOG_FORMAT=text \
+    MAIL_PROVIDER=inbox SMS_PROVIDER=inbox ORG_CURRENCY=USD FRONTEND_DIR=frontend/dist LOG_FORMAT=text \
     exec bin/accept-server) >"$work/app.log" 2>&1 &
   server=$!
   for _ in $(seq 1 60); do

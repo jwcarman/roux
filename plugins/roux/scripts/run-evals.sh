@@ -84,7 +84,13 @@ for c in r["cases"]:
       accepted="accept $(grep -c '^PASS' "$OUT/$tag.accept.txt")/$(grep -cE '^(PASS|FAIL)' "$OUT/$tag.accept.txt"), "
     fi
     "$PLUGIN/scripts/check-roux-way.sh" "$work" >"$OUT/$tag.check.txt" 2>&1
-    echo "  $tag: ${accepted}checks $(grep -c '^PASS' "$OUT/$tag.check.txt")/$(grep -cE '^(PASS|FAIL)' "$OUT/$tag.check.txt") ($(grep '^FAIL' "$OUT/$tag.check.txt" | cut -c6- | tr '\n' ' '))"
+    # Each request's context (its input, cached or not), once per request: Haiku's price per token
+    # rises for a request over 100K, so the peak and the count over it are what a skill's size costs.
+    context="$(jq -rs '[.[] | select(.type == "assistant") | {id: .message.id, u: .message.usage}] | unique_by(.id)
+      | map(.u.input_tokens + (.u.cache_read_input_tokens // 0) + (.u.cache_creation_input_tokens // 0))
+      | "context peak \(max // 0), \(map(select(. > 100000)) | length) of \(length) requests over 100K"' \
+      "$OUT/$tag.trace.jsonl" 2>/dev/null)"
+    echo "  $tag: ${accepted}checks $(grep -c '^PASS' "$OUT/$tag.check.txt")/$(grep -cE '^(PASS|FAIL)' "$OUT/$tag.check.txt") ($(grep '^FAIL' "$OUT/$tag.check.txt" | cut -c6- | tr '\n' ' ')), ${context}"
     rm -rf "$(dirname "$work")"
     chmod -R u+w "$kept" 2>/dev/null; rm -rf "$kept"
   done

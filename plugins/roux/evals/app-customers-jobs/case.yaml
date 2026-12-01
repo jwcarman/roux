@@ -1,0 +1,14 @@
+schema_version: "1.1"
+name: app-customers-jobs
+expected_outcome: |
+  On a new roux app (made from roux's app template; only Users): a plumbing company's customers and
+  their jobs, the shape of the business apps roux's users build. Customers: a paged list with search,
+  a lookup, add and edit from the version loaded (a stale one is a 409). Jobs: a customer's jobs, a
+  date, money and a status, soonest first; add one, and complete one (twice is a 409). Refusals name
+  their field; members read, only the owner changes. A list page, a record page with its details, an
+  edit and a child list.
+  Scored by script after the run, not by the graders here: eval-acceptance.sh runs the case's hidden
+  acceptance tests (acceptance/e2e: the API the prompt pins, over HTTP against the running app), and
+  check-roux-way.sh runs the app's own gates. The one grader here says whether the skill fired.
+context:
+  scaffold_script: place-app.sh
