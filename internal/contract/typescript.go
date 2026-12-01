@@ -31,79 +31,100 @@ func tsNamed(pkg, name string, types map[string]string) string {
 	return r.name
 }
 
+// tsFile collects what the front end's contract file is made of, feature by feature.
+type tsFile struct {
+	types, owner                              map[string]string
+	problems                                  []string
+	queries, commands, qTable, cTable, schema []string
+	rules                                     map[string]bool
+	noArgs                                    bool
+}
+
+// add declares a type, refusing a name roux owns or another feature has.
+func (t *tsFile) add(f Feature, name, text string) {
+	if slices.Contains(tsReserved, name) {
+		t.problems = append(t.problems, fmt.Sprintf("%s has a type named %s, one of roux's names in the front end's contract (%s): rename it", f.Path, name, strings.Join(tsReserved, ", ")))
+		return
+	}
+	if prior, ok := t.owner[name]; ok && prior != f.Path {
+		t.problems = append(t.problems, fmt.Sprintf("%s and %s both have a type named %s, and the front end's contract has one namespace: rename one", prior, f.Path, name))
+		return
+	}
+	t.owner[name], t.types[name] = f.Path, text
+}
+
+// args is the name of an endpoint's args type, declared when it has any.
+func (t *tsFile) args(f Feature, name string, fields []Field) string {
+	if len(fields) == 0 {
+		t.noArgs = true
+		return "NoArgs"
+	}
+	n := exported(name) + "Args"
+	t.add(f, n, tsInterface(n, fields, tsArgs, t.types))
+	return n
+}
+
+func (t *tsFile) feature(f Feature) {
+	for _, ty := range f.Types {
+		t.add(f, ty.Name, tsInterface(ty.Name, ty.Fields, tsResult, t.types))
+	}
+	for _, q := range f.Queries {
+		a := t.args(f, q.Name, withToken(q.Link, q.Args))
+		pkg, name, ok := strings.Cut(q.Row, ".")
+		if !ok {
+			pkg, name = "", q.Row
+		}
+		row := tsNamed(pkg, name, t.types)
+		t.queries = append(t.queries, fmt.Sprintf("  %s: { kind: \"query\"; args: %s; row: %s; dependsOn: %s };\n", q.Name, a, row, tsList(q.DependsOn)))
+		t.qTable = append(t.qTable, fmt.Sprintf("    %s: { kind: \"query\", dependsOn: %s },\n", q.Name, tsList(q.DependsOn)))
+	}
+	for _, l := range f.Lookups {
+		a := t.args(f, l.Name, withToken(l.Link, l.Args))
+		t.queries = append(t.queries, fmt.Sprintf("  %s: { kind: \"lookup\"; args: %s; row: %s; dependsOn: %s };\n", l.Name, a, tsRef(l.Result, t.types), tsList(l.DependsOn)))
+		t.qTable = append(t.qTable, fmt.Sprintf("    %s: { kind: \"lookup\", dependsOn: %s },\n", l.Name, tsList(l.DependsOn)))
+	}
+	for _, c := range f.Commands {
+		t.command(f, c)
+	}
+}
+
+func (t *tsFile) command(f Feature, c Command) {
+	c.Input = withToken(c.Link, c.Input)
+	in := exported(c.Name)
+	t.add(f, in, tsInterface(in, c.Input, tsInput, t.types))
+	emits := c.Emits
+	if c.Activity != nil {
+		emits = append(slices.Clone(emits), "activityRecorded")
+	}
+	t.commands = append(t.commands, fmt.Sprintf("  %s: { input: %s; result: %s; emits: %s };\n", c.Name, in, c.Result, tsList(emits)))
+	t.cTable = append(t.cTable, fmt.Sprintf("    %s: { emits: %s, input: commandSchemas.%s },\n", c.Name, tsList(emits), c.Name))
+	t.schema = append(t.schema, tsSchema(c, t.rules))
+}
+
 // TypeScriptFile is the app's frontend/src/contract.gen.ts: every contract's types, the Queries
 // and Commands a surface's bindings are typed by, and the events the runtime refetches on. Names
 // share one namespace in TypeScript, so two features with a type of one name are refused.
 func TypeScriptFile(s Set) ([]byte, error) {
-	types := map[string]string{}
-	owner := map[string]string{}
-	var problems []string
-	add := func(f Feature, name, text string) {
-		if slices.Contains(tsReserved, name) {
-			problems = append(problems, fmt.Sprintf("%s has a type named %s, one of roux's names in the front end's contract (%s): rename it", f.Path, name, strings.Join(tsReserved, ", ")))
-			return
-		}
-		if prior, ok := owner[name]; ok && prior != f.Path {
-			problems = append(problems, fmt.Sprintf("%s and %s both have a type named %s, and the front end's contract has one namespace: rename one", prior, f.Path, name))
-			return
-		}
-		owner[name], types[name] = f.Path, text
-	}
-	var queries, commands, qTable, cTable, schemas []string
-	rules := map[string]bool{}
-	noArgs := false
+	t := &tsFile{types: map[string]string{}, owner: map[string]string{}, rules: map[string]bool{}}
 	for _, f := range s.Features {
-		for _, t := range f.Types {
-			add(f, t.Name, tsInterface(t.Name, t.Fields, tsResult, types))
-		}
-		args := func(name string, fields []Field) string {
-			if len(fields) == 0 {
-				noArgs = true
-				return "NoArgs"
-			}
-			n := exported(name) + "Args"
-			add(f, n, tsInterface(n, fields, tsArgs, types))
-			return n
-		}
-		for _, q := range f.Queries {
-			a := args(q.Name, withToken(q.Link, q.Args))
-			pkg, name, ok := strings.Cut(q.Row, ".")
-			if !ok {
-				pkg, name = "", q.Row
-			}
-			row := tsNamed(pkg, name, types)
-			queries = append(queries, fmt.Sprintf("  %s: { kind: \"query\"; args: %s; row: %s; dependsOn: %s };\n", q.Name, a, row, tsList(q.DependsOn)))
-			qTable = append(qTable, fmt.Sprintf("    %s: { kind: \"query\", dependsOn: %s },\n", q.Name, tsList(q.DependsOn)))
-		}
-		for _, l := range f.Lookups {
-			a := args(l.Name, withToken(l.Link, l.Args))
-			queries = append(queries, fmt.Sprintf("  %s: { kind: \"lookup\"; args: %s; row: %s; dependsOn: %s };\n", l.Name, a, tsRef(l.Result, types), tsList(l.DependsOn)))
-			qTable = append(qTable, fmt.Sprintf("    %s: { kind: \"lookup\", dependsOn: %s },\n", l.Name, tsList(l.DependsOn)))
-		}
-		for _, c := range f.Commands {
-			c.Input = withToken(c.Link, c.Input)
-			in := exported(c.Name)
-			add(f, in, tsInterface(in, c.Input, tsInput, types))
-			emits := c.Emits
-			if c.Activity != nil {
-				emits = append(slices.Clone(emits), "activityRecorded")
-			}
-			commands = append(commands, fmt.Sprintf("  %s: { input: %s; result: %s; emits: %s };\n", c.Name, in, c.Result, tsList(emits)))
-			cTable = append(cTable, fmt.Sprintf("    %s: { emits: %s, input: commandSchemas.%s },\n", c.Name, tsList(emits), c.Name))
-			schemas = append(schemas, tsSchema(c, rules))
-		}
+		t.feature(f)
 	}
-	if len(problems) > 0 {
-		return nil, errors.New("contract: " + strings.Join(problems, "\n"))
+	if len(t.problems) > 0 {
+		return nil, errors.New("contract: " + strings.Join(t.problems, "\n"))
 	}
-	if noArgs {
-		types["NoArgs"] = "export type NoArgs = Record<string, never>;\n"
+	if t.noArgs {
+		t.types["NoArgs"] = "export type NoArgs = Record<string, never>;\n"
 	}
-	for _, rows := range [][]string{queries, commands, qTable, cTable, schemas} {
+	for _, rows := range [][]string{t.queries, t.commands, t.qTable, t.cTable, t.schema} {
 		sort.Strings(rows)
 	}
-	names := make([]string, 0, len(types))
-	for n := range types {
+	return []byte(t.render()), nil
+}
+
+// render writes the file: imports, every type, the Queries and Commands tables, then the runtime's.
+func (t *tsFile) render() string {
+	names := make([]string, 0, len(t.types))
+	for n := range t.types {
 		names = append(names, n)
 	}
 	sort.Strings(names)
@@ -111,34 +132,34 @@ func TypeScriptFile(s Set) ([]byte, error) {
 	var b strings.Builder
 	b.WriteString("// Generated from the contract files by roux generate. Do not edit.\n\n")
 	var imports []string
-	if len(schemas) > 0 {
-		used := make([]string, 0, len(rules))
-		for r := range rules {
+	if len(t.schema) > 0 {
+		used := make([]string, 0, len(t.rules))
+		for r := range t.rules {
 			used = append(used, r)
 		}
 		sort.Strings(used)
 		imports = append(imports, "import { z } from \"zod\";\n", "import { "+strings.Join(used, ", ")+" } from \"@jwcarman/roux-web/form\";\n")
 	}
-	if _, ok := types["Money"]; ok {
+	if _, ok := t.types["Money"]; ok {
 		imports = append(imports, "import type { Money } from \"@jwcarman/roux-web/money\";\n")
 	}
 	if len(imports) > 0 {
 		b.WriteString(strings.Join(imports, "") + "\n")
 	}
 	for _, n := range names {
-		if types[n] != "" {
-			b.WriteString(types[n] + "\n")
+		if t.types[n] != "" {
+			b.WriteString(t.types[n] + "\n")
 		}
 	}
-	b.WriteString(tsTable("Queries", strings.Join(queries, "")))
-	b.WriteString(tsTable("Commands", strings.Join(commands, "")))
-	if len(schemas) > 0 {
+	b.WriteString(tsTable("Queries", strings.Join(t.queries, "")))
+	b.WriteString(tsTable("Commands", strings.Join(t.commands, "")))
+	if len(t.schema) > 0 {
 		b.WriteString("/** Each command's input rules, the contract's, in the server's words: a form validates with them. */\n")
-		b.WriteString("export const commandSchemas = {\n" + strings.Join(schemas, "") + "} as const;\n\n")
+		b.WriteString("export const commandSchemas = {\n" + strings.Join(t.schema, "") + "} as const;\n\n")
 	}
 	b.WriteString("/** Each query's events and each command's events and input rules, for the runtime (the types above are for the compiler). */\n")
-	b.WriteString("export const contract = {\n  queries: {\n" + strings.Join(qTable, "") + "  },\n  commands: {\n" + strings.Join(cTable, "") + "  },\n} as const;\n")
-	return []byte(b.String()), nil
+	b.WriteString("export const contract = {\n  queries: {\n" + strings.Join(t.qTable, "") + "  },\n  commands: {\n" + strings.Join(t.cTable, "") + "  },\n} as const;\n")
+	return b.String()
 }
 
 // tsSchema is a command's input as a Zod object of roux-web's rules, noting each rule it uses.

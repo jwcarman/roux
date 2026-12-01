@@ -69,25 +69,35 @@ func Read(ctx context.Context, db Querier, names Names, req page.Request, where 
 	if err != nil {
 		return page.Page[Entry]{}, err
 	}
-	entries, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (Entry, error) {
-		var e Entry
-		var details []byte
-		if err := row.Scan(&e.ID, &e.OccurredAt, &e.ActorID, &e.Type, &e.Description, &details); err != nil {
-			return e, err
-		}
-		e.OccurredAt = e.OccurredAt.UTC()
-		e.Details = json.RawMessage(details)
-		if render, ok := renderers.Load(e.Type); ok {
-			if text, ok := render.(func(json.RawMessage) (string, bool))(e.Details); ok {
-				e.Description = text
-			}
-		}
-		return e, nil
-	})
+	entries, err := pgx.CollectRows(rows, scanEntry)
 	if err != nil {
 		return page.Page[Entry]{}, err
 	}
+	if err := nameActors(ctx, names, entries); err != nil {
+		return page.Page[Entry]{}, err
+	}
+	return page.Of(entries, req, total), nil
+}
 
+// scanEntry reads one row, described by its type's renderer when one is registered.
+func scanEntry(row pgx.CollectableRow) (Entry, error) {
+	var e Entry
+	var details []byte
+	if err := row.Scan(&e.ID, &e.OccurredAt, &e.ActorID, &e.Type, &e.Description, &details); err != nil {
+		return e, err
+	}
+	e.OccurredAt = e.OccurredAt.UTC()
+	e.Details = json.RawMessage(details)
+	if render, ok := renderers.Load(e.Type); ok {
+		if text, ok := render.(func(json.RawMessage) (string, bool))(e.Details); ok {
+			e.Description = text
+		}
+	}
+	return e, nil
+}
+
+// nameActors sets each entry's ActorName: System for none, Unknown for one names does not know.
+func nameActors(ctx context.Context, names Names, entries []Entry) error {
 	var actors []uuid.UUID
 	for _, e := range entries {
 		if e.ActorID != nil && !slices.Contains(actors, *e.ActorID) {
@@ -96,8 +106,9 @@ func Read(ctx context.Context, db Querier, names Names, req page.Request, where 
 	}
 	named := map[uuid.UUID]string{}
 	if len(actors) > 0 && names != nil {
+		var err error
 		if named, err = names(ctx, actors); err != nil {
-			return page.Page[Entry]{}, err
+			return err
 		}
 	}
 	for i := range entries {
@@ -110,5 +121,5 @@ func Read(ctx context.Context, db Querier, names Names, req page.Request, where 
 			entries[i].ActorName = Unknown
 		}
 	}
-	return page.Of(entries, req, total), nil
+	return nil
 }

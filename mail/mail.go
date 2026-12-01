@@ -64,7 +64,7 @@ func New(cfg Config) (*Mailer, error) {
 		}
 		cfg.Layout = stock
 	}
-	layout, err := htmltemplate.New("layout.html").Option("missingkey=error").Parse(cfg.Layout)
+	layout, err := htmltemplate.New(layoutFile).Option("missingkey=error").Parse(cfg.Layout)
 	if err != nil {
 		return nil, fmt.Errorf("mail: the layout: %w", err)
 	}
@@ -124,7 +124,7 @@ func define[Values any](files fs.FS, name string, sample Values) (Email[Values],
 		return Email[Values]{}, fmt.Errorf(`%s.txt has no subject: start it with {{define "subject"}}...{{end}}`, name)
 	}
 	e := Email[Values]{name: name, text: text, body: string(body)}
-	check, err := htmltemplate.New("layout.html").Parse(`{{template "body" .}}`)
+	check, err := htmltemplate.New(layoutFile).Parse(`{{template "body" .}}`)
 	if err != nil {
 		return Email[Values]{}, err
 	}
@@ -153,7 +153,7 @@ func (e Email[Values]) render(layout *htmltemplate.Template, to string, d data[V
 	if err := e.text.Execute(&text, d); err != nil {
 		return Message{}, err
 	}
-	if err := page.ExecuteTemplate(&html, "layout.html", d); err != nil {
+	if err := page.ExecuteTemplate(&html, layoutFile, d); err != nil {
 		return Message{}, err
 	}
 	// A subject is one header line: a line break in it would end the header.

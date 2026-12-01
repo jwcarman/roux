@@ -112,34 +112,38 @@ func (r *reader) opener(where, permission, link string) {
 func (r *reader) fields(where string, data json.RawMessage, limits bool) []Field {
 	var out []Field
 	for _, kv := range r.object(where, data) {
-		at := where + " field " + kv.key
-		if !camel.MatchString(kv.key) {
-			r.bad(at, "field names are camelCase (assigneeIds)")
+		if fl, ok := r.field(where+" field "+kv.key, kv, limits); ok {
+			out = append(out, fl)
 		}
-		var word string
-		if err := json.Unmarshal(kv.value, &word); err == nil {
-			out = append(out, Field{Name: kv.key, Type: r.typeRef(at, word)})
-			continue
-		}
-		var c choiceJSON
-		if bytes.Contains(kv.value, []byte(`"choice"`)) {
-			if r.strict(at, kv.value, &c) {
-				if len(c.Choice) == 0 {
-					r.bad(at, "a choice needs at least one word")
-				}
-				out = append(out, Field{Name: kv.key, Type: TypeRef{Kind: Choice, Choice: c.Choice, Optional: c.Optional}})
-			}
-			continue
-		}
-		if bytes.Contains(kv.value, []byte(`"type"`)) || bytes.Contains(kv.value, []byte(`"min"`)) || bytes.Contains(kv.value, []byte(`"max"`)) {
-			if ref, ok := r.limited(at, kv.value, limits); ok {
-				out = append(out, Field{Name: kv.key, Type: ref})
-			}
-			continue
-		}
-		r.bad(at, "a field's type is a word (text, id, date?, ItemRow[]), a choice, or {\"type\": ..., \"max\": ...}; name the object in \"types\" and use its name")
 	}
 	return out
+}
+
+// field reads one field: a type word, a choice, or an object with limits.
+func (r *reader) field(at string, kv member, limits bool) (Field, bool) {
+	if !camel.MatchString(kv.key) {
+		r.bad(at, "field names are camelCase (assigneeIds)")
+	}
+	var word string
+	if err := json.Unmarshal(kv.value, &word); err == nil {
+		return Field{Name: kv.key, Type: r.typeRef(at, word)}, true
+	}
+	if bytes.Contains(kv.value, []byte(`"choice"`)) {
+		var c choiceJSON
+		if !r.strict(at, kv.value, &c) {
+			return Field{}, false
+		}
+		if len(c.Choice) == 0 {
+			r.bad(at, "a choice needs at least one word")
+		}
+		return Field{Name: kv.key, Type: TypeRef{Kind: Choice, Choice: c.Choice, Optional: c.Optional}}, true
+	}
+	if bytes.Contains(kv.value, []byte(`"type"`)) || bytes.Contains(kv.value, []byte(`"min"`)) || bytes.Contains(kv.value, []byte(`"max"`)) {
+		ref, ok := r.limited(at, kv.value, limits)
+		return Field{Name: kv.key, Type: ref}, ok
+	}
+	r.bad(at, "a field's type is a word (text, id, date?, ItemRow[]), a choice, or {\"type\": ..., \"max\": ...}; name the object in \"types\" and use its name")
+	return Field{}, false
 }
 
 // limitedJSON is a field written as an object: its type word, and its limits.
@@ -228,80 +232,123 @@ func (r *reader) check(f *Feature) {
 	for _, t := range f.Types {
 		named[t.Name] = true
 	}
-	ref := func(where string, t TypeRef) {
-		if t.Kind == Named && t.Package == "" && !named[t.Name] {
-			r.bad(where, "there is no type named %s: add it under \"types\"", t.Name)
-		}
-	}
 	for _, t := range f.Types {
 		for _, fl := range t.Fields {
-			ref("type "+t.Name+" field "+fl.Name, fl.Type)
-		}
-	}
-	args := func(where string, fields []Field) {
-		for _, fl := range fields {
-			if !fl.Type.Scalar() {
-				r.bad(where+" arg "+fl.Name, "args are single values (text, id, date, a choice...), not lists or objects: they arrive as query parameters")
-			}
-		}
-	}
-	events := func(where string, names []string) {
-		for _, e := range names {
-			if !camel.MatchString(e) {
-				r.bad(where, "events are camelCase (itemsChanged), not %q", e)
-			}
+			r.checkNamed(named, "type "+t.Name+" field "+fl.Name, fl.Type)
 		}
 	}
 	for _, q := range f.Queries {
-		where := "query " + q.Name
-		args(where, q.Args)
-		events(where, q.DependsOn)
-		if row := r.typeRef(where+" row", q.Row); row.Kind != Named || row.List || row.Optional {
-			r.bad(where+" row", "a row is one type's name (ItemRow, activity.Entry), not %q", q.Row)
-		} else {
-			ref(where+" row", row)
-		}
-		switch most := cmp.Or(q.MaxPageSize, page.DefaultMaxSize); {
-		case q.PageSize < 0 || q.MaxPageSize < 0:
-			r.bad(where, "pageSize and maxPageSize are counts of rows, not below 0")
-		case q.PageSize > most:
-			r.bad(where, "pageSize %d is above maxPageSize %d", q.PageSize, most)
-		}
-		// No sorts is a query in a fixed order (a history, newest first): it takes no sortBy.
-		for _, s := range q.Sorts {
-			if !upper.MatchString(s) {
-				r.bad(where, "sorts are UPPER_CASE (DAY, TITLE), not %q", s)
-			}
-		}
-		switch {
-		case len(q.Sorts) == 0 && q.DefaultSort != "":
-			r.bad(where, "defaultSort %q needs sorts, the sortBy words its paginator orders by; a query in a fixed order has neither", q.DefaultSort)
-		case len(q.Sorts) > 0 && !slices.Contains(q.Sorts, q.DefaultSort):
-			r.bad(where, "defaultSort %q is not one of its sorts %v", q.DefaultSort, q.Sorts)
-		}
+		r.checkQuery(named, q)
 	}
 	for _, l := range f.Lookups {
 		where := "lookup " + l.Name
-		args(where, l.Args)
-		events(where, l.DependsOn)
-		ref(where+" result", l.Result)
+		r.checkArgs(where, l.Args)
+		r.checkEvents(where, l.DependsOn)
+		r.checkNamed(named, where+" result", l.Result)
 	}
 	for _, c := range f.Commands {
-		where := "command " + c.Name
-		events(where, c.Emits)
-		ref(where+" result", TypeRef{Kind: Named, Name: c.Result})
-		for _, fl := range c.Input {
-			if fl.Name == "validate" {
-				r.bad(where+" input field validate", "\"validate\" is the name of the input's Validate method: rename the field")
-			}
-			if fl.Name == "amounts" || fl.Name == "useCurrency" {
-				r.bad(where+" input field "+fl.Name, "%q is the name of a method of an input that takes money (cqrs.Priced): rename the field", fl.Name)
-			}
-			if fl.Type.Kind == Named {
-				r.bad(where+" input field "+fl.Name, "an input field is a single value or a list of them (text, id[]), not an object")
+		r.checkCommand(named, c)
+	}
+}
+
+// checkNamed reports a type name the file does not declare under "types".
+func (r *reader) checkNamed(named map[string]bool, where string, t TypeRef) {
+	if t.Kind == Named && t.Package == "" && !named[t.Name] {
+		r.bad(where, "there is no type named %s: add it under \"types\"", t.Name)
+	}
+}
+
+func (r *reader) checkArgs(where string, fields []Field) {
+	for _, fl := range fields {
+		if !fl.Type.Scalar() {
+			r.bad(where+" arg "+fl.Name, "args are single values (text, id, date, a choice...), not lists or objects: they arrive as query parameters")
+		}
+	}
+}
+
+func (r *reader) checkEvents(where string, names []string) {
+	for _, e := range names {
+		if !camel.MatchString(e) {
+			r.bad(where, "events are camelCase (itemsChanged), not %q", e)
+		}
+	}
+}
+
+func (r *reader) checkQuery(named map[string]bool, q Query) {
+	where := "query " + q.Name
+	r.checkArgs(where, q.Args)
+	r.checkEvents(where, q.DependsOn)
+	if row := r.typeRef(where+" row", q.Row); row.Kind != Named || row.List || row.Optional {
+		r.bad(where+" row", "a row is one type's name (ItemRow, activity.Entry), not %q", q.Row)
+	} else {
+		r.checkNamed(named, where+" row", row)
+	}
+	switch most := cmp.Or(q.MaxPageSize, page.DefaultMaxSize); {
+	case q.PageSize < 0 || q.MaxPageSize < 0:
+		r.bad(where, "pageSize and maxPageSize are counts of rows, not below 0")
+	case q.PageSize > most:
+		r.bad(where, "pageSize %d is above maxPageSize %d", q.PageSize, most)
+	}
+	r.checkSorts(where, q)
+}
+
+func (r *reader) checkSorts(where string, q Query) {
+	// No sorts is a query in a fixed order (a history, newest first): it takes no sortBy.
+	for _, s := range q.Sorts {
+		if !upper.MatchString(s) {
+			r.bad(where, "sorts are UPPER_CASE (DAY, TITLE), not %q", s)
+		}
+	}
+	switch {
+	case len(q.Sorts) == 0 && q.DefaultSort != "":
+		r.bad(where, "defaultSort %q needs sorts, the sortBy words its paginator orders by; a query in a fixed order has neither", q.DefaultSort)
+	case len(q.Sorts) > 0 && !slices.Contains(q.Sorts, q.DefaultSort):
+		r.bad(where, "defaultSort %q is not one of its sorts %v", q.DefaultSort, q.Sorts)
+	}
+}
+
+func (r *reader) checkCommand(named map[string]bool, c Command) {
+	where := "command " + c.Name
+	r.checkEvents(where, c.Emits)
+	r.checkNamed(named, where+" result", TypeRef{Kind: Named, Name: c.Result})
+	for _, fl := range c.Input {
+		if fl.Name == "validate" {
+			r.bad(where+" input field validate", "\"validate\" is the name of the input's Validate method: rename the field")
+		}
+		if fl.Name == "amounts" || fl.Name == "useCurrency" {
+			r.bad(where+" input field "+fl.Name, "%q is the name of a method of an input that takes money (cqrs.Priced): rename the field", fl.Name)
+		}
+		if fl.Type.Kind == Named {
+			r.bad(where+" input field "+fl.Name, "an input field is a single value or a list of them (text, id[]), not an object")
+		}
+	}
+}
+
+// activityField is the type of the field p names in c's input or result.
+func activityField(f *Feature, c *Command, p Path) (TypeRef, bool) {
+	var fields []Field
+	switch p.Source {
+	case "input":
+		fields = c.Input
+	case "result":
+		for _, t := range f.Types {
+			if t.Name == c.Result {
+				fields = t.Fields
 			}
 		}
 	}
+	for _, fl := range fields {
+		if fl.Name == p.Field {
+			return fl.Type, true
+		}
+	}
+	return TypeRef{}, false
+}
+
+// activityPath reads "input.field" or "result.field".
+func activityPath(s string) (Path, bool) {
+	src, name, ok := strings.Cut(s, ".")
+	return Path{Source: src, Field: name}, ok && (src == "input" || src == "result")
 }
 
 // activity reads a command's activity line against its input and result.
@@ -314,55 +361,22 @@ func (r *reader) activity(f *Feature, c *Command, a activityJSON) {
 	if strings.TrimSpace(a.Text) == "" {
 		r.bad(where, "the text is the sentence the log shows (Added {input.title})")
 	}
-	field := func(p Path) (TypeRef, bool) {
-		var fields []Field
-		switch p.Source {
-		case "input":
-			fields = c.Input
-		case "result":
-			for _, t := range f.Types {
-				if t.Name == c.Result {
-					fields = t.Fields
-				}
-			}
-		}
-		for _, fl := range fields {
-			if fl.Name == p.Field {
-				return fl.Type, true
-			}
-		}
-		return TypeRef{}, false
-	}
-	path := func(s string) (Path, bool) {
-		src, name, ok := strings.Cut(s, ".")
-		return Path{Source: src, Field: name}, ok && (src == "input" || src == "result")
-	}
 	for _, m := range hole.FindAllStringSubmatch(a.Text, -1) {
 		p := Path{Source: m[1], Field: m[2]}
-		t, ok := field(p)
-		switch {
-		case !ok:
-			r.bad(where, "{%s} is not a field of the command's input or result", p)
-		case p.Field == "type" || p.Field == "describe":
-			r.bad(where, "{%s}: %q is the name of a method of the activity's kind (Type, Describe): rename the field", p, p.Field)
-		case !t.Scalar():
-			r.bad(where, "{%s} is not a single value: a placeholder names a text, number, id, date, time or choice", p)
-		case t.Kind == Money:
-			r.bad(where, "{%s} is an amount of money: a placeholder names a text, number, id, date, time or choice", p)
-		case !slices.Contains(out.Placeholders, p):
+		if r.placeholderOK(where, p, f, c) && !slices.Contains(out.Placeholders, p) {
 			out.Placeholders = append(out.Placeholders, p)
 		}
 	}
-	if p, ok := path(a.Anchor); !ok {
+	if p, ok := activityPath(a.Anchor); !ok {
 		r.bad(where, "the anchor is input.<field> or result.<field>, an id")
-	} else if t, ok := field(p); !ok || t.Kind != ID || t.List || t.Optional {
+	} else if t, ok := activityField(f, c, p); !ok || t.Kind != ID || t.List || t.Optional {
 		r.bad(where, "the anchor must be an id field of the input or result, not %s", a.Anchor)
 	} else {
 		out.Anchor = p
 	}
 	for _, rel := range a.Related {
-		p, ok := path(rel)
-		if t, found := field(p); !ok || !found || t.Kind != ID || t.Optional {
+		p, ok := activityPath(rel)
+		if t, found := activityField(f, c, p); !ok || !found || t.Kind != ID || t.Optional {
 			r.bad(where, "related %s must be an id or id[] field of the input or result", rel)
 			continue
 		}
@@ -371,9 +385,27 @@ func (r *reader) activity(f *Feature, c *Command, a activityJSON) {
 	c.Activity = out
 }
 
+// placeholderOK reports whether the placeholder p of an activity's text names a single value,
+// and says what is wrong when it does not.
+func (r *reader) placeholderOK(where string, p Path, f *Feature, c *Command) bool {
+	t, ok := activityField(f, c, p)
+	switch {
+	case !ok:
+		r.bad(where, "{%s} is not a field of the command's input or result", p)
+	case p.Field == "type" || p.Field == "describe":
+		r.bad(where, "{%s}: %q is the name of a method of the activity's kind (Type, Describe): rename the field", p, p.Field)
+	case !t.Scalar():
+		r.bad(where, "{%s} is not a single value: a placeholder names a text, number, id, date, time or choice", p)
+	case t.Kind == Money:
+		r.bad(where, "{%s} is an amount of money: a placeholder names a text, number, id, date, time or choice", p)
+	default:
+		return true
+	}
+	return false
+}
+
 // across checks what the files say together: unique endpoint names, declared permissions.
 func across(set Set) []string {
-	var problems []string
 	declared := map[string]bool{}
 	for _, p := range app.RouxPermissions() {
 		declared[p] = true
@@ -383,33 +415,47 @@ func across(set Set) []string {
 			declared[p.Name] = true
 		}
 	}
+	e := &endpointNames{declared: declared, owner: map[string]string{}, problems: onePerPackage(set)}
+	for _, f := range set.Features {
+		for _, q := range f.Queries {
+			e.add(f, q.Name, q.Permission)
+		}
+		for _, l := range f.Lookups {
+			e.add(f, l.Name, l.Permission)
+		}
+		for _, c := range f.Commands {
+			e.add(f, c.Name, c.Permission)
+		}
+	}
+	return e.problems
+}
+
+// endpointNames collects the endpoint names of every feature, and what is wrong with them.
+type endpointNames struct {
+	declared map[string]bool
+	owner    map[string]string
+	problems []string
+}
+
+func (e *endpointNames) add(f Feature, name, permission string) {
+	if other, ok := e.owner[name]; ok {
+		e.problems = append(e.problems, fmt.Sprintf("%s: %q is also an endpoint of %s: endpoint names are unique in the app", f.Path, name, other))
+	}
+	e.owner[name] = f.Dir
+	if permission != "" && !e.declared[permission] {
+		e.problems = append(e.problems, fmt.Sprintf("%s: %s: permission %s is not declared: add it under \"permissions\" in its feature's contract", f.Path, name, strconv.Quote(permission)))
+	}
+}
+
+// onePerPackage reports the contracts that share a package.
+func onePerPackage(set Set) []string {
+	var problems []string
 	dirs := map[string]string{}
 	for _, f := range set.Features {
 		if other, ok := dirs[f.Dir]; ok {
 			problems = append(problems, fmt.Sprintf("%s and %s are in one package: one contract per package (merge them, or move one to its own feature)", other, f.Path))
 		}
 		dirs[f.Dir] = f.Path
-	}
-	owner := map[string]string{}
-	for _, f := range set.Features {
-		name := func(n, permission string) {
-			if other, ok := owner[n]; ok {
-				problems = append(problems, fmt.Sprintf("%s: %q is also an endpoint of %s: endpoint names are unique in the app", f.Path, n, other))
-			}
-			owner[n] = f.Dir
-			if permission != "" && !declared[permission] {
-				problems = append(problems, fmt.Sprintf("%s: %s: permission %s is not declared: add it under \"permissions\" in its feature's contract", f.Path, n, strconv.Quote(permission)))
-			}
-		}
-		for _, q := range f.Queries {
-			name(q.Name, q.Permission)
-		}
-		for _, l := range f.Lookups {
-			name(l.Name, l.Permission)
-		}
-		for _, c := range f.Commands {
-			name(c.Name, c.Permission)
-		}
 	}
 	return problems
 }

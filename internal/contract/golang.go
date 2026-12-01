@@ -37,36 +37,58 @@ func declaredTwice(src []byte) []string {
 	}
 	seen := map[string]bool{}
 	var twice []string
-	see := func(id *ast.Ident) {
+	for _, id := range topLevelNames(file) {
 		if id.Name == "_" || id.Name == "init" {
-			return
+			continue
 		}
 		if seen[id.Name] && !slices.Contains(twice, id.Name) {
 			twice = append(twice, id.Name)
 		}
 		seen[id.Name] = true
 	}
+	return twice
+}
+
+// topLevelNames are the names the file declares at its top level, in order: functions (methods
+// aside), types, variables and constants.
+func topLevelNames(file *ast.File) []*ast.Ident {
+	var names []*ast.Ident
 	for _, d := range file.Decls {
 		switch d := d.(type) {
 		case *ast.FuncDecl:
 			if d.Recv == nil {
-				see(d.Name)
+				names = append(names, d.Name)
 			}
 		case *ast.GenDecl:
-			for _, spec := range d.Specs {
-				switch s := spec.(type) {
-				case *ast.TypeSpec:
-					see(s.Name)
-				case *ast.ValueSpec:
-					for _, n := range s.Names {
-						see(n)
-					}
-				}
-			}
+			names = append(names, specNames(d.Specs)...)
 		}
 	}
-	return twice
+	return names
 }
+
+func specNames(specs []ast.Spec) []*ast.Ident {
+	var names []*ast.Ident
+	for _, spec := range specs {
+		switch s := spec.(type) {
+		case *ast.TypeSpec:
+			names = append(names, s.Name)
+		case *ast.ValueSpec:
+			names = append(names, s.Names...)
+		}
+	}
+	return names
+}
+
+// The lines of generated Go that open or continue a block, and the parameters most endpoints take,
+// which the generators write in many places.
+const (
+	openConst    = "const ("
+	openStruct   = "type %s struct {"
+	elseBranch   = "} else {"
+	endpointOpen = "cqrs.%s[%s, %s]{"
+	callerParam  = "caller *authn.Principal"
+	linkParam    = "link links.Link"
+)
 
 type goGen struct {
 	strings.Builder
@@ -265,7 +287,7 @@ func (g *goGen) events() []string {
 func (g *goGen) constants() {
 	if len(g.f.Permissions) > 0 {
 		g.p("// The feature's permissions.")
-		g.p("const (")
+		g.p(openConst)
 		for _, p := range g.f.Permissions {
 			g.p("%s = %q // %s", exported(p.Name), p.Name, p.Meaning)
 		}
@@ -281,7 +303,7 @@ func (g *goGen) constants() {
 	}
 	if ev := g.events(); len(ev) > 0 {
 		g.p("// The events the feature's endpoints emit or depend on.")
-		g.p("const (")
+		g.p(openConst)
 		for _, e := range ev {
 			g.p("%s = %q", exported(e), e)
 		}
@@ -300,7 +322,7 @@ func (g *goGen) choices(owner string, fields []Field) {
 		g.p("// %s is %s's %s: one of %s.", name, owner, fl.Name, strings.Join(fl.Type.Choice, ", "))
 		g.p("type %s string", name)
 		g.p("")
-		g.p("const (")
+		g.p(openConst)
 		for _, word := range fl.Type.Choice {
 			g.p("%s%s %s = %q", name, exported(word), name, word)
 		}
@@ -313,7 +335,7 @@ func (g *goGen) typ(t Type) {
 	g.choices(t.Name, t.Fields)
 	g.p("// %s is a type of the contract. Each field's db tag is its column, snake_case, for a", t.Name)
 	g.p("// paginator or a scan of a view with those columns.")
-	g.p("type %s struct {", t.Name)
+	g.p(openStruct, t.Name)
 	for _, fl := range t.Fields {
 		g.p("%s %s `json:%q db:%q`", exported(fl.Name), goType(fl.Type, t.Name, fl.Name, inResult), fl.Name, column(fl.Name))
 	}
@@ -347,13 +369,13 @@ func (g *goGen) argsTypes(endpoint string, args []Field) {
 	wire := unexported(endpoint) + "ArgsWire"
 	g.choices(name, args)
 	g.p("// %s are the %s endpoint's args.", name, endpoint)
-	g.p("type %s struct {", name)
+	g.p(openStruct, name)
 	for _, fl := range args {
 		g.p("%s %s", exported(fl.Name), goType(fl.Type, name, fl.Name, inClean))
 	}
 	g.p("}")
 	g.p("")
-	g.p("type %s struct {", wire)
+	g.p(openStruct, wire)
 	for _, fl := range args {
 		tag := fmt.Sprintf(`query:"%s"`, fl.Name)
 		if fl.Type.Kind == Choice {
@@ -386,7 +408,7 @@ func (g *goGen) scalar(src, dst string, fl Field, owner string) {
 	} else {
 		g.p("if s := strings.TrimSpace(%s); s == \"\" {", src)
 		g.p("bad = append(bad, problem.Violation{Field: %q, Message: %s})", fl.Name, missing(t))
-		g.p("} else {")
+		g.p(elseBranch)
 	}
 	set := func(expr string) {
 		switch {
@@ -436,7 +458,7 @@ func (g *goGen) scalar(src, dst string, fl Field, owner string) {
 		name := owner + exported(fl.Name)
 		g.p("if v := %s(s); !slices.Contains([]%s{%s}, v) {", name, name, choiceList(name, t.Choice))
 		g.p("bad = append(bad, problem.Violation{Field: %q, Message: %q})", fl.Name, "Must be one of "+strings.Join(t.Choice, ", "))
-		g.p("} else {")
+		g.p(elseBranch)
 		set("v")
 		g.p("}")
 	}
@@ -460,7 +482,7 @@ func (g *goGen) query(q Query) {
 	g.p("// %s is how the %s query may be sorted: the sortBy words a client sends.", sort, q.Name)
 	g.p("type %s string", sort)
 	g.p("")
-	g.p("const (")
+	g.p(openConst)
 	for _, s := range q.Sorts {
 		g.p("%s%s %s = %q", sort, exported(strings.ToLower(s)), sort, s)
 	}
@@ -476,14 +498,14 @@ func (g *goGen) command(c Command) {
 	g.choices(name, c.Input)
 	g.p("// %s is the %s command's input, its shape checked. Its Validate, written beside the", name, c.Name)
 	g.p("// handlers, checks the rest (a length, a range) and answers the clean input Run is given.")
-	g.p("type %s struct {", name)
+	g.p(openStruct, name)
 	for _, fl := range c.Input {
 		g.p("%s %s", exported(fl.Name), goType(fl.Type, name, fl.Name, inClean))
 	}
 	g.p("}")
 	g.p("")
 	g.p("// %s is the %s command's input as JSON brings it.", wire, c.Name)
-	g.p("type %s struct {", wire)
+	g.p(openStruct, wire)
 	for _, fl := range c.Input {
 		w := "*string"
 		switch {
@@ -545,73 +567,101 @@ func (g *goGen) inputField(fl Field, owner string) {
 	field := exported(fl.Name)
 	t := fl.Type
 	switch {
-	case t.List && (t.Kind == Integer || t.Kind == Number || t.Kind == Boolean):
-		g.p("in.%s = append(%s{}, w.%s...)", field, goType(t, owner, fl.Name, inClean), field)
-		g.listLimits(fl)
 	case t.List:
-		g.p("in.%s = %s{}", field, goType(t, owner, fl.Name, inClean))
-		g.p("for _, s := range w.%s {", field)
-		one := Field{Name: fl.Name, Type: TypeRef{Kind: t.Kind, Choice: t.Choice}}
-		g.p("var one %s", goType(one.Type, owner, fl.Name, inClean))
-		g.p("before := len(bad)")
-		g.scalar("s", "one", one, owner)
-		g.p("if len(bad) > before { bad = bad[:before]; bad = append(bad, problem.Violation{Field: %q, Message: problem.InvalidValue}); break }", fl.Name)
-		g.p("in.%s = append(in.%s, one)", field, field)
-		g.p("}")
-		g.listLimits(fl)
+		g.inputList(fl, owner)
 	case t.Kind == Integer || t.Kind == Number || t.Kind == Boolean:
-		if t.Optional {
-			g.p("in.%s = w.%s", field, field)
-		} else {
-			g.p("if w.%s == nil { bad = append(bad, problem.Violation{Field: %q, Message: problem.MustNotBeEmpty}) } else { in.%s = *w.%s }", field, fl.Name, field, field)
-		}
-		if t.Min != nil || t.Max != nil {
-			g.p("if w.%s != nil {", field)
-			g.p("if m := problem.Range(float64(*w.%s), %s); m != \"\" { bad = append(bad, problem.Violation{Field: %q, Message: m}) }", field, limitArgs(t), fl.Name)
-			g.p("}")
-		}
+		g.inputNumeric(fl)
 	case t.Kind == Money:
-		g.p("if m, present, msg := contractMoney(w.%s, w.currency); msg != \"\" {", field)
-		g.p("bad = append(bad, problem.Violation{Field: %q, Message: msg})", fl.Name)
-		g.p("} else if present {")
-		if t.Optional {
-			g.p("in.%s = &m", field)
-		} else {
-			g.p("in.%s = m", field)
-			g.p("} else {")
-			g.p("bad = append(bad, problem.Violation{Field: %q, Message: problem.MustNotBeEmpty})", fl.Name)
-		}
-		g.p("}")
+		g.inputMoney(fl)
 	case t.Kind == Text || t.Kind == Email || t.Kind == Phone:
-		// Text is trimmed: the handler gets what the person meant, and optional blank text is nil. An email address
-		// or a phone number is text the browser's rule takes, or a violation in its words.
-		g.p("if w.%s != nil {", field)
-		g.p("if s := strings.TrimSpace(*w.%s); s != \"\" {", field)
-		if t.Kind != Text {
-			g.p("if m := problem.%s(s); m != \"\" { bad = append(bad, problem.Violation{Field: %q, Message: m}) }", exported(string(t.Kind)), fl.Name)
-		}
-		if t.Max != nil {
-			least := int64(1)
-			if t.Optional {
-				least = 0
-			}
-			if t.Min != nil {
-				least = *t.Min
-			}
-			g.p("if m := problem.TextLength(s, %d, %d); m != \"\" { bad = append(bad, problem.Violation{Field: %q, Message: m}) }", least, *t.Max, fl.Name)
-		}
-		if t.Optional {
-			g.p("in.%s = &s", field)
-		} else {
-			g.p("in.%s = s", field)
-		}
-		g.p("}")
-		g.p("}")
-		if !t.Optional {
-			g.p("if in.%s == \"\" { bad = append(bad, problem.Violation{Field: %q, Message: problem.MustNotBeBlank}) }", field, fl.Name)
-		}
+		g.inputText(fl)
 	default:
 		g.scalar("contractString(w."+field+")", "in."+field, fl, owner)
+	}
+}
+
+// inputList writes the conversion of a list: a list of numbers or booleans is copied, any other is
+// converted one by one, and the first bad one makes the whole field invalid.
+func (g *goGen) inputList(fl Field, owner string) {
+	field := exported(fl.Name)
+	t := fl.Type
+	if t.Kind == Integer || t.Kind == Number || t.Kind == Boolean {
+		g.p("in.%s = append(%s{}, w.%s...)", field, goType(t, owner, fl.Name, inClean), field)
+		g.listLimits(fl)
+		return
+	}
+	g.p("in.%s = %s{}", field, goType(t, owner, fl.Name, inClean))
+	g.p("for _, s := range w.%s {", field)
+	one := Field{Name: fl.Name, Type: TypeRef{Kind: t.Kind, Choice: t.Choice}}
+	g.p("var one %s", goType(one.Type, owner, fl.Name, inClean))
+	g.p("before := len(bad)")
+	g.scalar("s", "one", one, owner)
+	g.p("if len(bad) > before { bad = bad[:before]; bad = append(bad, problem.Violation{Field: %q, Message: problem.InvalidValue}); break }", fl.Name)
+	g.p("in.%s = append(in.%s, one)", field, field)
+	g.p("}")
+	g.listLimits(fl)
+}
+
+func (g *goGen) inputNumeric(fl Field) {
+	field := exported(fl.Name)
+	t := fl.Type
+	if t.Optional {
+		g.p("in.%s = w.%s", field, field)
+	} else {
+		g.p("if w.%s == nil { bad = append(bad, problem.Violation{Field: %q, Message: problem.MustNotBeEmpty}) } else { in.%s = *w.%s }", field, fl.Name, field, field)
+	}
+	if t.Min != nil || t.Max != nil {
+		g.p("if w.%s != nil {", field)
+		g.p("if m := problem.Range(float64(*w.%s), %s); m != \"\" { bad = append(bad, problem.Violation{Field: %q, Message: m}) }", field, limitArgs(t), fl.Name)
+		g.p("}")
+	}
+}
+
+func (g *goGen) inputMoney(fl Field) {
+	field := exported(fl.Name)
+	g.p("if m, present, msg := contractMoney(w.%s, w.currency); msg != \"\" {", field)
+	g.p("bad = append(bad, problem.Violation{Field: %q, Message: msg})", fl.Name)
+	g.p("} else if present {")
+	if fl.Type.Optional {
+		g.p("in.%s = &m", field)
+	} else {
+		g.p("in.%s = m", field)
+		g.p(elseBranch)
+		g.p("bad = append(bad, problem.Violation{Field: %q, Message: problem.MustNotBeEmpty})", fl.Name)
+	}
+	g.p("}")
+}
+
+// inputText writes the conversion of text: it is trimmed, so the handler gets what the person meant,
+// and optional blank text is nil. An email address or a phone number is text the browser's rule takes,
+// or a violation in its words.
+func (g *goGen) inputText(fl Field) {
+	field := exported(fl.Name)
+	t := fl.Type
+	g.p("if w.%s != nil {", field)
+	g.p("if s := strings.TrimSpace(*w.%s); s != \"\" {", field)
+	if t.Kind != Text {
+		g.p("if m := problem.%s(s); m != \"\" { bad = append(bad, problem.Violation{Field: %q, Message: m}) }", exported(string(t.Kind)), fl.Name)
+	}
+	if t.Max != nil {
+		least := int64(1)
+		if t.Optional {
+			least = 0
+		}
+		if t.Min != nil {
+			least = *t.Min
+		}
+		g.p("if m := problem.TextLength(s, %d, %d); m != \"\" { bad = append(bad, problem.Violation{Field: %q, Message: m}) }", least, *t.Max, fl.Name)
+	}
+	if t.Optional {
+		g.p("in.%s = &s", field)
+	} else {
+		g.p("in.%s = s", field)
+	}
+	g.p("}")
+	g.p("}")
+	if !t.Optional {
+		g.p("if in.%s == \"\" { bad = append(bad, problem.Violation{Field: %q, Message: problem.MustNotBeBlank}) }", field, fl.Name)
 	}
 }
 
@@ -677,7 +727,7 @@ func (g *goGen) activity(c Command) {
 	a := c.Activity
 	name := activityName(a)
 	g.p("// %s is what the %s command records: %q.", name, c.Name, a.Text)
-	g.p("type %s struct {", name)
+	g.p(openStruct, name)
 	for _, p := range a.Placeholders {
 		key := placeholderKey(a, p)
 		g.p("%s string `json:%q`", exported(key), key)
@@ -729,32 +779,15 @@ func (g *goGen) handlers() {
 	g.p("// The feature's Service implements them; Endpoints serves them.")
 	g.p("type Handlers interface {")
 	for _, q := range g.f.Queries {
-		params := "ctx context.Context, db page.Querier, caller *authn.Principal, req page.Request"
-		if q.Link != "" {
-			params = "ctx context.Context, db page.Querier, link links.Link, req page.Request"
-		}
-		if q.Search {
-			params += ", search string"
-		}
-		if len(q.Args) > 0 {
-			params += ", args " + exported(q.Name) + "Args"
-		}
-		g.p("%s(%s) (page.Page[%s], error)", exported(q.Name), params, q.Row)
+		g.p("%s(%s) (page.Page[%s], error)", exported(q.Name), queryParams(q), q.Row)
 	}
 	for _, l := range g.f.Lookups {
-		params := "ctx context.Context, db page.Querier, caller *authn.Principal"
-		if l.Link != "" {
-			params = "ctx context.Context, db page.Querier, link links.Link"
-		}
-		if len(l.Args) > 0 {
-			params += ", args " + exported(l.Name) + "Args"
-		}
-		g.p("%s(%s) (%s, error)", exported(l.Name), params, goType(l.Result, "", "", inResult))
+		g.p("%s(%s) (%s, error)", exported(l.Name), lookupParams(l), goType(l.Result, "", "", inResult))
 	}
 	for _, c := range g.f.Commands {
-		opener := "caller *authn.Principal"
+		opener := callerParam
 		if c.Link != "" {
-			opener = "link links.Link"
+			opener = linkParam
 		}
 		g.p("%s(ctx context.Context, tx pgx.Tx, %s, in %s) (%s, error)", exported(c.Name), opener, exported(c.Name), c.Result)
 	}
@@ -766,120 +799,172 @@ func (g *goGen) handlers() {
 	g.p("")
 }
 
-func (g *goGen) endpoints() {
-	needsDeref, needsTime, needsMoney := false, false, false
-	for _, c := range g.f.Commands {
-		for _, fl := range c.Input {
-			if !fl.Type.List && fl.Type.Kind != Text && fl.Type.Kind != Integer && fl.Type.Kind != Number && fl.Type.Kind != Boolean && fl.Type.Kind != Money {
-				needsDeref = true
-			}
-			if fl.Type.Kind == Money {
-				needsMoney = true
-			}
-		}
+// queryParams are the parameters of a query's handler.
+func queryParams(q Query) string {
+	params := "ctx context.Context, db page.Querier, " + callerParam + ", req page.Request"
+	if q.Link != "" {
+		params = "ctx context.Context, db page.Querier, " + linkParam + ", req page.Request"
 	}
-	scan := func(fields []Field) {
-		for _, fl := range fields {
-			if fl.Type.Kind == Time {
-				needsTime = true
-			}
-		}
+	if q.Search {
+		params += ", search string"
 	}
+	if len(q.Args) > 0 {
+		params += ", args " + exported(q.Name) + "Args"
+	}
+	return params
+}
+
+// lookupParams are the parameters of a lookup's handler.
+func lookupParams(l Lookup) string {
+	params := "ctx context.Context, db page.Querier, " + callerParam
+	if l.Link != "" {
+		params = "ctx context.Context, db page.Querier, " + linkParam
+	}
+	if len(l.Args) > 0 {
+		params += ", args " + exported(l.Name) + "Args"
+	}
+	return params
+}
+
+// endpointNeeds is what the helpers after Endpoints must provide for the contract's fields.
+type endpointNeeds struct {
+	deref, time, money bool
+}
+
+// needs scans the contract for the helpers its fields call for.
+func (g *goGen) needs() endpointNeeds {
+	var n endpointNeeds
+	var inputs [][]Field
 	for _, q := range g.f.Queries {
-		scan(q.Args)
+		inputs = append(inputs, q.Args)
 	}
 	for _, l := range g.f.Lookups {
-		scan(l.Args)
+		inputs = append(inputs, l.Args)
 	}
 	for _, c := range g.f.Commands {
-		scan(c.Input)
+		inputs = append(inputs, c.Input)
+		n.deref = n.deref || slices.ContainsFunc(c.Input, readsThroughPointer)
+		n.money = n.money || slices.ContainsFunc(c.Input, func(fl Field) bool { return fl.Type.Kind == Money })
 	}
+	for _, fields := range inputs {
+		n.time = n.time || slices.ContainsFunc(fields, func(fl Field) bool { return fl.Type.Kind == Time })
+	}
+	return n
+}
+
+// readsThroughPointer is whether a command's wire field arrives as a pointer that contractString reads.
+func readsThroughPointer(fl Field) bool {
+	switch fl.Type.Kind {
+	case Text, Integer, Number, Boolean, Money:
+		return false
+	}
+	return !fl.Type.List
+}
+
+// opener is how an endpoint is opened: its generic type's name, the key naming who may use it, the
+// parameter its Run takes for them and the argument passed on.
+func opener(kind, permission, link string) (name, key, param, arg string) {
+	if link != "" {
+		return "Link" + kind, fmt.Sprintf("Link: %q", link), linkParam, "link"
+	}
+	return kind, fmt.Sprintf("Permission: %q", permission), callerParam, "caller"
+}
+
+func (g *goGen) endpoints() {
 	g.p("// Endpoints serves h with the contract's names, permissions and events.")
 	g.p("func Endpoints(h Handlers) []cqrs.Endpoint {")
 	g.p("return []cqrs.Endpoint{")
 	for _, q := range g.f.Queries {
-		wire := "cqrs.NoArgs"
-		if len(q.Args) > 0 {
-			wire = unexported(q.Name) + "ArgsWire"
-		}
-		kind, opener, param, arg := "Query", fmt.Sprintf("Permission: %q", q.Permission), "caller *authn.Principal", "caller"
-		if q.Link != "" {
-			kind, opener, param, arg = "LinkQuery", fmt.Sprintf("Link: %q", q.Link), "link links.Link", "link"
-		}
-		g.p("cqrs.%s[%s, %s]{", kind, wire, q.Row)
-		g.p("Name: %q, %s, DependsOn: []string{%s},", q.Name, opener, quoted(q.DependsOn))
-		g.p("Paging: page.Config{SortFields: []string{%s}, DefaultSort: %q, DefaultSize: %d, MaxSize: %d, NoTiebreak: true},", quoted(q.Sorts), q.DefaultSort, q.PageSize, q.MaxPageSize)
-		searchName, wName := "_", "_"
-		call := "ctx, db, " + arg + ", req"
-		if q.Search {
-			searchName = "search"
-			call += ", search"
-		}
-		if len(q.Args) > 0 {
-			wName = "w"
-			call += ", args"
-		}
-		g.p("Run: func(ctx context.Context, db page.Querier, %s, req page.Request, %s string, %s %s) (page.Page[%s], error) {", param, searchName, wName, wire, q.Row)
-		if len(q.Args) > 0 {
-			g.p("args, err := w.parse()")
-			g.p("if err != nil { return page.Page[%s]{}, err }", q.Row)
-		}
-		g.p("return h.%s(%s)", exported(q.Name), call)
-		g.p("},")
-		g.p("},")
+		g.queryEndpoint(q)
 	}
 	for _, l := range g.f.Lookups {
-		wire := "cqrs.NoArgs"
-		if len(l.Args) > 0 {
-			wire = unexported(l.Name) + "ArgsWire"
-		}
-		result := goType(l.Result, "", "", inResult)
-		kind, opener, param, arg := "Lookup", fmt.Sprintf("Permission: %q", l.Permission), "caller *authn.Principal", "caller"
-		if l.Link != "" {
-			kind, opener, param, arg = "LinkLookup", fmt.Sprintf("Link: %q", l.Link), "link links.Link", "link"
-		}
-		g.p("cqrs.%s[%s, %s]{", kind, wire, result)
-		g.p("Name: %q, %s, DependsOn: []string{%s},", l.Name, opener, quoted(l.DependsOn))
-		if len(l.Args) > 0 {
-			g.p("Run: func(ctx context.Context, db page.Querier, %s, w %s) (%s, error) {", param, wire, result)
-			g.p("args, err := w.parse()")
-			g.p("if err != nil { var zero %s; return zero, err }", result)
-			g.p("return h.%s(ctx, db, %s, args)", exported(l.Name), arg)
-		} else {
-			g.p("Run: func(ctx context.Context, db page.Querier, %s, _ cqrs.NoArgs) (%s, error) {", param, result)
-			g.p("return h.%s(ctx, db, %s)", exported(l.Name), arg)
-		}
-		g.p("},")
-		g.p("},")
+		g.lookupEndpoint(l)
 	}
 	for _, c := range g.f.Commands {
-		wire := unexported(c.Name) + "Wire"
-		emits := c.Emits
-		if c.Activity != nil {
-			emits = append(slices.Clone(emits), "activityRecorded")
-		}
-		kind, opener, param, arg := "Command", fmt.Sprintf("Permission: %q", c.Permission), "caller *authn.Principal", "caller"
-		if c.Link != "" {
-			kind, opener, param, arg = "LinkCommand", fmt.Sprintf("Link: %q", c.Link), "link links.Link", "link"
-		}
-		g.p("cqrs.%s[%s, %s]{", kind, wire, c.Result)
-		g.p("Name: %q, %s, Emits: []string{%s},", c.Name, opener, quoted(emits))
-		g.p("Run: func(ctx context.Context, tx pgx.Tx, %s, w %s) (%s, error) {", param, wire, c.Result)
-		if c.Activity == nil {
-			g.p("return h.%s(ctx, tx, %s, w.clean)", exported(c.Name), arg)
-		} else {
-			g.p("out, err := h.%s(ctx, tx, %s, w.clean)", exported(c.Name), arg)
-			g.p("if err != nil { return out, err }")
-			g.recordActivity(c)
-			g.p("return out, nil")
-		}
-		g.p("},")
-		g.p("},")
+		g.commandEndpoint(c)
 	}
 	g.p("}")
 	g.p("}")
 	g.p("")
-	if needsDeref {
+	g.endpointHelpers(g.needs())
+}
+
+func (g *goGen) queryEndpoint(q Query) {
+	wire := "cqrs.NoArgs"
+	if len(q.Args) > 0 {
+		wire = unexported(q.Name) + "ArgsWire"
+	}
+	kind, key, param, arg := opener("Query", q.Permission, q.Link)
+	g.p(endpointOpen, kind, wire, q.Row)
+	g.p("Name: %q, %s, DependsOn: []string{%s},", q.Name, key, quoted(q.DependsOn))
+	g.p("Paging: page.Config{SortFields: []string{%s}, DefaultSort: %q, DefaultSize: %d, MaxSize: %d, NoTiebreak: true},", quoted(q.Sorts), q.DefaultSort, q.PageSize, q.MaxPageSize)
+	searchName, wName := "_", "_"
+	call := "ctx, db, " + arg + ", req"
+	if q.Search {
+		searchName = "search"
+		call += ", search"
+	}
+	if len(q.Args) > 0 {
+		wName = "w"
+		call += ", args"
+	}
+	g.p("Run: func(ctx context.Context, db page.Querier, %s, req page.Request, %s string, %s %s) (page.Page[%s], error) {", param, searchName, wName, wire, q.Row)
+	if len(q.Args) > 0 {
+		g.p("args, err := w.parse()")
+		g.p("if err != nil { return page.Page[%s]{}, err }", q.Row)
+	}
+	g.p("return h.%s(%s)", exported(q.Name), call)
+	g.p("},")
+	g.p("},")
+}
+
+func (g *goGen) lookupEndpoint(l Lookup) {
+	wire := "cqrs.NoArgs"
+	if len(l.Args) > 0 {
+		wire = unexported(l.Name) + "ArgsWire"
+	}
+	result := goType(l.Result, "", "", inResult)
+	kind, key, param, arg := opener("Lookup", l.Permission, l.Link)
+	g.p(endpointOpen, kind, wire, result)
+	g.p("Name: %q, %s, DependsOn: []string{%s},", l.Name, key, quoted(l.DependsOn))
+	if len(l.Args) > 0 {
+		g.p("Run: func(ctx context.Context, db page.Querier, %s, w %s) (%s, error) {", param, wire, result)
+		g.p("args, err := w.parse()")
+		g.p("if err != nil { var zero %s; return zero, err }", result)
+		g.p("return h.%s(ctx, db, %s, args)", exported(l.Name), arg)
+	} else {
+		g.p("Run: func(ctx context.Context, db page.Querier, %s, _ cqrs.NoArgs) (%s, error) {", param, result)
+		g.p("return h.%s(ctx, db, %s)", exported(l.Name), arg)
+	}
+	g.p("},")
+	g.p("},")
+}
+
+func (g *goGen) commandEndpoint(c Command) {
+	wire := unexported(c.Name) + "Wire"
+	emits := c.Emits
+	if c.Activity != nil {
+		emits = append(slices.Clone(emits), "activityRecorded")
+	}
+	kind, key, param, arg := opener("Command", c.Permission, c.Link)
+	g.p(endpointOpen, kind, wire, c.Result)
+	g.p("Name: %q, %s, Emits: []string{%s},", c.Name, key, quoted(emits))
+	g.p("Run: func(ctx context.Context, tx pgx.Tx, %s, w %s) (%s, error) {", param, wire, c.Result)
+	if c.Activity == nil {
+		g.p("return h.%s(ctx, tx, %s, w.clean)", exported(c.Name), arg)
+	} else {
+		g.p("out, err := h.%s(ctx, tx, %s, w.clean)", exported(c.Name), arg)
+		g.p("if err != nil { return out, err }")
+		g.recordActivity(c)
+		g.p("return out, nil")
+	}
+	g.p("},")
+	g.p("},")
+}
+
+// endpointHelpers writes the helpers Endpoints calls, for what the contract's fields need.
+func (g *goGen) endpointHelpers(n endpointNeeds) {
+	if n.deref {
 		g.p("// contractString is a wire field's text; absent is empty.")
 		g.p("func contractString(s *string) string {")
 		g.p("if s == nil { return \"\" }")
@@ -887,11 +972,11 @@ func (g *goGen) endpoints() {
 		g.p("}")
 		g.p("")
 	}
-	if needsTime {
+	if n.time {
 		g.p("var contractTimeOfDay = regexp.MustCompile(%q)", hhmm)
 		g.p("")
 	}
-	if needsMoney {
+	if n.money {
 		g.p("// contractMoney reads an amount: absent or null is not present; one that is not roux's shape, is negative or is")
 		g.p("// in another currency than the organization's answers its message, in the browser's words (contracts/money.json).")
 		g.p("func contractMoney(raw json.RawMessage, currency money.Currency) (m money.Money, present bool, message string) {")
@@ -930,55 +1015,56 @@ func valueOf(p Path) string {
 	return "out." + exported(p.Field)
 }
 
+// placeholderValue writes the assignment of one placeholder of a command's activity record.
+func (g *goGen) placeholderValue(c Command, p Path) {
+	fl, _ := g.fieldOf(c, p)
+	v := valueOf(p)
+	key := "rec." + exported(placeholderKey(c.Activity, p))
+	if fl.Type.Optional {
+		g.p("if %s != nil {", v)
+		v = "(*" + v + ")"
+	}
+	switch {
+	case fl.Type.Kind == ID:
+		g.p("%s = %s.String()", key, v)
+	case fl.Type.Kind == Date && p.Source == "input":
+		g.p("%s = %s.Format(time.DateOnly)", key, v)
+	case fl.Type.Kind == Moment:
+		g.p("%s = %s.Format(time.RFC3339)", key, v)
+	case fl.Type.Kind == Integer:
+		g.p("%s = strconv.FormatInt(%s, 10)", key, v)
+	case fl.Type.Kind == Number:
+		g.p("%s = strconv.FormatFloat(%s, 'f', -1, 64)", key, v)
+	case fl.Type.Kind == Boolean:
+		g.p("%s = strconv.FormatBool(%s)", key, v)
+	case fl.Type.Kind == Choice:
+		g.p("%s = string(%s)", key, v)
+	default:
+		g.p("%s = %s", key, v)
+	}
+	if fl.Type.Optional {
+		g.p("}")
+	}
+}
+
 func (g *goGen) recordActivity(c Command) {
 	a := c.Activity
 	g.p("rec := %s{}", activityName(a))
 	for _, p := range a.Placeholders {
-		fl, _ := g.fieldOf(c, p)
-		v := valueOf(p)
-		key := "rec." + exported(placeholderKey(a, p))
-		if fl.Type.Optional {
-			g.p("if %s != nil {", v)
-			v = "(*" + v + ")"
-		}
-		switch {
-		case fl.Type.Kind == ID:
-			g.p("%s = %s.String()", key, v)
-		case fl.Type.Kind == Date && p.Source == "input":
-			g.p("%s = %s.Format(time.DateOnly)", key, v)
-		case fl.Type.Kind == Moment:
-			g.p("%s = %s.Format(time.RFC3339)", key, v)
-		case fl.Type.Kind == Integer:
-			g.p("%s = strconv.FormatInt(%s, 10)", key, v)
-		case fl.Type.Kind == Number:
-			g.p("%s = strconv.FormatFloat(%s, 'f', -1, 64)", key, v)
-		case fl.Type.Kind == Boolean:
-			g.p("%s = strconv.FormatBool(%s)", key, v)
-		case fl.Type.Kind == Choice:
-			g.p("%s = string(%s)", key, v)
-		default:
-			g.p("%s = %s", key, v)
-		}
-		if fl.Type.Optional {
-			g.p("}")
-		}
+		g.placeholderValue(c, p)
 	}
-	related := "nil"
-	if len(a.Related) > 0 {
-		g.p("var related []uuid.UUID")
-		for _, p := range a.Related {
-			fl, _ := g.fieldOf(c, p)
-			if fl.Type.List {
-				g.p("related = append(related, %s...)", valueOf(p))
-			} else {
-				g.p("related = append(related, %s)", valueOf(p))
-			}
-		}
-		related = "related..."
-	}
-	if related == "nil" {
+	if len(a.Related) == 0 {
 		g.p("if err := activity.Append(ctx, tx, h.Now(), %s, rec); err != nil { return out, err }", valueOf(a.Anchor))
-	} else {
-		g.p("if err := activity.Append(ctx, tx, h.Now(), %s, rec, %s); err != nil { return out, err }", valueOf(a.Anchor), related)
+		return
 	}
+	g.p("var related []uuid.UUID")
+	for _, p := range a.Related {
+		fl, _ := g.fieldOf(c, p)
+		if fl.Type.List {
+			g.p("related = append(related, %s...)", valueOf(p))
+		} else {
+			g.p("related = append(related, %s)", valueOf(p))
+		}
+	}
+	g.p("if err := activity.Append(ctx, tx, h.Now(), %s, rec, related...); err != nil { return out, err }", valueOf(a.Anchor))
 }

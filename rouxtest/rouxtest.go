@@ -86,13 +86,13 @@ func New(t *testing.T, schema string, migrations ...pgdb.Migration) *App {
 	// A module may bring one of roux's own (cqrs.Module brings links'): pgdb migrates it once.
 	all := append([]pgdb.Migration{activity.Migration, emaillink.Migration, users.Migration, links.Migration, sms.Migration}, migrations...)
 	o := &outbox{}
-	mailer, err := mail.New(mail.Config{App: "Test App", Sender: o})
+	mailer, err := mail.New(mail.Config{App: testAppName, Sender: o})
 	if err != nil {
 		t.Fatal(err)
 	}
 	env := authntest.New(t, schema, all...)
 	p := &phone{}
-	texter, err := sms.New(sms.Config{App: "Test App", Region: "US", Sender: p, Pool: env.Pool, Clock: env.Clock.Now})
+	texter, err := sms.New(sms.Config{App: testAppName, Region: "US", Sender: p, Pool: env.Pool, Clock: env.Clock.Now})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -107,7 +107,7 @@ func (a *App) Kit() *app.Kit {
 	if err != nil {
 		a.T.Fatal(err)
 	}
-	return &app.Kit{Mux: a.Mux, Host: a.Host, Pool: a.Pool, AppName: "Test App",
+	return &app.Kit{Mux: a.Mux, Host: a.Host, Pool: a.Pool, AppName: testAppName,
 		Organization: calendar.WithCurrency("USD").Context, Mail: a.mailer, SMS: a.texter}
 }
 
@@ -128,6 +128,9 @@ func (a *App) Texts() []sms.Message {
 	defer a.phone.mu.Unlock()
 	return slices.Clone(a.phone.sent)
 }
+
+// testAppName is the name of the app the test kit sends mail and texts as.
+const testAppName = "Test App"
 
 // textInToken signs TextIn's replies, as Twilio signs with the account's auth token.
 const textInToken = "rouxtest-twilio-token"

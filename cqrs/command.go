@@ -80,81 +80,111 @@ const IdempotencyKey = "Idempotency-Key"
 func (c Command[I, O]) register(k *app.Kit) {
 	currency := c.currency(k)
 	k.HandleOperation(app.Operation{Kind: "command", Name: c.Name}, "POST /api/commands/"+c.Name, c.Permission, func(w http.ResponseWriter, r *http.Request) error {
-		var raw I
-		if err := api.Decode(r, &raw); err != nil {
-			return err
-		}
-		if priced, ok := any(&raw).(Priced); ok {
-			priced.UseCurrency(currency)
-		}
-		in, err := raw.Validate()
-		if err != nil {
-			return err
-		}
-		var key *uuid.UUID
-		if h := r.Header.Get(IdempotencyKey); h != "" {
-			parsed, err := uuid.Parse(h)
-			if err != nil {
-				return problem.BadRequest("The Idempotency-Key header must be a UUID")
-			}
-			key = &parsed
-		}
-		caller := authn.PrincipalFrom(r.Context())
-		// Work the command queues with pgdb.AfterCommit runs once its transaction commits, never after a rollback.
-		ctx, afterCommit := pgdb.WithAfterCommit(r.Context())
-		var answer Answer[O]
-		replayed := false
-		err = pgx.BeginFunc(ctx, k.Pool, func(tx pgx.Tx) error {
-			if key != nil {
-				// A second request with the key waits here until the first commits or rolls back.
-				tag, err := tx.Exec(ctx, `insert into command_log (key, name, caller) values ($1, $2, $3) on conflict do nothing`,
-					*key, c.Name, caller.IdentityID)
-				if err != nil {
-					return err
-				}
-				if tag.RowsAffected() == 0 {
-					replayed = true
-					var stored []byte
-					var name string
-					var owner uuid.UUID
-					if err := tx.QueryRow(ctx, `select name, caller, result from command_log where key = $1`, *key).Scan(&name, &owner, &stored); err != nil {
-						return err
-					}
-					if owner != caller.IdentityID {
-						return problem.Conflict("This Idempotency-Key was used by someone else; send a new one (a fresh UUID per attempt)")
-					}
-					if name != c.Name {
-						return problem.Conflict("This Idempotency-Key was used for another command")
-					}
-					return json.Unmarshal(stored, &answer)
-				}
-			}
-			out, err := c.Run(ctx, tx, caller, in)
-			if err != nil {
-				return err
-			}
-			answer = Answer[O]{Result: out, Events: c.Emits}
-			if key != nil {
-				stored, err := json.Marshal(answer)
-				if err != nil {
-					return err
-				}
-				_, err = tx.Exec(ctx, `update command_log set result = $2 where key = $1`, *key, stored)
-				return err
-			}
-			return nil
-		})
-		var p *problem.Problem
-		if errors.As(err, &p) {
-			return p
-		}
-		if err != nil {
-			return err
-		}
-		afterCommit(ctx)
-		if replayed {
-			w.Header().Set("Idempotent-Replayed", "true")
-		}
-		return api.JSON(w, http.StatusOK, answer)
+		return c.handle(k, currency, w, r)
 	})
+}
+
+// handle decodes and validates the input, then runs the command in a transaction.
+func (c Command[I, O]) handle(k *app.Kit, currency money.Currency, w http.ResponseWriter, r *http.Request) error {
+	var raw I
+	if err := api.Decode(r, &raw); err != nil {
+		return err
+	}
+	if priced, ok := any(&raw).(Priced); ok {
+		priced.UseCurrency(currency)
+	}
+	in, err := raw.Validate()
+	if err != nil {
+		return err
+	}
+	key, err := idempotencyKeyOf(r)
+	if err != nil {
+		return err
+	}
+	caller := authn.PrincipalFrom(r.Context())
+	// Work the command queues with pgdb.AfterCommit runs once its transaction commits, never after a rollback.
+	ctx, afterCommit := pgdb.WithAfterCommit(r.Context())
+	var answer Answer[O]
+	replayed := false
+	err = pgx.BeginFunc(ctx, k.Pool, func(tx pgx.Tx) error {
+		var err error
+		if key != nil {
+			if replayed, err = c.replay(ctx, tx, *key, caller, &answer); replayed || err != nil {
+				return err
+			}
+		}
+		answer, err = c.runLogged(ctx, tx, key, caller, in)
+		return err
+	})
+	var p *problem.Problem
+	if errors.As(err, &p) {
+		return p
+	}
+	if err != nil {
+		return err
+	}
+	afterCommit(ctx)
+	if replayed {
+		w.Header().Set("Idempotent-Replayed", "true")
+	}
+	return api.JSON(w, http.StatusOK, answer)
+}
+
+// idempotencyKeyOf is the request's Idempotency-Key, nil when it sends none.
+func idempotencyKeyOf(r *http.Request) (*uuid.UUID, error) {
+	h := r.Header.Get(IdempotencyKey)
+	if h == "" {
+		return nil, nil
+	}
+	parsed, err := uuid.Parse(h)
+	if err != nil {
+		return nil, problem.BadRequest("The Idempotency-Key header must be a UUID")
+	}
+	return &parsed, nil
+}
+
+// replay claims key in the command log. When the key was claimed before, it answers true with the
+// first attempt's answer in answer, once that attempt has committed, and refuses a key that
+// someone else or another command used.
+func (c Command[I, O]) replay(ctx context.Context, tx pgx.Tx, key uuid.UUID, caller *authn.Principal, answer *Answer[O]) (bool, error) {
+	// A second request with the key waits here until the first commits or rolls back.
+	tag, err := tx.Exec(ctx, `insert into command_log (key, name, caller) values ($1, $2, $3) on conflict do nothing`,
+		key, c.Name, caller.IdentityID)
+	if err != nil {
+		return false, err
+	}
+	if tag.RowsAffected() > 0 {
+		return false, nil
+	}
+	var stored []byte
+	var name string
+	var owner uuid.UUID
+	if err := tx.QueryRow(ctx, `select name, caller, result from command_log where key = $1`, key).Scan(&name, &owner, &stored); err != nil {
+		return true, err
+	}
+	if owner != caller.IdentityID {
+		return true, problem.Conflict("This Idempotency-Key was used by someone else; send a new one (a fresh UUID per attempt)")
+	}
+	if name != c.Name {
+		return true, problem.Conflict("This Idempotency-Key was used for another command")
+	}
+	return true, json.Unmarshal(stored, answer)
+}
+
+// runLogged runs the command and, when it has a key, stores its answer against the key.
+func (c Command[I, O]) runLogged(ctx context.Context, tx pgx.Tx, key *uuid.UUID, caller *authn.Principal, in I) (Answer[O], error) {
+	out, err := c.Run(ctx, tx, caller, in)
+	if err != nil {
+		return Answer[O]{}, err
+	}
+	answer := Answer[O]{Result: out, Events: c.Emits}
+	if key == nil {
+		return answer, nil
+	}
+	stored, err := json.Marshal(answer)
+	if err != nil {
+		return answer, err
+	}
+	_, err = tx.Exec(ctx, `update command_log set result = $2 where key = $1`, *key, stored)
+	return answer, err
 }

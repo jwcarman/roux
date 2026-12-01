@@ -157,7 +157,22 @@ func read(path, rel string) (Feature, []string) {
 	if !r.strict("", data, &raw) {
 		return f, r.problems
 	}
-	for _, kv := range r.object("permissions", raw.Permissions) {
+	r.permissions(&f, raw.Permissions)
+	r.types(&f, raw.Types)
+	r.queries(&f, raw.Queries)
+	r.lookups(&f, raw.Lookups)
+	raws := r.commands(&f, raw.Commands)
+	r.check(&f)
+	for i := range f.Commands {
+		if a, ok := raws[i]; ok {
+			r.activity(&f, &f.Commands[i], a)
+		}
+	}
+	return f, r.problems
+}
+
+func (r *reader) permissions(f *Feature, raw json.RawMessage) {
+	for _, kv := range r.object("permissions", raw) {
 		var meaning string
 		if !r.strict("permission "+kv.key, kv.value, &meaning) {
 			continue
@@ -167,31 +182,47 @@ func read(path, rel string) (Feature, []string) {
 		}
 		f.Permissions = append(f.Permissions, Permission{Name: kv.key, Meaning: meaning})
 	}
-	for _, kv := range r.object("types", raw.Types) {
+}
+
+func (r *reader) types(f *Feature, raw json.RawMessage) {
+	for _, kv := range r.object("types", raw) {
 		if !pascal.MatchString(kv.key) {
 			r.bad("type "+kv.key, "type names are PascalCase (ItemRow)")
 		}
 		f.Types = append(f.Types, Type{Name: kv.key, Fields: r.fields("type "+kv.key, kv.value, false)})
 	}
-	for _, kv := range r.object("queries", raw.Queries) {
+}
+
+func (r *reader) queries(f *Feature, raw json.RawMessage) {
+	for _, kv := range r.object("queries", raw) {
 		var q queryJSON
 		if r.endpoint("query", kv, &q) {
-			r.opener("query "+kv.key, q.Permission, q.Link)
+			where := "query " + kv.key
+			r.opener(where, q.Permission, q.Link)
 			f.Queries = append(f.Queries, Query{Name: kv.key, Permission: q.Permission, Link: q.Link, DependsOn: q.DependsOn,
-				Args: r.fields("query "+kv.key+" args", q.Args, false), Row: q.Row, Sorts: q.Sorts, DefaultSort: q.DefaultSort, Search: q.Search,
+				Args: r.fields(where+" args", q.Args, false), Row: q.Row, Sorts: q.Sorts, DefaultSort: q.DefaultSort, Search: q.Search,
 				PageSize: q.PageSize, MaxPageSize: q.MaxPageSize})
 		}
 	}
-	for _, kv := range r.object("lookups", raw.Lookups) {
+}
+
+func (r *reader) lookups(f *Feature, raw json.RawMessage) {
+	for _, kv := range r.object("lookups", raw) {
 		var l lookupJSON
 		if r.endpoint("lookup", kv, &l) {
-			r.opener("lookup "+kv.key, l.Permission, l.Link)
+			where := "lookup " + kv.key
+			r.opener(where, l.Permission, l.Link)
 			f.Lookups = append(f.Lookups, Lookup{Name: kv.key, Permission: l.Permission, Link: l.Link, DependsOn: l.DependsOn,
-				Args: r.fields("lookup "+kv.key+" args", l.Args, false), Result: r.typeRef("lookup "+kv.key+" result", l.Result)})
+				Args: r.fields(where+" args", l.Args, false), Result: r.typeRef(where+" result", l.Result)})
 		}
 	}
+}
+
+// commands reads the commands into f and returns each one's activity (by the command's index), which
+// is checked once the whole feature has been read.
+func (r *reader) commands(f *Feature, raw json.RawMessage) map[int]activityJSON {
 	raws := map[int]activityJSON{}
-	for _, kv := range r.object("commands", raw.Commands) {
+	for _, kv := range r.object("commands", raw) {
 		var c commandJSON
 		if !r.endpoint("command", kv, &c) {
 			continue
@@ -204,11 +235,5 @@ func read(path, rel string) (Feature, []string) {
 		}
 		f.Commands = append(f.Commands, cmd)
 	}
-	r.check(&f)
-	for i := range f.Commands {
-		if a, ok := raws[i]; ok {
-			r.activity(&f, &f.Commands[i], a)
-		}
-	}
-	return f, r.problems
+	return raws
 }

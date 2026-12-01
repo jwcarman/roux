@@ -142,6 +142,7 @@ func (e *EmailLink) Mount(_ context.Context, k *Kit) error {
 	return nil
 }
 
+// mountsFirst marks the mailer to mount before the app's features, which send mail from Mount.
 func (*EmailLink) mountsFirst() {}
 
 // mailCheckTimeout bounds the startup check of the mail server.

@@ -59,6 +59,12 @@ func TestLoadReadsAFeature(t *testing.T) {
 	if f.Package != "items" || f.Dir != filepath.Join("internal", "items") {
 		t.Errorf("package %q dir %q", f.Package, f.Dir)
 	}
+	wantFirstType(t, f)
+	wantEndpoints(t, f)
+}
+
+func wantFirstType(t *testing.T, f contract.Feature) {
+	t.Helper()
 	var fields []string
 	for _, fl := range f.Types[0].Fields {
 		fields = append(fields, fl.Name)
@@ -73,6 +79,10 @@ func TestLoadReadsAFeature(t *testing.T) {
 	if status := f.Types[0].Fields[4].Type; status.Kind != contract.Choice || !slices.Equal(status.Choice, []string{"Open", "Done"}) {
 		t.Errorf("status = %+v", status)
 	}
+}
+
+func wantEndpoints(t *testing.T, f contract.Feature) {
+	t.Helper()
 	q := f.Queries[0]
 	if q.Name != "items" || !slices.Equal(q.Sorts, []string{"DAY", "TITLE"}) || !q.Search || q.Row != "ItemRow" {
 		t.Errorf("query %+v", q)
