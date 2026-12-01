@@ -50,8 +50,8 @@ func setup(t *testing.T) *fx {
 	}
 	cqrs.Mount(k, customers.Endpoints(customers.Service{Clock: a.Clock.Now})...)
 	cqrs.Mount(k, pricebook.Endpoints(pricebook.Service{Clock: a.Clock.Now, Locale: func() string { return "en-US" }})...)
-	cqrs.Mount(k, estimates.Endpoints(estimates.Service{Clock: a.Clock.Now, Organization: k.Organization, TaxRate: "0", Mail: k.Mail})...)
-	cqrs.Mount(k, jobs.Endpoints(jobs.Service{Clock: a.Clock.Now, Organization: newYork.WithCurrency("USD").Context})...)
+	cqrs.Mount(k, estimates.Endpoints(estimates.Service{Clock: a.Clock.Now, Organization: k.Organization, TaxRate: "0", Mail: k.Mail, SMS: k.SMS})...)
+	cqrs.Mount(k, jobs.Endpoints(jobs.Service{Clock: a.Clock.Now, Organization: newYork.WithCurrency("USD").Context, SMS: k.SMS})...)
 	a.Serve()
 	f := &fx{App: a, olive: a.Person("Olive Owner", "OWNER"), rosa: a.Person("Rosa Diaz", "PLUMBER"),
 		tom: a.Person("Tom Becker", "PLUMBER")}
@@ -403,5 +403,93 @@ func TestOnlyAnAcceptedEstimateMakesAJob(t *testing.T) {
 	_, err = jobs.FromEstimate(t.Context(), tx, &authn.Principal{IdentityID: f.olive}, uuid.MustParse(estimate), f.Clock.Now())
 	if p, ok := errors.AsType[*problem.Problem](err); !ok || p.Status != 409 || p.Detail != jobs.NoAcceptedForThat {
 		t.Fatalf("a draft's job: %v", err)
+	}
+}
+
+// takesTexts marks Dana as agreeing to texts at her phone.
+func (f *fx) takesTexts(t *testing.T) {
+	t.Helper()
+	if _, err := f.Pool.Exec(t.Context(), `update customer set send_texts = true`); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func (f *fx) myJob(t *testing.T, id string) jobs.MyJob {
+	t.Helper()
+	var j jobs.MyJob
+	f.rosaB.Get("/api/queries/myJob?id="+id).Want(t, 200, "my job").Decode(t, &j)
+	return j
+}
+
+func TestAPlumberTextsTheCustomerTheyAreOnTheWay(t *testing.T) {
+	f := setup(t)
+	job := f.sold(t)
+	f.takesTexts(t)
+	f.schedule(t, job, "2026-12-01", "14:00", f.rosa)
+	f.at(at(13, 58))
+	if !f.myJob(t, job).CanSayOnMyWay {
+		t.Fatal("a scheduled job today, a customer who takes texts: the plumber may say they're on the way")
+	}
+
+	f.rosaB.Post("/api/commands/onMyWay", map[string]any{"id": job, "minutes": "15"}).Want(t, 200, "on my way")
+
+	texts := f.Texts()
+	if len(texts) != 1 || texts[0].To != "+16145550142" ||
+		texts[0].Body != "Rosa Diaz from Test App is on the way, arriving about 2:15 PM" {
+		t.Fatalf("texts %+v", texts)
+	}
+}
+
+func TestOnMyWayIsOnlyForThePlumbersJobScheduledToday(t *testing.T) {
+	f := setup(t)
+	toms, tomorrow, done := f.sold(t), f.sold(t), f.sold(t)
+	f.takesTexts(t)
+	f.schedule(t, toms, "2026-12-01", "14:00", f.tom)
+	f.schedule(t, tomorrow, "2026-12-02", "09:00", f.rosa)
+	f.schedule(t, done, "2026-12-01", "11:00", f.rosa)
+	f.at(at(11, 5))
+	f.rosaB.Post("/api/commands/markArrived", map[string]any{"id": done}).Want(t, 200, "here")
+	f.at(at(12, 5))
+	f.rosaB.Post("/api/commands/markDone", map[string]any{"id": done}).Want(t, 200, "done")
+
+	f.rosaB.Post("/api/commands/onMyWay", map[string]any{"id": toms, "minutes": "15"}).Want(t, 404, "another's job")
+	f.rosaB.Post("/api/commands/onMyWay", map[string]any{"id": tomorrow, "minutes": "15"}).Want(t, 409, jobs.OnlyToday)
+	f.rosaB.Post("/api/commands/onMyWay", map[string]any{"id": done, "minutes": "15"}).Want(t, 409, jobs.OnlyToday)
+	if f.myJob(t, tomorrow).CanSayOnMyWay || f.myJob(t, done).CanSayOnMyWay || len(f.Texts()) != 0 {
+		t.Fatalf("nothing to say: %d texts", len(f.Texts()))
+	}
+}
+
+func TestOnMyWayIsRefusedForACustomerWhoDoesNotTakeTexts(t *testing.T) {
+	f := setup(t)
+	job := f.sold(t)
+	f.schedule(t, job, "2026-12-01", "14:00", f.rosa)
+	if f.myJob(t, job).CanSayOnMyWay {
+		t.Fatal("Dana hasn't agreed to texts")
+	}
+	f.rosaB.Post("/api/commands/onMyWay", map[string]any{"id": job, "minutes": "30"}).Want(t, 409, "Dana Diaz"+jobs.NoTextsSuffix)
+
+	f.takesTexts(t)
+	f.TextIn("+16145550142", "STOP")
+	f.rosaB.Post("/api/commands/onMyWay", map[string]any{"id": job, "minutes": "30"}).Want(t, 409, "Dana Diaz"+jobs.RepliedStopSuffix)
+	if len(f.Texts()) != 0 {
+		t.Fatalf("texts %+v", f.Texts())
+	}
+}
+
+func TestTheArrivalIsRoundedUpToFiveMinutes(t *testing.T) {
+	for _, c := range []struct {
+		now     time.Time
+		minutes int
+		want    string
+	}{
+		{at(13, 58), 15, "2:15 PM"},
+		{at(14, 0), 15, "2:15 PM"},
+		{at(14, 0).Add(time.Second), 15, "2:20 PM"},
+		{at(11, 47), 45, "12:35 PM"},
+	} {
+		if got := jobs.Arrival(c.now, c.minutes); got.Format("3:04 PM") != c.want {
+			t.Errorf("%s + %d: %s, want %s", c.now.Format(time.Kitchen), c.minutes, got.Format("3:04 PM"), c.want)
+		}
 	}
 }

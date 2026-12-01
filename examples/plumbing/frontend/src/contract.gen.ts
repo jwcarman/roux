@@ -441,6 +441,7 @@ export interface MyJob {
   doneAt: string | null;
   canArrive: boolean;
   canFinish: boolean;
+  canSayOnMyWay: boolean;
 }
 
 export interface MyJobArgs {
@@ -457,6 +458,11 @@ export interface MyJobRow {
 }
 
 export type NoArgs = Record<string, never>;
+
+export interface OnMyWay {
+  id: string;
+  minutes: string;
+}
 
 export interface OwedByAge {
   age: string;
@@ -663,6 +669,7 @@ export interface Commands {
   declineEstimate: { input: DeclineEstimate; result: EstimateChanged; emits: ["estimatesChanged"] };
   markArrived: { input: MarkArrived; result: JobChanged; emits: ["jobsChanged"] };
   markDone: { input: MarkDone; result: JobChanged; emits: ["jobsChanged"] };
+  onMyWay: { input: OnMyWay; result: JobChanged; emits: [] };
   recordPayment: { input: RecordPayment; result: InvoiceChanged; emits: ["invoicesChanged"] };
   reissueInvoice: { input: ReissueInvoice; result: InvoiceCreated; emits: ["invoicesChanged"] };
   removeInvoiceLine: { input: RemoveInvoiceLine; result: InvoiceChanged; emits: ["invoicesChanged"] };
@@ -766,6 +773,10 @@ export const commandSchemas = {
     id: id(),
     at: moment().optional(),
   }),
+  onMyWay: z.object({
+    id: id(),
+    minutes: oneOf(["15", "30", "45"]),
+  }),
   recordPayment: z.object({
     invoiceId: id(),
     amount: money(),
@@ -860,6 +871,7 @@ export const contract = {
     declineEstimate: { emits: ["estimatesChanged"], input: commandSchemas.declineEstimate },
     markArrived: { emits: ["jobsChanged"], input: commandSchemas.markArrived },
     markDone: { emits: ["jobsChanged"], input: commandSchemas.markDone },
+    onMyWay: { emits: [], input: commandSchemas.onMyWay },
     recordPayment: { emits: ["invoicesChanged"], input: commandSchemas.recordPayment },
     reissueInvoice: { emits: ["invoicesChanged"], input: commandSchemas.reissueInvoice },
     removeInvoiceLine: { emits: ["invoicesChanged"], input: commandSchemas.removeInvoiceLine },

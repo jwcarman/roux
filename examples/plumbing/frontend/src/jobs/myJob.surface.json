@@ -17,7 +17,61 @@
     {
       "id": "actions",
       "component": "Row",
-      "children": ["arrive", "arrivedEarlier", "finish", "finishedEarlier"]
+      "children": ["onMyWay", "arrive", "arrivedEarlier", "finish", "finishedEarlier"]
+    },
+    {
+      "id": "onMyWay",
+      "component": "Dialog",
+      "label": "On my way",
+      "title": "Tell the customer you're on the way",
+      "adds": false,
+      "variant": "outline",
+      "when": {
+        "@path": "/job/canSayOnMyWay"
+      },
+      "children": ["onMyWayForm"]
+    },
+    {
+      "id": "onMyWayForm",
+      "component": "Form",
+      "children": ["drive", "sendOnMyWay"]
+    },
+    {
+      "id": "drive",
+      "component": "SelectField",
+      "label": "Drive",
+      "value": {
+        "@path": "/onMyWayDraft/minutes"
+      },
+      "options": [
+        {
+          "value": "15",
+          "label": "About 15 minutes"
+        },
+        {
+          "value": "30",
+          "label": "About 30 minutes"
+        },
+        {
+          "value": "45",
+          "label": "About 45 minutes"
+        }
+      ]
+    },
+    {
+      "id": "sendOnMyWay",
+      "component": "Button",
+      "label": "Send text",
+      "action": {
+        "event": {
+          "name": "sayOnMyWay",
+          "context": {
+            "minutes": {
+              "@path": "/onMyWayDraft/minutes"
+            }
+          }
+        }
+      }
     },
     {
       "id": "arrive",

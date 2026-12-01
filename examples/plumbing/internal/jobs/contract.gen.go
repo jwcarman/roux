@@ -159,6 +159,7 @@ type MyJob struct {
 	DoneAt        *time.Time  `json:"doneAt" db:"done_at"`
 	CanArrive     bool        `json:"canArrive" db:"can_arrive"`
 	CanFinish     bool        `json:"canFinish" db:"can_finish"`
+	CanSayOnMyWay bool        `json:"canSayOnMyWay" db:"can_say_on_my_way"`
 }
 
 // MarshalJSON writes an empty list where a list is nil: a list is never null.
@@ -585,6 +586,62 @@ func (w markDoneWire) Validate() (markDoneWire, error) {
 	return w, nil
 }
 
+// OnMyWayMinutes is OnMyWay's minutes: one of 15, 30, 45.
+type OnMyWayMinutes string
+
+const (
+	OnMyWayMinutes15 OnMyWayMinutes = "15"
+	OnMyWayMinutes30 OnMyWayMinutes = "30"
+	OnMyWayMinutes45 OnMyWayMinutes = "45"
+)
+
+// OnMyWay is the onMyWay command's input, its shape checked. Its Validate, written beside the
+// handlers, checks the rest (a length, a range) and answers the clean input Run is given.
+type OnMyWay struct {
+	ID      uuid.UUID
+	Minutes OnMyWayMinutes
+}
+
+// onMyWayWire is the onMyWay command's input as JSON brings it.
+type onMyWayWire struct {
+	ID      *string `json:"id"`
+	Minutes *string `json:"minutes"`
+	clean   OnMyWay
+}
+
+// Validate checks the input's shape, every field at once, then OnMyWay's own rules.
+func (w onMyWayWire) Validate() (onMyWayWire, error) {
+	var in OnMyWay
+	var bad []problem.Violation
+	if s := strings.TrimSpace(contractString(w.ID)); s == "" {
+		bad = append(bad, problem.Violation{Field: "id", Message: problem.MustNotBeEmpty})
+	} else {
+		if v, err := uuid.Parse(s); err != nil {
+			bad = append(bad, problem.Violation{Field: "id", Message: problem.InvalidValue})
+		} else {
+			in.ID = v
+		}
+	}
+	if s := strings.TrimSpace(contractString(w.Minutes)); s == "" {
+		bad = append(bad, problem.Violation{Field: "minutes", Message: problem.MustNotBeEmpty})
+	} else {
+		if v := OnMyWayMinutes(s); !slices.Contains([]OnMyWayMinutes{OnMyWayMinutes15, OnMyWayMinutes30, OnMyWayMinutes45}, v) {
+			bad = append(bad, problem.Violation{Field: "minutes", Message: "Must be one of 15, 30, 45"})
+		} else {
+			in.Minutes = v
+		}
+	}
+	if len(bad) > 0 {
+		return w, problem.Validation(bad...)
+	}
+	clean, err := in.Validate()
+	if err != nil {
+		return w, err
+	}
+	w.clean = clean
+	return w, nil
+}
+
 // CorrectTimes is the correctTimes command's input, its shape checked. Its Validate, written beside the
 // handlers, checks the rest (a length, a range) and answers the clean input Run is given.
 type CorrectTimes struct {
@@ -656,6 +713,7 @@ type Handlers interface {
 	CancelJob(ctx context.Context, tx pgx.Tx, caller *authn.Principal, in CancelJob) (JobChanged, error)
 	MarkArrived(ctx context.Context, tx pgx.Tx, caller *authn.Principal, in MarkArrived) (JobChanged, error)
 	MarkDone(ctx context.Context, tx pgx.Tx, caller *authn.Principal, in MarkDone) (JobChanged, error)
+	OnMyWay(ctx context.Context, tx pgx.Tx, caller *authn.Principal, in OnMyWay) (JobChanged, error)
 	CorrectTimes(ctx context.Context, tx pgx.Tx, caller *authn.Principal, in CorrectTimes) (JobChanged, error)
 }
 
@@ -736,6 +794,12 @@ func Endpoints(h Handlers) []cqrs.Endpoint {
 			Name: "markDone", Permission: "jobs.work", Emits: []string{"jobsChanged"},
 			Run: func(ctx context.Context, tx pgx.Tx, caller *authn.Principal, w markDoneWire) (JobChanged, error) {
 				return h.MarkDone(ctx, tx, caller, w.clean)
+			},
+		},
+		cqrs.Command[onMyWayWire, JobChanged]{
+			Name: "onMyWay", Permission: "jobs.work", Emits: []string{},
+			Run: func(ctx context.Context, tx pgx.Tx, caller *authn.Principal, w onMyWayWire) (JobChanged, error) {
+				return h.OnMyWay(ctx, tx, caller, w.clean)
 			},
 		},
 		cqrs.Command[correctTimesWire, JobChanged]{

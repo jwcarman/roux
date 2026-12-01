@@ -2,6 +2,7 @@ package jobs
 
 import (
 	"context"
+	"embed"
 	"errors"
 	"fmt"
 	"time"
@@ -12,7 +13,10 @@ import (
 	"github.com/jwcarman/roux/authn"
 	"github.com/jwcarman/roux/page"
 	"github.com/jwcarman/roux/problem"
+	"github.com/jwcarman/roux/sms"
 	"github.com/jwcarman/roux/users"
+
+	"plumbing/internal/customers"
 )
 
 // What the jobs' refusals say.
@@ -27,6 +31,11 @@ const (
 	OnOrAfterPrefix   = "Must be on or after the job's day, "
 	AfterTheArrival   = "Must be after the arrival"
 	NoAcceptedForThat = "Only an accepted estimate makes a job"
+	OnlyToday         = "Only a job scheduled for today, not yet started, is on the way"
+	// NoTextsSuffix ends the refusal to text a customer who hasn't agreed to texts.
+	NoTextsSuffix = " hasn't agreed to texts: call them instead"
+	// RepliedStopSuffix ends the refusal to text a customer who replied STOP.
+	RepliedStopSuffix = " replied STOP to texts: call them instead"
 )
 
 // BackDatedAfter is how long after the time claimed a check-in may be entered and still count as at the time; one
@@ -43,6 +52,8 @@ var lengths = map[ScheduleJobLength]int{
 type Service struct {
 	Clock        func() time.Time
 	Organization orgContext
+	// SMS texts the customer that their plumber is on the way (Kit.SMS).
+	SMS *sms.Texter
 }
 
 // header is what the rules need to know of a job, read under a lock.
@@ -262,6 +273,7 @@ type detailRow struct {
 	CustomerID       uuid.UUID  `db:"customer_id"`
 	CustomerName     string     `db:"customer_name"`
 	CustomerPhone    *string    `db:"customer_phone"`
+	CustomerTexts    bool       `db:"customer_takes_texts"`
 	PropertyLabel    string     `db:"property_label"`
 	PropertyNote     string     `db:"property_note"`
 	Work             []string   `db:"work_lines"`
@@ -283,7 +295,8 @@ type detailRow struct {
 
 func read(ctx context.Context, db page.Querier, id uuid.UUID) (detailRow, error) {
 	rows, err := db.Query(ctx, `
-		select id, number, estimate_id, estimate_number, customer_id, customer_name, customer_phone, property_label,
+		select id, number, estimate_id, estimate_number, customer_id, customer_name, customer_phone, customer_takes_texts,
+		       property_label,
 		       property_note, work_lines, state, status, day, at, minutes, plumber_id, plumber_name, arrived_at,
 		       arrival_entered_at, done_at, done_entered_at, hours_on_site, cancel_reason, version
 		  from job_list where id = $1`, id)
@@ -340,5 +353,62 @@ func (s Service) Mine(ctx context.Context, db page.Querier, caller *authn.Princi
 	return MyJob{ID: r.ID, Title: fmt.Sprintf("Job %d", r.Number), CustomerName: r.CustomerName,
 		CustomerPhone: r.CustomerPhone, PropertyLabel: r.PropertyLabel, PropertyNote: r.PropertyNote, Work: r.Work,
 		Status: MyJobStatus(r.Status), Day: *r.Day, At: *r.At, ArrivedAt: r.ArrivedAt, DoneAt: r.DoneAt,
-		CanArrive: r.State == "scheduled", CanFinish: r.State == "on_site"}, nil
+		CanArrive: r.State == "scheduled", CanFinish: r.State == "on_site",
+		CanSayOnMyWay: r.State == "scheduled" && *r.Day == s.Organization().Today && r.CustomerTexts}, nil
+}
+
+//go:embed texts
+var texts embed.FS
+
+// OnMyWayText is what the on-my-way text says.
+type OnMyWayText struct {
+	Plumber string // "Rosa Diaz"
+	Arrival string // "2:15 PM"
+}
+
+var onMyWay = sms.Define(texts, "on-my-way", OnMyWayText{Plumber: "Rosa Diaz", Arrival: "2:15 PM"})
+
+// arrival is when a plumber who sets off now and drives for minutes gets there, rounded up to five minutes: a
+// customer is told "about 2:15", not "2:13".
+func arrival(now time.Time, minutes int) time.Time {
+	at := now.Add(time.Duration(minutes) * time.Minute)
+	rounded := at.Truncate(5 * time.Minute)
+	if rounded.Before(at) {
+		rounded = rounded.Add(5 * time.Minute)
+	}
+	return rounded
+}
+
+// SayOnMyWay texts the customer of the caller's job scheduled today that the caller is driving there and arrives in
+// about minutes. A customer who hasn't agreed to texts, or replied STOP, is refused, naming them.
+func (s Service) SayOnMyWay(ctx context.Context, tx pgx.Tx, caller *authn.Principal, id uuid.UUID, minutes int) error {
+	h, err := lockMine(ctx, tx, caller, id)
+	if err != nil {
+		return err
+	}
+	if h.state != "scheduled" || h.day.Format(time.DateOnly) != s.Organization().Today {
+		return problem.Conflict(OnlyToday)
+	}
+	r, err := read(ctx, tx, id)
+	if err != nil {
+		return err
+	}
+	to, err := customers.ContactOf(ctx, tx, r.CustomerID)
+	if err != nil {
+		return err
+	}
+	if to.Phone == nil {
+		return problem.Conflict(to.Name + NoTextsSuffix)
+	}
+	zone, err := time.LoadLocation(s.Organization().TimeZone)
+	if err != nil {
+		return err
+	}
+	err = onMyWay.Send(ctx, s.SMS, *to.Phone, OnMyWayText{
+		Plumber: *r.PlumberName, Arrival: arrival(s.Clock().In(zone), minutes).Format("3:04 PM"),
+	})
+	if errors.Is(err, sms.ErrOptedOut) {
+		return problem.Conflict(to.Name + RepliedStopSuffix)
+	}
+	return err
 }

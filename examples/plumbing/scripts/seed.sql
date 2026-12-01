@@ -7,8 +7,8 @@ c as (
   insert into customer (name, email, phone, send_texts, created_at, created_by, modified_at, modified_by)
   select n, e, p, t, now(), o.id, now(), o.id from o, (values
     ('Dana Diaz','dana.diaz@example.com','614-555-0142',true),
-    ('Marcus Reed',null,'614-555-0187',true),
-    ('Priya Shah','priya@example.com','614-555-0110',false),
+    ('Marcus Reed',null,'614-555-0187',false),
+    ('Priya Shah','priya@example.com','614-555-0110',true),
     ('Tom & Ellen Becker','beckers@example.com','614-555-0163',false),
     ('Riverside Dental','office@riversidedental.example','614-555-0199',false)) v(n,e,p,t)
   returning id, name, created_by)

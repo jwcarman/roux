@@ -1,10 +1,13 @@
 import { expect, test } from "@playwright/test";
 import {
+  inboxSnapshot,
   invite,
+  nextText,
   openDialog,
   openLink,
   ownerEmail,
   signInByLink,
+  textAddress,
 } from "./helpers";
 
 // Rounds three and four end to end: an accepted estimate becomes a job to schedule; the owner schedules it today
@@ -19,6 +22,9 @@ test("the owner schedules a sold job, the plumber checks in and out from a phone
   const customer = `Sam Ortiz ${stamp}`;
   const plumber = `Rosa ${stamp.toString(36)}`;
   const plumberEmail = `rosa.${stamp.toString(36)}@example.test`;
+  // The customer's phone, new each run, so the texts to it are this run's.
+  const last4 = String(stamp).slice(-4);
+  const customerPhone = `+1614555${last4}`;
   const nav = page.getByRole("navigation", { name: "Main" });
 
   await page.goto("/");
@@ -46,6 +52,12 @@ test("the owner schedules a sold job, the plumber checks in and out from a phone
   await addCustomer
     .getByLabel("Email")
     .fill(`customer-${Date.now()}@example.test`);
+  // And the customer takes texts: the plumber texts them when on the way.
+  await addCustomer.getByLabel("Phone").fill(`614-555-${last4}`);
+  await addCustomer.getByText("Send texts").click();
+  await expect(
+    addCustomer.getByRole("checkbox", { name: "Send texts" }),
+  ).toBeChecked();
   await addCustomer.getByLabel("Property address").fill("12 Elm St");
   await addCustomer.getByLabel("City").fill("Dublin");
   await addCustomer.getByLabel("Postal code").fill("43017");
@@ -99,6 +111,22 @@ test("the owner schedules a sold job, the plumber checks in and out from a phone
   await expect(
     plumberPage.getByRole("heading", { name: customer }),
   ).toBeVisible();
+  // On the way: one tap texts the customer when to expect them.
+  const texted = await inboxSnapshot(request, textAddress(customerPhone));
+  await plumberPage.getByRole("button", { name: "On my way" }).click();
+  await plumberPage
+    .getByRole("dialog", { name: "Tell the customer you're on the way" })
+    .getByRole("button", { name: "Send text" })
+    .click();
+  await expect(plumberPage.getByText("Customer texted")).toBeVisible();
+  await nextText(
+    request,
+    customerPhone,
+    texted,
+    new RegExp(
+      `${plumber} from Northside Plumbing is on the way, arriving about \\d{1,2}:\\d{2} [AP]M`,
+    ),
+  );
   await plumberPage.getByRole("button", { name: "I'm here" }).click();
   await expect(
     plumberPage.getByRole("button", { name: "I'm here" }),

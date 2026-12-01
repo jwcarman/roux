@@ -120,6 +120,29 @@ export async function nextCustomerLink(
   );
 }
 
+/** Where roux delivers a text in development: Mailpit, as an email to the number (E.164, no +) at sms.localhost. */
+export function textAddress(number: string): string {
+  return `${number.replace(/^\+/, "")}@sms.localhost`;
+}
+
+/** Waits for a text to the number (E.164), not in `seen`, that matches the pattern, and returns the match. */
+export async function nextText(
+  request: APIRequestContext,
+  number: string,
+  seen: Set<string>,
+  pattern: RegExp,
+  timeout = 15_000,
+): Promise<string> {
+  return nextMatch(
+    request,
+    textAddress(number),
+    seen,
+    pattern,
+    "a text",
+    timeout,
+  );
+}
+
 /**
  * Checks that every message to the address that is not in `seen` has the subject, and names the app
  * (`appName`) in its text and its HTML: roux's finished emails, not who's plain ones.

@@ -101,3 +101,13 @@ func (a CorrectTimes) Validate() (CorrectTimes, error) { return a, nil }
 func (s Service) CorrectTimes(ctx context.Context, tx pgx.Tx, caller *authn.Principal, in CorrectTimes) (JobChanged, error) {
 	return JobChanged{ID: in.ID}, s.Correct(ctx, tx, caller, in)
 }
+
+// Validate is onMyWay's own rules: none (the contract's choice is the drive).
+func (a OnMyWay) Validate() (OnMyWay, error) { return a, nil }
+
+// drives is each drive a plumber may pick, in minutes.
+var drives = map[OnMyWayMinutes]int{OnMyWayMinutes15: 15, OnMyWayMinutes30: 30, OnMyWayMinutes45: 45}
+
+func (s Service) OnMyWay(ctx context.Context, tx pgx.Tx, caller *authn.Principal, in OnMyWay) (JobChanged, error) {
+	return JobChanged{ID: in.ID}, s.SayOnMyWay(ctx, tx, caller, in.ID, drives[in.Minutes])
+}

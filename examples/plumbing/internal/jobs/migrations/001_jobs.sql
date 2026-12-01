@@ -50,6 +50,7 @@ select j.id,
 create view job_list as
 select j.id, j.number, j.number::text as reference, j.estimate_id, e.number as estimate_number,
        c.id as customer_id, c.name as customer_name, c.phone as customer_phone,
+       c.send_texts and coalesce(c.phone, '') <> '' as customer_takes_texts,
        p.label as property_label, p.note as property_note,
        w.work as work_lines, array_to_string(w.work, ', ') as work,
        c.name || ': ' || array_to_string(w.work, ', ') as summary,

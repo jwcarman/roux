@@ -23,6 +23,7 @@ const scheduled = (changes: Partial<MyJob> = {}): MyJob => ({
   doneAt: null,
   canArrive: true,
   canFinish: false,
+  canSayOnMyWay: true,
   ...changes,
 });
 
@@ -56,6 +57,25 @@ describe("/today/$jobId", () => {
 
     expect(await screen.findByText("Checked in")).toBeInTheDocument();
     expect(sent).toEqual([{ command: "markArrived", body: { id: "j-1", at: null } }]);
+  });
+
+  it("texts the customer the plumber is on the way, a 15-minute drive unless they pick another", async () => {
+    renderRoute("/today/j-1", { permissions: [JOBS_WORK] });
+    await userEvent.click(await screen.findByRole("button", { name: "On my way" }));
+    const dialog = await screen.findByRole("dialog", { name: "Tell the customer you're on the way" });
+
+    await userEvent.selectOptions(within(dialog).getByRole("combobox", { name: "Drive" }), "30");
+    await userEvent.click(within(dialog).getByRole("button", { name: "Send text" }));
+
+    expect(await screen.findByText("Customer texted")).toBeInTheDocument();
+    expect(sent).toEqual([{ command: "onMyWay", body: { id: "j-1", minutes: "30" } }]);
+  });
+
+  it("offers On my way only when the customer takes texts", async () => {
+    job = scheduled({ canSayOnMyWay: false });
+    renderRoute("/today/j-1", { permissions: [JOBS_WORK] });
+    await screen.findByRole("heading", { name: "Dana Diaz" });
+    expect(button("On my way")).not.toBeInTheDocument();
   });
 
   it("checks in at an earlier time", async () => {

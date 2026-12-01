@@ -4,6 +4,8 @@ import { bind } from "../surfaces";
 import type { MyJobSurfaceData, MyJobSurfaceEvents } from "./myJob.surface.gen";
 
 const NOW = { at: "" };
+// A plumber on the way most often drives about a quarter of an hour: one tap sends it.
+const DRIVE = { minutes: "15" as const };
 
 /** A plumber's job: checked in and out with a tap, or at the time they pick. */
 export const myJobBinding = bind<MyJobSurfaceData, MyJobSurfaceEvents>(({ d, query, local, param, command }) => ({
@@ -11,8 +13,12 @@ export const myJobBinding = bind<MyJobSurfaceData, MyJobSurfaceEvents>(({ d, que
     job: query("myJob", { id: param("jobId") }),
     arrivedDraft: local(NOW),
     doneDraft: local(NOW),
+    onMyWayDraft: local(DRIVE),
   },
   events: {
+    sayOnMyWay: command("onMyWay", (drive, route) => ({ ...drive, id: route.jobId }), {
+      onSuccess: [{ toast: "Customer texted" }],
+    }),
     markArrived: command("markArrived", (_, route) => ({ id: route.jobId, at: null }), {
       onSuccess: [{ toast: "Checked in" }],
     }),

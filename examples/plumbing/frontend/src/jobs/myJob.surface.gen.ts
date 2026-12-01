@@ -4,6 +4,7 @@
 export interface MyJobSurfaceData {
   job: {
     customerName: string;
+    canSayOnMyWay: boolean;
     canArrive: boolean;
     canFinish: boolean;
     propertyLabel: string | null;
@@ -15,6 +16,9 @@ export interface MyJobSurfaceData {
     doneAt: string | null;
     work: string[];
   };
+  onMyWayDraft: {
+    minutes: string;
+  };
   arrivedDraft: {
     at: string;
   };
@@ -25,6 +29,9 @@ export interface MyJobSurfaceData {
 
 /** What each of the myJob surface's events carries. */
 export interface MyJobSurfaceEvents {
+  sayOnMyWay: {
+    minutes: string;
+  };
   markArrived: Record<string, never>;
   markArrivedEarlier: {
     at: string;
