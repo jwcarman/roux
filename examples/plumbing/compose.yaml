@@ -1,0 +1,94 @@
+# Local development database: `docker compose up -d`
+# Every port is published on this machine only (the passwords are app/app and admin/admin), and
+# every image is a release: bump them on purpose.
+# Add the observability stack (Grafana/Tempo/Loki/Prometheus + collector) with
+# `docker compose --profile otel up -d`.
+services:
+  postgres:
+    image: postgres:17.6-alpine
+    environment:
+      POSTGRES_USER: app
+      POSTGRES_PASSWORD: app
+      POSTGRES_DB: plumbing
+    ports:
+      - "127.0.0.1:5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U app"]
+      interval: 2s
+      timeout: 3s
+      retries: 15
+
+  # Mail catcher for local sign-in emails: the app sends to SMTP localhost:1025 and
+  # you read the mail (and click the link) at http://localhost:8025.
+  mailpit:
+    image: axllent/mailpit:v1.34.0
+    ports:
+      - "127.0.0.1:1025:1025"   # SMTP
+      - "127.0.0.1:8025:8025"   # web UI and API
+
+  # The app itself, built from the Dockerfile and run as a deployment runs it, beside Postgres and
+  # Mailpit: `make up` (http://localhost:8080), `make down` to stop. Stop `make dev` first: both
+  # serve on port 8080.
+  app:
+    profiles: ["app"]
+    build: .
+    image: plumbing
+    environment:
+      DATABASE_URL: postgres://app:app@postgres:5432/plumbing
+      SMTP_ADDR: mailpit:1025
+      SMTP_ALLOW_PLAINTEXT: "true" # Mailpit offers no TLS, and this network is Docker's own
+      CODE_SECRET: development-only-code-secret-do-not-deploy
+      PUBLIC_URL: http://localhost:8080
+      OWNER_EMAIL: ${OWNER_EMAIL:-owner@example.com}
+      OWNER_NAME: ${OWNER_NAME:-Owner}
+      # Telemetry goes to an OpenTelemetry Collector when one is named: unset, the app exports
+      # nothing. With `--profile otel` it is http://otel-collector:4318; a solution's own collector
+      # tags everything it forwards (solution.id), or set OTEL_RESOURCE_ATTRIBUTES=solution.id=...
+      OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}
+      OTEL_RESOURCE_ATTRIBUTES: ${OTEL_RESOURCE_ATTRIBUTES:-}
+    ports:
+      - "127.0.0.1:8080:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      mailpit:
+        condition: service_started
+
+  # A local OpenID Connect provider for provider sign-in: `docker compose --profile oidc up -d`.
+  # Realm "plumbing" (users alice/alice and bob/bob) at http://localhost:8180, admin console admin/admin.
+  # Run the server with
+  #   KEYCLOAK_CLIENT_SECRET=plumbing-dev-secret OIDC_PROVIDERS_FILE=deploy/oidc-providers.dev.json go run ./cmd/server
+  keycloak:
+    profiles: ["oidc"]
+    image: quay.io/keycloak/keycloak:26.0.8
+    command: ["start-dev", "--import-realm"]
+    environment:
+      KEYCLOAK_ADMIN: admin
+      KEYCLOAK_ADMIN_PASSWORD: admin
+    volumes:
+      - ./deploy/keycloak/realm.json:/opt/keycloak/data/import/realm.json:ro
+    ports:
+      - "127.0.0.1:8180:8080"
+
+  # Observability backend: Grafana + Tempo (traces) + Prometheus (metrics) + Loki
+  # (logs). Only Grafana is published; telemetry arrives via the collector below.
+  # Grafana: http://localhost:3000 (admin / admin) -> Explore.
+  lgtm:
+    profiles: ["otel"]
+    image: grafana/otel-lgtm:0.41.1
+    ports:
+      - "127.0.0.1:3000:3000"
+
+  # OpenTelemetry Collector: the app's OTLP endpoint. Run the server with
+  #   OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4318 go run ./cmd/server
+  otel-collector:
+    profiles: ["otel"]
+    image: otel/opentelemetry-collector-contrib:0.165.0
+    command: ["--config=/etc/otelcol/config.yaml"]
+    volumes:
+      - ./deploy/otel-collector.yaml:/etc/otelcol/config.yaml:ro
+    ports:
+      - "127.0.0.1:4317:4317"   # OTLP gRPC
+      - "127.0.0.1:4318:4318"   # OTLP HTTP
+    depends_on:
+      - lgtm

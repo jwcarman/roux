@@ -296,6 +296,85 @@ jobs:
             examples/roux-the-day/coverage.out
             examples/roux-the-day/frontend/coverage/lcov.info
 
+  # The second example app, a services business, built in rounds to find what roux is missing
+  # (examples/plumbing/FINDINGS.md).
+  plumbing:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: examples/plumbing
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: examples/plumbing/go.mod
+          cache: false
+      # Go's module and build caches, golangci-lint's, and the linter: saved after every run (the key
+      # holds the run's id) and restored from this job's latest, so each run starts from the last one's
+      # compile, even after go.sum changes.
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/go/pkg/mod
+            ~/go/bin
+            ~/.cache/go-build
+            ~/.cache/golangci-lint
+          key: go-plumbing-${{ runner.os }}-${{ hashFiles('examples/plumbing/go.sum') }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: |
+            go-plumbing-${{ runner.os }}-${{ hashFiles('examples/plumbing/go.sum') }}-
+            go-plumbing-${{ runner.os }}-
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        id: node
+        with:
+          node-version: 'lts/*'
+      - name: Formatting
+        run: make fmt
+      - name: Vet
+        run: make vet
+      - name: Lint (the Makefile's pinned golangci-lint)
+        run: make lint
+      - name: Test
+        run: make test
+      # roux-web's installed packages, from the web job's cache (the same key), read only: this job
+      # installs no lint-tools, so a cache it saved would leave the web job without a linter.
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        id: web-modules
+        with:
+          path: |
+            web/node_modules
+            web/*/node_modules
+          key: web-modules-${{ runner.os }}-node${{ steps.node.outputs.node-version }}-${{ hashFiles('web/package-lock.json', 'web/lint-tools/package-lock.json') }}
+      - name: roux-web's install
+        if: steps.web-modules.outputs.cache-hit != 'true'
+        working-directory: web
+        run: npm ci --ignore-scripts
+      # The app links the roux-web in this repository, so roux-web is built first.
+      - name: Build roux-web
+        working-directory: web
+        run: npm run build -w @jwcarman/roux-web
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        id: app-modules
+        with:
+          path: |
+            examples/plumbing/frontend/node_modules
+            examples/plumbing/frontend/lint-tools/node_modules
+          key: plumbing-modules-${{ runner.os }}-node${{ steps.node.outputs.node-version }}-${{ hashFiles('examples/plumbing/frontend/package-lock.json', 'examples/plumbing/frontend/lint-tools/package-lock.json') }}
+      - name: Front end install
+        if: steps.app-modules.outputs.cache-hit != 'true'
+        working-directory: examples/plumbing/frontend
+        run: npm ci --ignore-scripts && npm ci --ignore-scripts --prefix lint-tools
+      - name: Front end tests with coverage, then the build
+        working-directory: examples/plumbing/frontend
+        run: |
+          npm run format:check && npm run lint && npm run surfaces:check
+          npm run coverage && npm run build
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: coverage-plumbing
+          path: |
+            examples/plumbing/coverage.out
+            examples/plumbing/frontend/coverage/lcov.info
+
   web:
     runs-on: ubuntu-latest
     steps:
@@ -349,7 +428,7 @@ jobs:
   # SonarCloud, once every part has passed, with every part's coverage. Pull requests from forks
   # get no secrets, so they skip it rather than fail.
   sonar:
-    needs: [go, template, roux-the-day, web]
+    needs: [go, template, roux-the-day, plumbing, web]
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     steps:
@@ -369,6 +448,10 @@ jobs:
         with:
           name: coverage-roux-the-day
           path: examples/roux-the-day
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: coverage-plumbing
+          path: examples/plumbing
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: coverage-web
