@@ -8,10 +8,10 @@
 //	var emails embed.FS
 //	var estimateSent = mail.Define(emails, "estimate-sent", EstimateSent{Number: "EST-0001", Link: "https://example.test"})
 //
-//	err := estimateSent.Send(ctx, k.Mail, customer.Email, EstimateSent{Number: ref, Link: link})
+//	err := estimateSent.Send(ctx, tx, s.Mail, customer.Email, outbox.About{Kind: "estimate", ID: id}, EstimateSent{Number: ref, Link: link})
 //
-// Send renders the email at once, so one that cannot render fails the command, and delivers it once
-// the command's transaction commits: a refused or failed command sends nothing.
+// Send renders the email at once, so one that cannot render fails the command, and queues it in the
+// command's transaction (the outbox): it goes out once that commits, and a refused command sends nothing.
 package mail
 
 import (
@@ -22,12 +22,13 @@ import (
 	"fmt"
 	htmltemplate "html/template"
 	"io/fs"
-	"log/slog"
 	netmail "net/mail"
 	"strings"
-	"sync"
 	texttemplate "text/template"
 
+	"github.com/jackc/pgx/v5"
+
+	"github.com/jwcarman/roux/outbox"
 	"github.com/jwcarman/roux/pgdb"
 )
 
@@ -40,22 +41,21 @@ type Config struct {
 	BrandColor string
 	// Layout is the HTML every email sits in, calling {{template "body" .}} (default roux's).
 	Layout string
-	// Sender delivers the emails. Required.
-	Sender Sender
+	// Outbox queues the emails for delivery. Required.
+	Outbox *outbox.Outbox
 }
 
 // Mailer sends an app's emails: Kit.Mail.
 type Mailer struct {
-	cfg      Config
-	layout   *htmltemplate.Template
-	inFlight sync.WaitGroup
+	cfg    Config
+	layout *htmltemplate.Template
 }
 
 // New makes a Mailer, refusing a layout that has no place for the body.
 func New(cfg Config) (*Mailer, error) {
 	cfg.BrandColor = cmp.Or(cfg.BrandColor, "#3b82f6")
-	if cfg.Sender == nil {
-		return nil, errors.New("mail: Sender is required: there must be a way to deliver the emails")
+	if cfg.Outbox == nil {
+		return nil, errors.New("mail: Outbox is required: emails are queued in it for delivery")
 	}
 	if cfg.Layout == "" {
 		stock, err := Layout(nil)
@@ -73,11 +73,6 @@ func New(cfg Config) (*Mailer, error) {
 	}
 	return &Mailer{cfg: cfg, layout: layout}, nil
 }
-
-// Wait waits for the emails handed to the mail server a moment ago to go out (or fail, which is
-// logged). The email module's Drain calls it as the app stops; a test calls it before it reads what
-// was sent.
-func (m *Mailer) Wait() { m.inFlight.Wait() }
 
 // Email is one of an app's emails, which Values fill in.
 type Email[Values any] struct {
@@ -161,28 +156,28 @@ func (e Email[Values]) render(layout *htmltemplate.Template, to string, d data[V
 	return Message{To: to, Subject: oneLine, Text: strings.TrimSpace(text.String()), HTML: html.String()}, nil
 }
 
-// Send renders the email to the address now and hands it to the mail server once the transaction in
-// ctx commits (a command's Run's): a command that fails or is refused sends nothing. Outside such a
-// transaction it is pgdb.ErrNoTransaction. A failed delivery is logged, not returned: the change
-// stands.
-func (e Email[Values]) Send(ctx context.Context, m *Mailer, to string, values Values) error {
+// Send renders the email to the address now and queues it in tx, the command's transaction, as a
+// message about the record: it goes out once tx commits, and a refused or failed command sends nothing.
+// No tx is pgdb.ErrNoTransaction. An address that bounced before is ErrSuppressed, nothing queued. How
+// delivery went is the message's status (roux_message, roux_delivery), not Send's error.
+func (e Email[Values]) Send(ctx context.Context, tx pgx.Tx, m *Mailer, to string, about outbox.About, values Values) error {
 	if m == nil {
 		return fmt.Errorf("mail: no mailer to send the %s email: Kit.Mail is set by the email module (app.EmailLinkFromEnv), "+
 			"which mounts first; take it from the kit in Mount", e.name)
 	}
+	if tx == nil {
+		return fmt.Errorf("mail: the %s email: %w: send it from a command's Run, with its transaction", e.name, pgdb.ErrNoTransaction)
+	}
 	if _, err := netmail.ParseAddress(to); err != nil {
 		return fmt.Errorf("mail: the %s email: %q is not an address to send to", e.name, to)
+	}
+	if err := suppressed(ctx, tx, to); err != nil {
+		return err
 	}
 	msg, err := e.render(m.layout, to, data[Values]{App: m.cfg.App, BrandColor: m.cfg.BrandColor, Values: values})
 	if err != nil {
 		return fmt.Errorf("mail: the %s email: %w", e.name, err)
 	}
-	return pgdb.AfterCommit(ctx, func(ctx context.Context) {
-		ctx = context.WithoutCancel(ctx)
-		m.inFlight.Go(func() {
-			if err := m.cfg.Sender.Send(ctx, msg); err != nil {
-				slog.ErrorContext(ctx, "an email did not go out", "email", e.name, "err", err)
-			}
-		})
-	})
+	_, err = m.cfg.Outbox.EnqueueEmail(ctx, tx, about, e.name, msg)
+	return err
 }

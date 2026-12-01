@@ -24,7 +24,7 @@ import (
 func TestSMTPBuildIsMultipartAlternativeAndSafe(t *testing.T) {
 	s := &SMTP{Addr: "localhost:1025", From: "no-reply@example.com"}
 	msg := Message{To: "ada@example.com", Subject: "Sign in to Café Gym", Text: "plain ✓", HTML: "<p>html ✓</p>"}
-	raw, err := s.build(msg)
+	raw, _, err := s.build(msg)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -70,11 +70,11 @@ func TestSMTPBuildIsMultipartAlternativeAndSafe(t *testing.T) {
 		{To: "a@b.co", Subject: "s\r\nBcc: x@y.z", Text: "t"},
 		{To: "not an address", Subject: "s", Text: "t"},
 	} {
-		if _, err := s.build(bad); err == nil {
+		if _, _, err := s.build(bad); err == nil {
 			t.Errorf("message %+v should be refused", bad)
 		}
 	}
-	if _, err := (&SMTP{From: "a@b.co\r\nBcc: x"}).build(Message{To: "a@b.co", Subject: "s"}); err == nil {
+	if _, _, err := (&SMTP{From: "a@b.co\r\nBcc: x"}).build(Message{To: "a@b.co", Subject: "s"}); err == nil {
 		t.Error("a From with a line break should be refused")
 	}
 }
@@ -206,7 +206,7 @@ func (c *fakeConn) data() {
 func TestSMTPSendSpeaksSMTP(t *testing.T) {
 	addr, got := fakeSMTP(t)
 	s := &SMTP{Addr: addr, From: "no-reply@example.com", Timeout: 5 * time.Second}
-	err := s.Send(context.Background(), Message{To: "ada@example.com", Subject: "Hi", Text: "hello", HTML: "<p>hello</p>"})
+	_, err := s.SendEmail(context.Background(), Message{To: "ada@example.com", Subject: "Hi", Text: "hello", HTML: "<p>hello</p>"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -228,7 +228,7 @@ func TestSMTPSendSpeaksSMTP(t *testing.T) {
 
 	// A server that is not there is an error, not a hang.
 	dead := &SMTP{Addr: "127.0.0.1:1", From: "a@b.co", Timeout: time.Second}
-	if err := dead.Send(context.Background(), Message{To: "a@b.co", Subject: "s", Text: "t"}); err == nil {
+	if _, err := dead.SendEmail(context.Background(), Message{To: "a@b.co", Subject: "s", Text: "t"}); err == nil {
 		t.Error("sending to nothing must fail")
 	}
 }
@@ -245,7 +245,7 @@ func remote(addr string, allow bool) *SMTP {
 
 func TestSMTPRefusesPlainTextToAServerElsewhere(t *testing.T) {
 	addr, _ := fakeSMTP(t)
-	err := remote(addr, false).Send(context.Background(), Message{To: "ada@example.com", Subject: "Hi", Text: "hello"})
+	_, err := remote(addr, false).SendEmail(context.Background(), Message{To: "ada@example.com", Subject: "Hi", Text: "hello"})
 	if err == nil || !strings.Contains(err.Error(), "offers no STARTTLS") {
 		t.Fatalf("%v", err)
 	}
@@ -253,7 +253,7 @@ func TestSMTPRefusesPlainTextToAServerElsewhere(t *testing.T) {
 
 func TestSMTPSendsPlainTextToATrustedRelay(t *testing.T) {
 	addr, got := fakeSMTP(t)
-	if err := remote(addr, true).Send(context.Background(), Message{To: "ada@example.com", Subject: "Hi", Text: "hello"}); err != nil {
+	if _, err := remote(addr, true).SendEmail(context.Background(), Message{To: "ada@example.com", Subject: "Hi", Text: "hello"}); err != nil {
 		t.Fatal(err)
 	}
 	select {
@@ -308,7 +308,7 @@ func TestSMTPSpeaksTLSFromTheFirstByteOnPort465(t *testing.T) {
 			return (&net.Dialer{}).DialContext(ctx, "tcp", addr)
 		},
 	}
-	if err := s.Send(context.Background(), Message{To: "ada@example.com", Subject: "Hi", Text: "hello"}); err != nil {
+	if _, err := s.SendEmail(context.Background(), Message{To: "ada@example.com", Subject: "Hi", Text: "hello"}); err != nil {
 		t.Fatal(err)
 	}
 	select {
@@ -334,7 +334,7 @@ func TestSMTPOnPort465RefusesACertificateItCannotTrust(t *testing.T) {
 			return (&net.Dialer{}).DialContext(ctx, "tcp", addr)
 		},
 	}
-	err = s.Send(context.Background(), Message{To: "ada@example.com", Subject: "Hi", Text: "hello"})
+	_, err = s.SendEmail(context.Background(), Message{To: "ada@example.com", Subject: "Hi", Text: "hello"})
 	if err == nil || !strings.Contains(err.Error(), "smtp: TLS on port 465:") {
 		t.Fatalf("%v", err)
 	}
@@ -354,7 +354,7 @@ func toFake(hostPort, addr string, roots *x509.CertPool) *SMTP {
 func TestSMTPUpgradesWithSTARTTLSBeforeSigningIn(t *testing.T) {
 	cert, roots := selfSigned(t, "mail.example.com")
 	addr, got := fakeSMTPWith(t, fakeServer{startTLS: &tls.Config{Certificates: []tls.Certificate{cert}, MinVersion: tls.VersionTLS12}})
-	if err := toFake("mail.example.com:587", addr, roots).Send(context.Background(), Message{To: "ada@example.com", Subject: "Hi", Text: "hello"}); err != nil {
+	if _, err := toFake("mail.example.com:587", addr, roots).SendEmail(context.Background(), Message{To: "ada@example.com", Subject: "Hi", Text: "hello"}); err != nil {
 		t.Fatal(err)
 	}
 	log := <-got
@@ -367,7 +367,7 @@ func TestSMTPUpgradesWithSTARTTLSBeforeSigningIn(t *testing.T) {
 func TestSMTPRefusesASTARTTLSCertificateItCannotTrust(t *testing.T) {
 	cert, _ := selfSigned(t, "mail.example.com")
 	addr, _ := fakeSMTPWith(t, fakeServer{startTLS: &tls.Config{Certificates: []tls.Certificate{cert}, MinVersion: tls.VersionTLS12}})
-	err := toFake("mail.example.com:587", addr, nil).Send(context.Background(), Message{To: "ada@example.com", Subject: "Hi", Text: "hello"})
+	_, err := toFake("mail.example.com:587", addr, nil).SendEmail(context.Background(), Message{To: "ada@example.com", Subject: "Hi", Text: "hello"})
 	if err == nil || !strings.Contains(err.Error(), "smtp: starttls:") {
 		t.Fatalf("%v", err)
 	}
@@ -382,7 +382,7 @@ func TestSMTPSaysWhichStepTheServerRefused(t *testing.T) {
 	} {
 		addr, _ := fakeSMTPWith(t, fakeServer{refuse: map[string]string{command: "535 5.7.8 refused"}})
 		s := &SMTP{Addr: addr, From: "no-reply@example.com", Username: "u", Password: "p", Timeout: 5 * time.Second}
-		err := s.Send(context.Background(), Message{To: "ada@example.com", Subject: "Hi", Text: "hello"})
+		_, err := s.SendEmail(context.Background(), Message{To: "ada@example.com", Subject: "Hi", Text: "hello"})
 		if err == nil || err.Error() != want {
 			t.Errorf("%s: got %v, want %q", command, err, want)
 		}
@@ -391,11 +391,11 @@ func TestSMTPSaysWhichStepTheServerRefused(t *testing.T) {
 
 func TestSMTPRefusesABadAddressOrSender(t *testing.T) {
 	m := Message{To: "ada@example.com", Subject: "Hi", Text: "hello"}
-	if err := (&SMTP{Addr: "no-port", From: "a@b.co"}).Send(context.Background(), m); err == nil ||
+	if _, err := (&SMTP{Addr: "no-port", From: "a@b.co"}).SendEmail(context.Background(), m); err == nil ||
 		!strings.Contains(err.Error(), `smtp: bad address "no-port"`) {
 		t.Errorf("address: %v", err)
 	}
-	if err := (&SMTP{Addr: "localhost:1025", From: "not an address"}).Send(context.Background(), m); err == nil ||
+	if _, err := (&SMTP{Addr: "localhost:1025", From: "not an address"}).SendEmail(context.Background(), m); err == nil ||
 		!strings.Contains(err.Error(), `smtp: bad From "not an address"`) {
 		t.Errorf("sender: %v", err)
 	}
@@ -438,5 +438,25 @@ func TestCheckNamesWhatIsWrong(t *testing.T) {
 	err = (&SMTP{Addr: closed, From: "no-reply@example.com", Timeout: 5 * time.Second}).Check(context.Background())
 	if err == nil || !strings.Contains(err.Error(), "smtp: connect to "+closed) {
 		t.Errorf("connect: %v", err)
+	}
+}
+
+func TestSMTPReturnsItsMessageID(t *testing.T) {
+	addr, got := fakeSMTP(t)
+	s := &SMTP{Addr: addr, From: "no-reply@example.com", Timeout: 5 * time.Second}
+	id, err := s.SendEmail(context.Background(), Message{To: "ada@example.com", Subject: "Hi", Text: "hello"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.HasPrefix(id, "<") || !strings.HasSuffix(id, "@example.com>") {
+		t.Fatalf("id %q", id)
+	}
+	select {
+	case log := <-got:
+		if !strings.Contains(log, "Message-ID: "+id) {
+			t.Fatalf("the server saw no Message-ID %s:\n%s", id, log)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("the server never finished the conversation")
 	}
 }

@@ -3,10 +3,8 @@ package mail
 import (
 	"bytes"
 	"context"
-	"crypto/rand"
 	"crypto/tls"
 	"crypto/x509"
-	"encoding/hex"
 	"errors"
 	"fmt"
 	"mime"
@@ -18,6 +16,8 @@ import (
 	"net/textproto"
 	"strings"
 	"time"
+
+	"github.com/google/uuid"
 )
 
 // SMTP delivers email over SMTP, encrypted, authenticating when Username is set. On port
@@ -55,12 +55,20 @@ func loopback(host string) bool {
 	return ip != nil && ip.IsLoopback()
 }
 
-// Send delivers one message.
-func (s *SMTP) Send(ctx context.Context, m Message) error {
-	body, err := s.build(m)
+// Name is the provider's name in roux_message.
+func (*SMTP) Name() string { return "smtp" }
+
+// SendEmail delivers one message and returns its Message-ID. The server reports nothing after it
+// accepts the message, so an email sent by SMTP stays "sent".
+func (s *SMTP) SendEmail(ctx context.Context, m Message) (string, error) {
+	body, id, err := s.build(m)
 	if err != nil {
-		return err
+		return "", err
 	}
+	return id, s.deliver(ctx, m, body)
+}
+
+func (s *SMTP) deliver(ctx context.Context, m Message, body []byte) error {
 	c, err := s.open(ctx)
 	if err != nil {
 		return err
@@ -168,26 +176,28 @@ func (s *SMTP) startTLS(c *smtp.Client, host string, config *tls.Config) error {
 	return nil
 }
 
-// build writes the message as MIME: multipart/alternative, text first, then HTML.
-func (s *SMTP) build(m Message) ([]byte, error) {
+// build writes the message as MIME: multipart/alternative, text first, then HTML. It returns the
+// message and its Message-ID.
+func (s *SMTP) build(m Message) ([]byte, string, error) {
 	for _, v := range []string{s.From, m.To, m.Subject} {
 		if strings.ContainsAny(v, "\r\n") {
-			return nil, errors.New("smtp: header value contains a line break")
+			return nil, "", errors.New("smtp: header value contains a line break")
 		}
 	}
 	from, err := netmail.ParseAddress(s.From)
 	if err != nil {
-		return nil, fmt.Errorf("smtp: bad From %q: %w", s.From, err)
+		return nil, "", fmt.Errorf("smtp: bad From %q: %w", s.From, err)
 	}
 	to, err := netmail.ParseAddress(m.To)
 	if err != nil {
-		return nil, fmt.Errorf("smtp: bad recipient: %w", err)
-	}
-	idBytes := make([]byte, 12)
-	if _, err := rand.Read(idBytes); err != nil {
-		return nil, err
+		return nil, "", fmt.Errorf("smtp: bad recipient: %w", err)
 	}
 	domain := from.Address[strings.LastIndex(from.Address, "@")+1:]
+	local := m.ID.String()
+	if m.ID == uuid.Nil {
+		local = uuid.NewString()
+	}
+	id := "<" + local + "@" + domain + ">"
 
 	// The headers must precede the body but name its boundary, so write the body to
 	// a scratch buffer first, then the headers, then the body.
@@ -202,18 +212,18 @@ func (s *SMTP) build(m Message) ([]byte, error) {
 			"Content-Transfer-Encoding": {"quoted-printable"},
 		})
 		if err != nil {
-			return nil, err
+			return nil, "", err
 		}
 		qp := quotedprintable.NewWriter(pw)
 		if _, err := qp.Write([]byte(part.content)); err != nil {
-			return nil, err
+			return nil, "", err
 		}
 		if err := qp.Close(); err != nil {
-			return nil, err
+			return nil, "", err
 		}
 	}
 	if err := mw.Close(); err != nil {
-		return nil, err
+		return nil, "", err
 	}
 
 	var buf bytes.Buffer
@@ -222,10 +232,10 @@ func (s *SMTP) build(m Message) ([]byte, error) {
 	header("To", to.String())
 	header("Subject", mime.QEncoding.Encode("utf-8", m.Subject))
 	header("Date", time.Now().Format(time.RFC1123Z))
-	header("Message-ID", "<"+hex.EncodeToString(idBytes)+"@"+domain+">")
+	header("Message-ID", id)
 	header("MIME-Version", "1.0")
 	header("Content-Type", `multipart/alternative; boundary="`+mw.Boundary()+`"`)
 	buf.WriteString("\r\n")
 	buf.Write(body.Bytes())
-	return buf.Bytes(), nil
+	return buf.Bytes(), id, nil
 }

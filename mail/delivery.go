@@ -1,32 +1,21 @@
 package mail
 
 import (
-	"context"
 	"embed"
 	"errors"
 	"fmt"
 	"io/fs"
+
+	"github.com/jwcarman/roux/outbox"
 )
 
-// Message is one email to send.
-type Message struct {
-	To      string
-	Subject string
-	Text    string
-	HTML    string
-}
+// Message is one email as a provider receives it: ID (its roux_message's), To, Subject, Text, HTML.
+type Message = outbox.Email
 
-// Sender delivers emails: SMTP in an app, a capture in tests. Rendering and delivery are separate, so
-// what the emails say can change without touching how they go out.
-type Sender interface {
-	Send(ctx context.Context, m Message) error
-}
-
-// SenderFunc adapts a function to Sender.
-type SenderFunc func(ctx context.Context, m Message) error
-
-// Send calls f.
-func (f SenderFunc) Send(ctx context.Context, m Message) error { return f(ctx, m) }
+// Provider delivers emails on the far side of the outbox: SMTP, Resend, or the inbox in development
+// and test. Rendering and delivery are separate, so what the emails say can change without touching
+// how they go out.
+type Provider = outbox.EmailProvider
 
 const layoutFile = "layout.html"
 
