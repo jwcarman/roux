@@ -3,8 +3,8 @@ import { screen, within } from "@testing-library/react";
 import { http, HttpResponse } from "msw";
 import { beforeEach, describe, expect, it } from "vitest";
 import { server } from "@jwcarman/roux-web/testing";
-import type { EstimateSummary, JobSummary } from "../../contract.gen";
-import { ESTIMATES_READ, JOBS_READ } from "../../permissions.gen";
+import type { EstimateSummary, InvoiceSummary, JobSummary } from "../../contract.gen";
+import { ESTIMATES_READ, INVOICES_READ, JOBS_READ } from "../../permissions.gen";
 import { renderRoute } from "../../testing/route";
 
 const usd = (minorUnits: number) => ({ minorUnits, currency: "USD" });
@@ -30,10 +30,26 @@ const JOBS: JobSummary = {
   plumbers: [{ name: "Rosa Diaz", scheduled: 12.5, onSite: 14 }],
 };
 
+const INVOICES: InvoiceSummary = {
+  months: [
+    { month: "2026-11-01", invoiced: usd(240000), paid: usd(180000) },
+    { month: "2026-12-01", invoiced: usd(60000), paid: usd(0) },
+  ],
+  ages: [
+    { age: "Not due", owed: usd(60000) },
+    { age: "1–30 days", owed: usd(42500) },
+    { age: "31–60 days", owed: usd(0) },
+    { age: "Over 60 days", owed: usd(0) },
+  ],
+  owed: usd(102500),
+  overdue: usd(42500),
+};
+
 beforeEach(() => {
   server.use(
     http.get("/api/queries/estimateSummary", () => HttpResponse.json(SUMMARY)),
     http.get("/api/queries/jobSummary", () => HttpResponse.json(JOBS)),
+    http.get("/api/queries/invoiceSummary", () => HttpResponse.json(INVOICES)),
   );
 });
 
@@ -43,11 +59,12 @@ const chartTable = (title: string) =>
   within(screen.getByText(title).closest(".chakra-card__root") as HTMLElement).getByRole("table", { hidden: true });
 
 describe("/dashboard", () => {
-  it("shows what is open and what was won", async () => {
-    renderRoute("/dashboard", { permissions: [ESTIMATES_READ] });
+  it("shows what is owed, what is overdue, what is open and what was won", async () => {
+    renderRoute("/dashboard", { permissions: [ESTIMATES_READ, INVOICES_READ] });
 
     expect(await screen.findByRole("heading", { name: "Dashboard" })).toBeInTheDocument();
-    expect(await within(statValue("Open estimates")).findByText("4")).toBeInTheDocument();
+    expect(await within(statValue("Owed to you")).findByText("$1,025.00")).toBeInTheDocument();
+    expect(within(statValue("Overdue")).getByText("$425.00")).toBeInTheDocument();
     expect(within(statValue("Waiting on customers")).getByText("$1,425.57")).toBeInTheDocument();
     expect(within(statValue("Won, last 6 months")).getByText("$8,702.48")).toBeInTheDocument();
   });
@@ -56,7 +73,7 @@ describe("/dashboard", () => {
     renderRoute("/dashboard", { permissions: [ESTIMATES_READ] });
     await screen.findByRole("heading", { name: "Dashboard" });
 
-    expect(await screen.findAllByRole("table", { hidden: true })).toHaveLength(4);
+    expect(await screen.findAllByRole("table", { hidden: true })).toHaveLength(6);
     expect(within(chartTable("Estimates sent")).getByText("$3,500.00")).toBeInTheDocument();
     const decided = chartTable("Won and lost");
     expect(within(decided).getByText("Nov 2026")).toBeInTheDocument();
@@ -76,5 +93,19 @@ describe("/dashboard", () => {
     expect(within(hours).getByText("Rosa Diaz")).toBeInTheDocument();
     expect(within(hours).getByText("12.5")).toBeInTheDocument();
     expect(within(hours).getByText("14")).toBeInTheDocument();
+  });
+
+  it("charts each month's money invoiced and paid, and what is owed by how late", async () => {
+    renderRoute("/dashboard", { permissions: [ESTIMATES_READ, INVOICES_READ] });
+    await screen.findByRole("heading", { name: "Dashboard" });
+    await screen.findAllByRole("table", { hidden: true });
+
+    const money = chartTable("Invoiced and paid");
+    expect(within(money).getByText("Nov 2026")).toBeInTheDocument();
+    expect(within(money).getByText("$2,400.00")).toBeInTheDocument();
+    expect(within(money).getByText("$1,800.00")).toBeInTheDocument();
+    const ages = chartTable("Owed, by how late");
+    expect(within(ages).getByText("1–30 days")).toBeInTheDocument();
+    expect(within(ages).getByText("$425.00")).toBeInTheDocument();
   });
 });

@@ -10,6 +10,8 @@ export const CUSTOMERS_READ = "customers.read";
 export const CUSTOMERS_WRITE = "customers.write";
 export const ESTIMATES_READ = "estimates.read";
 export const ESTIMATES_WRITE = "estimates.write";
+export const INVOICES_READ = "invoices.read";
+export const INVOICES_WRITE = "invoices.write";
 export const JOBS_READ = "jobs.read";
 export const JOBS_MANAGE = "jobs.manage";
 export const JOBS_WORK = "jobs.work";
@@ -28,6 +30,8 @@ export const PERMISSIONS = [
   CUSTOMERS_WRITE,
   ESTIMATES_READ,
   ESTIMATES_WRITE,
+  INVOICES_READ,
+  INVOICES_WRITE,
   JOBS_READ,
   JOBS_MANAGE,
   JOBS_WORK,

@@ -1,0 +1,491 @@
+{
+  "id": "invoice",
+  "components": [
+    {
+      "id": "root",
+      "component": "Column",
+      "children": ["header", "detailsRow", "linesCard", "paymentsCard"]
+    },
+    {
+      "id": "header",
+      "component": "Row",
+      "justify": "spaceBetween",
+      "align": "center",
+      "children": ["title", "actions"]
+    },
+    {
+      "id": "title",
+      "component": "Heading",
+      "text": {
+        "@path": "/invoice/title"
+      },
+      "size": "xl"
+    },
+    {
+      "id": "actions",
+      "component": "Row",
+      "children": ["send", "paying", "void", "reissue"]
+    },
+    {
+      "id": "send",
+      "component": "Button",
+      "label": "Send to customer",
+      "when": {
+        "@path": "/invoice/canSend"
+      },
+      "action": {
+        "event": {
+          "name": "sendInvoice"
+        }
+      }
+    },
+    {
+      "id": "paying",
+      "component": "Dialog",
+      "label": "Record payment",
+      "title": "Record a payment",
+      "when": {
+        "@path": "/invoice/canPay"
+      },
+      "children": ["paymentForm"]
+    },
+    {
+      "id": "paymentForm",
+      "component": "Form",
+      "children": ["paymentRow", "method", "recordPayment"]
+    },
+    {
+      "id": "paymentRow",
+      "component": "Row",
+      "children": ["amount", "paidOn"]
+    },
+    {
+      "id": "amount",
+      "component": "MoneyField",
+      "label": "Amount",
+      "value": {
+        "@path": "/paymentDraft/amount"
+      }
+    },
+    {
+      "id": "paidOn",
+      "component": "InputField",
+      "label": "Paid on",
+      "type": "date",
+      "value": {
+        "@path": "/paymentDraft/paidOn"
+      }
+    },
+    {
+      "id": "method",
+      "component": "SelectField",
+      "label": "Method",
+      "value": {
+        "@path": "/paymentDraft/method"
+      },
+      "options": [
+        {
+          "value": "Cash",
+          "label": "Cash"
+        },
+        {
+          "value": "Check",
+          "label": "Check"
+        },
+        {
+          "value": "Card",
+          "label": "Card"
+        }
+      ]
+    },
+    {
+      "id": "recordPayment",
+      "component": "Button",
+      "label": "Record payment",
+      "action": {
+        "event": {
+          "name": "recordPayment",
+          "context": {
+            "amount": {
+              "@path": "/paymentDraft/amount"
+            },
+            "paidOn": {
+              "@path": "/paymentDraft/paidOn"
+            },
+            "method": {
+              "@path": "/paymentDraft/method"
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "void",
+      "component": "Button",
+      "label": "Void",
+      "variant": "outline",
+      "when": {
+        "@path": "/invoice/canVoid"
+      },
+      "action": {
+        "event": {
+          "name": "voidInvoice"
+        }
+      }
+    },
+    {
+      "id": "reissue",
+      "component": "Button",
+      "label": "Reissue",
+      "when": {
+        "@path": "/invoice/canReissue"
+      },
+      "action": {
+        "event": {
+          "name": "reissueInvoice"
+        }
+      }
+    },
+    {
+      "id": "detailsRow",
+      "component": "Row",
+      "children": ["detailsCard", "totalsCard"]
+    },
+    {
+      "id": "detailsCard",
+      "component": "Card",
+      "title": "Details",
+      "children": ["details"]
+    },
+    {
+      "id": "details",
+      "component": "DataList",
+      "record": {
+        "@path": "/invoice"
+      },
+      "items": [
+        {
+          "label": "Customer",
+          "field": "customerName"
+        },
+        {
+          "label": "Property",
+          "field": "propertyLabel"
+        },
+        {
+          "label": "Job",
+          "field": "jobReference"
+        },
+        {
+          "label": "Status",
+          "field": "status",
+          "format": "badge",
+          "tones": {
+            "Draft": "neutral",
+            "Sent": "info",
+            "Overdue": "danger",
+            "Paid": "success",
+            "Void": "neutral"
+          }
+        },
+        {
+          "label": "Sent",
+          "field": "sentOn",
+          "format": "date",
+          "emptyText": "Not yet"
+        },
+        {
+          "label": "Due",
+          "field": "dueOn",
+          "format": "date",
+          "emptyText": "30 days after sending"
+        }
+      ]
+    },
+    {
+      "id": "totalsCard",
+      "component": "Card",
+      "title": "Totals",
+      "children": ["totals"]
+    },
+    {
+      "id": "totals",
+      "component": "DataList",
+      "record": {
+        "@path": "/invoice"
+      },
+      "items": [
+        {
+          "label": "Subtotal",
+          "field": "subtotal",
+          "format": "money"
+        },
+        {
+          "label": "Tax",
+          "field": "tax",
+          "format": "money"
+        },
+        {
+          "label": "Total",
+          "field": "total",
+          "format": "money"
+        },
+        {
+          "label": "Paid",
+          "field": "paid",
+          "format": "money"
+        },
+        {
+          "label": "Balance",
+          "field": "balance",
+          "format": "money"
+        }
+      ]
+    },
+    {
+      "id": "linesCard",
+      "component": "Card",
+      "title": "Lines",
+      "children": ["lines"],
+      "actions": ["addingService", "addingCustom"]
+    },
+    {
+      "id": "lines",
+      "component": "DataTable",
+      "rows": {
+        "@path": "/lines"
+      },
+      "pageIndex": {
+        "@path": "/linesArgs/pageIndex"
+      },
+      "sortBy": {
+        "@path": "/linesArgs/sortBy"
+      },
+      "sortDirection": {
+        "@path": "/linesArgs/sortDirection"
+      },
+      "emptyText": "No lines: add a service from the price book, or a custom line",
+      "columns": [
+        {
+          "header": "Service",
+          "field": "name"
+        },
+        {
+          "header": "Description",
+          "field": "description",
+          "emptyText": ""
+        },
+        {
+          "header": "Qty",
+          "field": "quantity",
+          "format": "number"
+        },
+        {
+          "header": "Unit price",
+          "field": "unitPrice",
+          "format": "money"
+        },
+        {
+          "header": "Amount",
+          "field": "amount",
+          "format": "money"
+        }
+      ],
+      "actions": [
+        {
+          "label": "Remove",
+          "event": "removeInvoiceLine",
+          "context": {
+            "id": "id"
+          },
+          "when": "canRemove"
+        }
+      ]
+    },
+    {
+      "id": "addingService",
+      "component": "Dialog",
+      "label": "Add service",
+      "title": "Add a service from the price book",
+      "when": {
+        "@path": "/invoice/canEdit"
+      },
+      "children": ["serviceForm"]
+    },
+    {
+      "id": "serviceForm",
+      "component": "Form",
+      "children": ["servicePick", "addService"]
+    },
+    {
+      "id": "servicePick",
+      "component": "Row",
+      "children": ["service", "serviceQuantity"]
+    },
+    {
+      "id": "service",
+      "component": "SelectField",
+      "label": "Service",
+      "value": {
+        "@path": "/serviceDraft/priceItemId"
+      },
+      "options": {
+        "@path": "/priceChoices/items"
+      },
+      "placeholder": "Pick a service",
+      "weight": 3
+    },
+    {
+      "id": "serviceQuantity",
+      "component": "NumberField",
+      "label": "Qty",
+      "value": {
+        "@path": "/serviceDraft/quantity"
+      }
+    },
+    {
+      "id": "addService",
+      "component": "Button",
+      "label": "Add line",
+      "action": {
+        "event": {
+          "name": "addInvoicePriceBookLine",
+          "context": {
+            "priceItemId": {
+              "@path": "/serviceDraft/priceItemId"
+            },
+            "quantity": {
+              "@path": "/serviceDraft/quantity"
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "addingCustom",
+      "component": "Dialog",
+      "label": "Custom line",
+      "title": "Add a custom line",
+      "when": {
+        "@path": "/invoice/canEdit"
+      },
+      "children": ["customForm"]
+    },
+    {
+      "id": "customForm",
+      "component": "Form",
+      "children": ["customName", "customDescription", "customPrice", "addCustom"]
+    },
+    {
+      "id": "customName",
+      "component": "InputField",
+      "label": "Name",
+      "value": {
+        "@path": "/customDraft/name"
+      }
+    },
+    {
+      "id": "customDescription",
+      "component": "InputField",
+      "label": "Description",
+      "value": {
+        "@path": "/customDraft/description"
+      }
+    },
+    {
+      "id": "customPrice",
+      "component": "Row",
+      "children": ["customUnitPrice", "customQuantity", "customTaxable"]
+    },
+    {
+      "id": "customUnitPrice",
+      "component": "MoneyField",
+      "label": "Unit price",
+      "value": {
+        "@path": "/customDraft/unitPrice"
+      }
+    },
+    {
+      "id": "customQuantity",
+      "component": "NumberField",
+      "label": "Qty",
+      "value": {
+        "@path": "/customDraft/quantity"
+      }
+    },
+    {
+      "id": "customTaxable",
+      "component": "CheckboxField",
+      "label": "Taxable",
+      "value": {
+        "@path": "/customDraft/taxable"
+      }
+    },
+    {
+      "id": "addCustom",
+      "component": "Button",
+      "label": "Add line",
+      "action": {
+        "event": {
+          "name": "addInvoiceCustomLine",
+          "context": {
+            "name": {
+              "@path": "/customDraft/name"
+            },
+            "description": {
+              "@path": "/customDraft/description"
+            },
+            "unitPrice": {
+              "@path": "/customDraft/unitPrice"
+            },
+            "quantity": {
+              "@path": "/customDraft/quantity"
+            },
+            "taxable": {
+              "@path": "/customDraft/taxable"
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "paymentsCard",
+      "component": "Card",
+      "title": "Payments",
+      "children": ["payments"]
+    },
+    {
+      "id": "payments",
+      "component": "DataTable",
+      "rows": {
+        "@path": "/payments"
+      },
+      "pageIndex": {
+        "@path": "/paymentsArgs/pageIndex"
+      },
+      "sortBy": {
+        "@path": "/paymentsArgs/sortBy"
+      },
+      "sortDirection": {
+        "@path": "/paymentsArgs/sortDirection"
+      },
+      "emptyText": "No payments yet",
+      "columns": [
+        {
+          "header": "Paid on",
+          "field": "paidOn",
+          "format": "date"
+        },
+        {
+          "header": "Method",
+          "field": "method"
+        },
+        {
+          "header": "Amount",
+          "field": "amount",
+          "format": "money"
+        }
+      ]
+    }
+  ]
+}

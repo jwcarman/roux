@@ -7,9 +7,9 @@ import {
   signInByLink,
 } from "./helpers";
 
-// Round three end to end: an accepted estimate becomes a job to schedule; the owner schedules it today
-// with a plumber, and the plumber, on a phone, checks in and out. Names carry the time so a rerun is new.
-test("the owner schedules a sold job and the plumber checks in and out from a phone", async ({
+// Rounds three and four end to end: an accepted estimate becomes a job to schedule; the owner schedules it today
+// with a plumber, the plumber, on a phone, checks in and out, and the owner bills the done job and records its payment. Names carry the time so a rerun is new.
+test("the owner schedules a sold job, the plumber checks in and out from a phone, and the owner is paid", async ({
   browser,
   page,
   request,
@@ -112,4 +112,31 @@ test("the owner schedules a sold job and the plumber checks in and out from a ph
     page.getByRole("button", { name: "Correct times" }),
   ).toBeVisible();
   await expect(page.getByText("Not yet")).toHaveCount(0);
+
+  // The done job is ready to bill: its invoice copies the estimate, is sent as the next number, and is paid in full.
+  await nav.getByRole("link", { name: "Invoices" }).click();
+  const ready = page.getByRole("row").filter({ hasText: customer });
+  await ready.getByRole("button", { name: "Make invoice" }).click();
+  await expect(
+    page.getByRole("heading", { name: /^Draft invoice for job \d+$/ }),
+  ).toBeVisible();
+  await expect(page.getByRole("cell", { name: service })).toBeVisible();
+  await page.getByRole("button", { name: "Send to customer" }).click();
+  await expect(
+    page.getByRole("heading", { name: /^Invoice INV-\d{4}$/ }),
+  ).toBeVisible();
+  const balance = page
+    .getByText("Balance", { exact: true })
+    .locator("xpath=following-sibling::*[1]");
+  const owed = (await balance.innerText()).replace(/[$,]/g, "");
+  const pay = await openDialog(page, "Record payment", "Record a payment");
+  await pay.getByLabel("Amount").fill(owed);
+  await pay.getByLabel("Paid on").fill(today);
+  await pay.getByRole("button", { name: "Record payment" }).click();
+  await expect(pay).toBeHidden();
+  await expect(balance).toHaveText("$0.00");
+  await expect(page.getByText("Paid", { exact: true }).first()).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Record payment" }),
+  ).toHaveCount(0);
 });

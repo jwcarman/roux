@@ -4,7 +4,7 @@
     {
       "id": "root",
       "component": "Column",
-      "children": ["title", "stats", "charts", "workRow"]
+      "children": ["title", "stats", "moneyRow", "charts", "workRow"]
     },
     {
       "id": "title",
@@ -15,21 +15,37 @@
     {
       "id": "stats",
       "component": "Row",
-      "children": ["openCard", "openValueCard", "wonCard"]
+      "children": ["owedCard", "overdueCard", "openValueCard", "wonCard"]
     },
     {
-      "id": "openCard",
+      "id": "owedCard",
       "component": "Card",
-      "children": ["open"]
+      "children": ["owed"]
     },
     {
-      "id": "open",
+      "id": "owed",
       "component": "Stat",
-      "label": "Open estimates",
+      "label": "Owed to you",
       "value": {
-        "@path": "/summary/openCount"
+        "@path": "/invoiceSummary/owed"
       },
-      "format": "number"
+      "format": "money",
+      "tone": "accent"
+    },
+    {
+      "id": "overdueCard",
+      "component": "Card",
+      "children": ["overdue"]
+    },
+    {
+      "id": "overdue",
+      "component": "Stat",
+      "label": "Overdue",
+      "value": {
+        "@path": "/invoiceSummary/overdue"
+      },
+      "format": "money",
+      "tone": "danger"
     },
     {
       "id": "openValueCard",
@@ -59,6 +75,60 @@
         "@path": "/summary/wonValue"
       },
       "format": "money"
+    },
+    {
+      "id": "moneyRow",
+      "component": "Row",
+      "children": ["moneyCard", "agesCard"]
+    },
+    {
+      "id": "moneyCard",
+      "component": "Card",
+      "title": "Invoiced and paid",
+      "children": ["money"]
+    },
+    {
+      "id": "money",
+      "component": "BarChart",
+      "rows": {
+        "@path": "/invoiceSummary/months"
+      },
+      "x": "month",
+      "xFormat": "month",
+      "format": "money",
+      "series": [
+        {
+          "label": "Invoiced",
+          "field": "invoiced",
+          "tone": "neutral"
+        },
+        {
+          "label": "Paid",
+          "field": "paid",
+          "tone": "success"
+        }
+      ]
+    },
+    {
+      "id": "agesCard",
+      "component": "Card",
+      "title": "Owed, by how late",
+      "children": ["ages"]
+    },
+    {
+      "id": "ages",
+      "component": "BarChart",
+      "rows": {
+        "@path": "/invoiceSummary/ages"
+      },
+      "x": "age",
+      "format": "money",
+      "series": [
+        {
+          "label": "Owed",
+          "field": "owed"
+        }
+      ]
     },
     {
       "id": "charts",

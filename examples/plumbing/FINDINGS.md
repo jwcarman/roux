@@ -167,3 +167,34 @@ made overnight without James are marked *call*, for his review.
   (dev.sh, compose.yaml, e2e/run.sh) now sets `INVITABLE_ROLES=USER,PLUMBER`. *roux could:* which roles may be
   invited is the app's, not the deployment's: declare it with the role (its migration, or the Users module in
   code), so a role no one can be invited to fails loudly.
+
+## Round 4: invoices and payments
+
+- **Estimate and invoice lines are the same idea twice**: a lines table copying name, price and taxable; a view of
+  amounts with tax rounded once on the sum; add from the price book, add custom, remove while a draft; the same two
+  dialogs on each page. About 200 lines of Go, SQL and surface JSON repeated. *roux could:* a line-items piece (the
+  table, the totals view and a surface fragment) any services business reuses: a chef's quote, a cleaner's invoice.
+- **A gapless number takes a counter row, not a sequence.** A sequence skips the numbers of transactions that roll
+  back; invoices may not have gaps. *call:* `invoice_counter`, one row locked by each sending. *roux could:* a
+  `pgdb` helper for a gapless per-organization counter, since invoices, receipts and credit notes all need one.
+- **Overdue depends on today in the organization's zone**, which a view can't know, so the list's status is fixed
+  up in Go after the page is read, and the filter passes today as an argument. Estimates' "Expired" has the same
+  shape and was left out of their list. *roux could:* let a paginator's view read the organization's today (a
+  session setting roux sets per request), so a status like Overdue or Expired is plain SQL.
+- **A contract `money` input can't say "more than zero".** The generated check allows zero; a payment's `Validate`
+  refuses it with `money.Positive`. *roux could:* `{ "type": "money", "min": "positive" }` in the contract.
+- **A number field shown as text doesn't type-check** (`jobNumber` as a `text` column): the surface types refused
+  it, as they should. A job number as `number` reads "2,002". *call:* the invoice carries the job's reference as
+  text. *roux could:* an `id`-like number format with no grouping.
+- **Five Stat cards in a Row wrapped the fifth across the whole width.** *call:* four stats (dropped the open
+  estimates count; "Waiting on customers" carries it). *roux could:* a Row of Stats that wraps into equal columns.
+- *call:* the Invoices page lists "Ready to invoice" (done jobs with no invoice standing) with a Make invoice row
+  action, as Jobs lists "To schedule"; the jobs package needs to know nothing of invoices.
+- *call:* a draft copies its estimate's lines and tax rate; the owner adds or removes lines; sending fixes it,
+  numbers it (INV-0001) and makes it due 30 days later. Paid is a balance of zero, Overdue a sent invoice past its
+  due day with a balance.
+- *call:* a sent invoice with no payments may be voided (it keeps its number); one with payments may not. Reissuing
+  copies the void one's lines into a new draft and links the two. A payment is from the day sent through today.
+- **The dev server had applied the first draft of the invoices migration**, so editing it in place stopped startup
+  ("modified after it was applied … make db-reset"): the message named the fix, and `make db-reset` then the seed
+  took a minute. Fine for a young app.

@@ -1,0 +1,202 @@
+{
+  "id": "invoices",
+  "components": [
+    {
+      "id": "root",
+      "component": "Column",
+      "children": ["title", "readyCard", "invoicesCard"]
+    },
+    {
+      "id": "title",
+      "component": "Heading",
+      "text": "Invoices",
+      "size": "xl"
+    },
+    {
+      "id": "readyCard",
+      "component": "Card",
+      "title": "Ready to invoice",
+      "children": ["ready"]
+    },
+    {
+      "id": "ready",
+      "component": "DataTable",
+      "rows": {
+        "@path": "/ready"
+      },
+      "pageIndex": {
+        "@path": "/readyArgs/pageIndex"
+      },
+      "sortBy": {
+        "@path": "/readyArgs/sortBy"
+      },
+      "sortDirection": {
+        "@path": "/readyArgs/sortDirection"
+      },
+      "emptyText": "Nothing to invoice: a job is ready once it is done",
+      "columns": [
+        {
+          "header": "Job",
+          "field": "reference",
+          "link": {
+            "to": "/jobs/$jobId",
+            "params": {
+              "jobId": "id"
+            }
+          }
+        },
+        {
+          "header": "Customer",
+          "field": "customerName"
+        },
+        {
+          "header": "Work",
+          "field": "work"
+        },
+        {
+          "header": "Done",
+          "field": "doneAt",
+          "sort": "DONE",
+          "format": "moment"
+        }
+      ],
+      "actions": [
+        {
+          "label": "Make invoice",
+          "event": "createInvoice",
+          "context": {
+            "jobId": "id"
+          }
+        }
+      ]
+    },
+    {
+      "id": "invoicesCard",
+      "component": "Card",
+      "title": "All invoices",
+      "children": ["filters", "table"]
+    },
+    {
+      "id": "filters",
+      "component": "Form",
+      "children": ["filterRow"]
+    },
+    {
+      "id": "filterRow",
+      "component": "Row",
+      "children": ["search", "status"]
+    },
+    {
+      "id": "search",
+      "component": "InputField",
+      "label": "Search",
+      "value": {
+        "@path": "/invoicesArgs/search"
+      },
+      "type": "search"
+    },
+    {
+      "id": "status",
+      "component": "FilterChips",
+      "label": "Show",
+      "value": {
+        "@path": "/invoicesArgs/status"
+      },
+      "options": [
+        {
+          "value": "",
+          "label": "All"
+        },
+        {
+          "value": "draft",
+          "label": "Draft"
+        },
+        {
+          "value": "sent",
+          "label": "Sent"
+        },
+        {
+          "value": "overdue",
+          "label": "Overdue"
+        },
+        {
+          "value": "paid",
+          "label": "Paid"
+        },
+        {
+          "value": "void",
+          "label": "Void"
+        }
+      ]
+    },
+    {
+      "id": "table",
+      "component": "DataTable",
+      "rows": {
+        "@path": "/invoices"
+      },
+      "pageIndex": {
+        "@path": "/invoicesArgs/pageIndex"
+      },
+      "sortBy": {
+        "@path": "/invoicesArgs/sortBy"
+      },
+      "sortDirection": {
+        "@path": "/invoicesArgs/sortDirection"
+      },
+      "emptyText": "No invoices yet: make one from a job that is done",
+      "columns": [
+        {
+          "header": "Invoice",
+          "field": "reference",
+          "sort": "NUMBER",
+          "link": {
+            "to": "/invoices/$invoiceId",
+            "params": {
+              "invoiceId": "id"
+            }
+          }
+        },
+        {
+          "header": "Customer",
+          "field": "customerName",
+          "sort": "CUSTOMER"
+        },
+        {
+          "header": "Job",
+          "field": "jobReference"
+        },
+        {
+          "header": "Status",
+          "field": "status",
+          "format": "badge",
+          "tones": {
+            "Draft": "neutral",
+            "Sent": "info",
+            "Overdue": "danger",
+            "Paid": "success",
+            "Void": "neutral"
+          }
+        },
+        {
+          "header": "Due",
+          "field": "dueOn",
+          "sort": "DUE",
+          "format": "date",
+          "emptyText": "When sent"
+        },
+        {
+          "header": "Total",
+          "field": "total",
+          "format": "money"
+        },
+        {
+          "header": "Balance",
+          "field": "balance",
+          "sort": "BALANCE",
+          "format": "money"
+        }
+      ]
+    }
+  ]
+}

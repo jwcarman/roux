@@ -11,6 +11,7 @@ import (
 
 	"plumbing/internal/customers"
 	"plumbing/internal/estimates"
+	"plumbing/internal/invoices"
 	"plumbing/internal/jobs"
 	"plumbing/internal/pricebook"
 )
@@ -47,7 +48,7 @@ func modules(k *app.Kit) ([]app.Module, error) {
 		return nil, err
 	}
 	mods = append(mods, email, members, cqrs.Module{}, customers.Module{}, pricebook.Module{}, estimates.Module{},
-		jobs.Module{})
+		jobs.Module{}, invoices.Module{})
 	if passkeys != nil {
 		mods = append(mods, passkeys)
 	}
@@ -85,5 +86,5 @@ func (*appRoles) Migrations() []pgdb.Migration {
 // slices.Concat(app.RouxPermissions(), labels.Permissions, items.Permissions).
 func permissions() []string {
 	return slices.Concat(app.RouxPermissions(), customers.Permissions, pricebook.Permissions, estimates.Permissions,
-		jobs.Permissions)
+		jobs.Permissions, invoices.Permissions)
 }

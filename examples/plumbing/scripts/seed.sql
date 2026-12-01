@@ -1,6 +1,6 @@
 -- Northside Plumbing's sample data, for a dev database the server has just migrated (sign in once first, or
 -- start it with OWNER_EMAIL set, so an owner exists): five customers with a property each, a price book, six
--- months of estimates, two plumbers, and the jobs the accepted estimates sold.
+-- months of estimates, two plumbers, the jobs the accepted estimates sold, and invoices and payments for the done ones.
 -- psql "$DATABASE_URL" -f scripts/seed.sql
 with o as (select id from roux_identity limit 1),
 c as (
@@ -126,3 +126,38 @@ select t.id, t.state, t.day, t.at, t.minutes, case when t.state <> 'to_schedule'
        t.arrived, t.arrived + case when t.rn % 4 = 0 then interval '40 minutes' else interval '1 minute' end,
        t.finished, t.finished + interval '2 minutes', t.decided_at, o.id, t.decided_at, o.id
   from times t cross join o;
+
+-- Invoices for the done jobs, oldest first: the two done most recently wait to be invoiced, the next is a draft, and
+-- the rest were sent the day after the job, numbered in that order. In each three, one is paid in full and one paid
+-- half, twelve to eighteen days after sending, and one is unpaid, so it is overdue once thirty days have passed.
+with o as (select id from roux_identity order by created_at limit 1),
+done as (
+  select j.id, j.estimate_id, j.day, row_number() over (order by j.day desc, j.number desc) as rn
+    from job j where j.state = 'done'),
+billed as (
+  select d.*, rn = 3 as draft,
+         case when rn > 3 then row_number() over (partition by rn > 3 order by d.day, d.rn desc) end as n
+    from done d where rn > 2)
+insert into invoice (number, job_id, state, currency, tax_rate, sent_on, due_on, created_at, created_by, modified_at,
+                     modified_by)
+select b.n, b.id, case when b.draft then 'draft' else 'sent' end, e.currency, e.tax_rate,
+       case when not b.draft then least(b.day + 1, current_date) end,
+       case when not b.draft then least(b.day + 1, current_date) + 30 end,
+       b.day + time '18:00', o.id, b.day + time '18:00', o.id
+  from billed b join estimate e on e.id = b.estimate_id cross join o;
+
+insert into invoice_line (invoice_id, position, price_item_id, name, description, unit_price_minor_units, quantity, taxable)
+select i.id, l.position, l.price_item_id, l.name, l.description, l.unit_price_minor_units, l.quantity, l.taxable
+  from invoice i join job j on j.id = i.job_id join estimate_line l on l.estimate_id = j.estimate_id;
+
+update invoice_counter set last = (select coalesce(max(number), 0) from invoice);
+
+with o as (select id from roux_identity order by created_at limit 1)
+insert into payment (invoice_id, amount_minor_units, paid_on, method, created_at, created_by)
+select i.id,
+       case when i.number % 3 = 2 then (a.subtotal + a.tax) / 2 else a.subtotal + a.tax end,
+       least(i.sent_on + 12 + i.number % 7, current_date),
+       (array['Check', 'Card', 'Cash'])[i.number % 3 + 1],
+       now(), o.id
+  from invoice i join invoice_amounts a on a.id = i.id cross join o
+ where i.state = 'sent' and i.number % 3 <> 0;

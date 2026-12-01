@@ -4,6 +4,7 @@ import {
   LuFileText,
   LuLayoutDashboard,
   LuPalette,
+  LuReceipt,
   LuSun,
   LuUsers,
   LuWrench,
@@ -53,6 +54,13 @@ export const nav = defineNav(PERMISSIONS, [
     icon: LuFileText,
     permission: "estimates.read",
     description: "Prices offered for a job, until the customer decides.",
+  },
+  {
+    label: "Invoices",
+    to: "/invoices",
+    icon: LuReceipt,
+    permission: "invoices.read",
+    description: "What done work is billed, what is paid, and what is owed.",
   },
   {
     label: "Price book",

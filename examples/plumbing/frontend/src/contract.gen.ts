@@ -26,6 +26,21 @@ export interface AddCustomer {
   postalCode: string;
 }
 
+export interface AddInvoiceCustomLine {
+  invoiceId: string;
+  name: string;
+  description?: string | null;
+  unitPrice: Money;
+  quantity: number;
+  taxable?: boolean | null;
+}
+
+export interface AddInvoicePriceBookLine {
+  invoiceId: string;
+  priceItemId: string;
+  quantity: number;
+}
+
 export interface AddPriceBookLine {
   estimateId: string;
   priceItemId: string;
@@ -61,6 +76,10 @@ export interface CorrectTimes {
 export interface CreateEstimate {
   customerId: string;
   propertyId: string;
+}
+
+export interface CreateInvoice {
+  jobId: string;
 }
 
 export interface Customer {
@@ -173,6 +192,91 @@ export interface EstimatesArgs {
   customerId?: string;
 }
 
+export interface Invoice {
+  id: string;
+  title: string;
+  reference: string;
+  jobId: string;
+  jobReference: string;
+  customerId: string;
+  customerName: string;
+  propertyLabel: string;
+  status: "Draft" | "Sent" | "Overdue" | "Paid" | "Void";
+  subtotal: Money;
+  tax: Money;
+  total: Money;
+  paid: Money;
+  balance: Money;
+  lineCount: number;
+  sentOn: string | null;
+  dueOn: string | null;
+  reissuedAsId: string | null;
+  canEdit: boolean;
+  canSend: boolean;
+  canVoid: boolean;
+  canReissue: boolean;
+  canPay: boolean;
+  version: number;
+}
+
+export interface InvoiceArgs {
+  id: string;
+}
+
+export interface InvoiceChanged {
+  id: string;
+}
+
+export interface InvoiceCreated {
+  id: string;
+}
+
+export interface InvoiceLineRow {
+  id: string;
+  name: string;
+  description: string;
+  quantity: number;
+  unitPrice: Money;
+  amount: Money;
+  taxable: boolean;
+  canRemove: boolean;
+}
+
+export interface InvoiceLinesArgs {
+  invoiceId: string;
+}
+
+export interface InvoiceMonth {
+  month: string;
+  invoiced: Money;
+  paid: Money;
+}
+
+export interface InvoiceRow {
+  id: string;
+  reference: string;
+  jobReference: string;
+  customerName: string;
+  propertyLabel: string;
+  status: "Draft" | "Sent" | "Overdue" | "Paid" | "Void";
+  total: Money;
+  balance: Money;
+  dueOn: string | null;
+  version: number;
+}
+
+export interface InvoiceSummary {
+  months: InvoiceMonth[];
+  ages: OwedByAge[];
+  owed: Money;
+  overdue: Money;
+}
+
+export interface InvoicesArgs {
+  status?: "draft" | "sent" | "overdue" | "paid" | "void";
+  customerId?: string;
+}
+
 export interface Job {
   id: string;
   number: number;
@@ -282,6 +386,22 @@ export interface MyJobRow {
 
 export type NoArgs = Record<string, never>;
 
+export interface OwedByAge {
+  age: string;
+  owed: Money;
+}
+
+export interface PaymentRow {
+  id: string;
+  paidOn: string;
+  method: string;
+  amount: Money;
+}
+
+export interface PaymentsArgs {
+  invoiceId: string;
+}
+
 export interface PlumberChoice {
   value: string;
   label: string;
@@ -359,6 +479,30 @@ export interface PropertyRow {
   note: string;
 }
 
+export interface ReadyJobRow {
+  id: string;
+  reference: string;
+  customerName: string;
+  propertyLabel: string;
+  work: string;
+  doneAt: string;
+}
+
+export interface RecordPayment {
+  invoiceId: string;
+  amount: Money;
+  paidOn: string;
+  method: string;
+}
+
+export interface ReissueInvoice {
+  id: string;
+}
+
+export interface RemoveInvoiceLine {
+  id: string;
+}
+
 export interface RemoveLine {
   id: string;
 }
@@ -383,6 +527,14 @@ export interface SendEstimate {
   id: string;
 }
 
+export interface SendInvoice {
+  id: string;
+}
+
+export interface VoidInvoice {
+  id: string;
+}
+
 export interface Queries {
   customer: { kind: "lookup"; args: CustomerArgs; row: Customer; dependsOn: ["customersChanged"] };
   customers: { kind: "query"; args: NoArgs; row: CustomerRow; dependsOn: ["customersChanged"] };
@@ -390,36 +542,50 @@ export interface Queries {
   estimateLines: { kind: "query"; args: EstimateLinesArgs; row: EstimateLineRow; dependsOn: ["estimatesChanged"] };
   estimateSummary: { kind: "lookup"; args: NoArgs; row: EstimateSummary; dependsOn: ["estimatesChanged"] };
   estimates: { kind: "query"; args: EstimatesArgs; row: EstimateRow; dependsOn: ["estimatesChanged"] };
+  invoice: { kind: "lookup"; args: InvoiceArgs; row: Invoice; dependsOn: ["invoicesChanged"] };
+  invoiceLines: { kind: "query"; args: InvoiceLinesArgs; row: InvoiceLineRow; dependsOn: ["invoicesChanged"] };
+  invoiceSummary: { kind: "lookup"; args: NoArgs; row: InvoiceSummary; dependsOn: ["invoicesChanged"] };
+  invoices: { kind: "query"; args: InvoicesArgs; row: InvoiceRow; dependsOn: ["invoicesChanged"] };
   job: { kind: "lookup"; args: JobArgs; row: Job; dependsOn: ["jobsChanged"] };
   jobSummary: { kind: "lookup"; args: NoArgs; row: JobSummary; dependsOn: ["jobsChanged"] };
   jobs: { kind: "query"; args: JobsArgs; row: JobRow; dependsOn: ["jobsChanged"] };
   myJob: { kind: "lookup"; args: MyJobArgs; row: MyJob; dependsOn: ["jobsChanged"] };
   myJobs: { kind: "query"; args: NoArgs; row: MyJobRow; dependsOn: ["jobsChanged"] };
+  payments: { kind: "query"; args: PaymentsArgs; row: PaymentRow; dependsOn: ["invoicesChanged"] };
   plumbers: { kind: "lookup"; args: NoArgs; row: Plumbers; dependsOn: [] };
   priceChoices: { kind: "lookup"; args: NoArgs; row: PriceChoices; dependsOn: ["priceBookChanged"] };
   priceItems: { kind: "query"; args: PriceItemsArgs; row: PriceItemRow; dependsOn: ["priceBookChanged"] };
   properties: { kind: "query"; args: PropertiesArgs; row: PropertyRow; dependsOn: ["customersChanged"] };
   propertyChoices: { kind: "lookup"; args: PropertyChoicesArgs; row: PropertyChoices; dependsOn: ["customersChanged"] };
+  readyToInvoice: { kind: "query"; args: NoArgs; row: ReadyJobRow; dependsOn: ["invoicesChanged", "jobsChanged"] };
 }
 
 export interface Commands {
   acceptEstimate: { input: AcceptEstimate; result: EstimateChanged; emits: ["estimatesChanged"] };
   addCustomLine: { input: AddCustomLine; result: EstimateChanged; emits: ["estimatesChanged"] };
   addCustomer: { input: AddCustomer; result: CustomerAdded; emits: ["customersChanged"] };
+  addInvoiceCustomLine: { input: AddInvoiceCustomLine; result: InvoiceChanged; emits: ["invoicesChanged"] };
+  addInvoicePriceBookLine: { input: AddInvoicePriceBookLine; result: InvoiceChanged; emits: ["invoicesChanged"] };
   addPriceBookLine: { input: AddPriceBookLine; result: EstimateChanged; emits: ["estimatesChanged"] };
   addPriceItem: { input: AddPriceItem; result: PriceItemAdded; emits: ["priceBookChanged"] };
   addProperty: { input: AddProperty; result: PropertyAdded; emits: ["customersChanged"] };
   cancelJob: { input: CancelJob; result: JobChanged; emits: ["jobsChanged"] };
   correctTimes: { input: CorrectTimes; result: JobChanged; emits: ["jobsChanged"] };
   createEstimate: { input: CreateEstimate; result: EstimateCreated; emits: ["estimatesChanged"] };
+  createInvoice: { input: CreateInvoice; result: InvoiceCreated; emits: ["invoicesChanged"] };
   declineEstimate: { input: DeclineEstimate; result: EstimateChanged; emits: ["estimatesChanged"] };
   markArrived: { input: MarkArrived; result: JobChanged; emits: ["jobsChanged"] };
   markDone: { input: MarkDone; result: JobChanged; emits: ["jobsChanged"] };
+  recordPayment: { input: RecordPayment; result: InvoiceChanged; emits: ["invoicesChanged"] };
+  reissueInvoice: { input: ReissueInvoice; result: InvoiceCreated; emits: ["invoicesChanged"] };
+  removeInvoiceLine: { input: RemoveInvoiceLine; result: InvoiceChanged; emits: ["invoicesChanged"] };
   removeLine: { input: RemoveLine; result: EstimateChanged; emits: ["estimatesChanged"] };
   restorePriceItem: { input: RestorePriceItem; result: PriceItemChanged; emits: ["priceBookChanged"] };
   retirePriceItem: { input: RetirePriceItem; result: PriceItemChanged; emits: ["priceBookChanged"] };
   scheduleJob: { input: ScheduleJob; result: JobChanged; emits: ["jobsChanged"] };
   sendEstimate: { input: SendEstimate; result: EstimateChanged; emits: ["estimatesChanged"] };
+  sendInvoice: { input: SendInvoice; result: InvoiceChanged; emits: ["invoicesChanged"] };
+  voidInvoice: { input: VoidInvoice; result: InvoiceChanged; emits: ["invoicesChanged"] };
 }
 
 /** Each command's input rules, the contract's, in the server's words: a form validates with them. */
@@ -442,6 +608,19 @@ export const commandSchemas = {
     address: text().max(200),
     city: text().max(80),
     postalCode: text().max(20),
+  }),
+  addInvoiceCustomLine: z.object({
+    invoiceId: id(),
+    name: text().max(120),
+    description: text().max(500).optional(),
+    unitPrice: money(),
+    quantity: integer().min(1).max(999),
+    taxable: boolean().optional(),
+  }),
+  addInvoicePriceBookLine: z.object({
+    invoiceId: id(),
+    priceItemId: id(),
+    quantity: integer().min(1).max(999),
   }),
   addPriceBookLine: z.object({
     estimateId: id(),
@@ -474,6 +653,9 @@ export const commandSchemas = {
     customerId: id(),
     propertyId: id(),
   }),
+  createInvoice: z.object({
+    jobId: id(),
+  }),
   declineEstimate: z.object({
     id: id(),
     reason: text().max(500).optional(),
@@ -485,6 +667,18 @@ export const commandSchemas = {
   markDone: z.object({
     id: id(),
     at: moment().optional(),
+  }),
+  recordPayment: z.object({
+    invoiceId: id(),
+    amount: money(),
+    paidOn: date(),
+    method: oneOf(["Cash", "Check", "Card"]),
+  }),
+  reissueInvoice: z.object({
+    id: id(),
+  }),
+  removeInvoiceLine: z.object({
+    id: id(),
   }),
   removeLine: z.object({
     id: id(),
@@ -505,6 +699,12 @@ export const commandSchemas = {
   sendEstimate: z.object({
     id: id(),
   }),
+  sendInvoice: z.object({
+    id: id(),
+  }),
+  voidInvoice: z.object({
+    id: id(),
+  }),
 } as const;
 
 /** Each query's events and each command's events and input rules, for the runtime (the types above are for the compiler). */
@@ -516,34 +716,48 @@ export const contract = {
     estimateLines: { kind: "query", dependsOn: ["estimatesChanged"] },
     estimateSummary: { kind: "lookup", dependsOn: ["estimatesChanged"] },
     estimates: { kind: "query", dependsOn: ["estimatesChanged"] },
+    invoice: { kind: "lookup", dependsOn: ["invoicesChanged"] },
+    invoiceLines: { kind: "query", dependsOn: ["invoicesChanged"] },
+    invoiceSummary: { kind: "lookup", dependsOn: ["invoicesChanged"] },
+    invoices: { kind: "query", dependsOn: ["invoicesChanged"] },
     job: { kind: "lookup", dependsOn: ["jobsChanged"] },
     jobSummary: { kind: "lookup", dependsOn: ["jobsChanged"] },
     jobs: { kind: "query", dependsOn: ["jobsChanged"] },
     myJob: { kind: "lookup", dependsOn: ["jobsChanged"] },
     myJobs: { kind: "query", dependsOn: ["jobsChanged"] },
+    payments: { kind: "query", dependsOn: ["invoicesChanged"] },
     plumbers: { kind: "lookup", dependsOn: [] },
     priceChoices: { kind: "lookup", dependsOn: ["priceBookChanged"] },
     priceItems: { kind: "query", dependsOn: ["priceBookChanged"] },
     properties: { kind: "query", dependsOn: ["customersChanged"] },
     propertyChoices: { kind: "lookup", dependsOn: ["customersChanged"] },
+    readyToInvoice: { kind: "query", dependsOn: ["invoicesChanged", "jobsChanged"] },
   },
   commands: {
     acceptEstimate: { emits: ["estimatesChanged"], input: commandSchemas.acceptEstimate },
     addCustomLine: { emits: ["estimatesChanged"], input: commandSchemas.addCustomLine },
     addCustomer: { emits: ["customersChanged"], input: commandSchemas.addCustomer },
+    addInvoiceCustomLine: { emits: ["invoicesChanged"], input: commandSchemas.addInvoiceCustomLine },
+    addInvoicePriceBookLine: { emits: ["invoicesChanged"], input: commandSchemas.addInvoicePriceBookLine },
     addPriceBookLine: { emits: ["estimatesChanged"], input: commandSchemas.addPriceBookLine },
     addPriceItem: { emits: ["priceBookChanged"], input: commandSchemas.addPriceItem },
     addProperty: { emits: ["customersChanged"], input: commandSchemas.addProperty },
     cancelJob: { emits: ["jobsChanged"], input: commandSchemas.cancelJob },
     correctTimes: { emits: ["jobsChanged"], input: commandSchemas.correctTimes },
     createEstimate: { emits: ["estimatesChanged"], input: commandSchemas.createEstimate },
+    createInvoice: { emits: ["invoicesChanged"], input: commandSchemas.createInvoice },
     declineEstimate: { emits: ["estimatesChanged"], input: commandSchemas.declineEstimate },
     markArrived: { emits: ["jobsChanged"], input: commandSchemas.markArrived },
     markDone: { emits: ["jobsChanged"], input: commandSchemas.markDone },
+    recordPayment: { emits: ["invoicesChanged"], input: commandSchemas.recordPayment },
+    reissueInvoice: { emits: ["invoicesChanged"], input: commandSchemas.reissueInvoice },
+    removeInvoiceLine: { emits: ["invoicesChanged"], input: commandSchemas.removeInvoiceLine },
     removeLine: { emits: ["estimatesChanged"], input: commandSchemas.removeLine },
     restorePriceItem: { emits: ["priceBookChanged"], input: commandSchemas.restorePriceItem },
     retirePriceItem: { emits: ["priceBookChanged"], input: commandSchemas.retirePriceItem },
     scheduleJob: { emits: ["jobsChanged"], input: commandSchemas.scheduleJob },
     sendEstimate: { emits: ["estimatesChanged"], input: commandSchemas.sendEstimate },
+    sendInvoice: { emits: ["invoicesChanged"], input: commandSchemas.sendInvoice },
+    voidInvoice: { emits: ["invoicesChanged"], input: commandSchemas.voidInvoice },
   },
 } as const;

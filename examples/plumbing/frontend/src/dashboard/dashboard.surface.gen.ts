@@ -3,8 +3,20 @@ import type { Money } from "@jwcarman/roux-web/surface";
 
 /** What the dashboard surface shows, by top-level path: each is bound to a query or kept locally. */
 export interface DashboardSurfaceData {
+  invoiceSummary: {
+    owed: Money;
+    overdue: Money;
+    months: {
+      month: string;
+      invoiced: Money | null;
+      paid: Money | null;
+    }[];
+    ages: {
+      age: string;
+      owed: Money | null;
+    }[];
+  };
   summary: {
-    openCount: number;
     openValue: Money;
     wonValue: Money;
     months: {

@@ -1,0 +1,196 @@
+{
+  "permissions": {
+    "invoices.read": "See invoices and payments",
+    "invoices.write": "Make, send and void invoices, and record payments"
+  },
+  "types": {
+    "InvoiceRow": {
+      "id": "id",
+      "reference": "text",
+      "jobReference": "text",
+      "customerName": "text",
+      "propertyLabel": "text",
+      "status": { "choice": ["Draft", "Sent", "Overdue", "Paid", "Void"] },
+      "total": "money",
+      "balance": "money",
+      "dueOn": "date?",
+      "version": "integer"
+    },
+    "Invoice": {
+      "id": "id",
+      "title": "text",
+      "reference": "text",
+      "jobId": "id",
+      "jobReference": "text",
+      "customerId": "id",
+      "customerName": "text",
+      "propertyLabel": "text",
+      "status": { "choice": ["Draft", "Sent", "Overdue", "Paid", "Void"] },
+      "subtotal": "money",
+      "tax": "money",
+      "total": "money",
+      "paid": "money",
+      "balance": "money",
+      "lineCount": "integer",
+      "sentOn": "date?",
+      "dueOn": "date?",
+      "reissuedAsId": "id?",
+      "canEdit": "boolean",
+      "canSend": "boolean",
+      "canVoid": "boolean",
+      "canReissue": "boolean",
+      "canPay": "boolean",
+      "version": "integer"
+    },
+    "InvoiceLineRow": {
+      "id": "id",
+      "name": "text",
+      "description": "text",
+      "quantity": "integer",
+      "unitPrice": "money",
+      "amount": "money",
+      "taxable": "boolean",
+      "canRemove": "boolean"
+    },
+    "PaymentRow": {
+      "id": "id",
+      "paidOn": "date",
+      "method": "text",
+      "amount": "money"
+    },
+    "ReadyJobRow": {
+      "id": "id",
+      "reference": "text",
+      "customerName": "text",
+      "propertyLabel": "text",
+      "work": "text",
+      "doneAt": "moment"
+    },
+    "InvoiceMonth": { "month": "date", "invoiced": "money", "paid": "money" },
+    "OwedByAge": { "age": "text", "owed": "money" },
+    "InvoiceSummary": {
+      "months": "InvoiceMonth[]",
+      "ages": "OwedByAge[]",
+      "owed": "money",
+      "overdue": "money"
+    },
+    "InvoiceCreated": { "id": "id" },
+    "InvoiceChanged": { "id": "id" }
+  },
+  "queries": {
+    "invoices": {
+      "permission": "invoices.read",
+      "dependsOn": ["invoicesChanged"],
+      "args": {
+        "status": { "choice": ["draft", "sent", "overdue", "paid", "void"], "optional": true },
+        "customerId": "id?"
+      },
+      "row": "InvoiceRow",
+      "sorts": ["NUMBER", "CUSTOMER", "DUE", "BALANCE"],
+      "defaultSort": "NUMBER",
+      "search": true,
+      "pageSize": 25
+    },
+    "invoiceLines": {
+      "permission": "invoices.read",
+      "dependsOn": ["invoicesChanged"],
+      "args": { "invoiceId": "id" },
+      "row": "InvoiceLineRow",
+      "sorts": ["POSITION"],
+      "defaultSort": "POSITION",
+      "pageSize": 100
+    },
+    "payments": {
+      "permission": "invoices.read",
+      "dependsOn": ["invoicesChanged"],
+      "args": { "invoiceId": "id" },
+      "row": "PaymentRow",
+      "sorts": ["PAID_ON"],
+      "defaultSort": "PAID_ON",
+      "pageSize": 100
+    },
+    "readyToInvoice": {
+      "permission": "invoices.read",
+      "dependsOn": ["invoicesChanged", "jobsChanged"],
+      "row": "ReadyJobRow",
+      "sorts": ["DONE"],
+      "defaultSort": "DONE",
+      "pageSize": 25
+    }
+  },
+  "lookups": {
+    "invoice": {
+      "permission": "invoices.read",
+      "dependsOn": ["invoicesChanged"],
+      "args": { "id": "id" },
+      "result": "Invoice"
+    },
+    "invoiceSummary": { "permission": "invoices.read", "dependsOn": ["invoicesChanged"], "result": "InvoiceSummary" }
+  },
+  "commands": {
+    "createInvoice": {
+      "permission": "invoices.write",
+      "emits": ["invoicesChanged"],
+      "input": { "jobId": "id" },
+      "result": "InvoiceCreated"
+    },
+    "addInvoicePriceBookLine": {
+      "permission": "invoices.write",
+      "emits": ["invoicesChanged"],
+      "input": {
+        "invoiceId": "id",
+        "priceItemId": "id",
+        "quantity": { "type": "integer", "min": 1, "max": 999 }
+      },
+      "result": "InvoiceChanged"
+    },
+    "addInvoiceCustomLine": {
+      "permission": "invoices.write",
+      "emits": ["invoicesChanged"],
+      "input": {
+        "invoiceId": "id",
+        "name": { "type": "text", "max": 120 },
+        "description": { "type": "text", "max": 500, "optional": true },
+        "unitPrice": "money",
+        "quantity": { "type": "integer", "min": 1, "max": 999 },
+        "taxable": "boolean?"
+      },
+      "result": "InvoiceChanged"
+    },
+    "removeInvoiceLine": {
+      "permission": "invoices.write",
+      "emits": ["invoicesChanged"],
+      "input": { "id": "id" },
+      "result": "InvoiceChanged"
+    },
+    "sendInvoice": {
+      "permission": "invoices.write",
+      "emits": ["invoicesChanged"],
+      "input": { "id": "id" },
+      "result": "InvoiceChanged"
+    },
+    "voidInvoice": {
+      "permission": "invoices.write",
+      "emits": ["invoicesChanged"],
+      "input": { "id": "id" },
+      "result": "InvoiceChanged"
+    },
+    "reissueInvoice": {
+      "permission": "invoices.write",
+      "emits": ["invoicesChanged"],
+      "input": { "id": "id" },
+      "result": "InvoiceCreated"
+    },
+    "recordPayment": {
+      "permission": "invoices.write",
+      "emits": ["invoicesChanged"],
+      "input": {
+        "invoiceId": "id",
+        "amount": "money",
+        "paidOn": "date",
+        "method": { "choice": ["Cash", "Check", "Card"] }
+      },
+      "result": "InvoiceChanged"
+    }
+  }
+}
