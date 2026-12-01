@@ -13,21 +13,14 @@ package rouxtest
 
 import (
 	"context"
-	"crypto/hmac"
-	"crypto/sha1"
-	"encoding/base64"
+	"errors"
 	"fmt"
-	"maps"
-	"net/http"
-	"net/http/httptest"
-	neturl "net/url"
 	"slices"
-	"strings"
-	"sync"
 	"testing"
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 
 	"github.com/jwcarman/roux/activity"
 	"github.com/jwcarman/roux/app"
@@ -38,6 +31,7 @@ import (
 	"github.com/jwcarman/roux/links"
 	"github.com/jwcarman/roux/mail"
 	"github.com/jwcarman/roux/organization"
+	"github.com/jwcarman/roux/outbox"
 	"github.com/jwcarman/roux/pgdb"
 	"github.com/jwcarman/roux/sms"
 	"github.com/jwcarman/roux/users"
@@ -46,111 +40,166 @@ import (
 // App is an application's features under test. The clock starts at 2026-11-24 12:00 UTC.
 type App struct {
 	*authntest.Env
+	box    *outbox.Outbox
+	inbox  *outbox.Inbox
 	mailer *mail.Mailer
-	outbox *outbox
 	texter *sms.Texter
-	phone  *phone
 }
 
-// outbox keeps the emails the app sends, for Emails.
-type outbox struct {
-	mu   sync.Mutex
-	sent []mail.Message
-}
-
-func (o *outbox) Send(_ context.Context, m mail.Message) error {
-	o.mu.Lock()
-	defer o.mu.Unlock()
-	o.sent = append(o.sent, m)
-	return nil
-}
-
-// phone keeps the texts the app sends, for Texts.
-type phone struct {
-	mu   sync.Mutex
-	sent []sms.Message
-}
-
-func (p *phone) Send(_ context.Context, m sms.Message) (string, error) {
-	p.mu.Lock()
-	defer p.mu.Unlock()
-	p.sent = append(p.sent, m)
-	return fmt.Sprintf("SMtest%d", len(p.sent)), nil
-}
-
-// New migrates roux's tables (identities, roles, sign-in by email, users, the activity log, links) and the
-// application's migrations into a fresh schema named schema. Add roles, register the routes on
-// Kit(), then call Serve.
+// New migrates roux's tables (identities, roles, sign-in by email, users, the activity log, links, the
+// outbox) and the application's migrations into a fresh schema named schema. Add roles, register the
+// routes on Kit(), then call Serve. The outbox delivers to the inbox, as in development: Emails and Texts
+// read it.
 func New(t *testing.T, schema string, migrations ...pgdb.Migration) *App {
 	t.Helper()
 	// A module may bring one of roux's own (cqrs.Module brings links'): pgdb migrates it once.
-	all := append([]pgdb.Migration{activity.Migration, emaillink.Migration, users.Migration, links.Migration, sms.Migration}, migrations...)
-	o := &outbox{}
-	mailer, err := mail.New(mail.Config{App: testAppName, Sender: o})
-	if err != nil {
-		t.Fatal(err)
-	}
+	all := append([]pgdb.Migration{activity.Migration, emaillink.Migration, users.Migration, links.Migration,
+		outbox.Migration, mail.Migration, sms.Migration}, migrations...)
 	env := authntest.New(t, schema, all...)
-	p := &phone{}
-	texter, err := sms.New(sms.Config{App: testAppName, Region: "US", Sender: p, Pool: env.Pool, Clock: env.Clock.Now})
+	box := outbox.New(outbox.Config{Clock: env.Clock.Now, PollOnly: true, Workers: 2})
+	inbox := &outbox.Inbox{Pool: env.Pool, Clock: env.Clock.Now}
+	box.UseEmail(inbox)
+	box.UseText(inbox)
+	ctx := context.Background()
+	if err := box.Open(ctx, env.Pool); err != nil {
+		t.Fatal(err)
+	}
+	if err := box.Start(ctx); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = box.Stop(context.Background()) }) // before the database closes
+	mailer, err := mail.New(mail.Config{App: testAppName, Outbox: box})
 	if err != nil {
 		t.Fatal(err)
 	}
-	return &App{Env: env, mailer: mailer, outbox: o, texter: texter, phone: p}
+	texter, err := sms.New(sms.Config{App: testAppName, Region: "US", Outbox: box})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return &App{Env: env, box: box, inbox: inbox, mailer: mailer, texter: texter}
 }
 
 // Kit is what an application's modules mount their routes on (Kit.Handle and the rest). Its organization
 // is a test one: UTC, en-US, dealing in USD (so a contract that takes money mounts), today the clock's.
-// Its Mail and SMS keep what the app sends for Emails and Texts, delivering nothing.
+// Its Mail and SMS queue in an outbox that delivers to the inbox, for Emails and Texts.
 func (a *App) Kit() *app.Kit {
 	calendar, err := organization.NewCalendar("UTC", "en-US", a.Clock.Now)
 	if err != nil {
 		a.T.Fatal(err)
 	}
 	return &app.Kit{Mux: a.Mux, Host: a.Host, Pool: a.Pool, AppName: testAppName,
-		Organization: calendar.WithCurrency("USD").Context, Mail: a.mailer, SMS: a.texter}
+		Organization: calendar.WithCurrency("USD").Context, Outbox: a.box, Mail: a.mailer, SMS: a.texter}
+}
+
+// received is what the inbox received on the channel, oldest first, once the outbox has delivered
+// everything committed.
+func (a *App) received(channel string) []outbox.InboxMessage {
+	a.T.Helper()
+	ctx := context.Background()
+	if err := a.box.Wait(ctx); err != nil {
+		a.T.Fatal(err)
+	}
+	all, err := a.inbox.Messages(ctx, "")
+	if err != nil {
+		a.T.Fatal(err)
+	}
+	var on []outbox.InboxMessage
+	for _, m := range slices.Backward(all) {
+		if m.Channel == channel {
+			on = append(on, m)
+		}
+	}
+	return on
 }
 
 // Emails is every email the app has sent (mail.Email's Send, once its command committed), oldest
 // first: To, Subject, Text and HTML.
 func (a *App) Emails() []mail.Message {
-	a.mailer.Wait()
-	a.outbox.mu.Lock()
-	defer a.outbox.mu.Unlock()
-	return slices.Clone(a.outbox.sent)
+	a.T.Helper()
+	var all []mail.Message
+	for _, m := range a.received("email") {
+		all = append(all, mail.Message{ID: m.MessageID, To: m.To, Subject: m.Subject, Text: m.Text, HTML: m.HTML})
+	}
+	return all
 }
 
 // Texts is every text the app has sent (sms.Text's Send, once its command committed), oldest first:
 // To, in E.164, and Body.
 func (a *App) Texts() []sms.Message {
-	a.texter.Wait()
-	a.phone.mu.Lock()
-	defer a.phone.mu.Unlock()
-	return slices.Clone(a.phone.sent)
+	a.T.Helper()
+	var all []sms.Message
+	for _, m := range a.received("text") {
+		all = append(all, sms.Message{ID: m.MessageID, To: m.To, Body: m.Text})
+	}
+	return all
+}
+
+// EmailBounced is a hard bounce of the latest email to the address, as Resend reports one: the message
+// is bounced and the address suppressed, so the app's next email to it is mail.ErrSuppressed.
+func (a *App) EmailBounced(address string) {
+	a.T.Helper()
+	id := a.latest("email", address)
+	now := a.Clock.Now()
+	if err := outbox.Update(context.Background(), a.Pool, id, outbox.Bounced, "bounced (rouxtest)", now); err != nil {
+		a.T.Fatal(err)
+	}
+	if err := mail.Suppress(context.Background(), a.Pool, address, "bounced (rouxtest)", now); err != nil {
+		a.T.Fatal(err)
+	}
+}
+
+// EmailDelivered is the provider's report that the latest email to the address arrived.
+func (a *App) EmailDelivered(address string) { a.T.Helper(); a.move("email", address, outbox.Delivered, "") }
+
+// TextDelivered is the provider's report that the latest text to the number arrived.
+func (a *App) TextDelivered(number string) { a.T.Helper(); a.move("text", number, outbox.Delivered, "") }
+
+// TextFailed is the provider's report that the latest text to the number could not be delivered.
+func (a *App) TextFailed(number string) {
+	a.T.Helper()
+	a.move("text", number, outbox.Failed, "failed (rouxtest)")
+}
+
+func (a *App) move(channel, to string, s outbox.Status, reason string) {
+	a.T.Helper()
+	if err := outbox.Update(context.Background(), a.Pool, a.latest(channel, to), s, reason, a.Clock.Now()); err != nil {
+		a.T.Fatal(err)
+	}
+}
+
+// latest is the newest message on the channel to the address or number, once the outbox has delivered
+// everything committed.
+func (a *App) latest(channel, to string) uuid.UUID {
+	a.T.Helper()
+	id, err := latestMessage(a, channel, to)
+	if err != nil {
+		a.T.Fatal(err)
+	}
+	return id
+}
+
+func latestMessage(a *App, channel, to string) (uuid.UUID, error) {
+	ctx := context.Background()
+	if err := a.box.Wait(ctx); err != nil {
+		return uuid.Nil, err
+	}
+	var id uuid.UUID
+	err := a.Pool.QueryRow(ctx, `select id from roux_message where channel = $1 and lower(to_address) = lower($2)
+		order by queued_at desc, id desc limit 1`, channel, to).Scan(&id)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return uuid.Nil, fmt.Errorf("rouxtest: the app sent no %s to %s", channel, to)
+	}
+	return id, err
 }
 
 // testAppName is the name of the app the test kit sends mail and texts as.
 const testAppName = "Test App"
 
-// textInToken signs TextIn's replies, as Twilio signs with the account's auth token.
-const textInToken = "rouxtest-twilio-token"
-
 // TextIn is a text from the number to the business, as Twilio delivers it: "STOP" opts the number
 // out, so the app's next text to it is sms.ErrOptedOut; "START" opts it back in.
 func (a *App) TextIn(from, body string) {
 	a.T.Helper()
-	const url = "https://app.test/api/roux/sms/twilio"
-	form := neturl.Values{"From": {from}, "To": {"+16145550100"}, "Body": {body}, "MessageSid": {"SMin"}}
-	keys := slices.Sorted(maps.Keys(form))
-	mac := hmac.New(sha1.New, []byte(textInToken))
-	mac.Write([]byte(url))
-	for _, k := range keys {
-		mac.Write([]byte(k + form.Get(k)))
-	}
-	r := httptest.NewRequest(http.MethodPost, url, strings.NewReader(form.Encode()))
-	r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-	r.Header.Set("X-Twilio-Signature", base64.StdEncoding.EncodeToString(mac.Sum(nil)))
-	if err := sms.TwilioWebhook(a.texter, textInToken, url)(httptest.NewRecorder(), r); err != nil {
+	if _, err := a.texter.Reply(context.Background(), from, body); err != nil {
 		a.T.Fatalf("rouxtest: the text in from %s: %v", from, err)
 	}
 }

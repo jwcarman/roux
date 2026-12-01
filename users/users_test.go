@@ -332,11 +332,17 @@ func TestAnInvitationStandsWhenTheEmailFails(t *testing.T) {
 	f := setup(t)
 	f.out.failing(true)
 	r := f.SignedIn(f.owner).Post("/api/roux/users/invitations", map[string]string{"name": "Ada", "email": "ada@example.test", "role": "USER"})
-	if r.StatusCode != 202 || strings.TrimSpace(string(r.Body)) != `{"linkSent":false}` {
-		t.Fatalf("%d %s", r.StatusCode, r.Body)
+	if r.StatusCode != 202 || strings.TrimSpace(string(r.Body)) != `{"linkSent":true}` {
+		t.Fatalf("%d %s: the email was queued", r.StatusCode, r.Body)
 	}
 	if f.idOf("ada@example.test") == uuid.Nil {
 		t.Fatal("the person should exist")
+	}
+	f.out.all()
+	var status string
+	if err := f.Pool.QueryRow(context.Background(), `select status from roux_message where to_address = 'ada@example.test'`).Scan(&status); err != nil ||
+		status != "failed" {
+		t.Fatalf("the invitation's message: %s, %v", status, err)
 	}
 }
 
