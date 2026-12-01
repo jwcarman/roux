@@ -149,10 +149,16 @@ func (a *App) EmailBounced(address string) {
 }
 
 // EmailDelivered is the provider's report that the latest email to the address arrived.
-func (a *App) EmailDelivered(address string) { a.T.Helper(); a.move("email", address, outbox.Delivered, "") }
+func (a *App) EmailDelivered(address string) {
+	a.T.Helper()
+	a.move("email", address, outbox.Delivered, "")
+}
 
 // TextDelivered is the provider's report that the latest text to the number arrived.
-func (a *App) TextDelivered(number string) { a.T.Helper(); a.move("text", number, outbox.Delivered, "") }
+func (a *App) TextDelivered(number string) {
+	a.T.Helper()
+	a.move("text", number, outbox.Delivered, "")
+}
 
 // TextFailed is the provider's report that the latest text to the number could not be delivered.
 func (a *App) TextFailed(number string) {

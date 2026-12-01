@@ -77,7 +77,7 @@ func TestTextDeliveredMarksTheLatestText(t *testing.T) {
 // statuses is each message's status on the channel, oldest first.
 func statuses(t *testing.T, a *rouxtest.App, channel string) []string {
 	t.Helper()
-	rows, err := a.Pool.Query(context.Background(), `select status from roux_message where channel = $1 order by queued_at, id`, channel)
+	rows, err := a.Pool.Query(context.Background(), `select status from roux_message where channel = $1 order by queued_at, seq`, channel)
 	if err != nil {
 		t.Fatal(err)
 	}
