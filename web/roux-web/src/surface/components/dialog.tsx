@@ -35,8 +35,8 @@ const DialogC = defineComponent(DialogApi, ({ props, buildChild }) => {
   useEffect(
     () =>
       successes?.subscribe((source) => {
-        const inside = [...(body.current?.querySelectorAll("[data-component-id]") ?? [])].some(
-          (element) => element.getAttribute("data-component-id") === source,
+        const inside = [...(body.current?.querySelectorAll<HTMLElement>("[data-component-id]") ?? [])].some(
+          (element) => element.dataset.componentId === source,
         );
         if (inside) setOpen(false);
       }),

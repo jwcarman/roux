@@ -7,7 +7,7 @@ import { DataModel, MessageProcessor, type ActionPayload } from "@a2ui/web_core"
 import { Button, Skeleton, Stack } from "@chakra-ui/react";
 import { keepPreviousData, useQueries, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { useNavigate, useRouter, useRouterState } from "@tanstack/react-router";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useReducer, useRef, useState } from "react";
 import { z } from "zod";
 import { CATALOG_ID, type SurfaceJson } from "../a2ui";
 import { rangeOf, validDate, type CalendarViewName } from "../calendar/range";
@@ -21,7 +21,7 @@ import { fetchRange } from "./allPages";
 import { wiringOf, type Arg, type Binding, type CommandWiring, type Port, type UrlPath, type Wiring } from "./bind";
 import { surfaceComponents } from "./components";
 import { checkForms, fieldsOfSubmits } from "./forms";
-import { FormRulesContext, formRulesOf } from "./formRules";
+import { FormRulesContext, formRulesOf, type FormRules } from "./formRules";
 
 type Write = (path: string, value: unknown) => void;
 
@@ -99,23 +99,30 @@ function checkPaging(surface: SurfaceJson, wiring: Wiring): void {
           `it with query(...) in the binding.`,
       );
     }
-    for (const name of PAGING) {
-      const what = name === "pageIndex" ? "pager" : "sortable headers";
-      const path = pathOf(component[name]);
-      if (path === undefined) {
-        throw new Error(
-          `${component.id}'s ${name} is not a path, so its ${what} would do nothing: bind it, e.g. ` +
-            `"${name}": {"@path": "${port.path}Args/${name}"}, and pass that path to query("${port.query}", ...).`,
-        );
-      }
-      const arg = port.args[name];
-      if (!(arg !== undefined && isPath(arg) && arg.path === path)) {
-        throw new Error(
-          `${component.id} writes ${name} to ${path}, but the ${port.query} query doesn't read it, so the table's ` +
-            `${what} would do nothing: pass ${name}: d${path.replaceAll("/", ".")} to query("${port.query}", ...) in the binding.`,
-        );
-      }
-    }
+    for (const name of PAGING) checkPagingPath(component, port, name);
+  }
+}
+
+/** Throws, naming the fix, when the table's `name` (one of PAGING) isn't a path its port's query reads. */
+function checkPagingPath(
+  component: SurfaceJson["components"][number],
+  port: Wiring["ports"][number],
+  name: (typeof PAGING)[number],
+): void {
+  const what = name === "pageIndex" ? "pager" : "sortable headers";
+  const path = pathOf(component[name]);
+  if (path === undefined) {
+    throw new Error(
+      `${component.id}'s ${name} is not a path, so its ${what} would do nothing: bind it, e.g. ` +
+        `"${name}": {"@path": "${port.path}Args/${name}"}, and pass that path to query("${port.query}", ...).`,
+    );
+  }
+  const arg = port.args[name];
+  if (!(arg !== undefined && isPath(arg) && arg.path === path)) {
+    throw new Error(
+      `${component.id} writes ${name} to ${path}, but the ${port.query} query doesn't read it, so the table's ` +
+        `${what} would do nothing: pass ${name}: d${path.replaceAll("/", ".")} to query("${port.query}", ...) in the binding.`,
+    );
   }
 }
 
@@ -295,14 +302,14 @@ function Live({
 
   // A query's args are read from the paths they name, and it refetches when one changes. When any of them other than
   // the page changes, the page goes back to 0: page 3 of the old filter is not a page of the new one.
-  const [, changed] = useState({});
+  const [, redraw] = useReducer(() => ({}), {});
   useEffect(() => {
     const subscriptions = wiring.ports.flatMap((port) =>
       argPaths(port).map((path) =>
         live.model.dataModel.subscribe(path, () => {
           const page = port.args.pageIndex;
           if (page !== undefined && isPath(page) && page.path !== path) live.write(page.path, 0);
-          changed({});
+          redraw();
         }),
       ),
     );
@@ -373,25 +380,7 @@ function Live({
         headers: { "Idempotency-Key": key },
       });
     } catch (error) {
-      // A field problem shows under the field its submit sends as that input (its first segment, for a list's item);
-      // any other refusal is roux's error toast, and a problem no field feeds is a line of it ("version: ..."), so
-      // nothing the server said goes unseen.
-      const problems = error instanceof ApiError ? (error.problem.errors ?? []) : [];
-      const fields = submits.get(action.name) ?? new Map<string, string>();
-      const placed = new Map<string, string>();
-      for (const [input, componentId] of fields) {
-        const said = problems.find((problem) => inputOf(problem.field) === input);
-        if (said) placed.set(componentId, said.message);
-      }
-      rules.setErrors(placed);
-      const unplaced = problems.filter((problem) => !fields.has(inputOf(problem.field)));
-      if (problems.length === 0) {
-        refusalToast(error, "Could not save");
-      } else if (unplaced.length > 0) {
-        const { problem } = error as ApiError;
-        const lines = unplaced.map(({ field, message }) => `${field}: ${message}`);
-        notify.problem({ ...problem, detail: [problem.detail, ...lines].join("\n") }, "Could not save");
-      }
+      showRefusal(error, submits.get(action.name) ?? new Map<string, string>(), rules);
       return;
     }
     keys.current.delete(action.name);
@@ -439,6 +428,29 @@ function Live({
       )}
     </Stack>
   );
+}
+
+/**
+ * Shows a command's refusal. A field problem shows under the field its submit sends as that input (its first segment,
+ * for a list's item); any other refusal is roux's error toast, and a problem no field feeds is a line of it
+ * ("version: ..."), so nothing the server said goes unseen.
+ */
+function showRefusal(error: unknown, fields: Map<string, string>, rules: FormRules): void {
+  const problems = error instanceof ApiError ? (error.problem.errors ?? []) : [];
+  const placed = new Map<string, string>();
+  for (const [input, componentId] of fields) {
+    const said = problems.find((problem) => inputOf(problem.field) === input);
+    if (said) placed.set(componentId, said.message);
+  }
+  rules.setErrors(placed);
+  const unplaced = problems.filter((problem) => !fields.has(inputOf(problem.field)));
+  if (problems.length === 0) {
+    refusalToast(error, "Could not save");
+  } else if (unplaced.length > 0) {
+    const { problem } = error as ApiError;
+    const lines = unplaced.map(({ field, message }) => `${field}: ${message}`);
+    notify.problem({ ...problem, detail: [problem.detail, ...lines].join("\n") }, "Could not save");
+  }
 }
 
 /**

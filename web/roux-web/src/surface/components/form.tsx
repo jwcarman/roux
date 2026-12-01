@@ -46,7 +46,7 @@ type BridgeForm = ReturnType<typeof useBridgeForm>;
 const FormBridge = createContext<BridgeForm | null>(null);
 
 // roux's own form.Form: Enter in a field or the solid Button submits it, through validateAllFields and handleSubmit.
-function FormHost({ id, children }: { id: string; children: ReactNode }) {
+function FormHost({ id, children }: Readonly<{ id: string; children: ReactNode }>) {
   const [formSubmit] = useState(newFormSubmit);
   const form = useBridgeForm(formSubmit);
   return (
@@ -109,7 +109,7 @@ export function opsOf(field: AnyFieldApi): FieldOps {
  * One field of the bridge form, named by its component id, kept in step with the data model. Its rule is its
  * command input's (formRules.tsx), checked on blur and on submit; the server's message for it shows until it is edited.
  */
-function BridgeField({ kind, sync, children }: { kind: string; sync: Sync; children: ReactNode }) {
+function BridgeField({ kind, sync, children }: Readonly<{ kind: string; sync: Sync; children: ReactNode }>) {
   const form = useContext(FormBridge);
   const id = useComponentId();
   const { rules, serverError } = useFormRules(id);
@@ -156,12 +156,12 @@ function FieldSync({
   value,
   serverError,
   children,
-}: {
+}: Readonly<{
   field: FieldOps;
   value: FieldValue;
   serverError: string | undefined;
   children: ReactNode;
-}) {
+}>) {
   // Effect events read the field as of the render that ran the effect, so the effects key on values only: the
   // field object changes on every render, so depending on it loops.
   const fillWith = useEffectEvent((next: FieldValue) => {

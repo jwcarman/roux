@@ -76,7 +76,7 @@ export function currencyPlacement(currency: string): { symbol: string; side: "be
     currency,
     currencyDisplay: "narrowSymbol",
   }).formatToParts(1);
-  const [symbol] = parts.filter((part) => part.type === "currency");
+  const symbol = parts.find((part) => part.type === "currency") as Intl.NumberFormatPart;
   const amountAt = parts.findIndex((part) => part.type === "integer");
   const before = parts.slice(0, amountAt).some((part) => part.type === "currency");
   return { symbol: symbol.value, side: before ? "before" : "after" };

@@ -51,6 +51,15 @@ export function defineNav<const Permission extends string>(
   permissions: readonly Permission[],
   items: readonly NavEntry<NoInfer<Permission>>[],
 ): Nav<Permission> {
+  const problems = [...itemProblems(permissions, items), ...startProblems(items)];
+  if (problems.length > 0) {
+    throw new Error(`The navigation is wrong: ${problems.join("; ")}`);
+  }
+  return { permissions, items };
+}
+
+/** What is wrong with the items one by one: an unknown permission, a second item for a place, a label used twice. */
+function itemProblems(permissions: readonly string[], items: readonly NavEntry<string>[]): string[] {
   const problems: string[] = [];
   const seenTo = new Set<string>();
   const seenLabel = new Set<string>();
@@ -69,6 +78,12 @@ export function defineNav<const Permission extends string>(
     seenTo.add(item.to as string);
     seenLabel.add(item.label);
   }
+  return problems;
+}
+
+/** What is wrong with the start places: one no one would reach, and a Home item the app never shows. */
+function startProblems(items: readonly NavEntry<string>[]): string[] {
+  const problems: string[] = [];
   const starts = items.filter((item) => item.start === true);
   // A caller opens on the first start place they may open, so one everyone may open ends the list.
   const forEveryone = starts.findIndex((item) => item.permission === undefined);
@@ -88,10 +103,7 @@ export function defineNav<const Permission extends string>(
       `${home.label} (/) is in the navigation, but the app opens on ${elsewhere.label} (${elsewhere.to as string}): remove ${home.label}`,
     );
   }
-  if (problems.length > 0) {
-    throw new Error(`The navigation is wrong: ${problems.join("; ")}`);
-  }
-  return { permissions, items };
+  return problems;
 }
 
 /** The items a caller with `permissions` may open: none when signed out (`undefined` or `null`). */

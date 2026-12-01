@@ -151,7 +151,7 @@ export function buildChildren(
     ),
   );
 }
-function Slot({ children }: { children: ReactNode }) {
+function Slot({ children }: Readonly<{ children: ReactNode }>) {
   return <>{children}</>;
 }
 
@@ -160,11 +160,20 @@ export type Format = "text" | "number" | "money" | "date" | "time" | "moment" | 
 /** A value as the owner reads it: money and dates follow the organization's locale and currency. */
 export function formatValue(value: unknown, format?: Format): string {
   if (value == null) return "";
+  return formatAs(value, format) ?? plainText(value);
+}
+
+/** The value in the format that applies to its kind, or undefined when none does: it reads as plain text. */
+function formatAs(value: unknown, format?: Format): string | undefined {
   if (format === "money" && typeof value === "object") return formatMoney(value as Money);
-  if (format === "date" && typeof value === "string") return formatDate(value);
-  if (format === "time" && typeof value === "string") return formatTime(value);
-  if (format === "moment" && typeof value === "string") return formatDateTime(value);
   if (format === "list" && Array.isArray(value)) return value.map((item) => formatValue(item)).join(", ");
+  if (typeof value !== "string") return undefined;
+  if (format === "date") return formatDate(value);
+  if (format === "time") return formatTime(value);
+  return format === "moment" ? formatDateTime(value) : undefined;
+}
+
+function plainText(value: unknown): string {
   if (typeof value === "string") return value;
   if (typeof value === "boolean") return value ? "Yes" : "No";
   return typeof value === "number" ? String(value) : "";
@@ -211,7 +220,13 @@ export const ROW_SLOT = {
 /** Whether the Row places its children (justify set), so they take their own width instead of sharing it. */
 const RowJustified = createContext<boolean | undefined>(undefined);
 
-function RowSlot({ children }: { children: ReactNode }) {
+/** How a Row's slot grows: sharing the row's width, or sized to its own content at the bottom. */
+function slotFlex(sharing: boolean, atBottom: boolean): string | undefined {
+  if (sharing) return "1 1 0";
+  return atBottom ? "0 0 auto" : undefined;
+}
+
+function RowSlot({ children }: Readonly<{ children: ReactNode }>) {
   const justified = useContext(RowJustified);
   const [weight, setWeight] = useState<number | undefined>(undefined);
   const [type, setType] = useState<string>();
@@ -231,7 +246,7 @@ function RowSlot({ children }: { children: ReactNode }) {
       {...ROW_SLOT}
       // A Row in a Row (a header's buttons) is as wide as its own children, which keep their least widths.
       minW={atBottom || type === "Row" ? undefined : ROW_SLOT.minW}
-      flex={sharing ? "1 1 0" : atBottom ? "0 0 auto" : undefined}
+      flex={slotFlex(sharing, atBottom)}
       flexGrow={atBottom ? undefined : weight}
       alignSelf={atBottom ? "flex-end" : undefined}
       data-row-button={isButton ? "" : undefined}
@@ -324,7 +339,7 @@ type SubmitButtonProps = { formSubmit: FormSubmit; disabled: boolean; action: ()
 // The Form's submit, as roux's SubmitButton is: a click, or Enter in a field, submits the Form's TanStack form, which
 // checks every field first and runs this action only if they pass. A second one says so instead of guessing which one
 // Enter presses.
-function SubmitButton({ formSubmit, disabled, action, children }: SubmitButtonProps) {
+function SubmitButton({ formSubmit, disabled, action, children }: Readonly<SubmitButtonProps>) {
   const id = useComponentId();
   const closeDialog = useContext(CloseDialogContext);
   // The latest action: the agent may redraw the Button while it holds the submit.

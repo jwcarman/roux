@@ -19,7 +19,7 @@ import {
   type CalendarLayout,
   type CalendarViewName,
 } from "./range";
-import { StackedDays } from "./StackedDays";
+import { StackedDays, type DaysProps } from "./StackedDays";
 import { TimeGrid } from "./TimeGrid";
 
 export type { CalendarItemOf } from "./CalendarItem";
@@ -54,7 +54,7 @@ const VIEW_LABELS: Record<CalendarViewName, string> = {
   agenda: "Agenda",
 };
 const LAYOUT_LABELS: Record<CalendarLayout, string> = { stacked: "Stacked", timeGrid: "Grid" };
-const LAID_OUT: readonly CalendarViewName[] = ["day", "workWeek", "week"];
+const LAID_OUT: ReadonlySet<CalendarViewName> = new Set(["day", "workWeek", "week"]);
 
 /** Below Chakra's md breakpoint (48em): a phone, where columns and titles don't fit. */
 const NARROW = "(max-width: 47.99em)";
@@ -96,6 +96,12 @@ function Switch<T extends string>({
       ))}
     </ButtonGroup>
   );
+}
+
+/** The days drawn as an agenda, stacked columns or a time grid. */
+function DaysView({ asAgenda, layout, ...drawn }: Readonly<DaysProps & { asAgenda: boolean; layout: CalendarLayout }>) {
+  if (asAgenda) return <AgendaDays {...drawn} />;
+  return layout === "stacked" ? <StackedDays {...drawn} /> : <TimeGrid {...drawn} />;
 }
 
 export function CalendarView(props: Readonly<CalendarViewProps>) {
@@ -158,7 +164,7 @@ export function CalendarView(props: Readonly<CalendarViewProps>) {
               onChange={props.onViewChange}
             />
           )}
-          {props.layouts.length > 1 && LAID_OUT.includes(view) && (
+          {props.layouts.length > 1 && LAID_OUT.has(view) && (
             <Switch
               label="Layout"
               options={props.layouts}
@@ -176,12 +182,8 @@ export function CalendarView(props: Readonly<CalendarViewProps>) {
       )}
       {view === "month" ? (
         <MonthGrid date={date} items={items} today={today} dots={narrow} onOpenDay={onOpenDay} />
-      ) : view === "agenda" || (narrow && view !== "day") ? (
-        <AgendaDays {...drawn} />
-      ) : layout === "stacked" ? (
-        <StackedDays {...drawn} />
       ) : (
-        <TimeGrid {...drawn} />
+        <DaysView {...drawn} asAgenda={view === "agenda" || (narrow && view !== "day")} layout={layout} />
       )}
     </Stack>
   );

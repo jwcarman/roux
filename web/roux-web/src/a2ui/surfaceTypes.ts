@@ -83,6 +83,18 @@ function sharedLeaf(a: Leaf, b: Leaf): Leaf | undefined {
   return a.ts === b.ts ? leaf(a.ts, a.nullable && b.nullable) : undefined;
 }
 
+/** Adds the field a component names, as a leaf of the type its uses share; refuses two uses that differ. */
+function addField(fields: Map<string, Leaf>, component: SurfaceComponent, name: string, next: Leaf): void {
+  const earlier = fields.get(name);
+  const merged = earlier === undefined ? next : sharedLeaf(earlier, next);
+  if (merged === undefined) {
+    throw new Error(
+      `${component.id} uses the field "${name}" as ${renderLeaf(earlier as Leaf)} in one place and ${renderLeaf(next)} in another.`,
+    );
+  }
+  fields.set(name, merged);
+}
+
 /**
  * The fields a type parameter's records must have: each `fieldOf(T)` a literal prop names. A field shown in a record
  * is a cell, typed by the record's `format` (an empty cell is null); one named without a record around it (a link's
@@ -90,16 +102,7 @@ function sharedLeaf(a: Leaf, b: Leaf): Leaf | undefined {
  */
 function fieldsOf(param: string, def: ComponentDef, component: SurfaceComponent): Map<string, TypeNode> {
   const fields = new Map<string, Leaf>();
-  const add = (name: string, next: Leaf): void => {
-    const earlier = fields.get(name);
-    const merged = earlier === undefined ? next : sharedLeaf(earlier, next);
-    if (merged === undefined) {
-      throw new Error(
-        `${component.id} uses the field "${name}" as ${renderLeaf(earlier as Leaf)} in one place and ${renderLeaf(next)} in another.`,
-      );
-    }
-    fields.set(name, merged);
-  };
+  const add = (name: string, next: Leaf): void => addField(fields, component, name, next);
   const walk = (type: Type, value: unknown, cell: Leaf | undefined): void => {
     switch (type.kind) {
       case "fieldOf":
@@ -265,17 +268,15 @@ function declaration(name: string, fields: Map<string, TypeNode>): string {
   return `export interface ${name} ${render(objectOf(fields), "")}`;
 }
 
-/** The TypeScript an app's binding of the surface must satisfy: its data, by top-level path, and its events' contexts. */
-export function surfaceTypes(surface: SurfaceJson, defs: readonly ComponentDef[]): string {
-  if (!/^[A-Za-z][A-Za-z0-9]*$/.test(surface.id)) {
-    throw new Error(`Surface id "${surface.id}" must be letters and digits, starting with a letter.`);
-  }
-  const byName = new Map(defs.map((def) => [def.name, def]));
+/** What the surface's bound paths hold, by top-level path, and every event its components send. */
+function readComponents(
+  components: SurfaceComponent[],
+  byName: Map<string, ComponentDef>,
+): { data: ObjectNode; sent: Event[]; rowSent: RowAction[] } {
   let data = object({});
   const sent: Event[] = [];
   const rowSent: RowAction[] = [];
-
-  for (const component of inTreeOrder(surface.components, byName)) {
+  for (const component of inTreeOrder(components, byName)) {
     const def = byName.get(component.component) as ComponentDef;
     for (const [name, prop] of Object.entries(def.props)) {
       const value = component[name];
@@ -286,23 +287,34 @@ export function surfaceTypes(surface: SurfaceJson, defs: readonly ComponentDef[]
         );
       }
       if (prop.kind === "bindable" && isBinding(value)) {
-        const keys = absoluteKeys(value["@path"], `${component.id}.${name}`);
-        const last = keys.pop();
-        if (last === undefined) {
-          throw new Error(
-            `${component.id} binds ${name} to "${value["@path"]}", which names nothing; use a path like "/name".`,
-          );
-        }
-        let node = object({ [last]: nodeOf(prop.type, def, component) });
-        for (const key of keys.reverse()) node = object({ [key]: node });
-        data = mergeObjects("", data, node);
+        data = mergeObjects(
+          "",
+          data,
+          boundNode(value["@path"], component.id, name, () => nodeOf(prop.type, def, component)),
+        );
       }
       const event = prop.kind === "event" ? eventOf(value) : undefined;
       if (event !== undefined) sent.push(event);
     }
     rowSent.push(...rowActionsOf(def, component));
   }
+  return { data, sent, rowSent };
+}
 
+/** The node a path bound to a prop of this type adds to the data: the type, nested under each key of the path. */
+function boundNode(path: string, id: string, name: string, type: () => TypeNode): ObjectNode {
+  const keys = absoluteKeys(path, `${id}.${name}`);
+  const last = keys.pop();
+  if (last === undefined) {
+    throw new Error(`${id} binds ${name} to "${path}", which names nothing; use a path like "/name".`);
+  }
+  let node = object({ [last]: type() });
+  for (const key of keys.reverse()) node = object({ [key]: node });
+  return node;
+}
+
+/** What each event carries: a row action's row fields, each a row's text (an id), and an event's context. */
+function eventsOf(data: ObjectNode, sent: Event[], rowSent: RowAction[]): Map<string, TypeNode> {
   const events = new Map<string, TypeNode>();
   const setEvent = (name: string, node: TypeNode): void => {
     const earlier = events.get(name);
@@ -328,6 +340,17 @@ export function surfaceTypes(surface: SurfaceJson, defs: readonly ComponentDef[]
     });
     setEvent(name, objectOf(new Map(fields)));
   }
+  return events;
+}
+
+/** The TypeScript an app's binding of the surface must satisfy: its data, by top-level path, and its events' contexts. */
+export function surfaceTypes(surface: SurfaceJson, defs: readonly ComponentDef[]): string {
+  if (!/^[A-Za-z][A-Za-z0-9]*$/.test(surface.id)) {
+    throw new Error(`Surface id "${surface.id}" must be letters and digits, starting with a letter.`);
+  }
+  const byName = new Map(defs.map((def) => [def.name, def]));
+  const { data, sent, rowSent } = readComponents(surface.components, byName);
+  const events = eventsOf(data, sent, rowSent);
 
   const name = surface.id.charAt(0).toUpperCase() + surface.id.slice(1);
   const body = [
@@ -339,7 +362,7 @@ export function surfaceTypes(surface: SurfaceJson, defs: readonly ComponentDef[]
     ``,
   ].join("\n");
   // Only the names the text uses are imported: an unused type import fails an app's lint.
-  const used = ["IsoDate", "Money", "Pagination"].filter((word) => new RegExp(`\\b${word}\\b`).test(body));
+  const used = ["IsoDate", "Money", "Pagination"].filter((word) => new RegExp(String.raw`\b${word}\b`).test(body));
   const imports = used.length === 0 ? [] : [`import type { ${used.join(", ")} } from "@jwcarman/roux-web/surface";`];
   return [
     `// Generated from ${surface.id}.surface.json and the typed catalog. Do not edit.`,

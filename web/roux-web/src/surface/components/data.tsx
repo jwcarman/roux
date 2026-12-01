@@ -5,6 +5,7 @@ import {
   functionalUpdate,
   getCoreRowModel,
   useReactTable,
+  type CellContext,
   type ColumnDef,
   type SortingState,
 } from "@tanstack/react-table";
@@ -19,7 +20,7 @@ const { CardList: CardListApi, DataList: DataListApi, DataTable: DataTableApi } 
 type Record = { [field: string]: unknown };
 type Tones = { [value: string]: Tone };
 
-function ToneBadge({ value, tones }: { value: unknown; tones?: Tones }) {
+function ToneBadge({ value, tones }: Readonly<{ value: unknown; tones?: Tones }>) {
   const text = formatValue(value);
   const palette = TONES[tones?.[text] ?? "neutral"];
   return (
@@ -88,7 +89,7 @@ const paramsOf = (link: { params: { [name: string]: string } }, row: Record): { 
   Object.fromEntries(Object.entries(link.params).map(([name, field]) => [name, row[field]]));
 
 /** A cell's text, or, for a column with a link, a link to the app route whose params are the row's fields. */
-function Cell({ column, value, row }: { column: Column; value: unknown; row: Record }) {
+function Cell({ column, value, row }: Readonly<{ column: Column; value: unknown; row: Record }>) {
   if (column.emptyText !== undefined && isEmpty(value)) return <Text color="fg.muted">{column.emptyText}</Text>;
   if (column.format === "badge") return <ToneBadge value={value} tones={column.tones} />;
   const text = formatValue(value, column.format);
@@ -118,6 +119,18 @@ type Paging = {
   setSortDirection: (direction: Direction) => void;
 };
 
+/** The renderer of a column's cells, made outside the table so the table keeps one renderer per column. */
+const cellOf =
+  (column: Column) =>
+  (info: CellContext<Record, unknown>): ReactNode => (
+    <Cell column={column} value={info.getValue()} row={info.row.original} />
+  );
+
+/** The renderer of the actions column's cells. */
+const actionsCellOf =
+  (actions: Actions) =>
+  (info: CellContext<Record, unknown>): ReactNode => <RowActions actions={actions} row={info.row.original} />;
+
 /**
  * The server pages and sorts: the table shows the page it was given. Paging writes `pageIndex`; a sortable
  * header writes `sortBy` (its column's `sort`) and flips `sortDirection`, and goes back to the first page.
@@ -128,20 +141,20 @@ function ServerTableView({
   page,
   paging,
   emptyText,
-}: {
+}: Readonly<{
   columns: Columns;
   actions?: Actions;
   page: ServerPage;
   paging: Paging;
   emptyText?: string;
-}) {
+}>) {
   const defs = columns.map<ColumnDef<Record>>((c) => ({
     id: c.sort ?? c.field,
     header: c.header,
     enableSorting: c.sort !== undefined,
     sortDescFirst: false,
     accessorFn: (row) => row[c.field],
-    cell: (info) => <Cell column={c} value={info.getValue()} row={info.row.original} />,
+    cell: cellOf(c),
     // Amounts and counts line up at the end, as a ledger's do.
     meta: c.format === "money" || c.format === "number" ? { align: "end" } : {},
   }));
@@ -150,7 +163,7 @@ function ServerTableView({
       id: "actions",
       header: "",
       meta: { align: "end" },
-      cell: (info) => <RowActions actions={actions} row={info.row.original} />,
+      cell: actionsCellOf(actions),
     });
   }
   // A row opens where its first linked column goes: the record's own page, a click away anywhere on the row.

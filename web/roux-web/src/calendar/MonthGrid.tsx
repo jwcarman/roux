@@ -63,6 +63,12 @@ export function MonthGrid({ date, items, today, dots, onOpenDay }: Readonly<Mont
   );
 }
 
+/** The day number's colour: on the solid mark for today, muted for a day outside the month. */
+function numberColor(isToday: boolean, outside: boolean): string | undefined {
+  if (isToday) return "colorPalette.contrast";
+  return outside ? "fg.subtle" : undefined;
+}
+
 function MonthCell({
   day,
   first,
@@ -101,7 +107,7 @@ function MonthCell({
         display="inline-block"
         px="1.5"
         borderRadius="full"
-        color={isToday ? "colorPalette.contrast" : outside ? "fg.subtle" : undefined}
+        color={numberColor(isToday, outside)}
         bg={isToday ? "colorPalette.solid" : undefined}
       >
         {dayParts(day).number}

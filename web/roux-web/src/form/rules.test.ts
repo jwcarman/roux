@@ -581,12 +581,12 @@ describe("money()", () => {
     expect(messageIn("en-US", "USD", "x1.5")).toBe("Must be an amount");
     expect(messageIn("en-US", "USD", "1,2x")).toBe("Must be an amount");
     expect(messageIn("en-US", "USD", "1x.5")).toBe("Must be an amount");
-    expect(messageIn("en-US", "USD", "150$")).toBe(undefined);
+    expect(messageIn("en-US", "USD", "150$")).toBeUndefined();
     // A space or an apostrophe is a separator only where the locale writes one.
     expect(messageIn("en-US", "USD", "1 234")).toBe("Must be an amount");
     expect(messageIn("en-US", "USD", "1’234")).toBe("Must be an amount");
-    expect(messageIn("es-ES", "EUR", "1234,5")).toBe(undefined);
-    expect(messageIn("es-ES", "EUR", "12.345,5")).toBe(undefined);
+    expect(messageIn("es-ES", "EUR", "1234,5")).toBeUndefined();
+    expect(messageIn("es-ES", "EUR", "12.345,5")).toBeUndefined();
   });
 
   it("refuses an amount too large to count exactly", () => {

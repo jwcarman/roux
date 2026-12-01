@@ -167,7 +167,7 @@ export class ComponentBuilder<N extends string, P, C> {
   }
 
   /** Declares a type parameter, made with `param("T")`. */
-  generic(type: { readonly kind: "param"; readonly name: string }): ComponentBuilder<N, P, C> {
+  generic(type: { readonly kind: "param"; readonly name: string }): this {
     if (this.#generics.includes(type.name)) {
       throw new Error(`${this.#name} declares type parameter "${type.name}" twice; declare it once.`);
     }
@@ -186,13 +186,13 @@ export class ComponentBuilder<N extends string, P, C> {
     return this as unknown as ComponentBuilder<N, P, C & PropEntry<K, V>>;
   }
 
-  rule(text: string): ComponentBuilder<N, P, C> {
+  rule(text: string): this {
     this.#rules.push(text);
     return this;
   }
 
   /** What the component is for: the drawing agent reads it. */
-  describe(text: string): ComponentBuilder<N, P, C> {
+  describe(text: string): this {
     this.#description = text;
     return this;
   }
