@@ -150,7 +150,7 @@ shows under the field that sent it. A test that matched the old `detail` names i
 | File | What to do |
 | --- | --- |
 | `go.mod` | `go get -tool github.com/jwcarman/roux/cmd/roux`, then `go mod tidy`. |
-| `Makefile` | Add the `generate` target (`go tool roux generate`) and `generate` to `.PHONY`. |
+| `Makefile` | Add the `generate` target (`go tool roux generate`) and `generate` to `.PHONY`; add the `db-reset` target and `db-reset` to `.PHONY` (take the template's). |
 | `cmd/server/contract_test.go` | Take the template's: `rouxtest.Generated(t, "../..")`. |
 | `cmd/server/permissions_test.go` | Delete `TestTheFrontEndListsEveryPermission`; keep the grants test. |
 | `cmd/server/modules.go` | Delete `endpoints()`; `permissions()` lists each feature's generated `Permissions`. |

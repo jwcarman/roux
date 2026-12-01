@@ -15,7 +15,7 @@ GOLANGCI_LINT_PLATFORM := $(shell go env GOOS)_$(shell go env GOARCH)
 GOBIN_DIR := $(or $(shell go env GOBIN),$(shell go env GOPATH)/bin)
 GOLANGCI_LINT := $(GOBIN_DIR)/golangci-lint-$(GOLANGCI_LINT_VERSION)
 
-.PHONY: check verify services dev up down e2e generate fmt lint build web build-dev image test vet clean
+.PHONY: check verify services dev db-reset up down e2e generate fmt lint build web build-dev image test vet clean
 
 check: fmt vet lint test
 
@@ -48,6 +48,13 @@ services: ## Postgres and Mailpit on this machine (http://localhost:8025): make 
 # (openssl rand -base64 32).
 dev: services frontend/node_modules/.package-lock.json ## the live loop at http://localhost:5173: Postgres and Mailpit (http://localhost:8025), the server rebuilt when Go changes, Vite
 	scripts/dev.sh
+
+# An edited migration is refused on a database that applied the old one (pgdb's error names this target). Where
+# the data may go, as in development, the fix is a fresh database; elsewhere, a new migration.
+db-reset: ## start the dev database (app, on the local Postgres) over: its data goes, and make dev migrates it afresh
+	docker compose up -d --wait postgres
+	docker compose exec -T postgres psql -U app -d postgres -v ON_ERROR_STOP=1 \
+		-c 'drop database if exists app with (force)' -c 'create database app owner app'
 
 up: ## the app in Docker at http://localhost:8080, as a deployment runs it: the image built, Postgres and Mailpit beside it
 	docker compose --profile app up -d --build --wait

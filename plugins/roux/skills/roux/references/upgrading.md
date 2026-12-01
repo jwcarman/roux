@@ -73,7 +73,7 @@ Template files:
   required and a row's or arg's choice is a union: `npm run build` names each binding or test that
   breaks.
 - Template files: `go get -tool github.com/jwcarman/roux/cmd/roux` and `go mod tidy`; the
-  `Makefile`'s `generate` target (and `.PHONY`); `cmd/server/contract_test.go` from the fresh app
+  `Makefile`'s `generate` and `db-reset` targets (and `.PHONY`); `cmd/server/contract_test.go` from the fresh app
   (`rouxtest.Generated(t, "../..")`); delete `TestTheFrontEndListsEveryPermission` from
   `cmd/server/permissions_test.go`; delete `endpoints()` from `cmd/server/modules.go`.
 - Rules move to the contract: each length, range or count `Validate` checks becomes a limit on the

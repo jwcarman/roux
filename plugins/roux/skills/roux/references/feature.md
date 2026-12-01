@@ -35,7 +35,8 @@ the first feature adds only its own files.
   field on the surface. Messages are shown verbatim: write them for people.
 - Every endpoint has a permission, never a role: roles are data the owner can change. Permissions
   are granted in the feature's migration, by role name.
-- Never edit a migration that has run (roux keeps a checksum); add a new one. Never hand-edit a
+- Never edit a migration that has run (roux keeps a checksum); add a new one. A dev database that
+  ran an edited one is refused at startup: `make db-reset` (its data goes) when the user says so. Never hand-edit a
   generated file (`contract.gen.go`, `permissions.gen.ts`, `contract.gen.ts`, `*.surface.gen.ts`,
   `routeTree.gen.ts`): `make generate`, the build and `npm run surfaces` rewrite them.
 - Time comes from the module's clock (`time.Now` when nil), today from the organization's zone

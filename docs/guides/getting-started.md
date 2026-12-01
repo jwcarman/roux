@@ -65,7 +65,8 @@ live in `frontend/lint-tools/`, with an install of their own, which `npm run lin
 app's compiler. `make build` makes the release binary, one file with the front end inside, and
 `make image` the container image. `make up` runs that image as a deployment does, beside Postgres
 and Mailpit (`docker compose --profile app`), at <http://localhost:8080>; `make down` stops it. Stop
-`make dev` first: its server uses port 8080 too.
+`make dev` first: its server uses port 8080 too. `make db-reset` starts the dev database (`app`) over,
+its data gone: the fix, on your own machine, when an edited migration stops startup.
 
 ## Requirements
 

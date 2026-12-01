@@ -71,7 +71,8 @@ on conflict do nothing;
   (`001_label.sql`, then `002_...`), each in its own transaction, once. roux records each file it
   ran with a checksum (in `schema_history`), and **an edited file that has run stops startup**, so
   never edit one that has run anywhere. A later change is a new file (`002_label_order.sql` with
-  `alter table label add column ...`).
+  `alter table label add column ...`). On your own machine, where the data may go, `make db-reset`
+  starts the dev database over (the refusal names it), and `make dev` runs every migration afresh.
 - **`id uuid primary key default gen_random_uuid()`.** The database makes the id.
 - **`version bigint not null default 0`**, raised by every update, so an edit made from an old copy
   can be refused ([Errors](errors.md#refuse-a-stale-save)).

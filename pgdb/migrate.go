@@ -214,7 +214,8 @@ func apply(ctx context.Context, conn *pgxpool.Conn, m Migration, file string) er
 	switch {
 	case err == nil:
 		if recorded != checksum {
-			return fmt.Errorf("pgdb: migration %s/%s was modified after it was applied; add a new migration instead", m.Name, name)
+			return fmt.Errorf("pgdb: migration %s/%s was modified after it was applied; add a new migration instead, "+
+				"or, in development where the data may go, start the database over (make db-reset)", m.Name, name)
 		}
 		return nil
 	case !errors.Is(err, pgx.ErrNoRows):

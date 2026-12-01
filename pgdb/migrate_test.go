@@ -136,8 +136,11 @@ func TestMigrate(t *testing.T) {
 	// Editing an applied migration is rejected.
 	edited := parent
 	edited.FS = fstest.MapFS{"db/001_parent.sql": {Data: []byte("create table mt_parent (id bigint primary key)")}}
-	if err := pgdb.Migrate(ctx, pool, child, edited); err == nil || !strings.Contains(err.Error(), "modified after it was applied") {
-		t.Fatalf("want checksum error, got %v", err)
+	// The refusal names both ways out: a new migration where the data matters, a fresh database where it may go.
+	want := "pgdb: migration mt-parent/001_parent.sql was modified after it was applied; add a new migration " +
+		"instead, or, in development where the data may go, start the database over (make db-reset)"
+	if err := pgdb.Migrate(ctx, pool, child, edited); err == nil || err.Error() != want {
+		t.Fatalf("want %q, got %v", want, err)
 	}
 
 	// A failing migration rolls back and is not recorded.
