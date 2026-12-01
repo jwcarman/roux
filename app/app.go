@@ -277,7 +277,7 @@ func migrate(ctx context.Context, k *Kit, mods []Module) ([]authn.Method, error)
 			methods = append(methods, sp.SignIn())
 		}
 	}
-	if err := pgdb.Migrate(ctx, k.Pool, dedupe(migrations)...); err != nil {
+	if err := pgdb.Migrate(ctx, k.Pool, migrations...); err != nil {
 		return nil, fmt.Errorf("app: migrating: %w", err)
 	}
 	return methods, nil
@@ -325,17 +325,4 @@ func describe(ctx context.Context, m Module) {
 	}
 	_, signIn := m.(SignInProvider)
 	slog.InfoContext(ctx, "module enabled", "name", m.Name(), "migrations", migrations, "sign_in", signIn)
-}
-
-// dedupe keeps the first migration of each name: two modules may depend on the same schema.
-func dedupe(in []pgdb.Migration) []pgdb.Migration {
-	seen := map[string]bool{}
-	var out []pgdb.Migration
-	for _, m := range in {
-		if !seen[m.Name] {
-			seen[m.Name] = true
-			out = append(out, m)
-		}
-	}
-	return out
 }

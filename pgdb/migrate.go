@@ -9,6 +9,7 @@ import (
 	"io/fs"
 	"log/slog"
 	"path"
+	"reflect"
 	"regexp"
 	"slices"
 	"sort"
@@ -55,19 +56,34 @@ func Order(migs []Migration) ([]Migration, error) {
 	return g.sort(byName)
 }
 
-// index is the migrations by name, refusing malformed and duplicate names.
+// index is the migrations by name, refusing malformed names. One migration given twice (a package's
+// exported Migration, listed by two features that use it) is one; two different migrations of one
+// name are refused.
 func index(migs []Migration) (map[string]Migration, error) {
 	byName := make(map[string]Migration, len(migs))
 	for _, m := range migs {
 		if !namePattern.MatchString(m.Name) {
 			return nil, fmt.Errorf("pgdb: invalid migration name %q (lowercase letters and digits joined by single '-')", m.Name)
 		}
-		if _, dup := byName[m.Name]; dup {
-			return nil, fmt.Errorf("pgdb: duplicate migration name %q", m.Name)
+		if prev, dup := byName[m.Name]; dup {
+			if !same(prev, m) {
+				return nil, fmt.Errorf("pgdb: two different migrations are named %q: rename one", m.Name)
+			}
+			continue
 		}
 		byName[m.Name] = m
 	}
 	return byName, nil
+}
+
+// same is whether a and b are one migration: the same files, in the same order among the others.
+// Files of a type that cannot be compared (a map) are never the same.
+func same(a, b Migration) bool {
+	if a.Dir != b.Dir || !slices.Equal(a.After, b.After) || !slices.Equal(a.Before, b.Before) {
+		return false
+	}
+	ta, tb := reflect.TypeOf(a.FS), reflect.TypeOf(b.FS)
+	return ta == tb && (ta == nil || ta.Comparable()) && a.FS == b.FS
 }
 
 // graph is the run-after relation: edges[a] holds the migrations that must run after a, and

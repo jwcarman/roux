@@ -3,6 +3,7 @@ package pgdb_test
 import (
 	"context"
 	"net/url"
+	"os"
 	"strings"
 	"testing"
 	"testing/fstest"
@@ -15,6 +16,12 @@ import (
 func mig(name string, after, before []string) pgdb.Migration {
 	return pgdb.Migration{Name: name, After: after, Before: before}
 }
+
+// sharedFS and shared are one migration, as a package's exported Migration is wherever it is listed.
+var (
+	sharedFS = os.DirFS("migrations-of-a-package")
+	shared   = pgdb.Migration{Name: "shared", FS: sharedFS, Dir: "x"}
+)
 
 func names(ms []pgdb.Migration) string {
 	var out []string
@@ -50,7 +57,18 @@ func TestOrder(t *testing.T) {
 		{"unknown names are ignored",
 			[]pgdb.Migration{mig("a", []string{"nobody"}, []string{"ghost"})},
 			"a", ""},
-		{"duplicate", []pgdb.Migration{mig("a", nil, nil), mig("a", nil, nil)}, "", "duplicate"},
+		{"the same migration given twice is one (two features list lineitems.Migration)",
+			[]pgdb.Migration{shared, mig("b", []string{"shared"}, nil), shared},
+			"shared,b", ""},
+		{"two different migrations of one name",
+			[]pgdb.Migration{{Name: "a", FS: sharedFS, Dir: "x"}, {Name: "a", FS: sharedFS, Dir: "y"}},
+			"", `two different migrations are named "a": rename one`},
+		{"two migrations of one name from different files",
+			[]pgdb.Migration{{Name: "a", FS: sharedFS, Dir: "x"}, {Name: "a", FS: fstest.MapFS{}, Dir: "x"}},
+			"", `two different migrations are named "a"`},
+		{"two migrations of one name, ordered differently",
+			[]pgdb.Migration{{Name: "a", FS: sharedFS, Dir: "x"}, {Name: "a", FS: sharedFS, Dir: "x", After: []string{"b"}}},
+			"", `two different migrations are named "a"`},
 		{"bad name", []pgdb.Migration{mig("Bad_Name", nil, nil)}, "", "invalid migration name"},
 		{"double dash", []pgdb.Migration{mig("a--b", nil, nil)}, "", "invalid migration name"},
 		{"self reference", []pgdb.Migration{mig("a", []string{"a"}, nil)}, "", "after itself"},

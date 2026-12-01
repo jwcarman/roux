@@ -58,13 +58,8 @@ func (o *outbox) Send(_ context.Context, m emaillink.Message) error {
 // Kit(), then call Serve.
 func New(t *testing.T, schema string, migrations ...pgdb.Migration) *App {
 	t.Helper()
-	all := []pgdb.Migration{activity.Migration, emaillink.Migration, users.Migration, links.Migration}
-	for _, m := range migrations {
-		// A module may bring one of roux's own (cqrs.Module brings links'): it is migrated once.
-		if !slices.ContainsFunc(all, func(x pgdb.Migration) bool { return x.Name == m.Name }) {
-			all = append(all, m)
-		}
-	}
+	// A module may bring one of roux's own (cqrs.Module brings links'): pgdb migrates it once.
+	all := append([]pgdb.Migration{activity.Migration, emaillink.Migration, users.Migration, links.Migration}, migrations...)
 	o := &outbox{}
 	mailer, err := mail.New(mail.Config{App: "Test App", Sender: o})
 	if err != nil {
