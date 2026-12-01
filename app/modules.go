@@ -3,6 +3,7 @@ package app
 import (
 	"cmp"
 	"context"
+	"encoding/base64"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -375,8 +376,18 @@ func (e *EmailLink) provideResend() error {
 	if _, err := netmail.ParseAddress(r.From); err != nil {
 		return fmt.Errorf("MAIL_FROM is %q: it must be an email address, such as \"Acme <hello@acme.com>\"", r.From)
 	}
+	if key, ok := strings.CutPrefix(secret, "whsec_"); !ok || !decodes(key) {
+		return errors.New("RESEND_WEBHOOK_SECRET is not a webhook signing secret: copy it whole from the webhook's page in " +
+			"Resend, whsec_ followed by base64")
+	}
 	e.provider, e.resend, e.resendSecret = "resend", r, secret
 	return nil
+}
+
+// decodes is whether s is standard base64, as a Resend signing secret is after its whsec_.
+func decodes(s string) bool {
+	_, err := base64.StdEncoding.DecodeString(s)
+	return err == nil
 }
 
 // checkMailSettings refuses SMTP_ADDR and MAIL_FROM that could never work: typos, not outages.

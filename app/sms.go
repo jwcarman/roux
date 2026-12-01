@@ -41,9 +41,10 @@ func (s *SMS) Mount(_ context.Context, k *Kit) error {
 		return errors.New("sms: the email module must mount first: texts are queued in its outbox " +
 			"(pass SMSFromEnv the module EmailLinkFromEnv made, and list that module first)")
 	}
-	if s.twilio != nil {
+	switch s.provider {
+	case "twilio":
 		k.Outbox.UseText(s.twilio)
-	} else {
+	case "inbox":
 		k.Outbox.UseText(s.email.inbox)
 	}
 	texter, err := sms.New(sms.Config{App: k.AppName, Region: s.region, Outbox: k.Outbox})
@@ -55,7 +56,7 @@ func (s *SMS) Mount(_ context.Context, k *Kit) error {
 	if s.twilio != nil {
 		// Twilio's signature, not a session or a CSRF token, is what this route checks.
 		k.Mux.HandleRoux("POST "+webhookPath, sms.TwilioWebhook(texter, s.twilio.AuthToken, PublicURL()+webhookPath))
-	} else if s.email.provider != "inbox" {
+	} else if s.provider == "inbox" && s.email.provider != "inbox" {
 		outbox.InboxRoutes(k.Mux, s.email.inbox, s.email.inboxActions(k))
 	}
 	return nil
@@ -64,8 +65,9 @@ func (s *SMS) Mount(_ context.Context, k *Kit) error {
 // smsProviders are SMS_PROVIDER's values, as errors list them.
 const smsProviders = "twilio, inbox"
 
-// SMSFromEnv is the texts module. Unset SMS_PROVIDER is the inbox on an http:// PUBLIC_URL; an app
-// deployed behind https:// that defines any text must name its provider.
+// SMSFromEnv is the texts module. Unset SMS_PROVIDER is the inbox on an http:// PUBLIC_URL; behind
+// https:// it is texting off for an app that defines no text (the inbox is served only when chosen), and
+// refused for one that does.
 //
 //	SMS_PROVIDER        twilio or inbox (the inbox sends nothing: it keeps each text for the page at /api/roux/inbox)
 //	TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN   with twilio: the Twilio account's
@@ -81,7 +83,10 @@ func smsFromEnv(email *EmailLink, defined int) (*SMS, error) {
 	s := &SMS{email: email, region: region.String()}
 	switch provider := os.Getenv("SMS_PROVIDER"); provider {
 	case "":
-		if defined > 0 && strings.HasPrefix(publicURL(), "https://") {
+		if strings.HasPrefix(publicURL(), "https://") {
+			if defined == 0 {
+				return s, nil // no texts to send: no provider, and no inbox nobody chose
+			}
 			return nil, errors.New("SMS_PROVIDER is not set, and the app sends texts: name who delivers them (" + smsProviders + "); " +
 				"SMS_PROVIDER=twilio takes TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN and SMS_FROM, and SMS_PROVIDER=inbox sends nothing, for a test server")
 		}

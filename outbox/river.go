@@ -105,23 +105,30 @@ func (o *Outbox) Open(ctx context.Context, pool *pgxpool.Pool) error {
 	workers := river.NewWorkers()
 	river.AddWorker(workers, &emailWorker{o: o})
 	river.AddWorker(workers, &textWorker{o: o})
+	client, err := river.NewClient(driver, o.riverConfig(workers))
+	if err != nil {
+		return err
+	}
+	o.pool, o.client = pool, client
+	return nil
+}
+
+// riverConfig is the client's settings. Every finished job, whatever its end, is kept only retention:
+// a job holds its message's content, sign-in links included.
+func (o *Outbox) riverConfig(workers *river.Workers) *river.Config {
 	cfg := &river.Config{
 		Logger:                      quiet(),
 		MaxAttempts:                 maxAttempts,
 		CompletedJobRetentionPeriod: retention,
 		DiscardedJobRetentionPeriod: retention,
+		CancelledJobRetentionPeriod: retention, // a provider's refusal: River's default keeps it a day
 		Queues:                      map[string]river.QueueConfig{river.QueueDefault: {MaxWorkers: o.cfg.Workers}},
 		Workers:                     workers,
 	}
 	if o.cfg.PollOnly {
 		cfg.PollOnly, cfg.FetchPollInterval, cfg.FetchCooldown = true, pollInterval, pollInterval
 	}
-	client, err := river.NewClient(driver, cfg)
-	if err != nil {
-		return err
-	}
-	o.pool, o.client = pool, client
-	return nil
+	return cfg
 }
 
 // quiet is River's logger: the app's, from WARN up, since River reports each retry at INFO.

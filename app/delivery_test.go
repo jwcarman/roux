@@ -80,8 +80,13 @@ func TestAnUnknownMailProviderIsNamed(t *testing.T) {
 // they logged.
 func mounted(t *testing.T, schema string) (*app.Kit, string) {
 	t.Helper()
-	e := emailLink(t)
-	s, err := app.SMSWith(e, 1)
+	return mountedWith(t, schema, emailLink(t), 1)
+}
+
+// mountedWith is mounted for the email module e and an app that defines that many texts.
+func mountedWith(t *testing.T, schema string, e *app.EmailLink, texts int) (*app.Kit, string) {
+	t.Helper()
+	s, err := app.SMSWith(e, texts)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -126,5 +131,41 @@ func TestTheInboxIsServedWhenItIsTheProvider(t *testing.T) {
 	}
 	if k.Outbox == nil || k.Mail == nil || k.SMS == nil {
 		t.Fatal("the kit lacks the outbox, the mailer or the texter")
+	}
+}
+
+func TestNoInboxBehindHTTPSWhenNoProviderIsTheInbox(t *testing.T) {
+	t.Setenv("CODE_SECRET", secret)
+	t.Setenv("PUBLIC_URL", "https://app.example.com")
+	t.Setenv("MAIL_PROVIDER", "resend")
+	t.Setenv("RESEND_API_KEY", "re_key")
+	t.Setenv("RESEND_WEBHOOK_SECRET", "whsec_c2VjcmV0")
+	t.Setenv("MAIL_FROM", "Northside <hello@northside.test>")
+	e, err := app.EmailLinkFromEnv("Acme", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	k, out := mountedWith(t, "app_no_inbox", e, 0)
+	for _, path := range []string{"/api/roux/inbox", "/api/roux/inbox/messages"} {
+		w := httptest.NewRecorder()
+		k.Mux.ServeHTTP(w, httptest.NewRequest(http.MethodGet, path, nil))
+		if w.Code != http.StatusNotFound {
+			t.Errorf("%s answered %d: the inbox shows sign-in links, so it is served only when chosen", path, w.Code)
+		}
+	}
+	if strings.Contains(out, "level=WARN") || !strings.Contains(out, "texts=off") {
+		t.Errorf("an app with no texts and no inbox: texts off, no inbox WARN:\n%s", out)
+	}
+}
+
+func TestAResendWebhookSecretThatIsNotOneIsRefused(t *testing.T) {
+	t.Setenv("CODE_SECRET", secret)
+	t.Setenv("MAIL_PROVIDER", "resend")
+	t.Setenv("RESEND_API_KEY", "re_key")
+	t.Setenv("MAIL_FROM", "Northside <hello@northside.test>")
+	for _, bad := range []string{"whsec_not base64!", "c2VjcmV0"} {
+		t.Setenv("RESEND_WEBHOOK_SECRET", bad)
+		_, err := app.EmailLinkFromEnv("Acme", nil)
+		wantError(t, err, "RESEND_WEBHOOK_SECRET", "whsec_")
 	}
 }

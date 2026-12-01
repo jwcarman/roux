@@ -231,7 +231,8 @@ delivered when it starts again.
    (`"Northside Plumbing <hello@northside.example>"`).
 3. **Add the webhook.** In Resend, add the endpoint `PUBLIC_URL/api/roux/mail/resend` for the events
    `email.sent`, `email.delivered`, `email.bounced` and `email.complained`, and set its signing
-   secret as `RESEND_WEBHOOK_SECRET`. roux refuses a request Resend didn't sign, or signed more than
+   secret, whole (`whsec_` and base64), as `RESEND_WEBHOOK_SECRET`; one that is not stops startup.
+   roux refuses a request Resend didn't sign, or signed more than
    five minutes ago.
 
 Each email carries its message's id to Resend, as the idempotency key (a retried try is never sent
@@ -363,7 +364,8 @@ mods = append(mods, email, texts, members, cqrs.Module{})
 With `SMS_PROVIDER=twilio`, each of the other three is required and stops startup, naming it. An
 app deployed behind an `https://` `PUBLIC_URL` that defines any text stops at startup without
 `SMS_PROVIDER`, so a real customer's text never goes to the inbox. An app with no texts needs none of
-this.
+this: behind `https://`, unset `SMS_PROVIDER` is texting off, and the inbox is served only when
+`MAIL_PROVIDER=inbox` chose it.
 
 Twilio reports each text's delivery to the same webhook: delivered moves it to `delivered`;
 undelivered or failed moves it to `failed`, with Twilio's error code as the reason.

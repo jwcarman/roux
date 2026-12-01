@@ -39,7 +39,7 @@ names (Resend, SMTP, or the inbox in development), its status joinable per recor
 | Address added | to the account's other addresses | `An email address was added to your Team Planner account` |
 | Notices | a passkey or API key added, a provider's account linked | a notice naming it |
 
-- `MAIL_PROVIDER`: `resend` (production: `RESEND_API_KEY`, `RESEND_WEBHOOK_SECRET`, and `MAIL_FROM`
+- `MAIL_PROVIDER`: `resend` (production: `RESEND_API_KEY`, `RESEND_WEBHOOK_SECRET` (whole, `whsec_` and base64, or startup stops), and `MAIL_FROM`
   on a domain verified in Resend; add the webhook `PUBLIC_URL/api/roux/mail/resend` for
   `email.sent`, `email.delivered`, `email.bounced`, `email.complained`), `smtp` (`SMTP_ADDR`
   required, port `465` TLS from the first byte, any other STARTTLS; `SMTP_USERNAME`/`SMTP_PASSWORD`
@@ -133,7 +133,8 @@ names (Resend, SMTP, or the inbox in development), its status joinable per recor
   mount. Settings: `SMS_PROVIDER` (`twilio` or `inbox`; unset is the inbox on `http://`), `TWILIO_ACCOUNT_SID`,
   `TWILIO_AUTH_TOKEN`, `SMS_FROM` (the Twilio number, E.164), `ORG_LOCALE`, `PUBLIC_URL` (Twilio posts
   to `PUBLIC_URL/api/roux/sms/twilio`). Each Twilio setting missing stops startup, naming it; an app on
-  an `https://` `PUBLIC_URL` that defines a text stops without `SMS_PROVIDER`.
+  an `https://` `PUBLIC_URL` that defines a text stops without `SMS_PROVIDER`; one with no texts has
+  texting off there.
 - Twilio's status callbacks move the text to `delivered`, or `failed` with its error code.
 - Going live: register the business's number (A2P 10DLC through Twilio, or a verified toll-free
   number) before sending: carriers block unregistered texts. Point the number's incoming messages at
