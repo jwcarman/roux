@@ -45,6 +45,10 @@
           "field": "note"
         },
         {
+          "label": "Contact",
+          "field": "contact"
+        },
+        {
           "label": "Created at",
           "field": "createdAt",
           "format": "moment"
@@ -69,6 +73,7 @@
         "editName",
         "editColour",
         "editNote",
+        "editContact",
         "save"
       ]
     },
@@ -120,6 +125,15 @@
       }
     },
     {
+      "id": "editContact",
+      "component": "InputField",
+      "label": "Contact",
+      "type": "email",
+      "value": {
+        "@path": "/labelDraft/contact"
+      }
+    },
+    {
       "id": "save",
       "component": "Button",
       "label": "Save",
@@ -135,6 +149,9 @@
             },
             "note": {
               "@path": "/labelDraft/note"
+            },
+            "contact": {
+              "@path": "/labelDraft/contact"
             },
             "version": {
               "@path": "/labelDraft/version"

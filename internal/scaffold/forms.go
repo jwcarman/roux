@@ -53,7 +53,7 @@ func namesOf(fields []contract.Field) []string {
 }
 
 // exampleObject is a TypeScript literal of the type, each field an example the server could answer:
-// a list empty, an optional object null, the version 0.
+// a list empty, an optional object null, a users.Member as roux answers one, the version 0.
 func exampleObject(f contract.Feature, t contract.Type) string {
 	return tsObject(t.Fields, func(field contract.Field) string {
 		switch {
@@ -63,6 +63,8 @@ func exampleObject(f contract.Feature, t contract.Type) string {
 			return "[]"
 		case field.Type.Kind == contract.Named && field.Type.Optional:
 			return "null"
+		case field.Type.Kind == contract.Named && field.Type.Package == "users" && field.Type.Name == "Member":
+			return fmt.Sprintf("{ id: %s, name: %s, active: true }", tsValue(field.Name+"-1"), tsValue("Example "+strings.ToLower(wordsOf(field.Name))))
 		case field.Type.Kind == contract.Named:
 			return exampleObject(f, typeOf(f, field.Type.Name))
 		default:
@@ -118,15 +120,16 @@ func sentBody(inputs []contract.Field, extra []string) string {
 }
 
 // expected is an input's value in the command's body after fill: a matcher where the browser's zone
-// decides it (a time, a moment) or the organization's currency does.
+// decides it (a time, a moment) or the organization's currency does. A matcher is typed any, which
+// lint refuses in an object literal, so it is cast to unknown.
 func expected(in contract.Field) string {
 	switch {
 	case in.Type.List:
 		return "[]"
 	case in.Type.Kind == contract.Money:
-		return "expect.objectContaining({ minorUnits: 1250 })"
+		return "expect.objectContaining({ minorUnits: 1250 }) as unknown"
 	case in.Type.Kind == contract.Time || in.Type.Kind == contract.Moment:
-		return "expect.any(String)"
+		return "expect.any(String) as unknown"
 	default:
 		return tsValue(exampleOf(in.Name, in.Type, asTyped))
 	}

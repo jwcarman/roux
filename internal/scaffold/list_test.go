@@ -99,7 +99,7 @@ func TestListRefuses(t *testing.T) {
 		{"an id input", Request{Route: "/labels", Query: "labels", Command: "addNote"},
 			"addNote's labelId is an id the page can't offer without a choices lookup: draw its SelectField after scaffolding, or scaffold without --command"},
 		{"an unknown command", Request{Route: "/labels", Query: "labels", Command: "addLable"},
-			"no command named addLable: the commands are addLabel, addNote, editLabel, renameLabel"},
+			"no command named addLable: the commands are addLabel, addNote, editLabel, editTally, renameLabel"},
 		{"a deeper route", Request{Route: "/a/b/c", Query: "labels"},
 			"/a/b/c is neither a list (/labels) nor a record (/labels/$labelId): a child list goes in a Card on its parent's page"},
 		{"a list on a record's route", Request{Route: "/labels/$labelId", Query: "labels"},
@@ -130,5 +130,15 @@ func TestListNextSteps(t *testing.T) {
 	}
 	if !slices.Equal(page.Next, want) {
 		t.Errorf("next = %q, want %q", page.Next, want)
+	}
+}
+
+func TestListFixtureHoldsAMemberAsRouxAnswersOne(t *testing.T) {
+	page, err := New(labels(t), Request{Route: "/labels", Query: "labels", Command: "addLabel"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if test := contentOf(t, page, "-index.test.tsx"); !strings.Contains(test, `owner: { id: "owner-1", name: "Example owner", active: true }`) {
+		t.Errorf("the row's owner isn't a Member:\n%s", test)
 	}
 }

@@ -8,7 +8,7 @@ import type { LabelRow } from "../../../contract.gen";
 import { LABELS_MANAGE, LABELS_READ } from "../../../permissions.gen";
 import { renderRoute } from "../../../testing/route";
 
-const ROW: LabelRow = { id: "id-1", name: "Example name", colour: "gray", createdByName: "Example created by name", uses: 3, version: 0 };
+const ROW: LabelRow = { id: "id-1", name: "Example name", colour: "gray", createdByName: "Example created by name", uses: 3, owner: { id: "owner-1", name: "Example owner", active: true }, version: 0 };
 
 let asked: URLSearchParams[];
 let sent: unknown[];

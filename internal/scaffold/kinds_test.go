@@ -112,3 +112,13 @@ func TestFieldOfEachKind(t *testing.T) {
 		}
 	}
 }
+
+func TestExampleNumbersFitTheirLimits(t *testing.T) {
+	five, one := int64(5), int64(1)
+	if got := exampleOf("seats", contract.TypeRef{Kind: contract.Integer, Min: &five}, asTyped); got != int64(5) && got != 5 {
+		t.Errorf("an integer of at least 5 is %v", got)
+	}
+	if got := exampleOf("ratio", contract.TypeRef{Kind: contract.Number, Max: &one}, asTyped); got != float64(1) && got != 1 {
+		t.Errorf("a number of at most 1 is %v", got)
+	}
+}

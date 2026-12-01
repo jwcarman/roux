@@ -98,8 +98,8 @@ const (
 	asTyped
 )
 
-// exampleOf is a value of the kind that its rules take, for a generated test: a text within its
-// min and max, an amount as the server answers it or as it is typed.
+// exampleOf is a value of the kind that its rules take, for a generated test: a text or a number
+// within its min and max, an amount as the server answers it or as it is typed.
 func exampleOf(name string, t contract.TypeRef, s side) any {
 	switch t.Kind {
 	case contract.Text:
@@ -116,9 +116,23 @@ func exampleOf(name string, t contract.TypeRef, s side) any {
 	case contract.Phone:
 		return "614-555-0100"
 	case contract.Integer:
-		return 3
+		n := int64(3)
+		if t.Min != nil && n < *t.Min {
+			n = *t.Min
+		}
+		if t.Max != nil && n > *t.Max {
+			n = *t.Max
+		}
+		return n
 	case contract.Number:
-		return 2.5
+		n := 2.5
+		if t.Min != nil && n < float64(*t.Min) {
+			n = float64(*t.Min)
+		}
+		if t.Max != nil && n > float64(*t.Max) {
+			n = float64(*t.Max)
+		}
+		return n
 	case contract.Boolean:
 		return true
 	case contract.Date:

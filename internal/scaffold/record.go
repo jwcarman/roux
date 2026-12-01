@@ -23,7 +23,7 @@ func record(set contract.Set, req Request, things, param string) (Page, error) {
 		return Page{}, fmt.Errorf("the %s lookup takes %s: a record's page reads one id from its route", lookup.Name, strings.Join(namesOf(lookup.Args), ", "))
 	}
 	result := typeOf(l.feature, lookup.Result.Name)
-	r := recordPage{feature: l.feature, lookup: lookup, record: result, route: req.Route, things: things, param: param}
+	r := recordPage{feature: l.feature, lookup: lookup, record: result, route: req.Route, things: things, param: param, fixture: result}
 	if req.Command != "" {
 		c, err := findCommand(set, req.Command)
 		if err != nil {
@@ -33,6 +33,7 @@ func record(set contract.Set, req Request, things, param string) (Page, error) {
 			return Page{}, err
 		}
 		r.edit = &c
+		r.fixture = r.answeredAsTaken(c)
 	}
 	dir := frontendDir(l.feature)
 	routes := "frontend/src/routes/_signedIn/" + things
@@ -56,6 +57,23 @@ type recordPage struct {
 	record               contract.Type
 	edit                 *contract.Command
 	route, things, param string
+	// fixture is the record as the test's server answers it: each field the edit sends of the kind
+	// the command takes (an email where the record says text), so a save of it passes the form's rules.
+	fixture contract.Type
+}
+
+// answeredAsTaken is the record with each scalar field the edit sends typed as the edit's input.
+func (r recordPage) answeredAsTaken(c contract.Command) contract.Type {
+	fixture := r.record
+	fixture.Fields = slices.Clone(r.record.Fields)
+	for i, f := range fixture.Fields {
+		for _, in := range r.edited(c) {
+			if in.Name == f.Name && f.Type.Kind != contract.Named && !f.Type.List {
+				fixture.Fields[i].Type = in.Type
+			}
+		}
+	}
+	return fixture
 }
 
 // checkEdit refuses a command a record's draft can't send: one without the id and version, or with an
@@ -147,7 +165,7 @@ func (r recordPage) surface() []byte {
 
 func (r recordPage) binding() string {
 	name, pascal := r.lookup.Name, pascalOf(r.lookup.Name)
-	source := fmt.Sprintf("query(%q, { id: param(%q) })", name, r.param)
+	source := fmt.Sprintf("query(%q, { %s: param(%q) })", name, r.lookup.Args[0].Name, r.param)
 	var b strings.Builder
 	what := "the " + name + " lookup"
 	if r.edit != nil {
@@ -207,7 +225,7 @@ func (r recordPage) test() string {
 	slices.Sort(sorted)
 	fmt.Fprintf(&b, "import { %s } from \"../../../permissions.gen\";\n", strings.Join(sorted, ", "))
 	b.WriteString("import { renderRoute } from \"../../../testing/route\";\n\n")
-	fmt.Fprintf(&b, "const RECORD: %s = %s;\n\n", r.record.Name, exampleObject(r.feature, r.record))
+	fmt.Fprintf(&b, "const RECORD: %s = %s;\n\n", r.record.Name, exampleObject(r.feature, r.fixture))
 	if r.edit != nil {
 		b.WriteString("let sent: unknown[];\n\n")
 	}
@@ -244,17 +262,27 @@ func (r recordPage) test() string {
 	return b.String()
 }
 
-// findRecord waits for the record's heading, or its first shown text when the heading is a word.
+// findRecord waits for the record's heading, or, when the heading is a word, for the first field the
+// Details card shows as its plain text (a text, a choice, a number). With none, it waits for the
+// heading's word.
 func (r recordPage) findRecord() string {
 	if h := r.heading(); h != "" {
-		for _, f := range r.record.Fields {
+		for _, f := range r.fixture.Fields {
 			if f.Name == h {
 				return fmt.Sprintf("    expect(await screen.findByRole(\"heading\", { name: %s }, { timeout: 5000 })).toBeInTheDocument();\n",
 					tsValue(exampleOf(f.Name, f.Type, asAnswered)))
 			}
 		}
 	}
-	return findRow(r.record)
+	for _, kinds := range [][]contract.Kind{{contract.Text, contract.Email, contract.Phone}, {contract.Choice}, {contract.Integer, contract.Number}} {
+		for _, f := range r.fixture.Fields {
+			if shown(f) && slices.Contains(kinds, f.Type.Kind) {
+				return fmt.Sprintf("    expect(await screen.findByText(%s, {}, { timeout: 5000 })).toBeInTheDocument();\n",
+					tsValue(fmt.Sprint(exampleOf(f.Name, f.Type, asAnswered))))
+			}
+		}
+	}
+	return fmt.Sprintf("    expect(await screen.findByRole(\"heading\", { name: %s }, { timeout: 5000 })).toBeInTheDocument();\n", tsValue(wordsOf(r.lookup.Name)))
 }
 
 // unchanged is what an edit saved untouched sends: each field as the record held it, read by its rule.

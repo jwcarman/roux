@@ -10,6 +10,7 @@
       "colour": { "choice": ["gray", "red", "yellow", "green", "blue"] },
       "createdByName": "text",
       "uses": "integer",
+      "owner": "users.Member",
       "version": "integer"
     },
     "Label": {
@@ -17,7 +18,15 @@
       "name": "text",
       "colour": { "choice": ["gray", "red", "yellow", "green", "blue"] },
       "note": "text?",
+      "contact": "text?",
       "createdAt": "moment",
+      "version": "integer"
+    },
+    "Tally": {
+      "id": "id",
+      "total": "money",
+      "paidOn": "date",
+      "seats": "integer",
       "version": "integer"
     },
     "NoteRow": { "id": "id", "text": "text" },
@@ -49,6 +58,7 @@
   },
   "lookups": {
     "label": { "permission": "labels.read", "dependsOn": ["labelsChanged"], "args": { "id": "id" }, "result": "Label" },
+    "tally": { "permission": "labels.read", "args": { "tallyId": "id" }, "result": "Tally" },
     "pair": { "permission": "labels.read", "args": { "id": "id", "other": "id" }, "result": "Label" }
   },
   "commands": {
@@ -69,6 +79,19 @@
         "name": { "type": "text", "max": 40 },
         "colour": { "choice": ["gray", "red", "yellow", "green", "blue"] },
         "note": "text?",
+        "contact": "email?",
+        "version": "integer"
+      },
+      "result": "LabelChanged"
+    },
+    "editTally": {
+      "permission": "labels.manage",
+      "emits": ["labelsChanged"],
+      "input": {
+        "id": "id",
+        "total": "money",
+        "paidOn": "date",
+        "seats": { "type": "integer", "min": 5 },
         "version": "integer"
       },
       "result": "LabelChanged"

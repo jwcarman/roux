@@ -8,7 +8,7 @@ import type { Label } from "../../../contract.gen";
 import { LABELS_MANAGE, LABELS_READ } from "../../../permissions.gen";
 import { renderRoute } from "../../../testing/route";
 
-const RECORD: Label = { id: "id-1", name: "Example name", colour: "gray", note: "Example note", createdAt: "2026-01-15T14:30:00Z", version: 0 };
+const RECORD: Label = { id: "id-1", name: "Example name", colour: "gray", note: "Example note", contact: "pat@example.com", createdAt: "2026-01-15T14:30:00Z", version: 0 };
 
 let sent: unknown[];
 
@@ -36,6 +36,6 @@ describe("/labels/$labelId", () => {
     await userEvent.click(screen.getByRole("button", { name: "Edit" }));
     const dialog = await screen.findByRole("dialog", { name: "Edit label" });
     await userEvent.click(within(dialog).getByRole("button", { name: "Save" }));
-    await waitFor(() => expect(sent).toEqual([{ id: "label-1", version: 0, name: "Example name", colour: "gray", note: "Example note" }]));
+    await waitFor(() => expect(sent).toEqual([{ id: "label-1", version: 0, name: "Example name", colour: "gray", note: "Example note", contact: "pat@example.com" }]));
   });
 });
