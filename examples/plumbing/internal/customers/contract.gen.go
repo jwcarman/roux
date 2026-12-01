@@ -19,7 +19,7 @@ import (
 // The feature's permissions.
 const (
 	CustomersRead  = "customers.read"  // See customers and their properties
-	CustomersWrite = "customers.write" // Add customers and their properties
+	CustomersWrite = "customers.write" // Add and change customers and their properties
 )
 
 // Permissions is every permission the feature declares.
@@ -95,6 +95,12 @@ type CustomerAdded struct {
 // PropertyAdded is a type of the contract. Each field's db tag is its column, snake_case, for a
 // paginator or a scan of a view with those columns.
 type PropertyAdded struct {
+	ID uuid.UUID `json:"id" db:"id"`
+}
+
+// CustomerChanged is a type of the contract. Each field's db tag is its column, snake_case, for a
+// paginator or a scan of a view with those columns.
+type CustomerChanged struct {
 	ID uuid.UUID `json:"id" db:"id"`
 }
 
@@ -363,6 +369,131 @@ func (w addCustomerWire) checkPostalCode(in *AddCustomer) []problem.Violation {
 	return bad
 }
 
+// EditCustomer is the editCustomer command's input, its shape checked. Its Validate, written beside the
+// handlers, checks the rest (a length, a range) and answers the clean input Run is given.
+type EditCustomer struct {
+	ID        uuid.UUID
+	Name      string
+	Email     *string
+	Phone     *string
+	SendTexts bool
+	Version   int64
+}
+
+// editCustomerWire is the editCustomer command's input as JSON brings it.
+type editCustomerWire struct {
+	ID        *string `json:"id"`
+	Name      *string `json:"name"`
+	Email     *string `json:"email"`
+	Phone     *string `json:"phone"`
+	SendTexts *bool   `json:"sendTexts"`
+	Version   *int64  `json:"version"`
+	clean     EditCustomer
+}
+
+// Validate checks the input's shape, every field at once, then EditCustomer's own rules.
+func (w editCustomerWire) Validate() (editCustomerWire, error) {
+	var in EditCustomer
+	var bad []problem.Violation
+	bad = append(bad, w.checkID(&in)...)
+	bad = append(bad, w.checkName(&in)...)
+	bad = append(bad, w.checkEmail(&in)...)
+	bad = append(bad, w.checkPhone(&in)...)
+	bad = append(bad, w.checkSendTexts(&in)...)
+	bad = append(bad, w.checkVersion(&in)...)
+	if len(bad) > 0 {
+		return w, problem.Validation(bad...)
+	}
+	clean, err := in.Validate()
+	if err != nil {
+		return w, err
+	}
+	w.clean = clean
+	return w, nil
+}
+
+// checkID converts the id field into in; it answers what is wrong with it.
+func (w editCustomerWire) checkID(in *EditCustomer) []problem.Violation {
+	var bad []problem.Violation
+	if s := strings.TrimSpace(contractString(w.ID)); s == "" {
+		bad = append(bad, problem.Violation{Field: "id", Message: problem.MustNotBeEmpty})
+	} else {
+		if v, err := uuid.Parse(s); err != nil {
+			bad = append(bad, problem.Violation{Field: "id", Message: problem.InvalidValue})
+		} else {
+			in.ID = v
+		}
+	}
+	return bad
+}
+
+// checkName converts the name field into in; it answers what is wrong with it.
+func (w editCustomerWire) checkName(in *EditCustomer) []problem.Violation {
+	var bad []problem.Violation
+	if w.Name != nil {
+		if s := strings.TrimSpace(*w.Name); s != "" {
+			if m := problem.TextLength(s, 1, 120); m != "" {
+				bad = append(bad, problem.Violation{Field: "name", Message: m})
+			}
+			in.Name = s
+		}
+	}
+	if in.Name == "" {
+		bad = append(bad, problem.Violation{Field: "name", Message: problem.MustNotBeBlank})
+	}
+	return bad
+}
+
+// checkEmail converts the email field into in; it answers what is wrong with it.
+func (w editCustomerWire) checkEmail(in *EditCustomer) []problem.Violation {
+	var bad []problem.Violation
+	if w.Email != nil {
+		if s := strings.TrimSpace(*w.Email); s != "" {
+			if m := problem.Email(s); m != "" {
+				bad = append(bad, problem.Violation{Field: "email", Message: m})
+			}
+			in.Email = &s
+		}
+	}
+	return bad
+}
+
+// checkPhone converts the phone field into in; it answers what is wrong with it.
+func (w editCustomerWire) checkPhone(in *EditCustomer) []problem.Violation {
+	var bad []problem.Violation
+	if w.Phone != nil {
+		if s := strings.TrimSpace(*w.Phone); s != "" {
+			if m := problem.Phone(s); m != "" {
+				bad = append(bad, problem.Violation{Field: "phone", Message: m})
+			}
+			in.Phone = &s
+		}
+	}
+	return bad
+}
+
+// checkSendTexts converts the sendTexts field into in; it answers what is wrong with it.
+func (w editCustomerWire) checkSendTexts(in *EditCustomer) []problem.Violation {
+	var bad []problem.Violation
+	if w.SendTexts == nil {
+		bad = append(bad, problem.Violation{Field: "sendTexts", Message: problem.MustNotBeEmpty})
+	} else {
+		in.SendTexts = *w.SendTexts
+	}
+	return bad
+}
+
+// checkVersion converts the version field into in; it answers what is wrong with it.
+func (w editCustomerWire) checkVersion(in *EditCustomer) []problem.Violation {
+	var bad []problem.Violation
+	if w.Version == nil {
+		bad = append(bad, problem.Violation{Field: "version", Message: problem.MustNotBeEmpty})
+	} else {
+		in.Version = *w.Version
+	}
+	return bad
+}
+
 // AddProperty is the addProperty command's input, its shape checked. Its Validate, written beside the
 // handlers, checks the rest (a length, a range) and answers the clean input Run is given.
 type AddProperty struct {
@@ -491,6 +622,7 @@ type Handlers interface {
 	Customer(ctx context.Context, db page.Querier, caller *authn.Principal, args CustomerArgs) (Customer, error)
 	PropertyChoices(ctx context.Context, db page.Querier, caller *authn.Principal, args PropertyChoicesArgs) (PropertyChoices, error)
 	AddCustomer(ctx context.Context, tx pgx.Tx, caller *authn.Principal, in AddCustomer) (CustomerAdded, error)
+	EditCustomer(ctx context.Context, tx pgx.Tx, caller *authn.Principal, in EditCustomer) (CustomerChanged, error)
 	AddProperty(ctx context.Context, tx pgx.Tx, caller *authn.Principal, in AddProperty) (PropertyAdded, error)
 }
 
@@ -541,6 +673,12 @@ func Endpoints(h Handlers) []cqrs.Endpoint {
 			Name: "addCustomer", Permission: CustomersWrite, Emits: []string{"customersChanged"},
 			Run: func(ctx context.Context, tx pgx.Tx, caller *authn.Principal, w addCustomerWire) (CustomerAdded, error) {
 				return h.AddCustomer(ctx, tx, caller, w.clean)
+			},
+		},
+		cqrs.Command[editCustomerWire, CustomerChanged]{
+			Name: "editCustomer", Permission: CustomersWrite, Emits: []string{"customersChanged"},
+			Run: func(ctx context.Context, tx pgx.Tx, caller *authn.Principal, w editCustomerWire) (CustomerChanged, error) {
+				return h.EditCustomer(ctx, tx, caller, w.clean)
 			},
 		},
 		cqrs.Command[addPropertyWire, PropertyAdded]{

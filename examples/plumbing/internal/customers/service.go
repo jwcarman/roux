@@ -62,6 +62,27 @@ func (s Service) AddPropertyTo(ctx context.Context, tx pgx.Tx, caller *authn.Pri
 	return id, err
 }
 
+// Edit changes a customer's name, email address, phone number and consent to texts, from the version the caller
+// loaded: an unknown customer is a 404, and one changed since is a 409 (problem.StaleVersion).
+func (s Service) Edit(ctx context.Context, tx pgx.Tx, caller *authn.Principal, id uuid.UUID, version int64, c NewCustomer) error {
+	var current int64
+	err := tx.QueryRow(ctx, `select version from customer where id = $1 for update`, id).Scan(&current)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return problem.NotFound(NotFound)
+	}
+	if err != nil {
+		return err
+	}
+	if current != version {
+		return problem.StaleVersion()
+	}
+	_, err = tx.Exec(ctx, `
+		update customer set name = $2, email = $3, phone = $4, send_texts = $5, version = version + 1, modified_at = $6,
+		       modified_by = $7
+		 where id = $1`, id, c.Name, c.Email, c.Phone, c.SendTexts, s.Clock(), caller.IdentityID)
+	return err
+}
+
 // Get is one customer; an unknown one is a 404.
 func Get(ctx context.Context, db page.Querier, id uuid.UUID) (Customer, error) {
 	rows, err := db.Query(ctx, `select id, name, email, phone, send_texts, version from customer where id = $1`, id)

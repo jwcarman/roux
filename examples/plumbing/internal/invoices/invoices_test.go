@@ -96,7 +96,7 @@ func (f *fx) done(t *testing.T) string {
 	t.Helper()
 	job := f.sold(t)
 	f.owner.Post("/api/commands/scheduleJob", map[string]any{"id": job, "day": f.today(), "at": "09:00", "length": "1h",
-		"plumberId": f.rosa}).Want(t, 200, "schedule")
+		"plumberId": f.rosa, "version": 0}).Want(t, 200, "schedule")
 	f.rosaB.Post("/api/commands/markArrived", map[string]any{"id": job, "at": f.Clock.Now().Add(-time.Hour)}).
 		Want(t, 200, "arrive")
 	f.rosaB.Post("/api/commands/markDone", map[string]any{"id": job}).Want(t, 200, "done")

@@ -3,16 +3,14 @@
 import { bind } from "../surfaces";
 import type { JobSurfaceData, JobSurfaceEvents } from "./job.surface.gen";
 
-const NO_SCHEDULE = { day: "", at: "", length: "", plumberId: "" };
-const NO_TIMES = { arrivedAt: "", doneAt: "" };
-
 /** A job's page: when and who, then what happened on site. */
-export const jobBinding = bind<JobSurfaceData, JobSurfaceEvents>(({ d, query, local, param, command }) => ({
+export const jobBinding = bind<JobSurfaceData, JobSurfaceEvents>(({ d, query, draft, param, command }) => ({
   data: {
     job: query("job", { id: param("jobId") }),
     plumbers: query("plumbers"),
-    scheduleDraft: local(NO_SCHEDULE),
-    correctDraft: local(NO_TIMES),
+    // Each dialog opens on the job as it is: Schedule on its day, time, length and plumber, Correct on its times.
+    scheduleDraft: draft(query("job", { id: param("jobId") })),
+    correctDraft: draft(query("job", { id: param("jobId") })),
   },
   events: {
     scheduleJob: command("scheduleJob", (schedule, route) => ({ ...schedule, id: route.jobId }), {

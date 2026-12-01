@@ -6,6 +6,24 @@ All notable changes to this project are documented in this file. The format foll
 
 ## [Unreleased]
 
+### Added
+
+- **Editing a record on a surface**: `draft(query(name, args))` in a binding is a copy of the record a
+  lookup answers, for a Form that edits it. It is copied when the record first comes, again each time a
+  Dialog whose fields edit it opens (a cancelled edit is gone), and on `{ reset: d.xDraft }` from the
+  record as the command left it; a refetch leaves what is typed alone. Each field holds the record's
+  value as its input does (a missing text as `""`, money as its text, a time as `HH:mm`). The record must
+  hold every field of the draft, or the binding doesn't compile.
+- `npm run surfaces` lets a context send `version` beside the fields it edits (`/xDraft/version`), typed
+  a `number`.
+
+### Changed
+
+- A `local(...)` draft whose Button sends a path no field edits and its first value lacks is refused
+  when the surface renders, naming the path and the fix (add it to the first value, or use `draft(...)`).
+- A contract command or lookup with no `result` is refused naming it ("command add has no result: name
+  the type it answers"), not "there is no type named".
+
 ## [0.13.0] - 2026-12-01
 
 ### Added

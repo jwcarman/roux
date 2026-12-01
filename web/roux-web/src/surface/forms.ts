@@ -179,6 +179,33 @@ function checkSubmit(form: FormPlan, submit: FormSubmit, wired: CommandWiring, w
   checkOnlyWhatIsTaken(form, submit, wired, shape);
   checkFieldsFill(form, submit, wired, shape);
   checkEverythingNeeded(form, submit, wired, shape);
+  checkLocalsHold(form, submit, wiring);
+}
+
+/** The value at `path` (`/draft/version`) in the binding's first values, or undefined when they don't hold it. */
+function firstValueAt(initial: Record<string, unknown>, path: string): unknown {
+  return path
+    .split("/")
+    .slice(1)
+    .reduce<unknown>((value, key) => (value as Record<string, unknown> | null | undefined)?.[key], initial);
+}
+
+/**
+ * A submit that sends a path no field edits, under a path the surface keeps itself (local(...)), sends what that
+ * path's first value holds: one it doesn't hold would go as nothing, a version a draft was meant to copy among them.
+ */
+function checkLocalsHold(form: FormPlan, submit: FormSubmit, wiring: Wiring): void {
+  for (const path of submit.inputs.values()) {
+    const top = path.split("/")[1];
+    if (form.fields.some((field) => field.path === path) || !(top in wiring.initial)) continue;
+    if (firstValueAt(wiring.initial, path) === undefined) {
+      const key = path.slice(path.lastIndexOf("/") + 1);
+      throw new Error(
+        `Button "${submit.buttonId}" sends ${path}, which local(...) never sets and no field edits: add ${key} to ` +
+          "its first value, or make the draft a copy of a record with draft(...)",
+      );
+    }
+  }
 }
 
 type InputShape = Wiring["contract"]["commands"][string]["input"]["shape"];

@@ -7,7 +7,14 @@ import type { Wiring } from "./bind";
 import { FormRules, formRulesOf } from "./formRules";
 import { commandSchemas, contract } from "./testdata/items.contract";
 
-const wiringWith = (events: Wiring["events"]): Wiring => ({ contract, ports: [], urls: [], initial: {}, events });
+const wiringWith = (events: Wiring["events"]): Wiring => ({
+  contract,
+  ports: [],
+  urls: [],
+  drafts: [],
+  initial: {},
+  events,
+});
 const toAdd = { command: "addItem", build: (c: Record<string, unknown>) => c, onSuccess: [] };
 
 describe("FormRules", () => {

@@ -106,6 +106,36 @@ describe("/customers/$customerId", () => {
     expect(await screen.findByText("Property added")).toBeInTheDocument();
   });
 
+  it("changes the contact in a dialog that opens on the customer as they are, from the version shown", async () => {
+    renderRoute("/customers/c-1", { permissions: [CUSTOMERS_READ, CUSTOMERS_WRITE] });
+    await screen.findByRole("heading", { name: "Dana Diaz" });
+
+    await userEvent.click(screen.getByRole("button", { name: "Edit" }));
+    const dialog = await screen.findByRole("dialog", { name: "Edit contact" });
+    expect(field("Name")).toHaveValue("Dana Diaz");
+    expect(field("Email")).toHaveValue("dana@example.com");
+    expect(field("Phone")).toHaveValue("");
+    await userEvent.type(field("Phone"), "614-555-0142");
+    await userEvent.click(within(dialog).getByText("Send texts"));
+    await userEvent.click(within(dialog).getByRole("button", { name: "Save" }));
+
+    await waitFor(() => expect(dialog).toHaveAttribute("data-state", "closed"));
+    expect(added).toEqual([
+      {
+        command: "editCustomer",
+        body: {
+          id: "c-1",
+          name: "Dana Diaz",
+          phone: "614-555-0142",
+          email: "dana@example.com",
+          sendTexts: true,
+          version: 0,
+        },
+      },
+    ]);
+    expect(await screen.findByText("Contact saved")).toBeInTheDocument();
+  });
+
   it("starts an estimate for a property of this customer and opens it", async () => {
     server.use(
       http.get("/api/queries/estimate", () => HttpResponse.json({})),

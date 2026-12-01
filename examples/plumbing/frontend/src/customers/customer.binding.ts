@@ -6,11 +6,15 @@ const FIRST_ARGS = { pageIndex: 0, sortBy: "ADDRESS", sortDirection: "ASC" };
 const EMPTY = { address: "", city: "", postalCode: "", note: "" };
 const FIRST_ESTIMATES = { pageIndex: 0, sortBy: "NUMBER", sortDirection: "DESC" };
 
-/** A customer's name and contact, their estimates and properties; dialogs add a property or start an estimate. */
+/**
+ * A customer's name and contact, their estimates and properties; dialogs change the contact (a draft of the customer),
+ * add a property or start an estimate.
+ */
 export const customerBinding = bind<CustomerSurfaceData, CustomerSurfaceEvents>(
-  ({ d, query, local, param, command }) => ({
+  ({ d, query, local, draft, param, command }) => ({
     data: {
       customer: query("customer", { id: param("customerId") }),
+      contactDraft: draft(query("customer", { id: param("customerId") })),
       properties: query("properties", {
         customerId: param("customerId"),
         pageIndex: d.propertiesArgs.pageIndex,
@@ -30,6 +34,9 @@ export const customerBinding = bind<CustomerSurfaceData, CustomerSurfaceEvents>(
       estimateDraft: local({ propertyId: "" }),
     },
     events: {
+      editCustomer: command("editCustomer", (contact, route) => ({ ...contact, id: route.customerId }), {
+        onSuccess: [{ toast: "Contact saved" }],
+      }),
       addProperty: command("addProperty", (property, route) => ({ ...property, customerId: route.customerId }), {
         onSuccess: [{ reset: d.draft }, { toast: "Property added" }],
       }),

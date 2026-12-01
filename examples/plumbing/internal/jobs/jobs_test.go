@@ -124,7 +124,7 @@ func (f *fx) get(t *testing.T, id string) jobs.Job {
 func (f *fx) schedule(t *testing.T, id, day, at string, plumber uuid.UUID) {
 	t.Helper()
 	f.owner.Post("/api/commands/scheduleJob", map[string]any{"id": id, "day": day, "at": at, "length": "1h30",
-		"plumberId": plumber}).Want(t, 200, "schedule")
+		"plumberId": plumber, "version": f.get(t, id).Version}).Want(t, 200, "schedule")
 }
 
 // refused posts a command expecting a 400 on one field with the message.
@@ -169,9 +169,9 @@ func TestOnlyTheOwnerSeesAndManagesJobs(t *testing.T) {
 		b.Get("/api/queries/plumbers").Want(t, 403, "plumbers")
 		b.Get("/api/queries/jobSummary").Want(t, 403, "summary")
 		b.Post("/api/commands/scheduleJob", map[string]any{"id": id, "day": "2026-12-02", "at": "09:00", "length": "1h",
-			"plumberId": f.rosa}).Want(t, 403, "schedule")
+			"plumberId": f.rosa, "version": 0}).Want(t, 403, "schedule")
 		b.Post("/api/commands/cancelJob", map[string]any{"id": id}).Want(t, 403, "cancel")
-		b.Post("/api/commands/correctTimes", map[string]any{"id": id, "arrivedAt": at(9, 0), "doneAt": at(9, 30)}).
+		b.Post("/api/commands/correctTimes", map[string]any{"id": id, "arrivedAt": at(9, 0), "doneAt": at(9, 30), "version": 0}).
 			Want(t, 403, "correct")
 	}
 	f.pat.Get("/api/queries/myJobs").Want(t, 403, "a plumber's list")
@@ -188,7 +188,7 @@ func TestAJobIsScheduledWithAPlumberAndMoved(t *testing.T) {
 		t.Fatalf("job %+v", j)
 	}
 	f.owner.Post("/api/commands/scheduleJob", map[string]any{"id": id, "day": "2026-12-03", "at": "08:00", "length": "30m",
-		"plumberId": f.tom}).Want(t, 200, "move")
+		"plumberId": f.tom, "version": j.Version}).Want(t, 200, "move")
 	if j := f.get(t, id); *j.Day != "2026-12-03" || *j.At != "08:00" || *j.Hours != 0.5 || *j.PlumberName != "Tom Becker" {
 		t.Fatalf("moved %+v", j)
 	}
@@ -205,16 +205,16 @@ func TestAJobIsScheduledForTodayOrLaterWithSomeoneWhoDoesTheWork(t *testing.T) {
 	f := setup(t)
 	id := f.sold(t)
 	body := func(day string, plumber any) map[string]any {
-		return map[string]any{"id": id, "day": day, "at": "09:00", "length": "1h", "plumberId": plumber}
+		return map[string]any{"id": id, "day": day, "at": "09:00", "length": "1h", "plumberId": plumber, "version": f.get(t, id).Version}
 	}
 	refused(t, f.owner, "scheduleJob", body("2026-11-30", f.rosa), "day", jobs.TodayOrLater)
 	refused(t, f.owner, "scheduleJob", body("2026-12-01", uuid.New()), "plumberId", users.MustBeActiveMembersWith)
 	f.Deactivate(f.tom)
 	refused(t, f.owner, "scheduleJob", body("2026-12-01", f.tom), "plumberId", users.MustBeActiveMembersWith)
 	f.owner.Post("/api/commands/scheduleJob", map[string]any{"id": id, "day": "2026-12-01", "at": "09:00", "length": "5h",
-		"plumberId": f.rosa}).Want(t, 400, "a length not offered")
+		"plumberId": f.rosa, "version": 0}).Want(t, 400, "a length not offered")
 	f.owner.Post("/api/commands/scheduleJob", map[string]any{"id": uuid.NewString(), "day": "2026-12-01", "at": "09:00",
-		"length": "1h", "plumberId": f.rosa}).Want(t, 404, "an unknown job")
+		"length": "1h", "plumberId": f.rosa, "version": 0}).Want(t, 404, "an unknown job")
 	f.owner.Post("/api/commands/scheduleJob", body("2026-12-01", f.rosa)).Want(t, 200, "today")
 }
 
@@ -333,7 +333,7 @@ func TestOnlyTheOwnerCorrectsADoneJobsTimes(t *testing.T) {
 	f.schedule(t, id, "2026-12-01", "08:00", f.rosa)
 	f.rosaB.Post("/api/commands/markArrived", map[string]any{"id": id, "at": at(8, 0)}).Want(t, 200, "here")
 	correct := func(arrived, done time.Time) map[string]any {
-		return map[string]any{"id": id, "arrivedAt": arrived, "doneAt": done}
+		return map[string]any{"id": id, "arrivedAt": arrived, "doneAt": done, "version": f.get(t, id).Version}
 	}
 	f.owner.Post("/api/commands/correctTimes", correct(at(8, 0), at(9, 0))).Want(t, 409, "not done yet")
 	f.rosaB.Post("/api/commands/markDone", map[string]any{"id": id, "at": at(9, 58)}).Want(t, 200, "done")
@@ -360,7 +360,7 @@ func TestAJobThatHasNotStartedIsCancelled(t *testing.T) {
 	f.owner.Post("/api/commands/cancelJob", map[string]any{"id": booked, "reason": "Customer moved"}).Want(t, 200, "cancel one booked")
 	f.owner.Post("/api/commands/cancelJob", map[string]any{"id": started}).Want(t, 409, "cancel one started")
 	f.owner.Post("/api/commands/scheduleJob", map[string]any{"id": booked, "day": "2026-12-02", "at": "09:00", "length": "1h",
-		"plumberId": f.rosa}).Want(t, 409, "schedule one cancelled")
+		"plumberId": f.rosa, "version": f.get(t, booked).Version}).Want(t, 409, "schedule one cancelled")
 	j := f.get(t, booked)
 	if j.Status != jobs.JobStatusCancelled || *j.CancelReason != "Customer moved" || j.CanSchedule || j.CanCancel {
 		t.Fatalf("cancelled %+v", j)
@@ -502,4 +502,24 @@ func TestOnMyWayToAPhoneTextsCannotGoToIsRefused(t *testing.T) {
 	}
 	f.schedule(t, job, "2026-12-01", "14:00", f.rosa)
 	f.rosaB.Post("/api/commands/onMyWay", map[string]any{"id": job, "minutes": "15"}).Want(t, 409, "Dana Diaz"+customers.NotAPhoneSuffix)
+}
+
+func TestAJobSaysHowItIsScheduledAndAChangeFromAnEarlierVersionIsRefused(t *testing.T) {
+	f := setup(t)
+	id := f.sold(t)
+	if j := f.get(t, id); j.Length != nil || j.PlumberID != nil {
+		t.Fatalf("not scheduled yet %+v", j)
+	}
+	before := f.get(t, id).Version
+	f.schedule(t, id, "2026-12-01", "08:00", f.rosa)
+	j := f.get(t, id)
+	if *j.Length != jobs.JobLength1h30 || *j.PlumberID != f.rosa || j.Version == before {
+		t.Fatalf("scheduled %+v", j)
+	}
+	f.owner.Post("/api/commands/scheduleJob", map[string]any{"id": id, "day": "2026-12-02", "at": "09:00", "length": "1h",
+		"plumberId": f.rosa, "version": before}).Want(t, 409, "a schedule from before the last")
+	f.rosaB.Post("/api/commands/markArrived", map[string]any{"id": id, "at": at(8, 0)}).Want(t, 200, "here")
+	f.rosaB.Post("/api/commands/markDone", map[string]any{"id": id, "at": at(9, 0)}).Want(t, 200, "done")
+	f.owner.Post("/api/commands/correctTimes", map[string]any{"id": id, "arrivedAt": at(8, 15), "doneAt": at(9, 0),
+		"version": j.Version}).Want(t, 409, "a correction from before the check-in")
 }

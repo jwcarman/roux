@@ -50,6 +50,20 @@
       "day": "date?",
       "at": "time?",
       "hours": "number?",
+      "length": {
+        "choice": [
+          "30m",
+          "1h",
+          "1h30",
+          "2h",
+          "3h",
+          "4h",
+          "6h",
+          "8h"
+        ],
+        "optional": true
+      },
+      "plumberId": "id?",
       "plumberName": "text?",
       "arrivedAt": "moment?",
       "arrivalEnteredAt": "moment?",
@@ -222,7 +236,8 @@
             "8h"
           ]
         },
-        "plumberId": "id"
+        "plumberId": "id",
+        "version": "integer"
       },
       "result": "JobChanged"
     },
@@ -285,7 +300,8 @@
       "input": {
         "id": "id",
         "arrivedAt": "moment",
-        "doneAt": "moment"
+        "doneAt": "moment",
+        "version": "integer"
       },
       "result": "JobChanged"
     }

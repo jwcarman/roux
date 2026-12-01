@@ -294,7 +294,8 @@ export const itemsBinding = bind<ItemsSurfaceData, ItemsSurfaceEvents>(({ d, que
   `param(name)`, the route's `$name`: a detail page's query reads its record's id from the path
   (`query("customer", { id: param("customerId") })` on `/customers/$customerId`), and a new id
   refetches. A surface whose query reads a `$param` its route lacks is refused when it renders,
-  naming the param and the fix.
+  naming the param and the fix. `draft(query(name, args))` is a copy of a record a lookup answers,
+  for a Form that edits it ([Editing a record](#editing-a-record)).
 - `events` names every event. `command(name, build, { onSuccess })` runs the command with the input
   `build` makes from what the event carries, each entry read by its input's rule first, and from
   the page's route params: `build`'s second argument holds them by name, so a detail page's command
@@ -304,7 +305,7 @@ export const itemsBinding = bind<ItemsSurfaceData, ItemsSurfaceEvents>(({ d, que
   app, with no command; `none()` leaves an event for later, and clicking it says it isn't bound yet.
 - The server's problems land under the fields that send them ([Forms](#forms)). `onSuccess` steps
   run in order:
-  `{ reset: d.draft }` puts a path back to its `local` value, `{ set: d.x, value }` sets one,
+  `{ reset: d.draft }` puts a path back to its `local` value (a `draft` to a fresh copy of its record), `{ set: d.x, value }` sets one,
   `{ toast: "..." }` tells the person, and `{ navigate: to }`, last if it is there at all, goes to
   another page. To a route with `$params`, it says how to fill them from the command's result:
   `{ navigate: "/customers/$customerId", params: (added) => ({ customerId: added.id }) }`, so an
@@ -380,6 +381,52 @@ query's answer, or whose query doesn't read one of those paths (*"table writes p
 /customersArgs/pageIndex, but the customers query doesn't read it, so the table's pager would do
 nothing: pass pageIndex: d.customersArgs.pageIndex to query("customers", ...) in the binding"*). The
 route's test renders the surface, so either fails the build's tests.
+
+### Editing a record
+
+A Form that changes a record edits a draft copied from it. The binding names the draft
+`draft(query(...))`, the same lookup the page shows the record from (react-query asks for it once):
+
+```ts
+export const customerBinding = bind<CustomerSurfaceData, CustomerSurfaceEvents>(({ draft, param, query, command }) => ({
+  data: {
+    customer: query("customer", { id: param("customerId") }),
+    contactDraft: draft(query("customer", { id: param("customerId") })),
+  },
+  events: {
+    editCustomer: command("editCustomer", (contact, route) => ({ ...contact, id: route.customerId }), {
+      onSuccess: [{ toast: "Contact saved" }],
+    }),
+  },
+}));
+```
+
+The Form sits in a Dialog with `"adds": false` (an Edit button beside the Card's title, in its
+`actions`), its fields bound under the draft (`/contactDraft/name`), and its solid Button sends the
+record's `version` beside them:
+
+```json
+{ "id": "saveContact", "component": "Button", "label": "Save", "action": { "event": { "name": "editCustomer",
+  "context": { "name": { "@path": "/contactDraft/name" }, "version": { "@path": "/contactDraft/version" } } } } }
+```
+
+- The draft is copied when the record first comes, again each time a Dialog whose fields edit it
+  opens (an edit cancelled before is gone), and on `{ reset: d.contactDraft }`, from the record as
+  the command left it. A refetch in between leaves what is typed alone.
+- Each field holds the record's value as its input does: a missing text as `""`, an amount as its
+  text (`"189.00"`), a time without its seconds (`"14:30"`), a yes-or-no as `true` or `false`. The
+  rest of the record, its `version` among it, is copied as it is.
+- `version` is the one path a context may send that no component shows: `npm run surfaces` types it
+  a `number` on the draft. The command's input takes it, and the service refuses a stale one with
+  `problem.StaleVersion()` (`409`, [CQRS](cqrs.md)). The refusal is toasted and the Dialog stays
+  open; Cancel and Edit again start from the record as it is now.
+- The record must hold every field the draft does: `draft(query("customer", ...))` for a surface
+  whose draft has a field the customer lacks does not compile, naming the field.
+- A Form that sets a record up fresh (Schedule on a job with no schedule) still edits a draft of it:
+  the fields start empty where the record has nothing.
+- A `local(...)` draft whose Button sends a path no field edits and its first value lacks
+  (`/draft/version` from `local({ name: "" })`) is refused when the surface renders, naming the path
+  and the fix: add it to the first value, or make the draft a copy of a record with `draft(...)`.
 
 It does not compile when a path or an event is left out, when a query's answer lacks a field the
 surface shows, when an arg isn't one the query takes, or when a command's input misses a member: the

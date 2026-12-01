@@ -38,7 +38,7 @@ one.
   - `surfaces<Queries, Commands>(contract)` → `{ bind }`, made once in `src/surfaces.ts` from
     `contract.gen.ts` (`contract` is a `ContractEvents`: each query's `kind` and `dependsOn`, each
     command's `emits`).
-  - `bind<XSurfaceData, XSurfaceEvents>(({ d, query, local, url, command, navigate, none }) => ({ data, events }))`
+  - `bind<XSurfaceData, XSurfaceEvents>(({ d, query, local, url, draft, command, navigate, none }) => ({ data, events }))`
     → a `Binding`. `d` is the surface's data as typed paths (a `Ref`): `d.labelsArgs.colour` is
     `/labelsArgs/colour`.
   - `data`: every top-level path is `query(name, args?)` (args are values or `d` paths),
@@ -46,12 +46,14 @@ one.
     history entry; Back undoes it; at `initial` it is left out). Use `url` for what a shared link
     or a refresh should keep: a calendar's date and view. A detail page's arg is `param("customerId")`,
     the route's `$customerId` (a text arg only; a route without it is refused at render, naming the fix).
+    `draft(query(name, args))` (a `DraftSource`): a copy of a record a lookup answers, for a Form
+    that edits it ("Editing a record" below).
   - `events`: every event is `command(name, (context, route) => input, { onSuccess? })` (`route`:
     the page's `$params` by name; a detail page's command reads `route.customerId`, never a
     context path to the record's id),
     `navigate(to)` (goes to that page; no command) or `none()` (bound later; clicking it says so).
     The server's field problems show under the fields that send them; there is no errors path.
-    `onSuccess` steps, in order: `{ reset: d.x }` (back to its `local` value), `{ set: d.x, value }`,
+    `onSuccess` steps, in order: `{ reset: d.x }` (back to its `local` value; a draft to a fresh copy of its record), `{ set: d.x, value }`,
     `{ toast: "..." }`, and last, if at all, `{ navigate: to }`.
   - `to` is a route of the app's router (`"/customers"`). One with `$params` takes `params` from the
     command's result, in `onSuccess` only: `{ navigate: "/customers/$customerId", params: (added) =>
@@ -171,6 +173,21 @@ export const newCustomerBinding = bind<NewCustomerSurfaceData, NewCustomerSurfac
 - A row's commands are the DataTable's `actions`: `{label, event, context: {key: field}, when?}`;
   bind the event with `command(...)` as any other. `when` is a yes-or-no row field (`canRetire`):
   let the server's row say what may be done.
+
+## Editing a record
+
+- A Form that changes a record edits `xDraft: draft(query("x", { id: param("xId") }))`, the lookup the
+  page shows it from. Never `local(...)` filled by hand, never a `version` typed into a first value.
+- The Form goes in a Dialog with `"adds": false` in the record Card's `actions` (`label` "Edit"); its
+  fields are bound under the draft (`/customerDraft/name`); its solid Button's context sends each
+  field and `"version": {"@path": "/customerDraft/version"}`.
+- The command's input takes `version` (`"version": "integer"`) and the service refuses a stale one
+  with `problem.StaleVersion()` (`cqrs.md`). Its result is `XChanged` (`{"id": "id"}`).
+- The draft is copied when the record first comes, each time its Dialog opens, and on
+  `{ reset: d.xDraft }`; a refetch leaves what is typed alone. Fields hold the record as their inputs
+  do (missing text `""`, money as text, a time as `HH:mm`). A 409 is toasted and the Dialog stays open.
+- The record lacking a field the draft holds doesn't compile, naming it. A `local(...)` draft whose
+  Button sends a path no field edits and its first value lacks is refused at render, naming the fix.
 
 ## Known limits (this round)
 

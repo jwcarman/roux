@@ -29,6 +29,7 @@ export interface JobSurfaceData {
     at: string;
     length: string;
     plumberId: string;
+    version: number;
   };
   plumbers: {
     people: {
@@ -39,6 +40,7 @@ export interface JobSurfaceData {
   correctDraft: {
     arrivedAt: string;
     doneAt: string;
+    version: number;
   };
 }
 
@@ -49,10 +51,12 @@ export interface JobSurfaceEvents {
     at: string;
     length: string;
     plumberId: string;
+    version: number;
   };
   cancelJob: Record<string, never>;
   correctTimes: {
     arrivedAt: string;
     doneAt: string;
+    version: number;
   };
 }

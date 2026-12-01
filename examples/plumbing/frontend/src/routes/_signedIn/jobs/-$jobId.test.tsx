@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { fireEvent, screen, within } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { beforeEach, describe, expect, it } from "vitest";
@@ -23,6 +23,8 @@ const waiting = (changes: Partial<Job> = {}): Job => ({
   day: null,
   at: null,
   hours: null,
+  length: null,
+  plumberId: null,
   plumberName: null,
   arrivedAt: null,
   arrivalEnteredAt: null,
@@ -43,6 +45,8 @@ const DONE = waiting({
   day: "2026-12-01",
   at: "08:00",
   hours: 1.5,
+  length: "1h30",
+  plumberId: "p-1",
   plumberName: "Rosa Diaz",
   arrivedAt: "2026-12-01T13:40:00Z",
   arrivalEnteredAt: "2026-12-01T14:15:00Z",
@@ -104,7 +108,38 @@ describe("/jobs/$jobId", () => {
     expect(sent).toEqual([
       {
         command: "scheduleJob",
-        body: { id: "j-1", day: "2026-12-02", at: "13:30", length: "1h30", plumberId: "p-1" },
+        body: { id: "j-1", day: "2026-12-02", at: "13:30", length: "1h30", plumberId: "p-1", version: 0 },
+      },
+    ]);
+  });
+
+  it("opens Schedule on the job's schedule when it has one, to move it", async () => {
+    job = waiting({
+      status: "Scheduled",
+      day: "2026-12-02",
+      at: "13:30",
+      hours: 1.5,
+      length: "1h30",
+      plumberId: "p-1",
+      plumberName: "Rosa Diaz",
+      version: 4,
+    });
+    renderRoute("/jobs/j-1", { permissions: [JOBS_READ, JOBS_MANAGE] });
+    await userEvent.click(await screen.findByRole("button", { name: "Schedule" }));
+    const dialog = await screen.findByRole("dialog", { name: "Schedule the job" });
+
+    expect(within(dialog).getByLabelText(/^Day/)).toHaveValue("2026-12-02");
+    expect(within(dialog).getByLabelText(/^Time/)).toHaveValue("13:30");
+    expect(within(dialog).getByLabelText(/^Length/)).toHaveValue("1h30");
+    await waitFor(() => expect(within(dialog).getByLabelText(/^Plumber/)).toHaveValue("p-1"));
+    fireEvent.change(within(dialog).getByLabelText(/^Time/), { target: { value: "15:00" } });
+    await userEvent.click(within(dialog).getByRole("button", { name: "Schedule" }));
+
+    expect(await screen.findByText("Job scheduled")).toBeInTheDocument();
+    expect(sent).toEqual([
+      {
+        command: "scheduleJob",
+        body: { id: "j-1", day: "2026-12-02", at: "15:00", length: "1h30", plumberId: "p-1", version: 4 },
       },
     ]);
   });
@@ -131,6 +166,8 @@ describe("/jobs/$jobId", () => {
 
     await userEvent.click(screen.getByRole("button", { name: "Correct times" }));
     const dialog = await screen.findByRole("dialog", { name: "Correct the times on site" });
+    expect(within(dialog).getByLabelText(/^Arrived/)).toHaveValue("2026-12-01T08:40");
+    expect(within(dialog).getByLabelText(/^Done/)).toHaveValue("2026-12-01T10:10");
     fireEvent.change(within(dialog).getByLabelText(/^Arrived/), { target: { value: "2026-12-01T08:30" } });
     fireEvent.change(within(dialog).getByLabelText(/^Done/), { target: { value: "2026-12-01T10:00" } });
     await userEvent.click(within(dialog).getByRole("button", { name: "Save times" }));
@@ -139,7 +176,7 @@ describe("/jobs/$jobId", () => {
     expect(sent).toEqual([
       {
         command: "correctTimes",
-        body: { id: "j-1", arrivedAt: "2026-12-01T13:30:00.000Z", doneAt: "2026-12-01T15:00:00.000Z" },
+        body: { id: "j-1", arrivedAt: "2026-12-01T13:30:00.000Z", doneAt: "2026-12-01T15:00:00.000Z", version: 0 },
       },
     ]);
   });

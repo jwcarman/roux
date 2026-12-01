@@ -157,7 +157,8 @@ made overnight without James are marked *call*, for his review.
   plumber) or not at all.
 - *call:* Today is the plumber's jobs for today plus any still on site from an earlier day.
 - **The Schedule dialog starts empty when rescheduling.** A surface Form's draft is local, not the lookup's
-  answer. *roux could:* a Form drafted from a record (edit forms), the next gap for a detail page.
+  answer. *roux could:* a Form drafted from a record (edit forms), the next gap for a detail page. *Done in
+  round 8:* Schedule and Correct times open on the job as it is.
 - **A DataList item has no `when`**: "Cancel reason" shows a dash on every job that wasn't cancelled. *roux
   could:* per-item `when`. *Done in round 5:* an item's `hideWhenEmpty`.
 - *roux could:* ask for a cancel reason (the command takes one; the page sends none yet, as the Button has no
@@ -266,6 +267,7 @@ made overnight without James are marked *call*, for his review.
   draft from a constant, so a Dialog can't open prefilled with the record. "Send texts" is therefore only on the add
   form, and the refusal's "add one on their page" can't be done yet. *roux could:* a draft that starts from a
   query's answer (`local(from(d.customer))`), the edit dialog that follows. The biggest gap this round found.
+  *Done in round 8:* `draft(query(...))` and the customer's Edit dialog.
 - **A yes or no showed `true` or `false`**, and `npm run surfaces` typed a DataList's boolean as text. *roux did:*
   booleans show `Yes`/`No`, and `format: "boolean"` types the field.
 - **A Dialog's title and a toast can't name the record** ("Texted Dana Diaz"): both are fixed words. *roux could:*
@@ -314,3 +316,24 @@ made overnight without James are marked *call*, for his review.
 - **Mailpit was one more container and one more API.** The inbox replaces it for dev and e2e: the same page
   for a person and JSON for Playwright, and its buttons play the provider (bounce, deliver, reply STOP), which
   Mailpit could not.
+
+## Round 8: editing a record
+
+- **A draft is a copy of a record, named once.** `contactDraft: draft(query("customer", { id: param("customerId") }))`
+  beside the `customer` the page shows: react-query asks once, and the draft is copied when the record comes, when
+  its Dialog opens, and on a reset. The customer's Edit dialog, Schedule and Correct times are each one binding
+  line and a Dialog; the job binding lost its `NO_SCHEDULE` and `NO_TIMES` constants.
+- **The record's fields are not the fields' values.** A job's `time` is `14:30:00`, its price `{minorUnits,
+  currency}`, a missing phone `null`; the inputs hold `14:30`, `"189.00"` and `""`. Copying the record whole
+  showed seconds and a blank where the price was. *roux did:* each field is copied as its component holds it;
+  the rest of the record, the version among it, as it is.
+- **The version had no place on a surface.** `npm run surfaces` refused `/contactDraft/version` because nothing
+  shows it. *roux did:* a context may read `version` beside the fields it edits, typed a number. A `local(...)`
+  draft that sends a version its first value lacks is refused at render, naming `draft(...)` as the fix.
+- **A Dialog's Cancel didn't drop the edit.** Reopening showed what had been typed. *roux did:* a Dialog that
+  edits a draft copies it again each time it opens.
+- **A job had no length or plumber to prefill from.** The `job` lookup gained `length` and `plumberId`;
+  Schedule and Correct times now send the job's version, so a change made meanwhile is a 409, not a silent
+  overwrite.
+- **A command with no `result` said "there is no type named : add it".** *roux did:* "command editCustomer has
+  no result: name the type it answers", with the `XChanged` convention as the example.

@@ -63,14 +63,24 @@ type header struct {
 	day       *time.Time
 	plumber   *uuid.UUID
 	arrivedAt *time.Time
+	version   int64
 }
 
 func lock(ctx context.Context, tx pgx.Tx, id uuid.UUID) (header, error) {
 	var h header
-	err := tx.QueryRow(ctx, `select state, day, plumber_id, arrived_at from job where id = $1 for update`, id).
-		Scan(&h.state, &h.day, &h.plumber, &h.arrivedAt)
+	err := tx.QueryRow(ctx, `select state, day, plumber_id, arrived_at, version from job where id = $1 for update`, id).
+		Scan(&h.state, &h.day, &h.plumber, &h.arrivedAt, &h.version)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return header{}, problem.NotFound(NotFound)
+	}
+	return h, err
+}
+
+// lockAt locks a job the owner changes from the version they loaded: one changed since is a 409.
+func lockAt(ctx context.Context, tx pgx.Tx, id uuid.UUID, version int64) (header, error) {
+	h, err := lock(ctx, tx, id)
+	if err == nil && h.version != version {
+		return header{}, problem.StaleVersion()
 	}
 	return h, err
 }
@@ -127,7 +137,7 @@ func FromEstimate(ctx context.Context, tx pgx.Tx, caller *authn.Principal, estim
 // Schedule puts a job that hasn't started on a day, at a time, for a length, with a plumber: someone active who does
 // the work (jobs.work). Scheduling again moves it.
 func (s Service) Schedule(ctx context.Context, tx pgx.Tx, caller *authn.Principal, in ScheduleJob) error {
-	h, err := lock(ctx, tx, in.ID)
+	h, err := lockAt(ctx, tx, in.ID, in.Version)
 	if err != nil {
 		return err
 	}
@@ -232,7 +242,7 @@ func (s Service) Finish(ctx context.Context, tx pgx.Tx, caller *authn.Principal,
 
 // Correct sets a done job's times, as the owner knows them; both are entered now.
 func (s Service) Correct(ctx context.Context, tx pgx.Tx, caller *authn.Principal, in CorrectTimes) error {
-	h, err := lock(ctx, tx, in.ID)
+	h, err := lockAt(ctx, tx, in.ID, in.Version)
 	if err != nil {
 		return err
 	}
@@ -311,6 +321,17 @@ func read(ctx context.Context, db page.Querier, id uuid.UUID) (detailRow, error)
 	return r, err
 }
 
+// lengthOf is the length a job is scheduled for, as Schedule took it; nil when it isn't scheduled.
+func lengthOf(minutes *int64) *JobLength {
+	for length, m := range lengths {
+		if minutes != nil && int64(m) == *minutes {
+			l := JobLength(length)
+			return &l
+		}
+	}
+	return nil
+}
+
 // enteredLater is when a check-in was entered, if that was more than BackDatedAfter after the time it claims; nil
 // when it was entered at the time.
 func enteredLater(claimed, entered *time.Time) *time.Time {
@@ -335,7 +356,7 @@ func (s Service) Get(ctx context.Context, db page.Querier, id uuid.UUID) (Job, e
 	return Job{ID: r.ID, Number: r.Number, Title: fmt.Sprintf("Job %d", r.Number), EstimateID: r.EstimateID,
 		EstimateNumber: r.EstimateNumber, CustomerID: r.CustomerID, CustomerName: r.CustomerName,
 		PropertyLabel: r.PropertyLabel, PropertyNote: r.PropertyNote, Work: r.Work, Status: JobStatus(r.Status),
-		Day: r.Day, At: r.At, Hours: hours, PlumberName: r.PlumberName, ArrivedAt: r.ArrivedAt,
+		Day: r.Day, At: r.At, Hours: hours, Length: lengthOf(r.Minutes), PlumberID: r.PlumberID, PlumberName: r.PlumberName, ArrivedAt: r.ArrivedAt,
 		ArrivalEnteredAt: enteredLater(r.ArrivedAt, r.ArrivalEnteredAt), DoneAt: r.DoneAt,
 		DoneEnteredAt: enteredLater(r.DoneAt, r.DoneEnteredAt), HoursOnSite: r.HoursOnSite,
 		CancelReason: r.CancelReason, CanSchedule: notStarted, CanCancel: notStarted, CanCorrect: r.State == "done",

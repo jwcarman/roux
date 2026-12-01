@@ -86,10 +86,10 @@ if !in.endsOn.IsZero() && !in.startsOn.IsZero() && !in.endsOn.After(in.startsOn)
 
 ## Editing a record
 
-Not this round on a surface: there are no detail surfaces (route parameters) or modals yet, so a
-form that edits one record stays out of surfaces until they come. When it comes, the command's input
-carries the `version` it was read at and the service answers `problem.StaleVersion()` (`409`) when
-it no longer matches (`cqrs.md`, "Stale writes").
+On a surface: a Dialog whose Form edits `draft(query(...))`, a copy of the record, and whose Button
+sends `version` from the draft (`surfaces.md`, "Editing a record"). The command's input takes the
+`version` and the service answers `problem.StaleVersion()` (`409`) when it no longer matches
+(`cqrs.md`, "Stale writes").
 
 ## The React form layer
 

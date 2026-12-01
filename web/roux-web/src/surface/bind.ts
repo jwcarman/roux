@@ -96,6 +96,11 @@ export type QuerySource<R> = { query: string; args: Record<string, unknown>; rea
 export type LocalSource<V> = { value: V };
 /** A path kept in the URL's search parameter `url`, starting at `value` when the URL has none. */
 export type UrlSource<V> = { url: string; value: V };
+declare const RECORD: unique symbol;
+/** A path the surface keeps as a copy of the record `draft` (a query's answer, an `R`), for a Form that edits it. */
+export type DraftSource<R> = { draft: QuerySource<unknown>; readonly [RECORD]?: R };
+/** What a draft's record must have: every field the draft holds, whatever its kind there. */
+type DraftOf<V> = DraftSource<{ [F in keyof NonNullable<V>]-?: unknown }>;
 
 // ---- Events: a command, a page to go to, or nothing yet ----
 
@@ -142,8 +147,8 @@ export type NavigateBinding = { navigate: Page };
 export type Unbound = Record<string, never>;
 
 /**
- * What a binding is written with: `d` (the surface's data as typed paths), `query`, `local`, `url`, `param`, `command`,
- * `navigate` and `none`.
+ * What a binding is written with: `d` (the surface's data as typed paths), `query`, `local`, `draft`, `url`, `param`,
+ * `command`, `navigate` and `none`.
  */
 export type Tools<D, Q, C> = {
   /** The surface's data, as typed paths. */
@@ -152,6 +157,14 @@ export type Tools<D, Q, C> = {
   query: <N extends keyof Q & string>(name: N, args?: ArgsOf<Q, N>) => QuerySource<Answer<Q, N>>;
   /** A path the surface keeps itself, starting at `initial`. */
   local: <V>(initial: V) => LocalSource<V>;
+  /**
+   * A path the surface keeps as a copy of the record `record` answers (`query("customer", { id: param("customerId") })`,
+   * fetched once however many paths read it), for a Form that edits it: copied when the record first comes, again each
+   * time a Dialog whose Form edits it opens, and by a `reset` step, each field as its field holds it (an amount as its
+   * text, a missing text as ""). Its other fields, the record's `version` among them, are copied as they are, for the
+   * submit to send. The record must have every field the draft holds.
+   */
+  draft: <R>(record: QuerySource<R>) => DraftSource<NonNullable<R>>;
   /**
    * A path kept in the URL's search parameter `param`, so a refresh or a shared link keeps it: it starts from the URL,
    * or `initial` when the URL has none; a change goes into the URL (a new history entry, so Back undoes it), and Back
@@ -182,7 +195,7 @@ export type Tools<D, Q, C> = {
 
 /** A surface's binding: a source for every top-level path of `D`, a command, navigate or none() for every event of `E`. */
 export type BindingSpec<D, E> = {
-  data: { [K in keyof D]-?: QuerySource<D[K]> | LocalSource<D[K]> | UrlSource<D[K] & string> };
+  data: { [K in keyof D]-?: QuerySource<D[K]> | LocalSource<D[K]> | UrlSource<D[K] & string> | DraftOf<D[K]> };
   events: { [K in keyof E]-?: CommandBinding<E[K]> | NavigateBinding | Unbound };
 };
 
@@ -208,10 +221,13 @@ export type CommandWiring = {
 export type EventWiring = CommandWiring | { navigate: string };
 /** A top-level path kept in the URL's search parameter `param`; `initial` is its value when the URL has none. */
 export type UrlPath = { path: string; param: string; initial: string };
+/** A top-level path (`path`) kept as a copy of the record its query answers. */
+export type DraftPath = Port;
 export type Wiring = {
   contract: ContractEvents;
   ports: Port[];
   urls: UrlPath[];
+  drafts: DraftPath[];
   initial: Record<string, unknown>;
   events: Record<string, EventWiring>;
 };
@@ -235,11 +251,18 @@ function argOf(value: unknown): Arg {
   return { value };
 }
 
+/** The query a path is filled from, its args read from paths, written, or read from the route. */
+function portOf(path: string, source: QuerySource<unknown>): Port {
+  const args = Object.entries(source.args).map(([arg, value]) => [arg, argOf(value)]);
+  return { path, query: source.query, args: Object.fromEntries(args) as Record<string, Arg> };
+}
+
 function bindWith<D, E, Q, C>(contract: ContractEvents, spec: (tools: Tools<D, Q, C>) => BindingSpec<D, E>): Binding {
   const tools: Tools<D, Q, C> = {
     d: ref<D>(""),
     query: (name, args) => ({ query: name, args: { ...args } }),
     local: (value) => ({ value }),
+    draft: (record) => ({ draft: record }),
     url: (param, value) => ({ url: param, value }),
     param: (name) => {
       const made: RouteParam = { [PARAM]: name };
@@ -256,20 +279,18 @@ function bindWith<D, E, Q, C>(contract: ContractEvents, spec: (tools: Tools<D, Q
     none: () => ({}),
   };
   const { data, events } = spec(tools);
-  const wiring: Wiring = { contract, ports: [], urls: [], initial: {}, events: {} };
-  for (const [name, source] of Object.entries<QuerySource<unknown> | LocalSource<unknown> | UrlSource<string>>(data)) {
-    if ("url" in source) {
+  const wiring: Wiring = { contract, ports: [], urls: [], drafts: [], initial: {}, events: {} };
+  type Source = QuerySource<unknown> | LocalSource<unknown> | UrlSource<string> | DraftSource<unknown>;
+  for (const [name, source] of Object.entries<Source>(data)) {
+    if ("draft" in source) {
+      wiring.drafts.push(portOf(`/${name}`, source.draft));
+    } else if ("url" in source) {
       wiring.initial[name] = source.value;
       wiring.urls.push({ path: `/${name}`, param: source.url, initial: source.value });
     } else if ("value" in source) {
       wiring.initial[name] = source.value;
     } else {
-      const args = Object.entries(source.args).map(([arg, value]) => [arg, argOf(value)]);
-      wiring.ports.push({
-        path: `/${name}`,
-        query: source.query,
-        args: Object.fromEntries(args) as Record<string, Arg>,
-      });
+      wiring.ports.push(portOf(`/${name}`, source));
     }
   }
   for (const [name, binding] of Object.entries(
@@ -290,7 +311,7 @@ function bindWith<D, E, Q, C>(contract: ContractEvents, spec: (tools: Tools<D, Q
 
 /**
  * The binder for the app's surfaces: `const { bind } = surfaces<Queries, Commands>(contract)`, once, with the app's
- * generated contract. `bind<ItemsSurfaceData, ItemsSurfaceEvents>(({ d, query, local, command, navigate, none }) => ({ data,
+ * generated contract. `bind<ItemsSurfaceData, ItemsSurfaceEvents>(({ d, query, local, draft, command, navigate, none }) => ({ data,
  * events }))` binds one surface.
  */
 export function surfaces<Q extends { [N in keyof Q]: QueryContract }, C extends { [N in keyof C]: CommandContract }>(

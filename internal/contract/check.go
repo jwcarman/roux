@@ -317,7 +317,11 @@ func (r *reader) checkSorts(where string, q Query) {
 func (r *reader) checkCommand(named map[string]bool, c Command) {
 	where := "command " + c.Name
 	r.checkEvents(where, c.Emits)
-	r.checkNamed(named, where+" result", TypeRef{Kind: Named, Name: c.Result})
+	if c.Result == "" {
+		r.bad("", "%s has no result: name the type it answers, as \"result\": \"ThingChanged\" with a \"ThingChanged\": {\"id\": \"id\"} under \"types\"", where)
+	} else {
+		r.checkNamed(named, where+" result", TypeRef{Kind: Named, Name: c.Result})
+	}
 	for _, fl := range c.Input {
 		if fl.Name == "validate" {
 			r.bad(where+" input field validate", "\"validate\" is the name of the input's Validate method: rename the field")

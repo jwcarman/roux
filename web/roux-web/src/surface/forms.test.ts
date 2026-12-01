@@ -38,6 +38,7 @@ function wiring(
     contract,
     ports: [],
     urls: [],
+    drafts: [],
     initial: {},
     events: bound ? { addItem: { command: "addItem", build, onSuccess: [] } } : { addItem: { navigate: "/" } },
   };
@@ -294,6 +295,29 @@ describe("checkForms", () => {
     };
     const sendsGuests = add({ ...BOTH, guests: { "@path": "/page/guests" } });
     expect(() => checkForms(surface(title, day, sendsGuests), wired)).not.toThrow();
+  });
+
+  it("passes a field that edits what a local's first value leaves out: the field sets it", () => {
+    const wired: Wiring = { ...wiring(), initial: { draft: {} } };
+    expect(() => checkForms(surface(title, day, add(BOTH)), wired)).not.toThrow();
+  });
+
+  it("refuses a submit that sends a path deeper than a local's first value holds, naming what to add", () => {
+    const wired: Wiring = {
+      ...wiring(),
+      initial: { draft: {}, page: {} },
+      contract: {
+        ...contract,
+        commands: {
+          addItem: { emits: ["ItemAdded"], input: z.object({ title: text().max(9), day: date(), guests: integer() }) },
+        },
+      },
+    };
+    const sendsGuests = add({ ...BOTH, guests: { "@path": "/page/stats/guests" } });
+    expect(() => checkForms(surface(title, day, sendsGuests), wired)).toThrow(
+      'Button "add" sends /page/stats/guests, which local(...) never sets and no field edits: add guests to its first ' +
+        "value, or make the draft a copy of a record with draft(...)",
+    );
   });
 
   it("trusts an input whose schema is not one of roux's rules", () => {

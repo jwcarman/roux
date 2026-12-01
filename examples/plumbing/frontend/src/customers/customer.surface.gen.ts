@@ -9,6 +9,13 @@ export interface CustomerSurfaceData {
     sendTexts: boolean | null;
     email: string | null;
   };
+  contactDraft: {
+    name: string;
+    phone: string;
+    email: string;
+    sendTexts: boolean;
+    version: number;
+  };
   estimates: {
     data: {
       reference: string | null;
@@ -58,6 +65,13 @@ export interface CustomerSurfaceData {
 
 /** What each of the customer surface's events carries. */
 export interface CustomerSurfaceEvents {
+  editCustomer: {
+    name: string;
+    phone: string;
+    email: string;
+    sendTexts: boolean;
+    version: number;
+  };
   createEstimate: {
     propertyId: string;
   };

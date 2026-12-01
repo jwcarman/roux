@@ -86,6 +86,20 @@ const (
 	JobStatusCancelled  JobStatus = "Cancelled"
 )
 
+// JobLength is Job's length: one of 30m, 1h, 1h30, 2h, 3h, 4h, 6h, 8h.
+type JobLength string
+
+const (
+	JobLength30m  JobLength = "30m"
+	JobLength1h   JobLength = "1h"
+	JobLength1h30 JobLength = "1h30"
+	JobLength2h   JobLength = "2h"
+	JobLength3h   JobLength = "3h"
+	JobLength4h   JobLength = "4h"
+	JobLength6h   JobLength = "6h"
+	JobLength8h   JobLength = "8h"
+)
+
 // Job is a type of the contract. Each field's db tag is its column, snake_case, for a
 // paginator or a scan of a view with those columns.
 type Job struct {
@@ -103,6 +117,8 @@ type Job struct {
 	Day              *string    `json:"day" db:"day"`
 	At               *string    `json:"at" db:"at"`
 	Hours            *float64   `json:"hours" db:"hours"`
+	Length           *JobLength `json:"length" db:"length"`
+	PlumberID        *uuid.UUID `json:"plumberId" db:"plumber_id"`
 	PlumberName      *string    `json:"plumberName" db:"plumber_name"`
 	ArrivedAt        *time.Time `json:"arrivedAt" db:"arrived_at"`
 	ArrivalEnteredAt *time.Time `json:"arrivalEnteredAt" db:"arrival_entered_at"`
@@ -426,6 +442,7 @@ type ScheduleJob struct {
 	At        string
 	Length    ScheduleJobLength
 	PlumberID uuid.UUID
+	Version   int64
 }
 
 // scheduleJobWire is the scheduleJob command's input as JSON brings it.
@@ -435,6 +452,7 @@ type scheduleJobWire struct {
 	At        *string `json:"at"`
 	Length    *string `json:"length"`
 	PlumberID *string `json:"plumberId"`
+	Version   *int64  `json:"version"`
 	clean     ScheduleJob
 }
 
@@ -447,6 +465,7 @@ func (w scheduleJobWire) Validate() (scheduleJobWire, error) {
 	bad = append(bad, w.checkAt(&in)...)
 	bad = append(bad, w.checkLength(&in)...)
 	bad = append(bad, w.checkPlumberID(&in)...)
+	bad = append(bad, w.checkVersion(&in)...)
 	if len(bad) > 0 {
 		return w, problem.Validation(bad...)
 	}
@@ -529,6 +548,17 @@ func (w scheduleJobWire) checkPlumberID(in *ScheduleJob) []problem.Violation {
 		} else {
 			in.PlumberID = v
 		}
+	}
+	return bad
+}
+
+// checkVersion converts the version field into in; it answers what is wrong with it.
+func (w scheduleJobWire) checkVersion(in *ScheduleJob) []problem.Violation {
+	var bad []problem.Violation
+	if w.Version == nil {
+		bad = append(bad, problem.Violation{Field: "version", Message: problem.MustNotBeEmpty})
+	} else {
+		in.Version = *w.Version
 	}
 	return bad
 }
@@ -787,6 +817,7 @@ type CorrectTimes struct {
 	ID        uuid.UUID
 	ArrivedAt time.Time
 	DoneAt    time.Time
+	Version   int64
 }
 
 // correctTimesWire is the correctTimes command's input as JSON brings it.
@@ -794,6 +825,7 @@ type correctTimesWire struct {
 	ID        *string `json:"id"`
 	ArrivedAt *string `json:"arrivedAt"`
 	DoneAt    *string `json:"doneAt"`
+	Version   *int64  `json:"version"`
 	clean     CorrectTimes
 }
 
@@ -804,6 +836,7 @@ func (w correctTimesWire) Validate() (correctTimesWire, error) {
 	bad = append(bad, w.checkID(&in)...)
 	bad = append(bad, w.checkArrivedAt(&in)...)
 	bad = append(bad, w.checkDoneAt(&in)...)
+	bad = append(bad, w.checkVersion(&in)...)
 	if len(bad) > 0 {
 		return w, problem.Validation(bad...)
 	}
@@ -856,6 +889,17 @@ func (w correctTimesWire) checkDoneAt(in *CorrectTimes) []problem.Violation {
 		} else {
 			in.DoneAt = v
 		}
+	}
+	return bad
+}
+
+// checkVersion converts the version field into in; it answers what is wrong with it.
+func (w correctTimesWire) checkVersion(in *CorrectTimes) []problem.Violation {
+	var bad []problem.Violation
+	if w.Version == nil {
+		bad = append(bad, problem.Violation{Field: "version", Message: problem.MustNotBeEmpty})
+	} else {
+		in.Version = *w.Version
 	}
 	return bad
 }

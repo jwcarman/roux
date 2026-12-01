@@ -317,3 +317,24 @@ bind<Record<string, never>, NotesEvents>(({ command }) => ({
     addItem: command("addItem", (item) => ({ title: item.title, day: item.day, notes: item.notes.slice(0, 5) })),
   },
 }));
+
+// A draft copies a record that has every field it holds, whatever kind the field holds it as (a price as its text).
+interface ItemEditData {
+  item: { title: string };
+  itemDraft: { title: string; price: string; version: number };
+}
+interface ItemEditEvents {
+  editItem: { title: string; price: string; version: number };
+}
+bind<ItemEditData, ItemEditEvents>(({ query, draft, command }) => ({
+  data: { item: query("item", { id: "i1" }), itemDraft: draft(query("item", { id: "i1" })) },
+  events: { editItem: command("editItem", (edit) => ({ ...edit, id: "i1", done: false })) },
+}));
+bind<ItemEditData & { itemDraft: { colour: string } }, ItemEditEvents>(({ query, draft, command }) => ({
+  data: {
+    item: query("item", { id: "i1" }),
+    // @ts-expect-error an item has no colour, so a draft of one can't hold it
+    itemDraft: draft(query("item", { id: "i1" })),
+  },
+  events: { editItem: command("editItem", (edit) => ({ ...edit, id: "i1", done: false })) },
+}));

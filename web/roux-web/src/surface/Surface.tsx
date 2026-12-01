@@ -2,7 +2,7 @@
 // go to other pages.
 // Nothing in here knows any one surface.
 import { A2uiSurface } from "@a2ui/react";
-import { CommandSuccesses, CommandSuccessesContext } from "./components/dialog";
+import { CommandSuccesses, CommandSuccessesContext, DialogOpensContext } from "./components/dialog";
 import { DataModel, MessageProcessor, type ActionPayload } from "@a2ui/web_core";
 import { Button, Skeleton, Stack } from "@chakra-ui/react";
 import { keepPreviousData, useQueries, useQueryClient, type QueryClient } from "@tanstack/react-query";
@@ -20,6 +20,7 @@ import { notify } from "../feedback/notify";
 import { fetchRange } from "./allPages";
 import { wiringOf, type Arg, type Binding, type CommandWiring, type Port, type UrlPath, type Wiring } from "./bind";
 import { surfaceComponents } from "./components";
+import { copyOf, draftPlans, draftsOfDialogs, type DraftPlan } from "./drafts";
 import { checkForms, fieldsOfSubmits } from "./forms";
 import { FormRulesContext, formRulesOf, type FormRules } from "./formRules";
 
@@ -292,19 +293,35 @@ function Live({
     checkPaging(surface, wiring);
     checkCalendars(surface, wiring);
     checkForms(surface, wiring);
+    const drafts = draftPlans(surface, wiring);
     return {
       ...start(surface, wiring, startSearch),
       rules: formRulesOf(surface, wiring),
       submits: fieldsOfSubmits(surface),
+      drafts,
+      dialogDrafts: draftsOfDialogs(surface, drafts),
     };
   }, [surface, wiring, startSearch]);
-  const { model, read, write, first, rules, submits } = live;
+  const { model, read, write, first, rules, submits, drafts } = live;
+  // Each draft's record, as its query last answered it.
+  const [records] = useState(() => new Map<string, unknown>());
+  const copy = (draft: DraftPlan, record: unknown): void => write(draft.path, copyOf(draft, record));
+  // A draft is copied from its record when the record first comes; later answers leave what is typed alone.
+  const [onRecord] = useState(() => (path: string, record: unknown) => {
+    records.set(path, record);
+    if (live.read(path) === undefined) live.write(path, copyOf(live.drafts.get(path) as DraftPlan, record));
+  });
+  // A Dialog whose Form edits a draft opens on a fresh copy of its record: an edit cancelled before is gone.
+  const [dialogOpens] = useState(() => ({
+    opened: (dialogId: string) =>
+      live.dialogDrafts.get(dialogId)?.forEach((draft) => copy(draft, records.get(draft.path))),
+  }));
 
   // A query's args are read from the paths they name, and it refetches when one changes. When any of them other than
   // the page changes, the page goes back to 0: page 3 of the old filter is not a page of the new one.
   const [, redraw] = useReducer(() => ({}), {});
   useEffect(() => {
-    const subscriptions = wiring.ports.flatMap((port) =>
+    const subscriptions = [...wiring.ports, ...wiring.drafts].flatMap((port) =>
       argPaths(port).map((path) =>
         live.model.dataModel.subscribe(path, () => {
           const page = port.args.pageIndex;
@@ -317,8 +334,10 @@ function Live({
   }, [live, wiring]);
 
   const whole = calendarPorts(surface);
+  // Every query the surface asks: its paths', and its drafts' records (one request when a path shows the same record).
+  const queried = [...wiring.ports, ...wiring.drafts];
   const results = useQueries({
-    queries: wiring.ports.map((port) => {
+    queries: queried.map((port) => {
       const params = argsOf(port, read, routeParams);
       return {
         queryKey: ["queries", port.query, params],
@@ -355,6 +374,12 @@ function Live({
     return () => subscription.unsubscribe();
   });
 
+  /** The query's latest answer for the path it fills, from the query cache. */
+  const answerOf = (path: string): unknown => {
+    const port = queried.find((p) => p.path === path) as Port;
+    return client.getQueryData(["queries", port.query, argsOf(port, read, routeParams)]);
+  };
+
   async function run(action: ActionPayload, event: CommandWiring) {
     const { shape } = wiring.contract.commands[event.command].input;
     // Each entry as its input's rule reads it: text trimmed, an optional blank as null. One the rule refuses (the
@@ -387,22 +412,31 @@ function Live({
     await refetchAfter(event.command, wiring, client);
     successes.succeeded(action.sourceComponentId);
     await inOrder(event.onSuccess, (step) => {
-      if ("reset" in step) write(step.reset, first.get(step.reset));
-      else if ("set" in step) write(step.set, step.value);
+      if ("reset" in step) {
+        const draft = drafts.get(step.reset);
+        if (draft === undefined) write(step.reset, first.get(step.reset));
+        // The record as the command left it: the refetched answer, which its path is given only on the next render.
+        else copy(draft, answerOf(draft.path));
+      } else if ("set" in step) write(step.set, step.value);
       else if ("toast" in step) notify.success(step.toast);
       // The route and params were checked against the app's routes when the binding was compiled.
       else return navigate({ to: step.navigate, params: step.params?.(answer.result) } as never);
     });
   }
 
-  const ready = results.every((result, i) => result.data !== undefined || read(wiring.ports[i].path) !== undefined);
+  const ready = results.every((result, i) => result.data !== undefined || read(queried[i].path) !== undefined);
   const failure = results
     .map((result) => result.error)
     .find((error): error is Error => error !== null && !isSessionLost(error));
   return (
     <Stack gap="4">
       {results.map((result, i) => (
-        <Answer key={wiring.ports[i].path} data={result.data} path={wiring.ports[i].path} write={write} />
+        <Answer
+          key={queried[i].path}
+          data={result.data}
+          path={queried[i].path}
+          write={drafts.has(queried[i].path) ? onRecord : write}
+        />
       ))}
       {wiring.urls.length > 0 && <UrlSync urls={wiring.urls} live={live} />}
       {failure && gone(failure) && <ErrorMessage title="This link no longer works">{failure.message}</ErrorMessage>}
@@ -420,7 +454,9 @@ function Live({
       {ready ? (
         <FormRulesContext.Provider value={rules}>
           <CommandSuccessesContext.Provider value={successes}>
-            <A2uiSurface surface={model} />
+            <DialogOpensContext.Provider value={dialogOpens}>
+              <A2uiSurface surface={model} />
+            </DialogOpensContext.Provider>
           </CommandSuccessesContext.Provider>
         </FormRulesContext.Provider>
       ) : (

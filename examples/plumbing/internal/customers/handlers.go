@@ -40,6 +40,14 @@ func (s Service) AddCustomer(ctx context.Context, tx pgx.Tx, caller *authn.Princ
 	return CustomerAdded{ID: id}, err
 }
 
+// Validate is editCustomer's own rules, after the contract's: none.
+func (a EditCustomer) Validate() (EditCustomer, error) { return a, nil }
+
+func (s Service) EditCustomer(ctx context.Context, tx pgx.Tx, caller *authn.Principal, in EditCustomer) (CustomerChanged, error) {
+	err := s.Edit(ctx, tx, caller, in.ID, in.Version, NewCustomer{Name: in.Name, Email: in.Email, Phone: in.Phone, SendTexts: in.SendTexts})
+	return CustomerChanged{ID: in.ID}, err
+}
+
 // Validate is addProperty's own rules, after the contract's: none.
 func (a AddProperty) Validate() (AddProperty, error) { return a, nil }
 

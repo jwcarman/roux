@@ -1,7 +1,7 @@
 {
   "permissions": {
     "customers.read": "See customers and their properties",
-    "customers.write": "Add customers and their properties"
+    "customers.write": "Add and change customers and their properties"
   },
   "types": {
     "CustomerRow": {
@@ -32,7 +32,8 @@
     "PropertyChoice": { "value": "id", "label": "text" },
     "PropertyChoices": { "properties": "PropertyChoice[]" },
     "CustomerAdded": { "id": "id" },
-    "PropertyAdded": { "id": "id" }
+    "PropertyAdded": { "id": "id" },
+    "CustomerChanged": { "id": "id" }
   },
   "queries": {
     "customers": {
@@ -82,6 +83,19 @@
         "postalCode": { "type": "text", "max": 20 }
       },
       "result": "CustomerAdded"
+    },
+    "editCustomer": {
+      "permission": "customers.write",
+      "emits": ["customersChanged"],
+      "input": {
+        "id": "id",
+        "name": { "type": "text", "max": 120 },
+        "email": "email?",
+        "phone": "phone?",
+        "sendTexts": "boolean",
+        "version": "integer"
+      },
+      "result": "CustomerChanged"
     },
     "addProperty": {
       "permission": "customers.write",

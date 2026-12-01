@@ -333,6 +333,19 @@ function boundNode(path: string, id: string, name: string, type: () => TypeNode)
   return node;
 }
 
+/**
+ * A record's version beside the fields a surface shows or edits (`/customerDraft/version`): the one path a context may
+ * read that no component uses, since a draft copies it from its record for the submit to send. It is added to the
+ * object it is read from, as the number a version is; undefined for any other path no component uses.
+ */
+function versionBeside(data: ObjectNode, keys: string[]): TypeNode | undefined {
+  const parent = lookup(data, keys.slice(0, -1));
+  if (keys.at(-1) !== "version" || parent?.kind !== "object") return undefined;
+  const version = leaf("number");
+  parent.fields.set("version", version);
+  return version;
+}
+
 /** What each event carries: a row action's row fields, each a row's text (an id), and an event's context. */
 function eventsOf(data: ObjectNode, sent: Event[], rowSent: RowAction[]): Map<string, TypeNode> {
   const events = new Map<string, TypeNode>();
@@ -350,7 +363,8 @@ function eventsOf(data: ObjectNode, sent: Event[], rowSent: RowAction[]): Map<st
   for (const { name, context = {} } of sent) {
     const fields = Object.entries(context).map(([key, value]): [string, TypeNode] => {
       if (!isBinding(value)) return [key, literalType(value)];
-      const found = lookup(data, absoluteKeys(value["@path"], `${name}'s context`));
+      const keys = absoluteKeys(value["@path"], `${name}'s context`);
+      const found = lookup(data, keys) ?? versionBeside(data, keys);
       if (found === undefined) {
         throw new Error(
           `${name}'s context reads ${value["@path"]}, which nothing on the surface shows or edits; bind it to a path a component uses.`,

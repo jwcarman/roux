@@ -100,6 +100,8 @@ func TestLoadRefuses(t *testing.T) {
 	cases := []struct{ name, text, want string }{
 		{"an unknown key", `{"queries": {"items": {"permission": "users.read", "dependOn": [], "row": "R", "sorts": ["A"], "defaultSort": "A"}}, "types": {"R": {"id": "id"}}}`, `unknown key "dependOn"`},
 		{"an unknown type word", `{"types": {"R": {"id": "uuid"}}}`, `"uuid" is not a type`},
+		{"a command with no result", `{"commands": {"add": {"permission": "users.read", "input": {}}}}`, `command add has no result: name the type it answers, as "result": "ThingChanged" with a "ThingChanged": {"id": "id"} under "types"`},
+		{"a lookup with no result", `{"lookups": {"thing": {"permission": "users.read"}}}`, `lookup thing has no result: name the type it answers`},
 		{"a missing named type", `{"lookups": {"thing": {"permission": "users.read", "result": "Thing"}}}`, `no type named Thing`},
 		{"a lower-case type name", `{"types": {"row": {"id": "id"}}}`, `type names are PascalCase`},
 		{"an inline object", `{"types": {"R": {"inner": {"a": "text"}}}}`, `name the object in "types"`},

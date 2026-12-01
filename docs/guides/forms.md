@@ -670,7 +670,8 @@ tests; in a form, use them through `f.`.
 ## Versions and 409 conflicts
 
 An edit form must not quietly undo someone else's save. roux handles this with the record's
-`version`, end to end:
+`version`, end to end. On a surface, a Form editing `draft(query(...))` sends the version it was
+copied with ([Surfaces](surfaces.md#editing-a-record)); a hand-written form does it like this:
 
 1. **The server** keeps a `version` on the row and takes the one the client read in the request. It
    refuses a missing version (`400` on `version`) and, when they differ, answers

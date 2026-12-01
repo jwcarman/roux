@@ -72,6 +72,7 @@ export interface CorrectTimes {
   id: string;
   arrivedAt: string;
   doneAt: string;
+  version: number;
 }
 
 export interface CreateEstimate {
@@ -102,6 +103,10 @@ export interface CustomerAdded {
 }
 
 export interface CustomerArgs {
+  id: string;
+}
+
+export interface CustomerChanged {
   id: string;
 }
 
@@ -178,6 +183,15 @@ export interface CustomerRow {
 export interface DeclineEstimate {
   id: string;
   reason?: string | null;
+}
+
+export interface EditCustomer {
+  id: string;
+  name: string;
+  email?: string | null;
+  phone?: string | null;
+  sendTexts: boolean;
+  version: number;
 }
 
 export interface Estimate {
@@ -368,6 +382,8 @@ export interface Job {
   day: string | null;
   at: string | null;
   hours: number | null;
+  length: "30m" | "1h" | "1h30" | "2h" | "3h" | "4h" | "6h" | "8h" | null;
+  plumberId: string | null;
   plumberName: string | null;
   arrivedAt: string | null;
   arrivalEnteredAt: string | null;
@@ -611,6 +627,7 @@ export interface ScheduleJob {
   at: string;
   length: string;
   plumberId: string;
+  version: number;
 }
 
 export interface SendEstimate {
@@ -671,6 +688,7 @@ export interface Commands {
   customerAcceptEstimate: { input: CustomerAcceptEstimate; result: EstimateChanged; emits: ["estimatesChanged"] };
   customerDeclineEstimate: { input: CustomerDeclineEstimate; result: EstimateChanged; emits: ["estimatesChanged"] };
   declineEstimate: { input: DeclineEstimate; result: EstimateChanged; emits: ["estimatesChanged"] };
+  editCustomer: { input: EditCustomer; result: CustomerChanged; emits: ["customersChanged"] };
   markArrived: { input: MarkArrived; result: JobChanged; emits: ["jobsChanged"] };
   markDone: { input: MarkDone; result: JobChanged; emits: ["jobsChanged"] };
   onMyWay: { input: OnMyWay; result: JobChanged; emits: [] };
@@ -749,6 +767,7 @@ export const commandSchemas = {
     id: id(),
     arrivedAt: moment(),
     doneAt: moment(),
+    version: integer(),
   }),
   createEstimate: z.object({
     customerId: id(),
@@ -768,6 +787,14 @@ export const commandSchemas = {
   declineEstimate: z.object({
     id: id(),
     reason: text().max(500).optional(),
+  }),
+  editCustomer: z.object({
+    id: id(),
+    name: text().max(120),
+    email: email().optional(),
+    phone: phone().optional(),
+    sendTexts: boolean(),
+    version: integer(),
   }),
   markArrived: z.object({
     id: id(),
@@ -814,6 +841,7 @@ export const commandSchemas = {
     at: time(),
     length: oneOf(["30m", "1h", "1h30", "2h", "3h", "4h", "6h", "8h"]),
     plumberId: id(),
+    version: integer(),
   }),
   sendEstimate: z.object({
     id: id(),
@@ -873,6 +901,7 @@ export const contract = {
     customerAcceptEstimate: { emits: ["estimatesChanged"], input: commandSchemas.customerAcceptEstimate },
     customerDeclineEstimate: { emits: ["estimatesChanged"], input: commandSchemas.customerDeclineEstimate },
     declineEstimate: { emits: ["estimatesChanged"], input: commandSchemas.declineEstimate },
+    editCustomer: { emits: ["customersChanged"], input: commandSchemas.editCustomer },
     markArrived: { emits: ["jobsChanged"], input: commandSchemas.markArrived },
     markDone: { emits: ["jobsChanged"], input: commandSchemas.markDone },
     onMyWay: { emits: [], input: commandSchemas.onMyWay },

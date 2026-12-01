@@ -18,7 +18,8 @@
       "id": "contactCard",
       "component": "Card",
       "title": "Contact",
-      "children": ["contact"]
+      "children": ["contact"],
+      "actions": ["editingContact"]
     },
     {
       "id": "contact",
@@ -41,6 +42,86 @@
           "field": "email"
         }
       ]
+    },
+    {
+      "id": "editingContact",
+      "component": "Dialog",
+      "label": "Edit",
+      "title": "Edit contact",
+      "adds": false,
+      "variant": "outline",
+      "children": ["contactForm"]
+    },
+    {
+      "id": "contactForm",
+      "component": "Form",
+      "children": ["editName", "editContact", "editSendTexts", "saveContact"]
+    },
+    {
+      "id": "editName",
+      "component": "InputField",
+      "label": "Name",
+      "value": {
+        "@path": "/contactDraft/name"
+      }
+    },
+    {
+      "id": "editContact",
+      "component": "Row",
+      "children": ["editPhone", "editEmail"]
+    },
+    {
+      "id": "editPhone",
+      "component": "InputField",
+      "label": "Phone",
+      "type": "tel",
+      "value": {
+        "@path": "/contactDraft/phone"
+      }
+    },
+    {
+      "id": "editEmail",
+      "component": "InputField",
+      "label": "Email",
+      "type": "email",
+      "value": {
+        "@path": "/contactDraft/email"
+      }
+    },
+    {
+      "id": "editSendTexts",
+      "component": "CheckboxField",
+      "label": "Send texts",
+      "value": {
+        "@path": "/contactDraft/sendTexts"
+      }
+    },
+    {
+      "id": "saveContact",
+      "component": "Button",
+      "label": "Save",
+      "action": {
+        "event": {
+          "name": "editCustomer",
+          "context": {
+            "name": {
+              "@path": "/contactDraft/name"
+            },
+            "phone": {
+              "@path": "/contactDraft/phone"
+            },
+            "email": {
+              "@path": "/contactDraft/email"
+            },
+            "sendTexts": {
+              "@path": "/contactDraft/sendTexts"
+            },
+            "version": {
+              "@path": "/contactDraft/version"
+            }
+          }
+        }
+      }
     },
     {
       "id": "propertiesCard",

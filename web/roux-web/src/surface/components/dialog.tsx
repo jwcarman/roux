@@ -24,6 +24,9 @@ export class CommandSuccesses {
 
 export const CommandSuccessesContext = createContext<CommandSuccesses | null>(null);
 
+/** Told each time a Dialog opens, by its component id, before its children draw: the drafts it edits are copied then. */
+export const DialogOpensContext = createContext<{ opened: (dialogId: string) => void } | null>(null);
+
 const DialogC = defineComponent(DialogApi, ({ props, buildChild }) => {
   const id = useComponentId();
   const [open, setOpen] = useState(false);
@@ -31,6 +34,7 @@ const DialogC = defineComponent(DialogApi, ({ props, buildChild }) => {
   const [close] = useState(() => () => setOpen(false));
   const body = useRef<HTMLDivElement>(null);
   const successes = useContext(CommandSuccessesContext);
+  const opens = useContext(DialogOpensContext);
   // A command sent from inside it (its Form's submit) closes it once it succeeds; one from elsewhere leaves it be.
   useEffect(
     () =>
@@ -44,7 +48,16 @@ const DialogC = defineComponent(DialogApi, ({ props, buildChild }) => {
   );
   if (props.when === false) return null;
   return (
-    <Dialog.Root size="lg" open={open} onOpenChange={(event) => setOpen(event.open)} lazyMount unmountOnExit>
+    <Dialog.Root
+      size="lg"
+      open={open}
+      onOpenChange={(event) => {
+        if (event.open) opens?.opened(id);
+        setOpen(event.open);
+      }}
+      lazyMount
+      unmountOnExit
+    >
       <Dialog.Trigger asChild>
         <Button data-component-id={id} alignSelf="flex-start" variant={props.variant ?? "solid"}>
           {props.adds !== false && <LuPlus aria-hidden />}

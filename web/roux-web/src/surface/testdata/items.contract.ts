@@ -1,7 +1,8 @@
 // The items app's contract, as roux's contract.gen.ts would be generated for it: what the surface tests bind to.
 
 import { z } from "zod";
-import { date, text } from "../../form/rules";
+import { boolean, date, id, integer, money, text } from "../../form/rules";
+import type { Money } from "../../money/money";
 
 export interface AddItem {
   title: string;
@@ -38,15 +39,40 @@ export interface Counts {
 
 export type NoArgs = Record<string, never>;
 
+/** One item as its page shows it, with the version an edit is made from. */
+export interface Item {
+  id: string;
+  title: string;
+  notes: string | null;
+  price: Money | null;
+  done: boolean;
+  version: number;
+}
+
+export interface ItemArgs {
+  id: string;
+}
+
+export interface EditItem {
+  id: string;
+  title: string;
+  notes?: string | null;
+  price?: Money | null;
+  done: boolean;
+  version: number;
+}
+
 export interface Queries {
   items: { kind: "query"; args: ItemsArgs; row: ItemRow; dependsOn: ["ItemAdded"] };
   itemsWithoutStatus: { kind: "query"; args: ItemsArgs; row: Omit<ItemRow, "status">; dependsOn: [] };
   counts: { kind: "lookup"; args: NoArgs; row: Counts; dependsOn: ["ItemAdded", "ItemDone"] };
   recent: { kind: "query"; args: NoArgs; row: ItemRow; dependsOn: ["ItemAdded"] };
+  item: { kind: "lookup"; args: ItemArgs; row: Item; dependsOn: ["ItemEdited"] };
 }
 
 export interface Commands {
   addItem: { input: AddItem; result: Added; emits: ["ItemAdded"] };
+  editItem: { input: EditItem; result: null; emits: ["ItemEdited"] };
 }
 
 export const commandSchemas = {
@@ -54,6 +80,14 @@ export const commandSchemas = {
     title: text().max(120),
     day: date(),
     notes: text().max(2000).optional(),
+  }),
+  editItem: z.object({
+    id: id(),
+    title: text().max(120),
+    notes: text().max(2000).optional(),
+    price: money().optional(),
+    done: boolean(),
+    version: integer(),
   }),
 } as const;
 
@@ -63,8 +97,10 @@ export const contract = {
     itemsWithoutStatus: { kind: "query", dependsOn: [] },
     counts: { kind: "lookup", dependsOn: ["ItemAdded", "ItemDone"] },
     recent: { kind: "query", dependsOn: ["ItemAdded"] },
+    item: { kind: "lookup", dependsOn: ["ItemEdited"] },
   },
   commands: {
     addItem: { emits: ["ItemAdded"], input: commandSchemas.addItem },
+    editItem: { emits: ["ItemEdited"], input: commandSchemas.editItem },
   },
 } as const;

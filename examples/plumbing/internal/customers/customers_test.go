@@ -149,3 +149,22 @@ func TestACustomerWhoTakesTextsIsKeptSo(t *testing.T) {
 		t.Fatalf("Dana takes texts, Marcus doesn't: %+v, %+v", one, pg.Data)
 	}
 }
+
+func TestACustomerIsEditedFromTheVersionLoadedAndAStaleEditIsRefused(t *testing.T) {
+	_, owner, user := setup(t)
+	id := add(t, owner, "Dana Diaz", "12 Elm St")
+	var before customers.Customer
+	owner.Get("/api/queries/customer?id="+id).Want(t, 200, "before").Decode(t, &before)
+	edit := map[string]any{"id": id, "name": "Dana Diaz-Reed", "email": "dana@example.com", "phone": "  ", "sendTexts": true, "version": before.Version}
+	user.Post("/api/commands/editCustomer", edit).Want(t, 403, "a user edits")
+	owner.Post("/api/commands/editCustomer", edit).Want(t, 200, "edit")
+	var after customers.Customer
+	owner.Get("/api/queries/customer?id="+id).Want(t, 200, "after").Decode(t, &after)
+	if after.Name != "Dana Diaz-Reed" || after.Email == nil || *after.Email != "dana@example.com" || after.Phone != nil ||
+		!after.SendTexts || after.Version != before.Version+1 {
+		t.Fatalf("after the edit: %+v", after)
+	}
+	owner.Post("/api/commands/editCustomer", edit).Want(t, 409, "an edit from the version before")
+	edit["id"] = "00000000-0000-0000-0000-000000000001"
+	owner.Post("/api/commands/editCustomer", edit).Want(t, 404, "an unknown customer")
+}

@@ -212,8 +212,14 @@ func (r *reader) lookups(f *Feature, raw json.RawMessage) {
 		if r.endpoint("lookup", kv, &l) {
 			where := "lookup " + kv.key
 			r.opener(where, l.Permission, l.Link)
+			var result TypeRef
+			if l.Result == "" {
+				r.bad("", "%s has no result: name the type it answers", where)
+			} else {
+				result = r.typeRef(where+" result", l.Result)
+			}
 			f.Lookups = append(f.Lookups, Lookup{Name: kv.key, Permission: l.Permission, Link: l.Link, DependsOn: l.DependsOn,
-				Args: r.fields(where+" args", l.Args, false), Result: r.typeRef(where+" result", l.Result)})
+				Args: r.fields(where+" args", l.Args, false), Result: result})
 		}
 	}
 }

@@ -303,6 +303,39 @@ describe("surfaceTypes", () => {
     );
   });
 
+  it("anEventContextMayReadTheVersionBesideTheFieldsItEditsAsANumberTheDraftHolds", () => {
+    const name = { id: "name", component: "InputField", label: "N", value: at("/draft/name") };
+    const send = (path: string): SurfaceComponent => ({
+      id: "go",
+      component: "Button",
+      label: "Go",
+      action: { event: { name: "save", context: { name: at("/draft/name"), version: at(path) } } },
+    });
+    const out = types(column("root", ["name", "go"]), name, send("/draft/version"));
+    expect(out).toContain("  draft: {\n    name: string;\n    version: number;\n  };\n");
+    expect(out).toContain("  save: {\n    name: string;\n    version: number;\n  };\n");
+    for (const path of ["/draft/versoin", "/elsewhere/version", "/draft/name/version"]) {
+      expect(() => types(column("root", ["name", "go"]), name, send(path))).toThrow(
+        `save's context reads ${path}, which nothing on the surface shows or edits; bind it to a path a component uses.`,
+      );
+    }
+  });
+
+  it("anEventContextMayReadTheVersionBesideFieldsDeeperInTheData", () => {
+    const atField = { id: "at", component: "InputField", label: "At", value: at("/job/schedule/at") };
+    const go: SurfaceComponent = {
+      id: "go",
+      component: "Button",
+      label: "Go",
+      action: {
+        event: { name: "save", context: { at: at("/job/schedule/at"), version: at("/job/schedule/version") } },
+      },
+    };
+    expect(types(column("root", ["at", "go"]), atField, go)).toContain(
+      "  job: {\n    schedule: {\n      at: string;\n      version: number;\n    };\n  };\n",
+    );
+  });
+
   it("anEventContextReadingAnUntypedPathIsAnError", () => {
     const name = { id: "name", component: "InputField", label: "N", value: at("/draft/name") };
     const send = (path: string): SurfaceComponent => ({

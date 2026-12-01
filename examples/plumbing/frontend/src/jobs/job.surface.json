@@ -138,6 +138,9 @@
             },
             "plumberId": {
               "@path": "/scheduleDraft/plumberId"
+            },
+            "version": {
+              "@path": "/scheduleDraft/version"
             }
           }
         }
@@ -203,6 +206,9 @@
             },
             "doneAt": {
               "@path": "/correctDraft/doneAt"
+            },
+            "version": {
+              "@path": "/correctDraft/version"
             }
           }
         }
