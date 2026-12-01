@@ -17,7 +17,8 @@ type Inbox struct {
 	Clock func() time.Time
 }
 
-// InboxMessage is an email or a text the inbox received; MessageID is its roux_message's.
+// InboxMessage is an email or a text the inbox received; MessageID is its roux_message's, and Status
+// and Reason are that message's now.
 type InboxMessage struct {
 	ID        uuid.UUID `json:"id"`
 	MessageID uuid.UUID `json:"messageId"`
@@ -27,6 +28,8 @@ type InboxMessage struct {
 	Text      string    `json:"text"`
 	HTML      string    `json:"html"`
 	At        time.Time `json:"at"`
+	Status    Status    `json:"status"`
+	Reason    string    `json:"reason"`
 }
 
 // Name is the inbox's provider name in roux_message.
@@ -55,14 +58,31 @@ func (i *Inbox) keep(ctx context.Context, m InboxMessage) (string, error) {
 // Messages is what the inbox received, newest first: all of it, or only what went to the address or
 // number to (compared without case).
 func (i *Inbox) Messages(ctx context.Context, to string) ([]InboxMessage, error) {
-	rows, err := i.Pool.Query(ctx, `select id, message_id, channel, to_address, subject, body_text, body_html, at
-		from roux_inbox where $1 = '' or lower(to_address) = lower($1) order by at desc, id`, to)
+	return i.query(ctx, `where $1 = '' or lower(i.to_address) = lower($1) order by i.at desc, i.id`, to)
+}
+
+// message is the one the inbox keeps as id, or pgx.ErrNoRows.
+func (i *Inbox) message(ctx context.Context, id uuid.UUID) (InboxMessage, error) {
+	all, err := i.query(ctx, `where i.id = $1`, id)
+	if err != nil {
+		return InboxMessage{}, err
+	}
+	if len(all) == 0 {
+		return InboxMessage{}, pgx.ErrNoRows
+	}
+	return all[0], nil
+}
+
+func (i *Inbox) query(ctx context.Context, where string, arg any) ([]InboxMessage, error) {
+	rows, err := i.Pool.Query(ctx, `select i.id, i.message_id, i.channel, i.to_address, i.subject, i.body_text, i.body_html, i.at,
+		coalesce(m.status, 'sent'), coalesce(m.reason, '')
+		from roux_inbox i left join roux_message m on m.id = i.message_id `+where, arg)
 	if err != nil {
 		return nil, err
 	}
 	return pgx.CollectRows(rows, func(r pgx.CollectableRow) (InboxMessage, error) {
 		var m InboxMessage
-		err := r.Scan(&m.ID, &m.MessageID, &m.Channel, &m.To, &m.Subject, &m.Text, &m.HTML, &m.At)
+		err := r.Scan(&m.ID, &m.MessageID, &m.Channel, &m.To, &m.Subject, &m.Text, &m.HTML, &m.At, &m.Status, &m.Reason)
 		return m, err
 	})
 }

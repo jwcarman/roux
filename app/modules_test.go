@@ -108,7 +108,7 @@ func TestEmailLinkIsAModuleOfItsOwn(t *testing.T) {
 	t.Setenv("EMAIL_RESEND_INTERVAL", "1s")
 	t.Setenv("EMAIL_TOKEN_TTL", "10m")
 	e := emailLink(t)
-	if e.Name() != "email-link" || len(e.Migrations()) != 1 || e.SignIn() == nil {
+	if e.Name() != "email-link" || len(e.Migrations()) != 3 || e.SignIn() == nil {
 		t.Fatalf("%s %d %v", e.Name(), len(e.Migrations()), e.SignIn())
 	}
 }
@@ -133,6 +133,8 @@ func TestEmailLinkRefusesWhatItCannotUse(t *testing.T) {
 	_, err = app.EmailLinkFromEnv("Acme", fstest.MapFS{"signin.txt": {Data: []byte("Hi")}})
 	wantError(t, err, "signin.txt", "sign-in")
 
+	t.Setenv("MAIL_PROVIDER", "smtp")
+	t.Setenv("SMTP_ADDR", "smtp.example.com:587")
 	t.Setenv("SMTP_ALLOW_PLAINTEXT", "TRUE")
 	_, err = app.EmailLinkFromEnv("Acme", nil)
 	wantError(t, err, "SMTP_ALLOW_PLAINTEXT must be true or false", `"TRUE"`)
@@ -337,6 +339,7 @@ func assembled(t *testing.T, schema string) (*app.Kit, error) {
 	e := emailLink(t)
 	k := kit()
 	k.Pool = pgtest.Pool(t, schema)
+	t.Cleanup(k.Drain) // stops the outbox before the database closes
 	return k, app.Assemble(context.Background(), k, e, app.UsersFromEnv(e))
 }
 
@@ -380,7 +383,9 @@ func TestTheUsersModuleKeepsTheOwnerItHasWithoutOwnerSettings(t *testing.T) {
 	t.Setenv("OWNER_EMAIL", "")
 	t.Setenv("OWNER_NAME", "")
 	e := emailLink(t)
-	if err := app.Assemble(context.Background(), &app.Kit{Mux: api.NewMux(), AppName: "Acme", Pool: k.Pool}, e, app.UsersFromEnv(e)); err != nil {
+	restarted := &app.Kit{Mux: api.NewMux(), AppName: "Acme", Pool: k.Pool}
+	t.Cleanup(restarted.Drain)
+	if err := app.Assemble(context.Background(), restarted, e, app.UsersFromEnv(e)); err != nil {
 		t.Fatalf("a restart once the owner exists: %v", err)
 	}
 }
@@ -428,12 +433,14 @@ func TestARoutesPermissionMustBeOneSomeRoleHolds(t *testing.T) {
 	e := emailLink(t)
 	k := kit()
 	k.Pool = pgtest.Pool(t, "app_route_permissions")
+	t.Cleanup(k.Drain)
 	err := app.Assemble(context.Background(), k, e, app.UsersFromEnv(e), routeModule{"users.raed"})
 	wantError(t, err, `GET /api/notes needs "users.raed"`, "grant it to OWNER")
 
 	e = emailLink(t)
 	k = kit()
 	k.Pool = pgtest.Pool(t, "app_route_permissions")
+	t.Cleanup(k.Drain)
 	if err := app.Assemble(context.Background(), k, e, app.UsersFromEnv(e), routeModule{"users.read"}); err != nil {
 		t.Fatalf("a permission OWNER holds: %v", err)
 	}
@@ -491,6 +498,7 @@ func TestTheOwnersChoicesKeepWhileTheRestFollowTheLook(t *testing.T) {
 	k := kit()
 	k.DefaultTheme = spa.Friendly.Theme("Acme")
 	k.Pool = pgtest.Pool(t, "app_theme_look")
+	t.Cleanup(k.Drain)
 	if err := app.Assemble(context.Background(), k, e, app.UsersFromEnv(e)); err != nil {
 		t.Fatal(err)
 	}
@@ -508,15 +516,15 @@ func TestTheOwnersChoicesKeepWhileTheRestFollowTheLook(t *testing.T) {
 }
 
 func TestTheEmailModuleGivesTheKitItsMailerBeforeTheFeaturesMount(t *testing.T) {
-	e := emailLink(t)
-	k := &app.Kit{}
-	if err := e.Mount(context.Background(), k); err != nil {
-		t.Fatal(err)
-	}
+	k, _ := mounted(t, "app_mailer")
 	if k.Mail == nil {
 		t.Fatal("the kit has no mailer")
 	}
-	e.Drain()
+}
+
+func TestTheEmailModuleNeedsADatabase(t *testing.T) {
+	err := emailLink(t).Mount(context.Background(), &app.Kit{Mux: api.NewMux()})
+	wantError(t, err, "database", "DATABASE_URL")
 }
 
 func TestPublicURLIsWhereBrowsersReachTheAppWithNoTrailingSlash(t *testing.T) {

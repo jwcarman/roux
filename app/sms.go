@@ -9,17 +9,17 @@ import (
 
 	"golang.org/x/text/language"
 
+	"github.com/jwcarman/roux/outbox"
 	"github.com/jwcarman/roux/pgdb"
 	"github.com/jwcarman/roux/sms"
 )
 
-// SMS is the app's texts: Kit.SMS, through Twilio or, in development, Mailpit.
+// SMS is the app's texts: Kit.SMS, delivered by Twilio or the inbox (SMS_PROVIDER).
 type SMS struct {
 	provider string
 	twilio   *sms.Twilio
 	email    *EmailLink
 	region   string
-	texter   *sms.Texter
 }
 
 func (*SMS) Name() string                 { return "sms" }
@@ -33,54 +33,61 @@ func (*SMS) mountsFirst() {
 // webhookPath is where Twilio reports replies and delivery: PUBLIC_URL + webhookPath is what to give it.
 const webhookPath = "/api/roux/sms/twilio"
 
-// Mount sets Kit.SMS before the app's features mount, and serves Twilio's webhook when it is the provider.
+// Mount sets Kit.SMS before the app's features mount, its texts queued in the email module's outbox. It
+// serves Twilio's webhook when Twilio delivers, and the inbox page when the inbox does and the email
+// module has not.
 func (s *SMS) Mount(_ context.Context, k *Kit) error {
-	var sender sms.Sender = s.twilio
-	if s.twilio == nil {
-		sender = sms.ToMail(s.email.mail)
+	if k.Outbox == nil || s.email == nil {
+		return errors.New("sms: the email module must mount first: texts are queued in its outbox " +
+			"(pass SMSFromEnv the module EmailLinkFromEnv made, and list that module first)")
 	}
-	texter, err := sms.New(sms.Config{App: k.AppName, Region: s.region, Sender: sender, Pool: k.Pool})
+	if s.twilio != nil {
+		k.Outbox.UseText(s.twilio)
+	} else {
+		k.Outbox.UseText(s.email.inbox)
+	}
+	texter, err := sms.New(sms.Config{App: k.AppName, Region: s.region, Outbox: k.Outbox})
 	if err != nil {
 		return err
 	}
-	s.texter, k.SMS = texter, texter
+	k.SMS = texter
+	s.email.texts, s.email.reply = s.provider, texter.Reply
 	if s.twilio != nil {
 		// Twilio's signature, not a session or a CSRF token, is what this route checks.
 		k.Mux.HandleRoux("POST "+webhookPath, sms.TwilioWebhook(texter, s.twilio.AuthToken, PublicURL()+webhookPath))
+	} else if s.email.provider != "inbox" {
+		outbox.InboxRoutes(k.Mux, s.email.inbox, s.email.inboxActions(k))
 	}
 	return nil
 }
 
-// Drain waits for texts accepted a moment ago to go out.
-func (s *SMS) Drain() {
-	if s.texter != nil {
-		s.texter.Wait()
-	}
-}
+// smsProviders are SMS_PROVIDER's values, as errors list them.
+const smsProviders = "twilio, inbox"
 
-// SMSFromEnv is the texts module. With no SMS_PROVIDER, texts go to Mailpit as emails to
-// <number>@sms.localhost, through the email module's mail server; an app deployed behind an https://
-// PUBLIC_URL that defines any text must name its provider.
+// SMSFromEnv is the texts module. Unset SMS_PROVIDER is the inbox on an http:// PUBLIC_URL; an app
+// deployed behind https:// that defines any text must name its provider.
 //
-//	SMS_PROVIDER        twilio (default: none, Mailpit)
-//	TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN   the Twilio account's
-//	SMS_FROM            the business's Twilio number, in E.164 (+16145550100)
+//	SMS_PROVIDER        twilio or inbox (the inbox sends nothing: it keeps each text for the page at /api/roux/inbox)
+//	TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN   with twilio: the Twilio account's
+//	SMS_FROM            with twilio: the business's Twilio number, in E.164 (+16145550100)
 //	ORG_LOCALE          its country is where a number written without + is read (en-US: US)
 func SMSFromEnv(email *EmailLink) (*SMS, error) { return smsFromEnv(email, sms.Defined()) }
 
 func smsFromEnv(email *EmailLink, defined int) (*SMS, error) {
+	if email == nil {
+		return nil, errors.New("sms: the email module is required (set CODE_SECRET): texts are queued in its outbox")
+	}
 	region, _ := language.Make(Getenv("ORG_LOCALE", "en-US")).Region()
 	s := &SMS{email: email, region: region.String()}
 	switch provider := os.Getenv("SMS_PROVIDER"); provider {
 	case "":
 		if defined > 0 && strings.HasPrefix(publicURL(), "https://") {
-			return nil, errors.New("SMS_PROVIDER is not set, and the app sends texts: name the provider that delivers them " +
-				"(SMS_PROVIDER=twilio, with TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN and SMS_FROM); only development sends them to Mailpit")
+			return nil, errors.New("SMS_PROVIDER is not set, and the app sends texts: name who delivers them (" + smsProviders + "); " +
+				"SMS_PROVIDER=twilio takes TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN and SMS_FROM, and SMS_PROVIDER=inbox sends nothing, for a test server")
 		}
-		if email == nil {
-			return nil, errors.New("sms: the email module is required: in development texts go to Mailpit as emails")
-		}
-		s.provider = "mailpit"
+		s.provider = "inbox"
+	case "inbox":
+		s.provider = "inbox"
 	case "twilio":
 		tw := &sms.Twilio{AccountSID: os.Getenv("TWILIO_ACCOUNT_SID"), AuthToken: os.Getenv("TWILIO_AUTH_TOKEN"),
 			From: os.Getenv("SMS_FROM"), StatusURL: PublicURL() + webhookPath}
@@ -94,7 +101,7 @@ func smsFromEnv(email *EmailLink, defined int) (*SMS, error) {
 		}
 		s.provider, s.twilio = "twilio", tw
 	default:
-		return nil, fmt.Errorf("SMS_PROVIDER is %q: the providers roux has are twilio, or none for Mailpit in development", provider)
+		return nil, fmt.Errorf("SMS_PROVIDER is %q: the providers roux has are %s", provider, smsProviders)
 	}
 	return s, nil
 }

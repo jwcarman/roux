@@ -1,6 +1,7 @@
 package app
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -29,6 +30,7 @@ import (
 	"github.com/jwcarman/roux/mail"
 	"github.com/jwcarman/roux/money"
 	"github.com/jwcarman/roux/organization"
+	"github.com/jwcarman/roux/outbox"
 	"github.com/jwcarman/roux/pgdb"
 	"github.com/jwcarman/roux/theme"
 	"github.com/jwcarman/roux/users"
@@ -127,67 +129,141 @@ func plainHTTPOffThisMachine(address string) bool {
 	return ip == nil || !ip.IsLoopback()
 }
 
-// EmailLink is sign-in by an emailed link or typed code.
+// EmailLink is sign-in by an emailed link or typed code, and the app's email: it owns the outbox
+// every email and text is queued in, and the provider that delivers the emails (MAIL_PROVIDER).
 type EmailLink struct {
 	Method *emaillink.Method
 
-	mail   *mail.SMTP
-	mailer *mail.Mailer
-	checks sync.WaitGroup
+	provider     string // smtp, resend or inbox
+	smtp         *mail.SMTP
+	resend       *mail.Resend
+	resendSecret string
+	outbox       *outbox.Outbox
+	inbox        *outbox.Inbox
+	mailer       *mail.Mailer
+	checks       sync.WaitGroup
+	// texts is the SMS module's provider and reply its answer to a text, once it has mounted.
+	texts string
+	reply func(ctx context.Context, from, body string) (string, error)
 }
 
-// Mount sets Kit.Mail, the app's own emails' mailer, before the app's features mount.
-func (e *EmailLink) Mount(_ context.Context, k *Kit) error {
-	k.Mail = e.mailer
+// Mount opens the outbox on the database and sets Kit.Outbox and Kit.Mail, before the app's features
+// mount. It serves Resend's webhook when Resend delivers, and the inbox page when the inbox does.
+func (e *EmailLink) Mount(ctx context.Context, k *Kit) error {
+	if k.Pool == nil {
+		return errors.New("the email module needs a database (set DATABASE_URL): emails and texts are queued in it for delivery")
+	}
+	if err := e.outbox.Open(ctx, k.Pool); err != nil {
+		return err
+	}
+	e.inbox = &outbox.Inbox{Pool: k.Pool, Clock: time.Now}
+	switch e.provider {
+	case "smtp":
+		e.outbox.UseEmail(e.smtp)
+	case "resend":
+		e.outbox.UseEmail(e.resend)
+		// Resend's signature, not a session or a CSRF token, is what this route checks.
+		k.Mux.HandleRoux("POST "+mail.ResendWebhookPath, mail.ResendWebhook(k.Pool, e.resendSecret, time.Now))
+	default:
+		e.outbox.UseEmail(e.inbox)
+		outbox.InboxRoutes(k.Mux, e.inbox, e.inboxActions(k))
+	}
+	k.Outbox, k.Mail = e.outbox, e.mailer
 	return nil
 }
 
-// mountsFirst marks the mailer to mount before the app's features, which send mail from Mount.
+// inboxActions are the inbox page's buttons: a bounce suppresses the address as a real one does, and
+// a reply is answered as Twilio's webhook would answer it.
+func (e *EmailLink) inboxActions(k *Kit) outbox.InboxActions {
+	return outbox.InboxActions{
+		Bounce: func(ctx context.Context, id uuid.UUID, address string) error {
+			now := time.Now()
+			if err := outbox.Update(ctx, k.Pool, id, outbox.Bounced, "bounced in the inbox", now); err != nil {
+				return err
+			}
+			return mail.Suppress(ctx, k.Pool, address, "bounced in the inbox", now)
+		},
+		Reply: func(ctx context.Context, from, body string) (string, error) {
+			if e.reply == nil {
+				return "", errors.New("texting is off: the SMS module answers replies")
+			}
+			return e.reply(ctx, from, body)
+		},
+	}
+}
+
+// mountsFirst marks the email module to mount before the app's features, which send mail from Mount.
 func (*EmailLink) mountsFirst() {
-	// Only a marker: Mount sets Kit.Mail, which the app's features read while they mount.
+	// Only a marker: Mount sets Kit.Mail and Kit.Outbox, which the app's features read while they mount.
 }
 
 // mailCheckTimeout bounds the startup check of the mail server.
 const mailCheckTimeout = 10 * time.Second
 
-// Start checks the mail server in the background (connect, secure, sign in; nothing is sent), so
-// a slow or unreachable one never holds up startup. A failure is logged as an ERROR naming the
-// cause: until it is fixed nobody can sign in by email. It is checked once; a failed send is
-// logged the same way later.
+// Start begins delivering, and says how. With SMTP it checks the mail server in the background
+// (connect, secure, sign in; nothing is sent), so a slow or unreachable one never holds up startup:
+// a failure is logged as an ERROR naming the cause. The inbox is a WARN: it shows sign-in links to
+// anyone who reaches the server.
 func (e *EmailLink) Start(ctx context.Context, _ *Kit) error {
-	e.checks.Go(func() {
-		ctx, cancel := context.WithTimeout(ctx, mailCheckTimeout)
-		defer cancel()
-		if err := e.mail.Check(ctx); err != nil {
-			slog.ErrorContext(ctx, "the mail server cannot be used: sign-in emails will not go out until this is fixed", "err", err)
-			return
-		}
-		slog.InfoContext(ctx, "mail server ready", "addr", e.mail.Addr)
-	})
-	return nil
+	if e.provider == "smtp" {
+		e.checks.Go(func() {
+			ctx, cancel := context.WithTimeout(ctx, mailCheckTimeout)
+			defer cancel()
+			if err := e.smtp.Check(ctx); err != nil {
+				slog.ErrorContext(ctx, "the mail server cannot be used: sign-in emails will not go out until this is fixed", "err", err)
+				return
+			}
+			slog.InfoContext(ctx, "mail server ready", "addr", e.smtp.Addr)
+		})
+	}
+	if e.provider == "inbox" || e.texts == "inbox" {
+		slog.WarnContext(ctx, "the inbox shows every email and text, sign-in links included, to anyone who can reach this server: "+
+			"use it only with test data", "inbox", PublicURL()+outbox.InboxPath)
+	}
+	slog.InfoContext(ctx, "delivery", "email", e.provider, "texts", cmp.Or(e.texts, "off"))
+	return e.outbox.Start(ctx)
 }
 
-// Drain waits for the mail server check and for emails accepted a moment ago to go out.
+// drainTimeout bounds how long shutdown waits for the messages being delivered.
+const drainTimeout = 10 * time.Second
+
+// Drain waits for the mail server check and stops the outbox once the messages being delivered are
+// done; a message not yet taken goes out after the next start.
 func (e *EmailLink) Drain() {
 	e.checks.Wait()
 	e.Method.Wait()
-	e.mailer.Wait()
+	ctx, cancel := context.WithTimeout(context.Background(), drainTimeout)
+	defer cancel()
+	if err := e.outbox.Stop(ctx); err != nil {
+		slog.Error("stopping the outbox", "err", err)
+	}
 }
 
-func (*EmailLink) Name() string                 { return "email-link" }
-func (*EmailLink) Migrations() []pgdb.Migration { return []pgdb.Migration{emaillink.Migration} }
-func (e *EmailLink) SignIn() authn.Method       { return e.Method }
+func (*EmailLink) Name() string { return "email-link" }
+func (*EmailLink) Migrations() []pgdb.Migration {
+	return []pgdb.Migration{outbox.Migration, mail.Migration, emaillink.Migration}
+}
+func (e *EmailLink) SignIn() authn.Method { return e.Method }
+
+// mailProviders are MAIL_PROVIDER's values, as errors list them.
+const mailProviders = "resend, smtp, inbox"
 
 // EmailLinkFromEnv is the email module: sign-in by an emailed link or typed code, which every
-// other way in (passkeys, providers, API keys, bearer tokens) builds on. CODE_SECRET is required.
+// other way in (passkeys, providers, API keys, bearer tokens) builds on, and the app's email.
+// CODE_SECRET is required.
 //
-//	CODE_SECRET   at least 32 random characters (openssl rand -base64 32), the same on every instance;
-//	              weaker than about 128 bits logs a warning, and make dev's secret is refused behind an https:// PUBLIC_URL
-//	PUBLIC_URL    where browsers reach the app (default http://localhost:8080); sign-in links point here
-//	SMTP_ADDR     host:port of the mail server (default localhost:1025, Mailpit)
-//	MAIL_FROM     the sender's address (default no-reply@localhost)
-//	SMTP_USERNAME, SMTP_PASSWORD  the mail server's login, if it asks for one (both, or neither)
-//	SMTP_ALLOW_PLAINTEXT  true to send without STARTTLS to a relay off this machine, on a network you trust
+//	CODE_SECRET    at least 32 random characters (openssl rand -base64 32), the same on every instance;
+//	               weaker than about 128 bits logs a warning, and make dev's secret is refused behind an https:// PUBLIC_URL
+//	PUBLIC_URL     where browsers reach the app (default http://localhost:8080); sign-in links point here
+//	MAIL_PROVIDER  who delivers the email: resend, smtp or inbox. Unset is the inbox on an http:// PUBLIC_URL,
+//	               and refused behind https://. The inbox sends nothing: it keeps each email and text for the
+//	               page at /api/roux/inbox, for development and test servers
+//	MAIL_FROM      the sender (default no-reply@localhost; required with resend, on a domain verified there)
+//	RESEND_API_KEY, RESEND_WEBHOOK_SECRET   with resend: the API key, and the signing secret (whsec_...) of the
+//	               webhook at PUBLIC_URL/api/roux/mail/resend (events email.sent, delivered, bounced, complained)
+//	SMTP_ADDR      with smtp: host:port of the mail server (required)
+//	SMTP_USERNAME, SMTP_PASSWORD  with smtp: the mail server's login, if it asks for one (both, or neither)
+//	SMTP_ALLOW_PLAINTEXT  with smtp: true to send without STARTTLS to a relay off this machine, on a network you trust
 //	EMAIL_RESEND_INTERVAL, EMAIL_TOKEN_TTL   durations such as 1s or 5m (defaults 60s and 5m)
 //
 // emails is the app's own wording for roux's emails (emaillink.Config.Templates): the template's
@@ -209,22 +285,8 @@ func EmailLinkFromEnv(appName string, emails fs.FS) (*EmailLink, error) {
 	if err != nil {
 		return nil, err
 	}
-	plaintext, err := boolean("SMTP_ALLOW_PLAINTEXT", false)
-	if err != nil {
-		return nil, err
-	}
-	user, password := os.Getenv("SMTP_USERNAME"), os.Getenv("SMTP_PASSWORD")
-	if (user == "") != (password == "") {
-		return nil, errors.New("SMTP_USERNAME and SMTP_PASSWORD go together: set both to sign in to the mail server, or neither")
-	}
-	sender := &mail.SMTP{
-		Addr:           Getenv("SMTP_ADDR", "localhost:1025"),
-		From:           Getenv("MAIL_FROM", "no-reply@localhost"),
-		Username:       user,
-		Password:       password,
-		AllowPlaintext: plaintext,
-	}
-	if err := checkMailSettings(sender); err != nil {
+	e := &EmailLink{outbox: outbox.New(outbox.Config{Clock: time.Now})}
+	if err := e.provide(); err != nil {
 		return nil, err
 	}
 	m, err := emaillink.New(emaillink.Config{
@@ -234,7 +296,7 @@ func EmailLinkFromEnv(appName string, emails fs.FS) (*EmailLink, error) {
 		TokenTTL:       ttl,
 		AppName:        appName,
 		Templates:      emails,
-		Sender:         sender,
+		Outbox:         e.outbox,
 	})
 	if err != nil {
 		return nil, err
@@ -243,11 +305,78 @@ func EmailLinkFromEnv(appName string, emails fs.FS) (*EmailLink, error) {
 	if err != nil {
 		return nil, err
 	}
-	mailer, err := mail.New(mail.Config{App: appName, Layout: layout, Sender: sender})
+	mailer, err := mail.New(mail.Config{App: appName, Layout: layout, Outbox: e.outbox})
 	if err != nil {
 		return nil, err
 	}
-	return &EmailLink{Method: m, mail: sender, mailer: mailer}, nil
+	e.Method, e.mailer = m, mailer
+	return e, nil
+}
+
+// provide reads MAIL_PROVIDER and the chosen provider's settings.
+func (e *EmailLink) provide() error {
+	switch provider := os.Getenv("MAIL_PROVIDER"); provider {
+	case "":
+		if strings.HasPrefix(publicURL(), "https://") {
+			return errors.New("MAIL_PROVIDER is not set: name who delivers the app's email (" + mailProviders + "); " +
+				"MAIL_PROVIDER=inbox sends nothing and shows every email on a page, for a test server")
+		}
+		e.provider = "inbox"
+	case "inbox":
+		e.provider = "inbox"
+	case "smtp":
+		return e.provideSMTP()
+	case "resend":
+		return e.provideResend()
+	default:
+		return fmt.Errorf("MAIL_PROVIDER is %q: the providers roux has are %s", provider, mailProviders)
+	}
+	return nil
+}
+
+func (e *EmailLink) provideSMTP() error {
+	plaintext, err := boolean("SMTP_ALLOW_PLAINTEXT", false)
+	if err != nil {
+		return err
+	}
+	user, password := os.Getenv("SMTP_USERNAME"), os.Getenv("SMTP_PASSWORD")
+	if (user == "") != (password == "") {
+		return errors.New("SMTP_USERNAME and SMTP_PASSWORD go together: set both to sign in to the mail server, or neither")
+	}
+	if os.Getenv("SMTP_ADDR") == "" {
+		return errors.New("SMTP_ADDR is required with MAIL_PROVIDER=smtp: the mail server's host:port, such as smtp.example.com:587")
+	}
+	s := &mail.SMTP{
+		Addr:           os.Getenv("SMTP_ADDR"),
+		From:           Getenv("MAIL_FROM", "no-reply@localhost"),
+		Username:       user,
+		Password:       password,
+		AllowPlaintext: plaintext,
+	}
+	if err := checkMailSettings(s); err != nil {
+		return err
+	}
+	e.provider, e.smtp = "smtp", s
+	return nil
+}
+
+func (e *EmailLink) provideResend() error {
+	r := &mail.Resend{APIKey: os.Getenv("RESEND_API_KEY"), From: os.Getenv("MAIL_FROM")}
+	secret := os.Getenv("RESEND_WEBHOOK_SECRET")
+	for _, s := range []struct{ name, value, what string }{
+		{"RESEND_API_KEY", r.APIKey, "an API key from Resend's dashboard"},
+		{"RESEND_WEBHOOK_SECRET", secret, "the signing secret (whsec_...) of the webhook at PUBLIC_URL" + mail.ResendWebhookPath},
+		{"MAIL_FROM", r.From, "the sender, on a domain verified in Resend, such as \"Acme <hello@acme.com>\""},
+	} {
+		if s.value == "" {
+			return fmt.Errorf("%s is required with MAIL_PROVIDER=resend: %s", s.name, s.what)
+		}
+	}
+	if _, err := netmail.ParseAddress(r.From); err != nil {
+		return fmt.Errorf("MAIL_FROM is %q: it must be an email address, such as \"Acme <hello@acme.com>\"", r.From)
+	}
+	e.provider, e.resend, e.resendSecret = "resend", r, secret
+	return nil
 }
 
 // checkMailSettings refuses SMTP_ADDR and MAIL_FROM that could never work: typos, not outages.

@@ -9,18 +9,7 @@ import (
 
 	"github.com/jwcarman/roux/api"
 	"github.com/jwcarman/roux/app"
-	"github.com/jwcarman/roux/pgtest"
 )
-
-func TestTextsGoToMailpitWithNoProvider(t *testing.T) {
-	m, err := app.SMSWith(emailLink(t), 1)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if got := app.SMSProvider(m); got != "mailpit" {
-		t.Fatalf("provider %q", got)
-	}
-}
 
 func TestTwilioNeedsEachOfItsSettings(t *testing.T) {
 	e := emailLink(t)
@@ -47,7 +36,7 @@ func TestAnUnknownProviderIsRefused(t *testing.T) {
 	e := emailLink(t)
 	t.Setenv("SMS_PROVIDER", "carrier-pigeon")
 	_, err := app.SMSWith(e, 1)
-	wantError(t, err, `SMS_PROVIDER is "carrier-pigeon"`, "twilio")
+	wantError(t, err, `SMS_PROVIDER is "carrier-pigeon"`, "twilio, inbox")
 }
 
 func TestADeployedAppThatTextsNeedsAProvider(t *testing.T) {
@@ -71,55 +60,30 @@ func TestTheRegionIsTheOrganizationsCountry(t *testing.T) {
 	}
 }
 
-func TestTheSMSModuleGivesTheKitItsTexterBeforeTheFeaturesMount(t *testing.T) {
-	e := emailLink(t)
-	k := &app.Kit{Mux: api.NewMux(), AppName: "Acme", Pool: pgtest.Pool(t, "app_sms")}
-	if err := e.Mount(context.Background(), k); err != nil {
-		t.Fatal(err)
+func TestWithTwilioTheModuleServesItsSignedWebhook(t *testing.T) {
+	t.Setenv("SMS_PROVIDER", "twilio")
+	t.Setenv("TWILIO_ACCOUNT_SID", "AC123")
+	t.Setenv("TWILIO_AUTH_TOKEN", "token")
+	t.Setenv("SMS_FROM", "+16145550100")
+	k, out := mounted(t, "app_sms_twilio")
+	w := httptest.NewRecorder()
+	k.Mux.ServeHTTP(w, httptest.NewRequest(http.MethodPost, "/api/roux/sms/twilio", strings.NewReader("Body=STOP")))
+	if w.Code != http.StatusForbidden {
+		t.Fatalf("an unsigned request: %d", w.Code)
 	}
-	m, err := app.SMSWith(e, 1)
+	if !strings.Contains(out, "texts=twilio") {
+		t.Fatalf("the log does not name twilio:\n%s", out)
+	}
+}
+
+func TestTheSMSModuleNeedsTheEmailModuleMountedFirst(t *testing.T) {
+	m, err := app.SMSWith(emailLink(t), 1)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if m.Name() != "sms" || len(m.Migrations()) != 1 {
 		t.Fatalf("module %q, %d migrations", m.Name(), len(m.Migrations()))
 	}
-	if err := m.Mount(context.Background(), k); err != nil {
-		t.Fatal(err)
-	}
-	if k.SMS == nil {
-		t.Fatal("the kit has no texter")
-	}
-	m.Drain()
-	e.Drain()
-}
-
-func TestWithTwilioTheModuleServesItsSignedWebhook(t *testing.T) {
-	e := emailLink(t)
-	t.Setenv("SMS_PROVIDER", "twilio")
-	t.Setenv("TWILIO_ACCOUNT_SID", "AC123")
-	t.Setenv("TWILIO_AUTH_TOKEN", "token")
-	t.Setenv("SMS_FROM", "+16145550100")
-	m, err := app.SMSWith(e, 1)
-	if err != nil {
-		t.Fatal(err)
-	}
-	k := &app.Kit{Mux: api.NewMux(), AppName: "Acme", Pool: pgtest.Pool(t, "app_sms")}
-	if err := m.Mount(context.Background(), k); err != nil {
-		t.Fatal(err)
-	}
-	w := httptest.NewRecorder()
-	k.Mux.ServeHTTP(w, httptest.NewRequest(http.MethodPost, "/api/roux/sms/twilio", strings.NewReader("Body=STOP")))
-	if w.Code != http.StatusForbidden {
-		t.Fatalf("an unsigned request: %d", w.Code)
-	}
-	m.Drain()
-}
-
-func TestDrainBeforeMountWaitsForNothing(t *testing.T) {
-	m, err := app.SMSWith(emailLink(t), 0)
-	if err != nil {
-		t.Fatal(err)
-	}
-	m.Drain()
+	err = m.Mount(context.Background(), &app.Kit{Mux: api.NewMux(), AppName: "Acme"})
+	wantError(t, err, "the email module", "outbox")
 }
