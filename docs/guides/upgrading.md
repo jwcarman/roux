@@ -165,7 +165,8 @@ catalog is 0.8.0. What changes:
 `mail`, `pgdb.AfterCommit`, `app.PublicURL`, the contract's `"link"` endpoints, `PublicFrame` and a
 DataList item's `hideWhenEmpty` are new ([Email](email.md#the-apps-own-emails)). `cqrs.Module` now
 migrates the links' table (`roux-links`) too, on the next start. A DataList's values now line up in
-one column. No template file changed.
+one column. Template file: `go.mod`'s `go` line is `go 1.27.4` (Go 1.27.0's `net/http` and
+`crypto/x509` have known vulnerabilities, which `govulncheck` reports; CI installs the version it names).
 
 **Start places, moments, card links.** The catalog is 0.12.0. Nothing to change: a `moment` column format, a
 CardList's `link`, a Dialog's `adds` and `variant`, several `start` places in the navigation (one per role; the

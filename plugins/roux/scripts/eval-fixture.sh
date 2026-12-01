@@ -42,7 +42,7 @@ fi
 
 # The toolchain the sandbox runs: any Go 1.27 other than the one installed (go switches only to a
 # different version). The app's go.mod says go 1.27, so any 1.27.x builds it.
-EVAL_GO=go1.27.3
+EVAL_GO=go1.27.4
 GOLANGCI_LINT_VERSION=v2.15.0
 
 if [ "$#" -ne 2 ]; then
