@@ -2,6 +2,14 @@ import { Box, Button, Center, Icon, Skeleton, Table, VisuallyHidden, type TableR
 import { flexRender, type Header, type Table as ReactTable } from "@tanstack/react-table";
 import { LuArrowDown, LuArrowUp, LuArrowUpDown } from "react-icons/lu";
 
+/**
+ * Where a column's heading and values line up: its `meta: { align: "end" }` puts them at the end (amounts and
+ * counts); anything else, at the start.
+ */
+function alignOf(meta: unknown): "end" | undefined {
+  return (meta as { align?: unknown } | undefined)?.align === "end" ? "end" : undefined;
+}
+
 export type TanstackTableProps<T> = Omit<TableRootProps, "children"> & {
   table: ReactTable<T>;
   /** True while the first rows load: placeholder rows instead of {@link emptyText}. */
@@ -73,21 +81,23 @@ export function TanstackTable<T>({
                 const content = header.isPlaceholder
                   ? null
                   : flexRender(header.column.columnDef.header, header.getContext());
+                const align = alignOf(header.column.columnDef.meta);
                 if (!header.column.getCanSort()) {
                   return (
-                    <Table.ColumnHeader key={header.id} {...HEADING}>
+                    <Table.ColumnHeader key={header.id} {...HEADING} textAlign={align}>
                       {content}
                     </Table.ColumnHeader>
                   );
                 }
                 return (
-                  <Table.ColumnHeader key={header.id} aria-sort={ariaSort(header)} {...HEADING}>
-                    {/* Its padding taken back, so the heading starts where the values under it do. */}
+                  <Table.ColumnHeader key={header.id} aria-sort={ariaSort(header)} {...HEADING} textAlign={align}>
+                    {/* Its padding taken back, so the heading starts (or ends) where the values under it do. */}
                     <Button
                       className="group"
                       size="xs"
                       variant="ghost"
-                      ms="-2.5"
+                      ms={align === "end" ? undefined : "-2.5"}
+                      me={align === "end" ? "-2.5" : undefined}
                       color="inherit"
                       onClick={header.column.getToggleSortingHandler()}
                     >
@@ -104,7 +114,7 @@ export function TanstackTable<T>({
           {rows.map((row) => (
             <Table.Row key={row.id}>
               {row.getVisibleCells().map((cell) => (
-                <Table.Cell key={cell.id} {...CELL}>
+                <Table.Cell key={cell.id} {...CELL} textAlign={alignOf(cell.column.columnDef.meta)}>
                   {flexRender(cell.column.columnDef.cell, cell.getContext())}
                 </Table.Cell>
               ))}

@@ -97,6 +97,14 @@ Template files:
   `money()` reads the locale's format (`450.50` in de-DE is `Must be an amount`); `moneyInputOf` writes
   the locale's decimal mark. `dateTimeInputOf` is gone and `InputField` takes no `datetime-local`: use `DateTimeField`. A moment reads back from Postgres in UTC (`...Z`): a test matching an offset
   fails. `rouxtest`'s Kit has an organization (UTC, en-US, USD).
+- New, nothing to change (catalog 0.9.0): `param("x")` query args and `{ navigate, params }` after a
+  command (`surfaces.md`); `Dialog`; DataTable `actions` and its `number` format; money and number
+  columns end-aligned (`meta: { align: "end" }` on a hand-written table's column); `InputField` types
+  `search` and `url`; `npm run surfaces` refuses a prop the catalog refuses. The contract's `email` and
+  `phone` kinds replace a `text` field plus a `Validate` check.
+- Template file: `frontend/package.json`'s scripts are `"surfaces": "roux-surface-types"` and
+  `"surfaces:check": "roux-surface-types --check"` (no glob: the bin finds every surface under `src/`,
+  and an app with none passes).
 - A member of the wrong type (`1.5` for an integer) is a 400 with `errors` on that field (`Must be a
   whole number`), no longer a `detail` saying `has the wrong type`; a test matching the old words fails.
 - Replace `.claude/skills/roux/` with the fresh app's copy.

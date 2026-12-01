@@ -70,10 +70,14 @@ builds a query and a command.
 }
 ```
 
-- Field types: `text`, `integer`, `number`, `boolean`, `id`, `date` (`2026-11-24`), `time`
+- Field types: `text`, `email` (an email address), `phone` (a phone number), `integer`, `number`, `boolean`, `id`, `date` (`2026-11-24`), `time`
   (`14:30`), `moment` (a timestamp), `money` (`money.md`: checked in the organization's currency, which
   `ORG_CURRENCY` must set; no `money[]`), a type the file names, `users.Member`. `?` optional, `[]` a
   list. A choice: `{ "choice": [...] }`, `"optional": true` for an optional one.
+- `email` and `phone` are text both sides check with one rule (`problem.Email`, `problem.Phone`; the
+  browser's `email()`, `phone()`), refused under the field: "Must be a valid email address", "Is not
+  in the expected format". Trimmed, no limits, a `string`. Use them for every address and number,
+  never `text` plus a check in `Validate`.
 - Args are single values (query parameters). Input fields are single values or lists of them, never
   a named type. A lookup with no `args` takes none.
 - A command input's field may be an object with limits: `{ "type": "text", "max": 120 }`,
@@ -101,8 +105,8 @@ builds a query and a command.
   `page.ListConfig[LabelsSort, LabelRow]`, a term for each).
 - `AddLabel{Name string; Colour AddLabelColour}`, `AddLabelColourGray`...: the command's input,
   shaped and within its limits (text trimmed; an optional one left blank `nil`); the feature adds
-  its `Validate`. The generated checks call `problem.TextLength(s, least, most)` and
-  `problem.Range(n, least, most)`.
+  its `Validate`. The generated checks call `problem.TextLength(s, least, most)`,
+  `problem.Range(n, least, most)`, `problem.Email(s)` and `problem.Phone(s)`.
 - `Handlers`: `Labels(ctx, db page.Querier, caller *authn.Principal, req page.Request, search string,
   args LabelsArgs) (page.Page[LabelRow], error)`; `LabelCount(ctx, db, caller) (LabelCount,
   error)` (no args, so no args parameter); `AddLabel(ctx, tx pgx.Tx, caller, in AddLabel) (Added,

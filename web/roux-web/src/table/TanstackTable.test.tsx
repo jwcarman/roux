@@ -48,6 +48,24 @@ describe("TanstackTable", () => {
     expect(headers.map((header) => header.textContent)).toEqual(["", "Contact"]);
   });
 
+  it("puts a column whose meta aligns it to the end there, its heading and its values, sortable or not", () => {
+    const columns: ColumnDef<Person, unknown>[] = [
+      column.accessor("name", { id: "NAME", header: "Name", meta: { align: "start" } }),
+      column.accessor("email", { id: "EMAIL", header: "Email", meta: { align: "end" } }),
+      column.accessor("id", { id: "ID", header: "Id", enableSorting: false, meta: { align: "end" } }),
+    ];
+    renderWithProviders(<Harness columns={columns} />);
+    const align = (element: HTMLElement) => getComputedStyle(element).textAlign;
+    const [name, email, id] = screen.getAllByRole("columnheader");
+    const [nameCell, emailCell, idCell] = screen.getAllByRole("cell");
+    expect([email, id, emailCell, idCell].map(align)).toEqual(["end", "end", "end", "end"]);
+    expect([name, nameCell].map(align)).not.toContain("end");
+    // A sortable heading's button gives back its padding on the values' side, so the words line up with them.
+    const button = (header: HTMLElement) => getComputedStyle(within(header).getByRole("button"));
+    expect([button(name).marginInlineStart, button(name).marginInlineEnd]).toEqual(["-10px", "0px"]);
+    expect([button(email).marginInlineStart, button(email).marginInlineEnd]).toEqual(["0px", "-10px"]);
+  });
+
   it("says there are no rows, not that it is loading or failed, by default", () => {
     renderWithProviders(<Harness rows={0} />);
     expect(screen.getByText("No rows.")).toBeInTheDocument();

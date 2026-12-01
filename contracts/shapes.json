@@ -11,6 +11,10 @@
     { "name": "a missing moment", "kind": "moment", "value": null, "message": "Must not be empty" },
     { "name": "a malformed moment", "kind": "moment", "value": "noon", "message": "Invalid value" },
     { "name": "a missing choice", "kind": "choice", "value": null, "message": "Must not be empty" },
-    { "name": "blank text", "kind": "text", "value": "  ", "message": "Must not be blank" }
+    { "name": "blank text", "kind": "text", "value": "  ", "message": "Must not be blank" },
+    { "name": "a blank email address", "kind": "email", "value": "  ", "message": "Must not be blank" },
+    { "name": "a malformed email address", "kind": "email", "value": "ann@", "message": "Must be a valid email address" },
+    { "name": "a blank phone number", "kind": "phone", "value": "  ", "message": "Must not be blank" },
+    { "name": "a malformed phone number", "kind": "phone", "value": "call me", "message": "Is not in the expected format" }
   ]
 }

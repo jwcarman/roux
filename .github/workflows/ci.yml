@@ -170,9 +170,9 @@ jobs:
         if: steps.app-modules.outputs.cache-hit != 'true'
         working-directory: template/frontend
         run: npm ci --ignore-scripts && npm ci --ignore-scripts --prefix lint-tools
-      - name: Front end formatting and lint
+      - name: Front end formatting, lint and surfaces
         working-directory: template/frontend
-        run: npm run format:check && npm run lint
+        run: npm run format:check && npm run lint && npm run surfaces:check
       - name: Front end tests with coverage, then the build
         working-directory: template/frontend
         run: npm run coverage && npm run build

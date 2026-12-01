@@ -161,6 +161,10 @@ func tsRule(t TypeRef, rules map[string]bool) string {
 	switch t.Kind {
 	case Text:
 		r = call("text", "")
+	case Email:
+		r = call("email", "")
+	case Phone:
+		r = call("phone", "")
 	case Integer:
 		r = call("integer", "")
 	case Number:

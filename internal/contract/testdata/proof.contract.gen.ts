@@ -1,7 +1,7 @@
 // Generated from the contract files by roux generate. Do not edit.
 
 import { z } from "zod";
-import { boolean, date, id, integer, list, moment, money, number, oneOf, text, time } from "@jwcarman/roux-web/form";
+import { boolean, date, email, id, integer, list, moment, money, number, oneOf, phone, text, time } from "@jwcarman/roux-web/form";
 import type { Money } from "@jwcarman/roux-web/money";
 
 export interface ActivityEntry {
@@ -53,6 +53,8 @@ export interface ShapeThing {
   when: string;
   size: string;
   label: string;
+  mail: string;
+  call: string;
 }
 
 export interface ThingArgs {
@@ -81,6 +83,8 @@ export interface ThingsArgs {
   size?: "small" | "large";
   from?: string;
   owner?: string;
+  maker?: string;
+  line?: string;
 }
 
 export interface Queries {
@@ -129,6 +133,8 @@ export const commandSchemas = {
     when: moment(),
     size: oneOf(["small", "large"]),
     label: text(),
+    mail: email(),
+    call: phone(),
   }),
 } as const;
 

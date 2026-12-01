@@ -87,12 +87,16 @@ type ThingsArgs struct {
 	Size  *ThingsArgsSize
 	From  *time.Time
 	Owner *uuid.UUID
+	Maker *string
+	Line  *string
 }
 
 type thingsArgsWire struct {
 	Size  string `query:"size" oneof:"small,large"`
 	From  string `query:"from"`
 	Owner string `query:"owner"`
+	Maker string `query:"maker"`
+	Line  string `query:"line"`
 }
 
 func (w thingsArgsWire) parse() (ThingsArgs, error) {
@@ -117,6 +121,22 @@ func (w thingsArgsWire) parse() (ThingsArgs, error) {
 			bad = append(bad, problem.Violation{Field: "owner", Message: problem.InvalidValue})
 		} else {
 			a.Owner = &v
+		}
+	}
+	if s := strings.TrimSpace(w.Maker); s != "" {
+		if m := problem.Email(s); m != "" {
+			bad = append(bad, problem.Violation{Field: "maker", Message: m})
+		} else {
+			v := s
+			a.Maker = &v
+		}
+	}
+	if s := strings.TrimSpace(w.Line); s != "" {
+		if m := problem.Phone(s); m != "" {
+			bad = append(bad, problem.Violation{Field: "line", Message: m})
+		} else {
+			v := s
+			a.Line = &v
 		}
 	}
 	if len(bad) > 0 {
@@ -491,6 +511,8 @@ type ShapeThing struct {
 	When   time.Time
 	Size   ShapeThingSize
 	Label  string
+	Mail   string
+	Call   string
 }
 
 // shapeThingWire is the shapeThing command's input as JSON brings it.
@@ -504,6 +526,8 @@ type shapeThingWire struct {
 	When   *string  `json:"when"`
 	Size   *string  `json:"size"`
 	Label  *string  `json:"label"`
+	Mail   *string  `json:"mail"`
+	Call   *string  `json:"call"`
 	clean  ShapeThing
 }
 
@@ -578,6 +602,28 @@ func (w shapeThingWire) Validate() (shapeThingWire, error) {
 	}
 	if in.Label == "" {
 		bad = append(bad, problem.Violation{Field: "label", Message: problem.MustNotBeBlank})
+	}
+	if w.Mail != nil {
+		if s := strings.TrimSpace(*w.Mail); s != "" {
+			if m := problem.Email(s); m != "" {
+				bad = append(bad, problem.Violation{Field: "mail", Message: m})
+			}
+			in.Mail = s
+		}
+	}
+	if in.Mail == "" {
+		bad = append(bad, problem.Violation{Field: "mail", Message: problem.MustNotBeBlank})
+	}
+	if w.Call != nil {
+		if s := strings.TrimSpace(*w.Call); s != "" {
+			if m := problem.Phone(s); m != "" {
+				bad = append(bad, problem.Violation{Field: "call", Message: m})
+			}
+			in.Call = s
+		}
+	}
+	if in.Call == "" {
+		bad = append(bad, problem.Violation{Field: "call", Message: problem.MustNotBeBlank})
 	}
 	if len(bad) > 0 {
 		return w, problem.Validation(bad...)

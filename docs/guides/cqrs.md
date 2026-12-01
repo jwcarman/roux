@@ -74,8 +74,8 @@ Roux The Day's items, shortened:
 
 - **permissions**: each permission the feature checks, with what it means. An endpoint's
   `permission` must be one of them or one of roux's (`app.RouxPermissions()`).
-- **types**: the shapes the endpoints answer, by name. A field's type is one word: `text`,
-  `integer`, `number`, `boolean`, `id` (a UUID), `date` (`2026-11-24`), `time` (`14:30`), `moment`
+- **types**: the shapes the endpoints answer, by name. A field's type is one word: `text`, `email`
+  (an email address), `phone` (a phone number), `integer`, `number`, `boolean`, `id` (a UUID), `date` (`2026-11-24`), `time` (`14:30`), `moment`
   (a timestamp), `money` (an amount in the organization's currency, `{ "minorUnits": 45000, "currency": "USD" }`:
   [Money](money.md); never a list or a placeholder), a type the file names, or `users.Member`, roux's member type. `?` makes it
   optional, `[]` a list. A choice is `{ "choice": ["open", "done"] }`, with `"optional": true` for
@@ -89,6 +89,14 @@ Roux The Day's items, shortened:
 - **commands**: the `input` (single values or lists of them, each field a word or an object with
   its [limits](#limits)), the `result` type, the events it `emits`, and optionally an `activity`
   line ([Activity log](activity-log.md)).
+
+An `email` or a `phone` is text that must be an email address or a phone number (digits, spaces and
+`+ - ( ) .`, at least 7 digits). Both sides check it with the same rule: the browser's form refuses
+it as the person types (`email()` and `phone()`), and the server refuses it under its field, in
+the same words ("Must be a valid email address", "Is not in the expected format"), before your
+handler runs (`problem.Email` and `problem.Phone`, which `contracts/email.json` and
+`contracts/phone.json` hold). It arrives trimmed, as text does, and takes no limits. In Go and
+TypeScript it is a `string`.
 
 ### Limits
 
@@ -143,7 +151,8 @@ The Go, for the items above:
   shape and limits: text trimmed, an optional one left blank `nil`. The checks call
   `problem.TextLength(s, least, most)` (a text's length outside its limits, in characters) and
   `problem.Range(n, least, most)` (a number, or a list's count, outside its limits; a nil limit is
-  none), each answering roux's message or `""`;
+  none), `problem.Email(s)` (not an email address: `problem.ValidEmail`) and `problem.Phone(s)` (not
+  a phone number: `problem.BadFormat`), each answering roux's message or `""`;
 - `Handlers`, the interface the feature implements, one method per endpoint:
 
   ```go

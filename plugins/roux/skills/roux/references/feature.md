@@ -146,7 +146,7 @@ make generate
   clean input (`AddLabel`), the `Handlers` interface and `Endpoints(h Handlers)`. It also writes
   `frontend/src/contract.gen.ts` and `frontend/src/permissions.gen.ts`. Never edit them; commit
   them. `cmd/server`'s `rouxtest.Generated` test fails, naming the file, when one is stale.
-- Field types are `text`, `integer`, `number`, `boolean`, `id`, `date` (`2026-11-24`), `time`
+- Field types are `text`, `email`, `phone`, `integer`, `number`, `boolean`, `id`, `date` (`2026-11-24`), `time`
   (`14:30`), `moment` (a timestamp), `money` (`money.md`), a type the file names (`LabelRow`), or
   `users.Member`; `?` is
   optional, `[]` a list. A choice is `{ "choice": [...] }` (`"optional": true` for an optional one),

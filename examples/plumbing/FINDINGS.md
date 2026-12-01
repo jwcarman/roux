@@ -20,3 +20,53 @@ made overnight without James are marked *call*, for his review.
   with Roux The Day's Postgres up, plumbing's `make dev` would have migrated into Roux The Day's
   database. *call:* plumbing uses `plumbing` and `plumbing_e2e`; the ports stay the template's,
   so the two don't run at once. *roux could:* the starter names the database after the app.
+
+## Round one: customers, the price book, estimates
+
+- **A prop the catalog refuses passed `npm run surfaces` and crashed the page.** `"type": "search"`
+  on an InputField generated types happily, then the page showed "Something went wrong" (the A2UI
+  validator refused it at runtime). *Fixed in roux:* `roux-surface-types` checks every component
+  against the catalog's schema, naming the component and the prop
+  (`search (InputField) is not what the catalog allows: type: ...`).
+- **No search or URL input.** roux-web's `InputField` takes `search` and `url`, the catalog didn't.
+  *Fixed in roux:* the catalog's InputField takes them.
+- **No number column.** A count (`propertyCount`) was typed as text, so the binding refused the
+  query's answer. *Fixed in roux:* a DataTable column takes `"format": "number"`.
+- **A hint that misleads.** A FilterChips without a label said: bind it, e.g. `"label": {"@path":
+  "/priceItemsArgsArgs/label"}`: a doubled `Args`, and a path where the literal `"label": "Show"`
+  is what anyone means. *roux could:* suggest a literal for a label.
+- **Every new surface is the same shell by hand.** The route file, the binding, the nav entry and
+  most of the JSON (a table with the query's sorts, a search box, an add form whose fields follow
+  the command's input kinds) are written out again for each page, though the contract already says
+  them. *roux could:* `roux new surface <name> --query <q> --command <c>`, writing a shell that
+  passes the gates, for the agent to reshape (James asked for this on 2026-12-01).
+- **A yes/no column.** The price book's taxable flag has no column: a boolean shows as `true`.
+  *roux could:* a `check` (or `yesNo`) column format.
+- **Amounts are left-aligned in a table.** Prices read better right-aligned. *Fixed in roux:* a
+  DataTable's money and number columns line up at the end, heading and all; a hand-written table's
+  column takes `meta: { align: "end" }`.
+- **No email kind in the contract.** A customer's email was `text`, checked in `Validate` with
+  `emaillink.IsAddress`, and the browser couldn't check it before sending. *Fixed in roux:* the
+  contract's `email` and `phone` kinds, checked by one rule on both sides (`problem.Email`,
+  `problem.Phone`, the browser's `email()` and `phone()`; `contracts/email.json`). James: "a
+  no-brainer", and then "what about a phone number kind?". The customer's `Validate` is empty now.
+- **The add form sat under the table, always open.** A list page is for finding a record; adding
+  one is now and then. James asked whether adding belongs in a dialog. *Fixed in roux:* the catalog's
+  `Dialog`, a button in the page header that opens the add Form and closes once its command
+  succeeds (a refusal keeps it open, under the field).
+- **No way to act on a row.** Retiring a service needed a page of its own or a form with an id.
+  *Fixed in roux:* a DataTable's `actions`, buttons at the end of each row sending its fields, shown
+  only where a yes-or-no field of the row says so (`canRetire`, `canRestore`).
+- **Changing a customer needs a form filled from a lookup.** A surface's form starts from a `local`
+  value; nothing starts it from a lookup's answer (with its version, for a 409). Customers can be
+  added, not edited, this round. Already on the catalog roadmap's first tier.
+- *call:* the tax rate is a setting (`TAX_RATE`, a percentage) copied onto each estimate when it
+  is made, so a change later leaves old estimates as they were. A setting the owner edits on a
+  page needs the form above.
+- **The business can't use its own logo.** The logo is code (`shell/Logo.tsx`, `public/favicon.svg`)
+  a developer replaces; the owner's Appearance page has colours, corners and font, not a logo, and
+  roux keeps no uploaded files at all. An SMB wants its logo in the sidebar, the tab, and above all
+  on what customers see: emailed estimates and invoices, the link pages, printouts. *roux could:*
+  uploads (a stored file, served by roux, checked for type and size), then a logo on the Appearance
+  page that the shell, emails and public pages use, falling back to Logo.tsx. James asked
+  (2026-12-01); planned with round five, where customers first see the business's brand.

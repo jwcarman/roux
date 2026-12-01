@@ -181,6 +181,51 @@ export const attempts = [
       // @ts-expect-error /members/$memberId needs a memberId
       events: { addItem: t.navigate("/members/$memberId") },
     })),
+  // A text arg reads the route's param; a number arg cannot.
+  () =>
+    bind<ItemsSurfaceData, ItemsSurfaceEvents>((t) => ({
+      data: {
+        counts: t.query("counts"),
+        // @ts-expect-error pageIndex is a number; a route param is text
+        items: t.query("items", { status: t.param("memberId"), pageIndex: t.param("page") }),
+        ...locals(t),
+      },
+      events: { addItem: t.none() },
+    })),
+  // A command's success goes to a route with a param filled from its result, typed as the command answers.
+  () =>
+    bind<ItemsSurfaceData, ItemsSurfaceEvents>((t) => ({
+      data: { counts: t.query("counts"), items: t.query("items"), ...locals(t) },
+      events: {
+        addItem: t.command("addItem", (item) => ({ title: item.title, day: item.day }), {
+          onSuccess: [{ navigate: "/members/$memberId", params: (added) => ({ memberId: added.id }) }],
+        }),
+      },
+    })),
+  // A route's params must all be filled, by their names.
+  () =>
+    bind<ItemsSurfaceData, ItemsSurfaceEvents>((t) => ({
+      data: { counts: t.query("counts"), items: t.query("items"), ...locals(t) },
+      events: {
+        addItem: t.command("addItem", (item) => ({ title: item.title, day: item.day }), {
+          // @ts-expect-error /members/$memberId takes memberId, not id
+          onSuccess: [{ navigate: "/members/$memberId", params: (added) => ({ id: added.id }) }],
+        }),
+      },
+    })),
+  // The result has only what the command answers.
+  () =>
+    bind<ItemsSurfaceData, ItemsSurfaceEvents>((t) => ({
+      data: { counts: t.query("counts"), items: t.query("items"), ...locals(t) },
+      events: {
+        addItem: t.command("addItem", (item) => ({ title: item.title, day: item.day }), {
+          onSuccess: [
+            // @ts-expect-error addItem answers an id, not a name
+            { navigate: "/members/$memberId", params: (added: { name: string }) => ({ memberId: added.name }) },
+          ],
+        }),
+      },
+    })),
   // Going to another page ends a command's success: nothing comes after it.
   () =>
     bind<ItemsSurfaceData, ItemsSurfaceEvents>((t) => ({

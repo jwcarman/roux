@@ -146,7 +146,7 @@ const (
 func goType(t TypeRef, owner, field string, w where) string {
 	var base string
 	switch t.Kind {
-	case Text, Time:
+	case Text, Email, Phone, Time:
 		base = "string"
 	case Integer:
 		base = "int64"
@@ -410,6 +410,10 @@ func (g *goGen) scalar(src, dst string, fl Field, owner string) {
 	switch t.Kind {
 	case Text:
 		set("s")
+	case Email, Phone:
+		g.p("if m := problem.%s(s); m != \"\" { bad = append(bad, problem.Violation{Field: %q, Message: m}) } else {", exported(string(t.Kind)), fl.Name)
+		set("s")
+		g.p("}")
 	case Integer:
 		parsed("strconv.ParseInt(s, 10, 64)")
 	case Number:
@@ -578,10 +582,14 @@ func (g *goGen) inputField(fl Field, owner string) {
 			g.p("bad = append(bad, problem.Violation{Field: %q, Message: problem.MustNotBeEmpty})", fl.Name)
 		}
 		g.p("}")
-	case t.Kind == Text:
-		// Text is trimmed: the handler gets what the person meant, and optional blank text is nil.
+	case t.Kind == Text || t.Kind == Email || t.Kind == Phone:
+		// Text is trimmed: the handler gets what the person meant, and optional blank text is nil. An email address
+		// or a phone number is text the browser's rule takes, or a violation in its words.
 		g.p("if w.%s != nil {", field)
 		g.p("if s := strings.TrimSpace(*w.%s); s != \"\" {", field)
+		if t.Kind != Text {
+			g.p("if m := problem.%s(s); m != \"\" { bad = append(bad, problem.Violation{Field: %q, Message: m}) }", exported(string(t.Kind)), fl.Name)
+		}
 		if t.Max != nil {
 			least := int64(1)
 			if t.Optional {
@@ -621,7 +629,7 @@ func amountsOf(c Command) []string {
 // missing is the message for a value left out: text is blank, anything else is empty, in the browser's words
 // (contracts/shapes.json).
 func missing(t TypeRef) string {
-	if t.Kind == Text {
+	if t.Kind == Text || t.Kind == Email || t.Kind == Phone {
 		return "problem.MustNotBeBlank"
 	}
 	return "problem.MustNotBeEmpty"

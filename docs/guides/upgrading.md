@@ -161,6 +161,23 @@ catalog is 0.8.0. What changes:
 - A moment read from Postgres is in UTC (`2026-11-24T15:30:00Z`), not the machine's zone. A test that
   matched an offset (`-05:00`) names itself.
 
+**Detail pages, dialogs, row actions, email and phone.** The catalog is 0.9.0. Nothing to change:
+each is new.
+
+- A binding's query arg may be `param("customerId")`, the route's `$customerId`, and a command's
+  `{ navigate }` may go to a route with `$params`, filled from its result ([Surfaces](surfaces.md)).
+- `Dialog` holds an add Form behind a button; a DataTable's `actions` are buttons at the end of each
+  row; its `number` format shows a count. Its `money` and `number` columns line up at the end, as does
+  a hand-written table's column with `meta: { align: "end" }` ([Tables and paging](tables-and-paging.md)).
+- `InputField` takes `type` `search` and `url`. `npm run surfaces` refuses a component whose props the
+  catalog refuses, naming each prop (the page refused it before, at runtime).
+- The contract has `email` and `phone` kinds, checked on both sides by one rule (`problem.Email`,
+  `problem.Phone`). A `text` field with an address check in `Validate` can become `email`.
+- `roux-surface-types` finds every surface under `src/` itself when given no file, and an app with
+  none yet passes. In `frontend/package.json`, the scripts are `"surfaces": "roux-surface-types"` and
+  `"surfaces:check": "roux-surface-types --check"`: drop the `src/**/*.surface.json`, which the
+  shell expands one folder deep, or not at all when nothing matches.
+
 **A member of the wrong type is a field's problem.** `"estimate": 1.5` for an integer input was a
 400 whose `detail` said `Request body is not valid JSON: estimate has the wrong type.`; it is now
 `The request has invalid fields`, with `errors` on `estimate` (`Must be a whole number`), so it
@@ -175,6 +192,7 @@ shows under the field that sent it. A test that matched the old `detail` names i
 | `cmd/server/contract_test.go` | Take the template's: `rouxtest.Generated(t, "../..")`. |
 | `cmd/server/permissions_test.go` | Delete `TestTheFrontEndListsEveryPermission`; keep the grants test. |
 | `cmd/server/modules.go` | Delete `endpoints()`; `permissions()` lists each feature's generated `Permissions`. |
+| `frontend/package.json` | `"surfaces": "roux-surface-types"`, `"surfaces:check": "roux-surface-types --check"`. |
 
 Replace `.claude/skills/roux/` with the fresh app's copy.
 

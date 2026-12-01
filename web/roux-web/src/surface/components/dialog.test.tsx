@@ -1,0 +1,140 @@
+// @vitest-environment jsdom
+import { act, render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { describe, expect, it } from "vitest";
+import { ThemeProvider } from "../../theme";
+import { renderSurface, startSurface } from "../testSurface";
+import { CommandSuccesses, CommandSuccessesContext } from "./dialog";
+
+const newCustomer = [
+  { id: "root", component: "Row", justify: "spaceBetween", children: ["page"] },
+  { id: "page", component: "Text", text: "Customers" },
+  { id: "add", component: "Dialog", label: "New customer", title: "Add a customer", children: ["addForm"] },
+  { id: "addForm", component: "Form", children: ["name", "save"] },
+  { id: "name", component: "InputField", label: "Name", value: { "@path": "/draft/name" } },
+  {
+    id: "save",
+    component: "Button",
+    label: "Add customer",
+    action: { event: { name: "addCustomer", context: { name: { "@path": "/draft/name" } } } },
+  },
+];
+
+function renderDialog() {
+  const successes = new CommandSuccesses();
+  const components = newCustomer.map((c) => (c.id === "root" ? { ...c, children: ["page", "add"] } : c));
+  const { element } = startSurface(components, { draft: { name: "" } });
+  render(
+    <ThemeProvider>
+      <CommandSuccessesContext.Provider value={successes}>{element}</CommandSuccessesContext.Provider>
+    </ThemeProvider>,
+  );
+  return successes;
+}
+
+const open = () => userEvent.click(screen.getByRole("button", { name: "New customer" }));
+
+describe("Dialog", () => {
+  it("is its button until clicked, then shows its title and children", async () => {
+    renderDialog();
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.queryByLabelText("Name")).toBeNull();
+
+    await open();
+
+    const dialog = await screen.findByRole("dialog", { name: "Add a customer" });
+    expect(dialog).toContainElement(screen.getByLabelText("Name"));
+    expect(dialog).toContainElement(screen.getByRole("button", { name: "Add customer" }));
+  });
+
+  it("closes on its close button", async () => {
+    renderDialog();
+    await open();
+    await screen.findByRole("dialog");
+
+    await userEvent.click(screen.getByRole("button", { name: "Close" }));
+
+    await waitFor(() => expect(screen.getByRole("dialog")).toHaveAttribute("data-state", "closed"));
+  });
+
+  it("closes when a command one of its components sent succeeds", async () => {
+    const successes = renderDialog();
+    await open();
+    await screen.findByRole("dialog");
+
+    act(() => successes.succeeded("save"));
+
+    await waitFor(() => expect(screen.getByRole("dialog")).toHaveAttribute("data-state", "closed"));
+  });
+
+  it("stays open when a command from elsewhere on the page succeeds", async () => {
+    const successes = renderDialog();
+    await open();
+    await screen.findByRole("dialog");
+
+    // An async act lets the dialog's own state machine settle, as it does before a close shows.
+    await act(() => {
+      successes.succeeded("page");
+      return Promise.resolve();
+    });
+
+    expect(screen.getByRole("dialog")).toHaveAttribute("data-state", "open");
+  });
+
+  it("is left closed by a success while it is closed", () => {
+    const successes = renderDialog();
+
+    act(() => successes.succeeded("save"));
+
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("opens and closes on a page without a surface's command successes", async () => {
+    const components = newCustomer.map((c) => (c.id === "root" ? { ...c, children: ["page", "add"] } : c));
+    renderSurface(components, { draft: { name: "" } });
+
+    await open();
+    await screen.findByRole("dialog");
+    await userEvent.click(screen.getByRole("button", { name: "Close" }));
+
+    await waitFor(() => expect(screen.getByRole("dialog")).toHaveAttribute("data-state", "closed"));
+  });
+
+  it("listens to the surface's latest successes", async () => {
+    const first = new CommandSuccesses();
+    const latest = new CommandSuccesses();
+    const components = newCustomer.map((c) => (c.id === "root" ? { ...c, children: ["page", "add"] } : c));
+    const { element } = startSurface(components, { draft: { name: "" } });
+    const page = (successes: CommandSuccesses) => (
+      <ThemeProvider>
+        <CommandSuccessesContext.Provider value={successes}>{element}</CommandSuccessesContext.Provider>
+      </ThemeProvider>
+    );
+    const { rerender } = render(page(first));
+    rerender(page(latest));
+    await open();
+    await screen.findByRole("dialog");
+
+    act(() => latest.succeeded("save"));
+
+    await waitFor(() => expect(screen.getByRole("dialog")).toHaveAttribute("data-state", "closed"));
+  });
+
+  it("in a Row, takes its own width and lines up as a Button does", () => {
+    renderDialog();
+    const slot = screen.getByRole("button", { name: "New customer" }).closest("[data-row-slot]");
+    expect(slot).toHaveAttribute("data-row-button", "");
+  });
+});
+
+describe("CommandSuccesses", () => {
+  it("tells each listener the component that sent the command, until it unsubscribes", () => {
+    const successes = new CommandSuccesses();
+    const heard: string[] = [];
+    const stop = successes.subscribe((id) => heard.push(id));
+    successes.succeeded("save");
+    stop();
+    successes.succeeded("again");
+    expect(heard).toEqual(["save"]);
+  });
+});

@@ -1,0 +1,71 @@
+// A Dialog: a button that opens its children over the page, closed again by a command its children send.
+import { Button, CloseButton, Dialog, Portal, VStack } from "@chakra-ui/react";
+import { createContext, useContext, useEffect, useRef, useState } from "react";
+import { rouxCatalog } from "../../a2ui";
+import { buildChildren, defineComponent, useComponentId } from "./layout";
+
+const { Dialog: DialogApi } = rouxCatalog.apis;
+
+/** The surface's commands that succeeded, each told by the id of the component that sent it. */
+export class CommandSuccesses {
+  readonly #listeners = new Set<(sourceComponentId: string) => void>();
+
+  /** Calls `listener` after each command that succeeds; returns the unsubscribe. */
+  subscribe(listener: (sourceComponentId: string) => void): () => void {
+    this.#listeners.add(listener);
+    return () => this.#listeners.delete(listener);
+  }
+
+  succeeded(sourceComponentId: string): void {
+    for (const listener of this.#listeners) listener(sourceComponentId);
+  }
+}
+
+export const CommandSuccessesContext = createContext<CommandSuccesses | null>(null);
+
+const DialogC = defineComponent(DialogApi, ({ props, buildChild }) => {
+  const id = useComponentId();
+  const [open, setOpen] = useState(false);
+  const body = useRef<HTMLDivElement>(null);
+  const successes = useContext(CommandSuccessesContext);
+  // A command sent from inside it (its Form's submit) closes it once it succeeds; one from elsewhere leaves it be.
+  useEffect(
+    () =>
+      successes?.subscribe((source) => {
+        const inside = [...(body.current?.querySelectorAll("[data-component-id]") ?? [])].some(
+          (element) => element.getAttribute("data-component-id") === source,
+        );
+        if (inside) setOpen(false);
+      }),
+    [successes],
+  );
+  return (
+    <Dialog.Root size="lg" open={open} onOpenChange={(event) => setOpen(event.open)} lazyMount unmountOnExit>
+      <Dialog.Trigger asChild>
+        <Button data-component-id={id} alignSelf="flex-start">
+          {props.label}
+        </Button>
+      </Dialog.Trigger>
+      <Portal>
+        <Dialog.Backdrop />
+        <Dialog.Positioner>
+          <Dialog.Content>
+            <Dialog.Header>
+              <Dialog.Title>{props.title}</Dialog.Title>
+            </Dialog.Header>
+            <Dialog.Body ref={body}>
+              <VStack align="stretch" gap="4">
+                {buildChildren(props.children, buildChild)}
+              </VStack>
+            </Dialog.Body>
+            <Dialog.CloseTrigger asChild>
+              <CloseButton size="sm" aria-label="Close" />
+            </Dialog.CloseTrigger>
+          </Dialog.Content>
+        </Dialog.Positioner>
+      </Portal>
+    </Dialog.Root>
+  );
+});
+
+export const dialogComponents = [DialogC];

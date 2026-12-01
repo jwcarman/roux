@@ -1,7 +1,9 @@
 #!/usr/bin/env node
-// Writes each surface's types: `roux-surface-types [--check] <file.surface.json>...`. All the logic is
-// runSurfaceTypes in the built package; this file only gives it the real file system and the exit code.
-import { readFileSync, writeFileSync } from "node:fs";
+// Writes each surface's types: `roux-surface-types [--check] [file.surface.json...]`, every one under src/ when no
+// file is named. All the logic is runSurfaceTypes in the built package; this file only gives it the real file
+// system and the exit code.
+import { readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
 import process from "node:process";
 import { runSurfaceTypes } from "../dist/a2ui/index.js";
 
@@ -11,6 +13,16 @@ const io = {
       return readFileSync(path, "utf8");
     } catch (error) {
       if (error.code === "ENOENT") return undefined;
+      throw error;
+    }
+  },
+  list: (dir) => {
+    try {
+      return readdirSync(dir, { recursive: true, withFileTypes: true })
+        .filter((entry) => entry.isFile())
+        .map((entry) => join(entry.parentPath, entry.name));
+    } catch (error) {
+      if (error.code === "ENOENT") return [];
       throw error;
     }
   },

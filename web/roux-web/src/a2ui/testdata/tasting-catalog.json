@@ -326,6 +326,26 @@
       },
       "required": ["component", "children"]
     },
+    "Dialog": {
+      "type": "object",
+      "properties": {
+        "component": {
+          "const": "Dialog"
+        },
+        "label": {
+          "$ref": "common_types.json#/$defs/DynamicString",
+          "description": "Represents a string"
+        },
+        "title": {
+          "$ref": "common_types.json#/$defs/DynamicString",
+          "description": "Represents a string"
+        },
+        "children": {
+          "$ref": "common_types.json#/$defs/ChildList"
+        }
+      },
+      "required": ["component", "label", "title", "children"]
+    },
     "Stat": {
       "type": "object",
       "properties": {
@@ -379,6 +399,31 @@
     "DataTable": {
       "type": "object",
       "properties": {
+        "actions": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "label": {
+                "type": "string"
+              },
+              "event": {
+                "type": "string"
+              },
+              "context": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "string"
+                }
+              },
+              "when": {
+                "type": "string"
+              }
+            },
+            "required": ["label", "event", "context"],
+            "additionalProperties": false
+          }
+        },
         "component": {
           "const": "DataTable"
         },
@@ -401,7 +446,7 @@
               },
               "format": {
                 "type": "string",
-                "enum": ["text", "money", "date", "time", "badge", "list"]
+                "enum": ["text", "number", "money", "date", "time", "badge", "list"]
               },
               "tones": {
                 "type": "object",
@@ -481,7 +526,7 @@
         },
         "type": {
           "type": "string",
-          "enum": ["text", "email", "tel", "date", "time"]
+          "enum": ["text", "email", "tel", "url", "search", "date", "time"]
         },
         "required": {
           "type": "boolean"
@@ -794,6 +839,9 @@
         },
         {
           "$ref": "#/components/Card"
+        },
+        {
+          "$ref": "#/components/Dialog"
         },
         {
           "$ref": "#/components/Stat"

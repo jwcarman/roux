@@ -29,15 +29,16 @@ const prompt = rouxCatalog.promptEntries;        // each component's description
   `schema`). A renderer passes it to `createComponentImplementation`; the schema's type is the props it receives.
 - `rouxCatalog.componentApis` — the same APIs, in order.
 - `rouxCatalog.catalog()` — a new web_core `Catalog` of the components and A2UI v1.0's check functions, under
-  `CATALOG_ID` (`https://jwcarman.github.io/roux/a2ui/catalog-v1.json`). `CATALOG_VERSION` (`0.8.0`) is the catalog's
-  version (0.8.0: `MoneyField` and `DateTimeField` are new; 0.7.0: `NumberField` and `CheckboxField` are new; 0.6.0: `MultiSelectField` is new; 0.5.0: `InputField` and `SelectField` lost `required`,
+  `CATALOG_ID` (`https://jwcarman.github.io/roux/a2ui/catalog-v1.json`). `CATALOG_VERSION` (`0.9.0`) is the catalog's
+  version (0.9.0: `Dialog` is new, a DataTable takes `actions` and a `number` column, an InputField `search` and
+  `url`; 0.8.0: `MoneyField` and `DateTimeField` are new; 0.7.0: `NumberField` and `CheckboxField` are new; 0.6.0: `MultiSelectField` is new; 0.5.0: `InputField` and `SelectField` lost `required`,
   `serverError` and `@checks`; a field's rules come from its command's input).
 - `rouxCatalog.document` — the A2UI catalog document (JSON), with the typed definitions under
   `metadata.extensions.roux`.
 - `rouxCatalog.promptEntries` — a `PromptEntry` per component (`name`, `description`, `schema`): what a drawing
   agent reads about each one.
 
-`PRIMITIVES` is the list of definitions behind it: Column, Row, Heading, Text, Card, Stat, Button, DataTable,
+`PRIMITIVES` is the list of definitions behind it: Column, Row, Heading, Text, Card, Dialog, Stat, Button, DataTable,
 CardList, Form, InputField, SelectField, MultiSelectField, NumberField, CheckboxField, MoneyField, DateTimeField, FilterChips and Calendar. Row and Column lay out like flexbox: `gap`, `justify` (start, center,
 end, spaceBetween, spaceAround, spaceEvenly, stretch), `align` (start, center, end, stretch), and a child's
 `weight` (its share of the spare space). A Row's children share its width equally; once the Row sets `justify`,
@@ -63,6 +64,25 @@ or an empty list, in any format:
 
 ```json
 { "header": "At", "field": "at", "format": "time", "emptyText": "All day" }
+```
+
+A column's `format` is `text`, `number` (a count, `1,204`), `money`, `date`, `time`, `badge` or `list`; `money` and
+`number` columns line up at the end of their cells, heading and all, as a ledger's do. A DataTable's `actions` are
+buttons at the end of each row: each sends its `event` carrying the row's fields its `context` names (`{key: field}`),
+and `when`, a yes-or-no field of the row, shows it only where that field is true. `npm run surfaces` types the event's
+context from the row, and refuses an event sent with two different contexts:
+
+```json
+"actions": [{ "label": "Retire", "event": "retirePriceItem", "context": { "id": "id" }, "when": "canRetire" }]
+```
+
+`Dialog` is a button (`label`) that opens a dialog (`title`) over the page holding its `children`: a list page's add
+Form. In a Row it takes its own width, as a Button does. It closes when a command one of its Buttons sends succeeds;
+a refusal keeps it open, showing the problem under its field, and Escape and its close button close it without
+sending:
+
+```json
+{ "id": "adding", "component": "Dialog", "label": "New customer", "title": "Add a customer", "children": ["addForm"] }
 ```
 
 `MultiSelectField` picks several: a search box, each choice a chip with its own remove button. `label`
@@ -157,7 +177,8 @@ const DataTable = component("DataTable")
 words), `record({...}, name?)` (named fields; a name makes it one of the app's shared records), `map(type)` (any word
 to a value), `list(type)` (a page: `{data, pagination}`; every list the server sends is paged), `options(type)` (a
 capped set of `{value, label}`), `array(type)` (written in the component), `param("T")` (a type parameter, declared
-with `.generic(T)`) and `fieldOf(T)` (the name of a field of `T`'s records). `optional(type)` makes a record field
+with `.generic(T)`) and `fieldOf(T)` (the name of a field of `T`'s records; `fieldOf(T, boolean)` one holding that
+scalar, as a row action's `when` must). `optional(type)` makes a record field
 optional. `nullable(scalar)` is a scalar or `null` (`nullable(number)` is `number | null` in the generated types):
 a field's value while empty.
 

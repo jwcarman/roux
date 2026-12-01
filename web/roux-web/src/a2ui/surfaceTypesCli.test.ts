@@ -17,6 +17,7 @@ function setup(files: Record<string, string | undefined>) {
   const err: string[] = [];
   const io: SurfaceTypesIo = {
     read: (path) => files[path],
+    list: (dir) => Object.keys(files).filter((path) => path.startsWith(`${dir}/`)),
     write: (path, text) => {
       written[path] = text;
     },
@@ -44,6 +45,63 @@ describe("roux-surface-types", () => {
       `${JSON_FILE}: root's children repeat /people as a template, which surfaces don't support yet; list the children by id.`,
     ]);
     expect(run.written).toEqual({});
+  });
+
+  it("refusesAPropTheCatalogRefusesAsThePageWould", () => {
+    const surface = {
+      id: "items",
+      components: [
+        { id: "root", component: "Form", children: ["search"] },
+        { id: "search", component: "InputField", label: "Search", type: "password", value: { "@path": "/q" } },
+      ],
+    };
+    const run = setup({ [JSON_FILE]: JSON.stringify(surface) });
+    expect(runSurfaceTypes([JSON_FILE], run.io)).toBe(1);
+    expect(run.err).toEqual([
+      `${JSON_FILE}: search (InputField) is not what the catalog allows: type: Invalid enum value. ` +
+        `Expected 'text' | 'email' | 'tel' | 'url' | 'search' | 'date' | 'time', received 'password'`,
+    ]);
+    expect(run.written).toEqual({});
+  });
+
+  it("takesASearchAndAUrlField", () => {
+    const field = (id: string, type: string) => ({
+      id,
+      component: "InputField",
+      label: id,
+      type,
+      value: { "@path": `/${id}` },
+    });
+    const surface = {
+      id: "items",
+      components: [
+        { id: "root", component: "Form", children: ["q", "site"] },
+        field("q", "search"),
+        field("site", "url"),
+      ],
+    };
+    const run = setup({ [JSON_FILE]: JSON.stringify(surface) });
+    expect(runSurfaceTypes([JSON_FILE], run.io)).toBe(0);
+    expect(run.err).toEqual([]);
+  });
+
+  it("namesEachRefusedPropByItsPath", () => {
+    const table = {
+      id: "list",
+      component: "DataTable",
+      rows: { "@path": "/rows" },
+      pageIndex: { "@path": "/args/pageIndex" },
+      sortBy: { "@path": "/args/sortBy" },
+      sortDirection: { "@path": "/args/sortDirection" },
+      emptyText: 5,
+      columns: [{ header: "Count", field: "count", format: "tally" }],
+    };
+    const run = setup({ [JSON_FILE]: JSON.stringify({ id: "items", components: [table] }) });
+    expect(runSurfaceTypes([JSON_FILE], run.io)).toBe(1);
+    expect(run.err[0]).toContain(
+      "list (DataTable) is not what the catalog allows: columns.0.format: Invalid enum value.",
+    );
+    expect(run.err[0]).toContain("; emptyText: Expected string, received number");
   });
 
   it("writesTheGeneratedFileBesideTheSurface", () => {
@@ -106,11 +164,43 @@ describe("roux-surface-types", () => {
     expect(run.err).toEqual(["a.json: not a surface file; name it <id>.surface.json."]);
   });
 
-  it("noFilesPrintsTheUsage", () => {
+  it("withNoFilesTypesEverySurfaceUnderSrcAtAnyDepth", () => {
+    const deep = "src/jobs/today/board.surface.json";
+    const run = setup({ [JSON_FILE]: SURFACE, [deep]: SURFACE.replace('"items"', '"board"'), "src/main.tsx": "" });
+    expect(runSurfaceTypes([], run.io)).toBe(0);
+    expect(Object.keys(run.written).sort()).toEqual([GEN_FILE, "src/jobs/today/board.surface.gen.ts"]);
+  });
+
+  it("withNoFilesChecksEverySurfaceUnderSrc", () => {
+    const run = setup({ [JSON_FILE]: SURFACE });
+    expect(runSurfaceTypes(["--check"], run.io)).toBe(1);
+    expect(run.err).toEqual([`${GEN_FILE} is stale; run roux-surface-types ${JSON_FILE}`]);
+  });
+
+  it("withNoFilesGoesThroughTheSurfacesInNameOrder", () => {
+    const run = setup({ "src/zones.surface.json": SURFACE, "src/alerts.surface.json": SURFACE });
+    expect(runSurfaceTypes(["--check"], run.io)).toBe(1);
+    expect(run.err).toEqual([
+      "src/alerts.surface.gen.ts is stale; run roux-surface-types src/alerts.surface.json",
+      "src/zones.surface.gen.ts is stale; run roux-surface-types src/zones.surface.json",
+    ]);
+  });
+
+  it("anAppWithNoSurfacesYetSaysSoAndPasses", () => {
     for (const args of [[], ["--check"]]) {
-      const run = setup({});
-      expect(runSurfaceTypes(args, run.io)).toBe(1);
-      expect(run.err).toEqual(["usage: roux-surface-types [--check] <file.surface.json>..."]);
+      const run = setup({ "src/main.tsx": "" });
+      expect(runSurfaceTypes(args, run.io)).toBe(0);
+      expect(run.out).toEqual(["no surfaces under src/ yet: nothing to type"]);
+      expect(run.err).toEqual([]);
     }
+  });
+
+  it("aPatternTheShellLeftUnexpandedSaysToDropIt", () => {
+    const run = setup({});
+    expect(runSurfaceTypes(["--check", "src/**/*.surface.json"], run.io)).toBe(1);
+    expect(run.err).toEqual([
+      "src/**/*.surface.json: matched no file. Drop the pattern: with no files, roux-surface-types finds every " +
+        "surface under src/ itself (roux-surface-types --check).",
+    ]);
   });
 });

@@ -90,6 +90,24 @@ describe("phone() is contracts/phone.json's rule", () => {
   });
 });
 
+// email() here is the rule contracts/email.json holds, for the server's problem.Email to match.
+describe("email() is contracts/email.json's rule", () => {
+  const fixture = contract<{ pattern: string; message: string; valid: string[]; invalid: string[] }>("email.json");
+
+  it("has the server's pattern", () => {
+    expect(z.regexes.email.source).toBe(fixture.pattern);
+  });
+
+  it.each(fixture.valid)("email() accepts %j", (value) => {
+    expect(email().safeParse(value)).toEqual({ success: true, data: value });
+  });
+
+  // The rule trims before it checks, so only a value that has nothing to trim shows the pattern's own answer.
+  it.each(fixture.invalid.filter((value) => value === value.trim()))("email() refuses %j", (value) => {
+    expect(messageOf(email().safeParse(value))).toBe(fixture.message);
+  });
+});
+
 // A malformed time in a body is a field error with the browser's words (contracts/time.json).
 describe("time() reads a time as contracts/time.json says", () => {
   const fixture = contract<{ message: string; valid: string[]; invalid: string[] }>("time.json");
@@ -241,6 +259,8 @@ describe("rules match the shapes fixture", () => {
     moment: () => moment(),
     choice: () => oneOf(["small", "large"] as const),
     text: () => text(),
+    email: () => email(),
+    phone: () => phone(),
   };
   // A form holds "" for an empty text-like field and undefined for an empty number or yes-or-no.
   const empty = (kind: string) => (["integer", "number", "boolean"].includes(kind) ? undefined : "");

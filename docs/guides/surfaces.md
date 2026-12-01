@@ -28,10 +28,10 @@ JSON diff.
 - **The SDK.** `@a2ui/react` and `@a2ui/web_core` (the A2UI SDK) and Zod 3 under the alias `zod3`,
   which web_core's schemas are built on. They are roux-web's optional peers; the template installs
   them.
-- **The scripts.** `"surfaces": "roux-surface-types src/**/*.surface.json"` writes every
-  surface's types; `"surfaces:check": "roux-surface-types --check src/**/*.surface.json"` fails
-  naming a stale one, for CI. The shell's glob reaches one folder down, which is where surfaces
-  live: `src/<feature>/<id>.surface.json`.
+- **The scripts.** `"surfaces": "roux-surface-types"` writes the types of every surface under
+  `src/`, at any depth; `"surfaces:check": "roux-surface-types --check"` fails naming a stale one,
+  for CI. The bin finds the surfaces itself, so no shell glob decides which it sees; an app with no
+  surface yet passes, saying so. Surfaces live at `src/<feature>/<id>.surface.json`.
 - **Vite's chunks.** The SDK is large (about 500 kB minified, with Zod 3). Without help Vite bundles
   it into the first surface's route chunk and warns that the chunk is over 500 kB. The template's
   `vite.config.ts` puts it in chunks of its own (`build.rolldownOptions.output.codeSplitting`, an
@@ -290,7 +290,11 @@ export const itemsBinding = bind<ItemsSurfaceData, ItemsSurfaceEvents>(({ d, que
   is a value, or a path the arg is read from. `local(initial)` is a value the surface keeps itself.
   `url(param, initial)` is a text value kept in the URL's search parameter `param`: it starts from
   the URL (or `initial`), each change is a new history entry, so Back undoes it and a shared link
-  or a refresh keeps it, and at `initial` it is left out of the URL.
+  or a refresh keeps it, and at `initial` it is left out of the URL. An arg may also be
+  `param(name)`, the route's `$name`: a detail page's query reads its record's id from the path
+  (`query("customer", { id: param("customerId") })` on `/customers/$customerId`), and a new id
+  refetches. A surface whose query reads a `$param` its route lacks is refused when it renders,
+  naming the param and the fix.
 - `events` names every event. `command(name, build, { onSuccess })` runs the command with the input
   `build` makes from what the event carries, each entry read by its input's rule first; `navigate(to)` goes to another page of the
   app, with no command; `none()` leaves an event for later, and clicking it says it isn't bound yet.
@@ -298,7 +302,9 @@ export const itemsBinding = bind<ItemsSurfaceData, ItemsSurfaceEvents>(({ d, que
   run in order:
   `{ reset: d.draft }` puts a path back to its `local` value, `{ set: d.x, value }` sets one,
   `{ toast: "..." }` tells the person, and `{ navigate: to }`, last if it is there at all, goes to
-  another page.
+  another page. To a route with `$params`, it says how to fill them from the command's result:
+  `{ navigate: "/customers/$customerId", params: (added) => ({ customerId: added.id }) }`, so an
+  add lands on the new record's page.
 
 ## Moving between screens
 
@@ -325,10 +331,38 @@ export const newCustomerBinding = bind<NewCustomerSurfaceData, NewCustomerSurfac
 ```
 
 `to` is checked against the app's routes, as a navigation entry's is: a route that doesn't exist
-fails to compile, naming it. A route with a `$param` isn't accepted either, since a binding has no
-param to fill it with (detail screens come later), and nothing may follow `{ navigate }` in
-`onSuccess`, since it would run on a page that no longer shows the surface. A toast before it still
+fails to compile, naming it. A route with a `$param` needs `params`, and only after a command,
+whose result fills them: a `params` that names another param, or a result field the command
+doesn't answer, fails to compile. Nothing may follow `{ navigate }` in `onSuccess`, since it would
+run on a page that no longer shows the surface. A toast before it still
 shows on the next page. A refused command stays where it is.
+
+### Adding in a dialog, acting on a row
+
+A list's page adds a record in a `Dialog`: a button in the page's header Row, beside the Heading,
+that opens the add Form over the page. It closes once a command one of its Buttons sends succeeds
+(after the `onSuccess` steps' reset and toast; a `navigate` leaves the page anyway), and stays open
+showing a refusal under its field. The binding is the Form's, as on any page:
+
+```json
+{ "id": "header", "component": "Row", "justify": "spaceBetween", "align": "center", "children": ["title", "adding"] },
+{ "id": "adding", "component": "Dialog", "label": "New customer", "title": "Add a customer", "children": ["addForm"] }
+```
+
+A DataTable's `actions` are buttons at the end of each row. Each sends its event carrying the row's
+fields its `context` names, and the binding runs a command with them, as a Button's event:
+
+```json
+"actions": [{ "label": "Retire", "event": "retirePriceItem", "context": { "id": "id" }, "when": "canRetire" }]
+```
+
+```ts
+retirePriceItem: command("retirePriceItem", (row) => row, { onSuccess: [{ toast: "Service retired" }] }),
+```
+
+`when` names a yes-or-no field of the row: the button shows only where it is true, so the server's
+row says what may be done (`canRetire`, `canRestore`). Two actions, or an action and a Button, that
+send one event with different contexts are refused by `npm run surfaces`.
 
 A table that can't reach its next page is refused, never drawn with a dead pager. `npm run
 surfaces` refuses a `DataTable` without `pageIndex`, `sortBy` or `sortDirection` (*"t has no

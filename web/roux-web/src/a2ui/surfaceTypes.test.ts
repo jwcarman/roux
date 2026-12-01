@@ -59,6 +59,32 @@ const calendar = (extra: Record<string, unknown> = {}): SurfaceComponent => ({
 });
 
 describe("surfaceTypes", () => {
+  it("aRowActionIsAnEventCarryingItsRowsFieldsAndItsWhenIsAYesOrNo", () => {
+    const withActions = {
+      ...table("t", [{ header: "Name", field: "name" }]),
+      actions: [
+        { label: "Remove", event: "removeLine", context: { id: "id" }, when: "canRemove" },
+        { label: "Copy", event: "copyLine", context: { lineId: "id", estimateId: "estimateId" } },
+      ],
+    };
+    const out = types(column("root", ["t"]), withActions);
+    expect(out).toContain(
+      "      name: string | null;\n      id: string;\n      canRemove: boolean;\n      estimateId: string;\n",
+    );
+    expect(out).toContain("  removeLine: {\n    id: string;\n  };\n");
+    expect(out).toContain("  copyLine: {\n    lineId: string;\n    estimateId: string;\n  };\n");
+  });
+
+  it("aRowActionSentWithAnotherContextElsewhereIsRefused", () => {
+    const action = (context: Record<string, string>) => ({
+      ...table("t", [{ header: "Name", field: "name" }]),
+      actions: [{ label: "Remove", event: "removeLine", context }],
+    });
+    expect(() =>
+      types(column("root", ["t", "u"]), action({ id: "id" }), { ...action({ lineId: "id" }), id: "u" }),
+    ).toThrow("removeLine is sent with different contexts in different places; give each its own event name.");
+  });
+
   it("aCalendarTypesItsRowsAndPaths", () => {
     const out = types(
       column("root", ["c"]),
@@ -108,6 +134,7 @@ describe("surfaceTypes", () => {
       { header: "L", field: "l", format: "list" },
       { header: "B", field: "b", format: "badge" },
       { header: "X", field: "x", format: "text" },
+      { header: "N", field: "n", format: "number" },
     ]);
     for (const line of [
       "d: IsoDate | null;",
@@ -116,6 +143,7 @@ describe("surfaceTypes", () => {
       "l: string[];",
       "b: string | null;",
       "x: string | null;",
+      "n: number | null;",
     ]) {
       expect(out).toContain(`      ${line}\n`);
     }

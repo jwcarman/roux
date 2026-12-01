@@ -12,9 +12,11 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as SignedInRouteImport } from './routes/_signedIn'
 import { Route as SignedInIndexRouteImport } from './routes/_signedIn/index'
 import { Route as SignedInAppearanceRouteImport } from './routes/_signedIn/appearance'
+import { Route as SignedInPriceBookRouteImport } from './routes/_signedIn/price-book'
 import { Route as SignedInSettingsRouteImport } from './routes/_signedIn/settings'
 import { Route as SigninIndexRouteImport } from './routes/signin/index'
 import { Route as SigninLinkRouteImport } from './routes/signin/link'
+import { Route as SignedInCustomersIndexRouteImport } from './routes/_signedIn/customers/index'
 import { Route as SignedInUsersIndexRouteImport } from './routes/_signedIn/users/index'
 import { Route as SignedInUsersUserIdRouteImport } from './routes/_signedIn/users/$userId'
 
@@ -32,6 +34,11 @@ const SignedInAppearanceRoute = SignedInAppearanceRouteImport.update({
   path: '/appearance',
   getParentRoute: () => SignedInRoute,
 } as any)
+const SignedInPriceBookRoute = SignedInPriceBookRouteImport.update({
+  id: '/price-book',
+  path: '/price-book',
+  getParentRoute: () => SignedInRoute,
+} as any)
 const SignedInSettingsRoute = SignedInSettingsRouteImport.update({
   id: '/settings',
   path: '/settings',
@@ -47,6 +54,11 @@ const SigninLinkRoute = SigninLinkRouteImport.update({
   path: '/signin/link',
   getParentRoute: () => rootRouteImport,
 } as any)
+const SignedInCustomersIndexRoute = SignedInCustomersIndexRouteImport.update({
+  id: '/customers/',
+  path: '/customers/',
+  getParentRoute: () => SignedInRoute,
+} as any)
 const SignedInUsersIndexRoute = SignedInUsersIndexRouteImport.update({
   id: '/users/',
   path: '/users/',
@@ -61,30 +73,36 @@ const SignedInUsersUserIdRoute = SignedInUsersUserIdRouteImport.update({
 export interface FileRoutesByFullPath {
   '/': typeof SignedInIndexRoute
   '/appearance': typeof SignedInAppearanceRoute
+  '/price-book': typeof SignedInPriceBookRoute
   '/settings': typeof SignedInSettingsRoute
   '/signin/link': typeof SigninLinkRoute
   '/signin/': typeof SigninIndexRoute
   '/users/$userId': typeof SignedInUsersUserIdRoute
+  '/customers/': typeof SignedInCustomersIndexRoute
   '/users/': typeof SignedInUsersIndexRoute
 }
 export interface FileRoutesByTo {
   '/appearance': typeof SignedInAppearanceRoute
+  '/price-book': typeof SignedInPriceBookRoute
   '/settings': typeof SignedInSettingsRoute
   '/signin/link': typeof SigninLinkRoute
   '/': typeof SignedInIndexRoute
   '/signin': typeof SigninIndexRoute
   '/users/$userId': typeof SignedInUsersUserIdRoute
+  '/customers': typeof SignedInCustomersIndexRoute
   '/users': typeof SignedInUsersIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/_signedIn': typeof SignedInRouteWithChildren
   '/_signedIn/appearance': typeof SignedInAppearanceRoute
+  '/_signedIn/price-book': typeof SignedInPriceBookRoute
   '/_signedIn/settings': typeof SignedInSettingsRoute
   '/signin/link': typeof SigninLinkRoute
   '/_signedIn/': typeof SignedInIndexRoute
   '/signin/': typeof SigninIndexRoute
   '/_signedIn/users/$userId': typeof SignedInUsersUserIdRoute
+  '/_signedIn/customers/': typeof SignedInCustomersIndexRoute
   '/_signedIn/users/': typeof SignedInUsersIndexRoute
 }
 export interface FileRouteTypes {
@@ -92,29 +110,35 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/appearance'
+    | '/price-book'
     | '/settings'
     | '/signin/link'
     | '/signin/'
     | '/users/$userId'
+    | '/customers/'
     | '/users/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/appearance'
+    | '/price-book'
     | '/settings'
     | '/signin/link'
     | '/'
     | '/signin'
     | '/users/$userId'
+    | '/customers'
     | '/users'
   id:
     | '__root__'
     | '/_signedIn'
     | '/_signedIn/appearance'
+    | '/_signedIn/price-book'
     | '/_signedIn/settings'
     | '/signin/link'
     | '/_signedIn/'
     | '/signin/'
     | '/_signedIn/users/$userId'
+    | '/_signedIn/customers/'
     | '/_signedIn/users/'
   fileRoutesById: FileRoutesById
 }
@@ -147,6 +171,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SignedInAppearanceRouteImport
       parentRoute: typeof SignedInRoute
     }
+    '/_signedIn/price-book': {
+      id: '/_signedIn/price-book'
+      path: '/price-book'
+      fullPath: '/price-book'
+      preLoaderRoute: typeof SignedInPriceBookRouteImport
+      parentRoute: typeof SignedInRoute
+    }
     '/_signedIn/settings': {
       id: '/_signedIn/settings'
       path: '/settings'
@@ -168,6 +199,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SigninLinkRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/_signedIn/customers/': {
+      id: '/_signedIn/customers/'
+      path: '/customers'
+      fullPath: '/customers/'
+      preLoaderRoute: typeof SignedInCustomersIndexRouteImport
+      parentRoute: typeof SignedInRoute
+    }
     '/_signedIn/users/': {
       id: '/_signedIn/users/'
       path: '/users'
@@ -187,17 +225,21 @@ declare module '@tanstack/react-router' {
 
 interface SignedInRouteChildren {
   SignedInAppearanceRoute: typeof SignedInAppearanceRoute
+  SignedInPriceBookRoute: typeof SignedInPriceBookRoute
   SignedInSettingsRoute: typeof SignedInSettingsRoute
   SignedInIndexRoute: typeof SignedInIndexRoute
   SignedInUsersUserIdRoute: typeof SignedInUsersUserIdRoute
+  SignedInCustomersIndexRoute: typeof SignedInCustomersIndexRoute
   SignedInUsersIndexRoute: typeof SignedInUsersIndexRoute
 }
 
 const SignedInRouteChildren: SignedInRouteChildren = {
   SignedInAppearanceRoute: SignedInAppearanceRoute,
+  SignedInPriceBookRoute: SignedInPriceBookRoute,
   SignedInSettingsRoute: SignedInSettingsRoute,
   SignedInIndexRoute: SignedInIndexRoute,
   SignedInUsersUserIdRoute: SignedInUsersUserIdRoute,
+  SignedInCustomersIndexRoute: SignedInCustomersIndexRoute,
   SignedInUsersIndexRoute: SignedInUsersIndexRoute,
 }
 

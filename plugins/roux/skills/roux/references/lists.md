@@ -16,6 +16,10 @@ is the rules and names for the server side, the query's args, and the table.
   d.itemsArgs.pageIndex, sortBy: d.itemsArgs.sortBy, sortDirection: d.itemsArgs.sortDirection })`.
   A query with no `args` takes them too (and `pageSize`, `search`), but no filters.
 - A column's `sort` is one of the contract query's `sorts`; a column without one is not sortable.
+- An amount is `format: "money"`, a count `format: "number"`: both line up at the end of the cell by
+  themselves. A row's commands are the DataTable's `actions` (`surfaces.md`), never a column of
+  links to a page that only runs a command. In a hand-written `TanstackTable`, give an amount's
+  column `meta: { align: "end" }`.
 - Give each list a view with one row per record and every column it shows, sorts by or searches:
   joined and computed values sort and search like any column. The view also gives each column in
   the form the row answers: `to_char(day, 'YYYY-MM-DD')` for a date (`format: "date"`),

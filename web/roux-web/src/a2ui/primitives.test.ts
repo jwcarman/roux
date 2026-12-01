@@ -59,7 +59,7 @@ describe("roux's primitives", () => {
   it("are listed in the prompt's order", () => {
     expect(PRIMITIVES.map((def) => def.name)).toEqual(Object.keys(golden.components));
     expect(rouxCatalog.catalog().id).toBe(CATALOG_ID);
-    expect(CATALOG_VERSION).toBe("0.8.0");
+    expect(CATALOG_VERSION).toBe("0.9.0");
   });
 
   it("keep tasting's descriptions, with Row and Column's layout, a Form's Enter and a DataTable's paging explained", () => {
@@ -175,7 +175,7 @@ describe("roux's primitives", () => {
       optional: false,
     });
     const columns = JSON.stringify(props?.columns);
-    expect(columns).toContain('"values":["text","money","date","time","badge","list"]');
+    expect(columns).toContain('"values":["text","number","money","date","time","badge","list"]');
     expect(columns).toContain('"sort"');
     expect(columns).toContain('"link"');
     expect(columns).toContain('"kind":"map","of":{"kind":"fieldOf","param":"T"}');

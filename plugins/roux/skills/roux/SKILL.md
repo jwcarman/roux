@@ -79,7 +79,7 @@ name anything wrong. The TypeScript language server may not start (TypeScript 7 
 | --- | --- |
 | **A new resource, list, form, screen or endpoint; adding a field to one** | `references/feature.md` (~9,100 tokens) — start here |
 | A surface: its JSON, the catalog's components and props, generated types, `bind`, `<Surface>`, loading and errors, known limits, adding a primitive | `references/surfaces.md` (~2,900 tokens) |
-| Queries, lookups and commands: the contract file, `make generate`, `Handlers`, args, events, idempotency, stale writes | `references/cqrs.md` (~2,300 tokens) |
+| Queries, lookups and commands: the contract file, `make generate`, `Handlers`, args, events, idempotency, stale writes | `references/cqrs.md` (~2,900 tokens) |
 | A refusal: 404, a rule, a field, a 409, a stale save, another feature holds it, "already done"; what the browser shows | `references/errors.md` (~1,800 tokens) |
 | A form's fields on a surface, the contract's rules and limits on both sides, `Validate`'s rules, two fields in order, roux-web's React form layer | `references/forms.md` (~2,100 tokens) |
 | A list paged by the server (`page.New`), its view, args and filters, a `DataTable`'s columns, ordered rows, a column only some see | `references/lists.md` (~2,200 tokens) |
@@ -94,7 +94,7 @@ name anything wrong. The TypeScript language server may not start (TypeScript 7 
 | A record's history, an activity feed | `references/activity-log.md` (~2,000 tokens) |
 | The emails roux sends, rewording one, SMTP settings | `references/email.md` (~1,100 tokens) |
 | roux's A2UI catalog: defining a component, its types and props, translating for the A2UI SDK, `surfaceComponents` | `references/a2ui-catalog.md` (~1,100 tokens) |
-| Upgrading the app to a new roux release | `references/upgrading.md` (~2,360 tokens) |
+| Upgrading the app to a new roux release | `references/upgrading.md` (~3,000 tokens) |
 
 ## Before you finish
 

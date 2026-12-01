@@ -46,6 +46,8 @@ type Kind string
 // The kinds a field may have.
 const (
 	Text    Kind = "text"
+	Email   Kind = "email" // an email address: text the browser's email() rule takes (problem.Email)
+	Phone   Kind = "phone" // a phone number: text the browser's phone() rule takes (problem.Phone)
 	Integer Kind = "integer"
 	Number  Kind = "number"
 	Boolean Kind = "boolean"
@@ -59,7 +61,7 @@ const (
 )
 
 // scalars are the kinds that are a single word.
-var scalars = []Kind{Text, Integer, Number, Boolean, ID, Date, Time, Moment, Money}
+var scalars = []Kind{Text, Email, Phone, Integer, Number, Boolean, ID, Date, Time, Moment, Money}
 
 // TypeRef is a field's type. A Named one names a type of the feature, or roux's (Package "users").
 type TypeRef struct {

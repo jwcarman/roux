@@ -763,6 +763,40 @@ describe("Surface", () => {
     await waitFor(() => expect(screen.queryByText("Taken")).not.toBeInTheDocument());
   });
 
+  describe("a Dialog", () => {
+    // The add Form in a Dialog: the page shows its button until it is clicked.
+    const inADialog: SurfaceJson = {
+      ...items,
+      components: items.components
+        .map((c) =>
+          c.id === "root" ? { ...c, children: ["open", "filters", "table", "adding", "supplier", "period"] } : c,
+        )
+        .concat({ id: "adding", component: "Dialog", label: "New item", title: "Add an item", children: ["addForm"] }),
+    };
+    const addInADialog = async () => {
+      renderWithProviders(<Surface surface={inADialog} binding={itemsBinding()} />);
+      await userEvent.click(await screen.findByRole("button", { name: "New item" }));
+      const dialog = await screen.findByRole("dialog", { name: "Add an item" });
+      await userEvent.click(screen.getByRole("button", { name: "Add item" }));
+      return dialog;
+    };
+
+    it("closesWhenTheCommandItsFormSentSucceeds", async () => {
+      answerQueries();
+      server.use(http.post("/api/commands/addItem", () => HttpResponse.json({ result: { id: "i1" }, events: [] })));
+      const dialog = await addInADialog();
+      await waitFor(() => expect(dialog).toHaveAttribute("data-state", "closed"));
+    });
+
+    it("staysOpenShowingTheRefusal", async () => {
+      answerQueries();
+      server.use(http.post("/api/commands/addItem", () => invalidFields({ title: "Taken" })));
+      const dialog = await addInADialog();
+      expect(await screen.findByText("Taken")).toBeInTheDocument();
+      expect(dialog).toHaveAttribute("data-state", "open");
+    });
+  });
+
   it("sendsAnEntryItsRuleRefusesOrDoesNotKnowAsItIsAndAProblemOutsideAFormIsAToast", async () => {
     answerQueries();
     const bodies: unknown[] = [];
@@ -955,6 +989,42 @@ describe("Surface", () => {
     });
   });
 
+  describe("route params", () => {
+    // The items query's status read from the page's $memberId: "open" at /members/open.
+    const byParam = bind<ItemsData, ItemsEvents>(({ d, query, local, none, param }) => ({
+      data: {
+        counts: query("counts"),
+        items: query("items", { ...paged(d), pageSize: 2, status: param("memberId") }),
+        itemsArgs: local({ search: "", status: "open", pageIndex: 0, sortBy: "", sortDirection: "" }),
+        draft: local(emptyDraft),
+        errors: local(noErrors),
+      },
+      events: { addItem: none(), saveSupplier: none() },
+    }));
+
+    it("aQueryArgReadsTheRoutesParam", async () => {
+      const asked = answerQueries();
+      renderInRouter(<Surface surface={items} binding={byParam} />, "/members/open");
+      expect(await screen.findByText("Apples")).toBeInTheDocument();
+      expect(asked.at(-1)?.get("status")).toBe("open");
+    });
+
+    it("aNewParamRefetches", async () => {
+      const asked = answerQueries();
+      const { router } = renderInRouter(<Surface surface={items} binding={byParam} />, "/members/open");
+      await screen.findByText("Apples");
+      await act(() => router.navigate({ to: "/members/$memberId", params: { memberId: "done" } }));
+      await waitFor(() => expect(asked.at(-1)?.get("status")).toBe("done"));
+    });
+
+    it("aParamThePageLacksSaysSoNamingTheFix", () => {
+      expect(() => renderWithProviders(<Surface surface={items} binding={byParam} />)).toThrow(
+        "The items query reads the route's $memberId, but this page's route has none: render the surface on a " +
+          "route whose path has $memberId (as /things/$memberId), or read the arg from a path instead.",
+      );
+    });
+  });
+
   describe("navigation", () => {
     function navigatingBinding(onSuccess: "navigate" | "stay"): Binding {
       return bind<ItemsData, ItemsEvents>(({ d, query, local, command, navigate }) => ({
@@ -1005,6 +1075,33 @@ describe("Surface", () => {
 
       expect(await screen.findByText("Members page")).toBeInTheDocument();
       expect(screen.getByText("Item added")).toBeInTheDocument();
+    });
+
+    it("aCommandsSuccessGoesToAPageMadeFromItsResult", async () => {
+      answerQueries();
+      server.use(http.post("/api/commands/addItem", () => HttpResponse.json({ result: { id: "m-9" }, events: [] })));
+      const toTheNew = bind<ItemsData, ItemsEvents>(({ d, query, local, command, none }) => ({
+        data: {
+          counts: query("counts"),
+          items: query("items", { ...paged(d), pageSize: 2 }),
+          itemsArgs: local({ search: "", status: "open", pageIndex: 0, sortBy: "", sortDirection: "" }),
+          draft: local(emptyDraft),
+          errors: local(noErrors),
+        },
+        events: {
+          addItem: command("addItem", (item) => item, {
+            onSuccess: [{ navigate: "/members/$memberId", params: (added) => ({ memberId: added.id }) }],
+          }),
+          saveSupplier: none(),
+        },
+      }));
+      const { router } = renderRouted(toTheNew);
+      await screen.findByText("Apples");
+
+      await userEvent.click(screen.getByRole("button", { name: "Add item" }));
+
+      expect(await screen.findByText("Member page")).toBeInTheDocument();
+      expect(router.state.location.pathname).toBe("/members/m-9");
     });
 
     it("aRefusedCommandStaysOnThePage", async () => {

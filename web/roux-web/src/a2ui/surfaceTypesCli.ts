@@ -1,29 +1,42 @@
 // The logic of the `roux-surface-types` bin, with its file access passed in so tests can drive it. The bin
 // (`bin/roux-surface-types.mjs`) only supplies the real file system and the process's arguments and exit code.
-import { PRIMITIVES } from "./primitives";
+import { PRIMITIVES, rouxCatalog } from "./primitives";
 import { surfaceTypes, type SurfaceJson } from "./surfaceTypes";
 
-/** The bin's side effects. `read` returns undefined for a file that does not exist. */
+/**
+ * The bin's side effects. `read` returns undefined for a file that does not exist; `list` is the path of every file
+ * under a directory, at any depth (none when it does not exist).
+ */
 export interface SurfaceTypesIo {
   read(path: string): string | undefined;
+  list(dir: string): string[];
   write(path: string, text: string): void;
   log(line: string): void;
   error(line: string): void;
 }
 
 const SURFACE_SUFFIX = ".surface.json";
-const USAGE = "usage: roux-surface-types [--check] <file.surface.json>...";
+const SOURCES = "src";
 
 /**
- * Writes `<id>.surface.gen.ts` beside each `<id>.surface.json` given, or with `--check` writes nothing and reports
- * each generated file that is missing or stale. Returns the exit code: 0, or 1 after printing what to fix.
+ * Writes `<id>.surface.gen.ts` beside each `<id>.surface.json` given, or, given none, beside every one under `src/`
+ * at any depth (the shell's `**` reaches one folder unless bash's globstar is on, so the bin finds them itself). With
+ * `--check` it writes nothing and reports each generated file that is missing or stale. Returns the exit code: 0, or
+ * 1 after printing what to fix.
  */
 export function runSurfaceTypes(args: readonly string[], io: SurfaceTypesIo): number {
   const check = args.includes("--check");
-  const files = args.filter((arg) => arg !== "--check");
+  const named = args.filter((arg) => arg !== "--check");
+  const files =
+    named.length > 0
+      ? named
+      : io
+          .list(SOURCES)
+          .filter((path) => path.endsWith(SURFACE_SUFFIX))
+          .sort();
   if (files.length === 0) {
-    io.error(USAGE);
-    return 1;
+    io.log(`no surfaces under ${SOURCES}/ yet: nothing to type`);
+    return 0;
   }
   let failed = false;
   for (const file of files) {
@@ -41,9 +54,18 @@ export function runSurfaceTypes(args: readonly string[], io: SurfaceTypesIo): nu
 function generate(file: string, check: boolean, io: SurfaceTypesIo): boolean {
   if (!file.endsWith(SURFACE_SUFFIX)) throw new Error("not a surface file; name it <id>.surface.json.");
   const source = io.read(file);
-  if (source === undefined) throw new Error("file not found.");
+  if (source === undefined) {
+    throw new Error(
+      file.includes("*")
+        ? "matched no file. Drop the pattern: with no files, roux-surface-types finds every surface under src/ " +
+            "itself (roux-surface-types --check)."
+        : "file not found.",
+    );
+  }
   const generated = `${file.slice(0, -SURFACE_SUFFIX.length)}.surface.gen.ts`;
-  const text = surfaceTypes(JSON.parse(source) as SurfaceJson, PRIMITIVES);
+  const surface = JSON.parse(source) as SurfaceJson;
+  checkProps(surface);
+  const text = surfaceTypes(surface, PRIMITIVES);
   if (check) {
     if (io.read(generated) === text) return true;
     io.error(`${generated} is stale; run roux-surface-types ${file}`);
@@ -53,3 +75,21 @@ function generate(file: string, check: boolean, io: SurfaceTypesIo): boolean {
   io.log(`wrote ${generated}`);
   return true;
 }
+
+/**
+ * Throws, naming the component, when one of its props is not what the catalog allows (a word outside a prop's set,
+ * a value of the wrong kind): the page checks each component with the same schema and would refuse to draw.
+ */
+function checkProps(surface: SurfaceJson): void {
+  const apis: Record<string, { schema: { safeParse(value: unknown): SafeParse } } | undefined> = rouxCatalog.apis;
+  for (const component of surface.components) {
+    const read = apis[component.component]?.schema.safeParse(component);
+    if (read !== undefined && !read.success) {
+      const said = read.error.issues.map((issue) => `${issue.path.join(".")}: ${issue.message}`).join("; ");
+      throw new Error(`${component.id} (${component.component}) is not what the catalog allows: ${said}`);
+    }
+  }
+}
+
+type SafeParse =
+  { success: true } | { success: false; error: { issues: { path: (string | number)[]; message: string }[] } };

@@ -82,8 +82,10 @@ export function param(name: string): Type & { readonly kind: "param"; readonly n
 }
 
 /** The name of a field of the records a type parameter stands for (a column's `field`). */
-export function fieldOf(of: { readonly kind: "param"; readonly name: string }): Type<string> {
-  return { kind: "fieldOf", param: of.name };
+export function fieldOf(of: { readonly kind: "param"; readonly name: string }, holds?: ScalarType): Type<string> {
+  return holds === undefined
+    ? { kind: "fieldOf", param: of.name }
+    : { kind: "fieldOf", param: of.name, holds: holds.scalar };
 }
 
 /** A value that may be bound to the data model (`{"@path": ...}`), or written literally. */

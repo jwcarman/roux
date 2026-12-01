@@ -2,6 +2,7 @@
 // go to other pages.
 // Nothing in here knows any one surface.
 import { A2uiSurface } from "@a2ui/react";
+import { CommandSuccesses, CommandSuccessesContext } from "./components/dialog";
 import { DataModel, MessageProcessor, type ActionPayload } from "@a2ui/web_core";
 import { Button, Skeleton, Stack } from "@chakra-ui/react";
 import { keepPreviousData, useQueries, useQueryClient, type QueryClient } from "@tanstack/react-query";
@@ -166,8 +167,30 @@ function checkCalendars(surface: SurfaceJson, wiring: Wiring): void {
 
 /** A prop's bound path, or undefined for a value: the A2UI SDK has checked that a binding's path is a string. */
 const pathOf = (value: unknown): string | undefined => (value as { "@path"?: string } | null | undefined)?.["@path"];
-const argsOf = (port: Port, read: (path: string) => unknown) =>
-  Object.fromEntries(Object.entries(port.args).map(([name, arg]) => [name, isPath(arg) ? read(arg.path) : arg.value]));
+/** The page's route params, by name: `{ estimateId: "..." }` on `/estimates/$estimateId`. */
+type Params = Record<string, string | undefined>;
+const NO_PARAMS: Params = {};
+
+const argOf = (arg: Arg, read: (path: string) => unknown, params: Params): unknown => {
+  if (isPath(arg)) return read(arg.path);
+  return "param" in arg ? params[arg.param] : arg.value;
+};
+const argsOf = (port: Port, read: (path: string) => unknown, params: Params) =>
+  Object.fromEntries(Object.entries(port.args).map(([name, arg]) => [name, argOf(arg, read, params)]));
+
+/** Throws, naming the fix, when a query reads a route param the page's route doesn't have: it would ask for nothing. */
+function checkParams(wiring: Wiring, params: Params): void {
+  for (const port of wiring.ports) {
+    for (const arg of Object.values(port.args)) {
+      if ("param" in arg && params[arg.param] === undefined) {
+        throw new Error(
+          `The ${port.query} query reads the route's $${arg.param}, but this page's route has none: render the surface ` +
+            `on a route whose path has $${arg.param} (as /things/$${arg.param}), or read the arg from a path instead.`,
+        );
+      }
+    }
+  }
+}
 const argPaths = (port: Port): string[] =>
   Object.values(port.args)
     .filter(isPath)
@@ -204,8 +227,30 @@ const inputOf = (field: string): string => field.split(".")[0];
  * a command or goes to another page. It renders inside the app's router. A skeleton shows until every query's first answer; a failed query shows an inline error with Retry.
  */
 export function Surface({ surface, binding }: Readonly<{ surface: SurfaceJson; binding: Binding }>) {
+  // Outside a router (a test of the surface alone) the page has no route, so no params.
+  const router = useRouter({ warn: false }) as ReturnType<typeof useRouter> | null;
+  return router ? (
+    <Routed surface={surface} binding={binding} />
+  ) : (
+    <Live surface={surface} binding={binding} params={NO_PARAMS} />
+  );
+}
+
+function Routed({ surface, binding }: Readonly<{ surface: SurfaceJson; binding: Binding }>) {
+  // The page's params: the deepest match's, which hold every $param of the location, wherever the surface is drawn.
+  const params = useRouterState({ select: (state): Params => state.matches[state.matches.length - 1].params });
+  return <Live surface={surface} binding={binding} params={params} />;
+}
+
+function Live({
+  surface,
+  binding,
+  params: routeParams,
+}: Readonly<{ surface: SurfaceJson; binding: Binding; params: Params }>) {
   useWidePage();
   const wiring = wiringOf(binding);
+  // Each render: a route that changes to one without the param is refused as a first render is.
+  checkParams(wiring, routeParams);
   const client = useQueryClient();
   const navigate = useNavigate();
   // Read once, when the surface starts: a surface outside a router (a test of its own) keeps nothing in the URL.
@@ -242,7 +287,7 @@ export function Surface({ surface, binding }: Readonly<{ surface: SurfaceJson; b
   const whole = calendarPorts(surface);
   const results = useQueries({
     queries: wiring.ports.map((port) => {
-      const params = argsOf(port, read);
+      const params = argsOf(port, read, routeParams);
       return {
         queryKey: ["queries", port.query, params],
         queryFn: ({ signal }: { signal: AbortSignal }) =>
@@ -257,6 +302,7 @@ export function Surface({ surface, binding }: Readonly<{ surface: SurfaceJson; b
   // Events run commands: one in flight per event; one Idempotency-Key per attempt, reused on a retry, renewed after
   // a success.
   const keys = useRef(new Map<string, string>());
+  const [successes] = useState(() => new CommandSuccesses());
   const busy = useRef(new Set<string>());
   const onAction = (action: ActionPayload) => {
     const event = wiring.events[action.name];
@@ -296,8 +342,9 @@ export function Surface({ surface, binding }: Readonly<{ surface: SurfaceJson; b
     rules.setErrors(new Map());
     const key = keys.current.get(action.name) ?? crypto.randomUUID();
     keys.current.set(action.name, key);
+    let answer: { result: unknown };
     try {
-      await sendJson("POST", `commands/${event.command}`, input, {
+      answer = await sendJson<{ result: unknown }>("POST", `commands/${event.command}`, input, {
         headers: { "Idempotency-Key": key },
       });
     } catch (error) {
@@ -324,11 +371,13 @@ export function Surface({ surface, binding }: Readonly<{ surface: SurfaceJson; b
     }
     keys.current.delete(action.name);
     await refetchAfter(event.command, wiring, client);
+    successes.succeeded(action.sourceComponentId);
     for (const step of event.onSuccess) {
       if ("reset" in step) write(step.reset, first.get(step.reset));
       else if ("set" in step) write(step.set, step.value);
       else if ("toast" in step) notify.success(step.toast);
-      else await navigate({ to: step.navigate });
+      // The route and params were checked against the app's routes when the binding was compiled.
+      else await navigate({ to: step.navigate, params: step.params?.(answer.result) } as never);
     }
   }
 
@@ -355,7 +404,9 @@ export function Surface({ surface, binding }: Readonly<{ surface: SurfaceJson; b
       )}
       {ready ? (
         <FormRulesContext.Provider value={rules}>
-          <A2uiSurface surface={model} />
+          <CommandSuccessesContext.Provider value={successes}>
+            <A2uiSurface surface={model} />
+          </CommandSuccessesContext.Provider>
         </FormRulesContext.Provider>
       ) : (
         !failure && <Loading />

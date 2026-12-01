@@ -6,6 +6,12 @@ export const USERS_INVITE = "users.invite";
 export const USERS_MANAGE = "users.manage";
 export const USERS_OWNERS = "users.owners";
 export const ADMIN = "roux.admin";
+export const CUSTOMERS_READ = "customers.read";
+export const CUSTOMERS_WRITE = "customers.write";
+export const ESTIMATES_READ = "estimates.read";
+export const ESTIMATES_WRITE = "estimates.write";
+export const PRICEBOOK_READ = "pricebook.read";
+export const PRICEBOOK_MANAGE = "pricebook.manage";
 
 /** Every permission there is: what the navigation's items may need. */
 export const PERMISSIONS = [
@@ -15,6 +21,12 @@ export const PERMISSIONS = [
   USERS_MANAGE,
   USERS_OWNERS,
   ADMIN,
+  CUSTOMERS_READ,
+  CUSTOMERS_WRITE,
+  ESTIMATES_READ,
+  ESTIMATES_WRITE,
+  PRICEBOOK_READ,
+  PRICEBOOK_MANAGE,
 ] as const;
 
 export type Permission = (typeof PERMISSIONS)[number];

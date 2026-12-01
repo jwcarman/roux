@@ -1,0 +1,19 @@
+{
+  "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$",
+  "message": "Must be a valid email address",
+  "valid": ["ann@example.com", "ann.lee@example.co.uk", "o'brien+jobs@mail.example.com", "a_b-c@x-y.example.org"],
+  "invalid": [
+    "ann@",
+    "ann",
+    "ann@example",
+    "ann@@example.com",
+    "Ann Lee <ann@example.com>",
+    "ann lee@example.com",
+    ".ann@example.com",
+    "ann..lee@example.com",
+    "ann.@example.com",
+    "ann@-example.com",
+    "ann@example.c",
+    "ann@example.com\n"
+  ]
+}

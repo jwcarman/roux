@@ -5,7 +5,7 @@ import { createRoot } from "react-dom/client";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { boolean, text } from "../../form/rules";
-import { formatValue, useComponentId } from "./layout";
+import { formatValue, useComponentId, useSurfaceModel } from "./layout";
 import { pageOf } from "../../testing";
 import { rulesFor } from "../../testing/css";
 import { renderSurface, startSurface } from "../testSurface";
@@ -520,6 +520,15 @@ describe("useComponentId", () => {
   it("says to build the component with defineComponent when there is no id", () => {
     vi.spyOn(console, "error").mockImplementation(() => undefined);
     expect(() => renderHook(() => useComponentId())).toThrow("defineComponent");
+  });
+});
+
+describe("useSurfaceModel", () => {
+  it("says a catalog component renders only inside a surface when there is none", () => {
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    expect(() => renderHook(() => useSurfaceModel())).toThrow(
+      "A catalog component renders only inside a surface: render it with <Surface> (or the SDK's <A2uiSurface>).",
+    );
   });
 });
 

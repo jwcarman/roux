@@ -1,6 +1,7 @@
 // Layout and content components, plus what every catalog component shares: its id on its outer element.
 import {
   createComponentImplementation,
+  useA2uiSurface,
   useSignalValue,
   type NodeViewProps,
   type ReactComponentImplementation,
@@ -42,6 +43,17 @@ export function useComponentId(): string {
   if (id === undefined)
     throw new Error("useComponentId is for a catalog component's render: build it with defineComponent.");
   return id;
+}
+
+/** The surface the rendering component is drawn on, to send an event through it (a row action's). */
+export function useSurfaceModel(): NonNullable<ReturnType<typeof useA2uiSurface>> {
+  const surface = useA2uiSurface();
+  if (surface === undefined) {
+    throw new Error(
+      "A catalog component renders only inside a surface: render it with <Surface> (or the SDK's <A2uiSurface>).",
+    );
+  }
+  return surface;
 }
 
 /** One solid Button's hold on its Form's submit: it holds it while subscribed (mounted), as `useSyncExternalStore` does. */
@@ -197,10 +209,11 @@ function RowSlot({ children }: { children: ReactNode }) {
   const [weight, setWeight] = useState<number | undefined>(undefined);
   const [type, setType] = useState<string>();
   // A justified Row's child takes its own width, unless it has a weight: then it shares the width like the rest.
-  // A Button or a CheckboxField always takes its own width (no least width) and lines up with the bottom of the fields
+  // A Button (or a Dialog) or a CheckboxField always takes its own width (no least width) and lines up with the bottom of the fields
   // beside it. A
   // CheckboxField keeps a message line of its own, as they do; only a Button is lifted over theirs.
-  const isButton = type === "Button";
+  // A Dialog is its button on the page.
+  const isButton = type === "Button" || type === "Dialog";
   const atBottom = isButton || type === "CheckboxField";
   const sharing = (!justified || weight !== undefined) && !atBottom;
   return (

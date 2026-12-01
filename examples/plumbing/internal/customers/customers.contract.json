@@ -1,0 +1,96 @@
+{
+  "permissions": {
+    "customers.read": "See customers and their properties",
+    "customers.write": "Add customers and their properties"
+  },
+  "types": {
+    "CustomerRow": {
+      "id": "id",
+      "name": "text",
+      "email": "text?",
+      "phone": "text?",
+      "propertyCount": "integer",
+      "firstAddress": "text?",
+      "version": "integer"
+    },
+    "Customer": {
+      "id": "id",
+      "name": "text",
+      "email": "text?",
+      "phone": "text?",
+      "version": "integer"
+    },
+    "PropertyRow": {
+      "id": "id",
+      "address": "text",
+      "city": "text",
+      "postalCode": "text",
+      "note": "text"
+    },
+    "PropertyChoice": { "value": "id", "label": "text" },
+    "PropertyChoices": { "properties": "PropertyChoice[]" },
+    "CustomerAdded": { "id": "id" },
+    "PropertyAdded": { "id": "id" }
+  },
+  "queries": {
+    "customers": {
+      "permission": "customers.read",
+      "dependsOn": ["customersChanged"],
+      "row": "CustomerRow",
+      "sorts": ["NAME"],
+      "defaultSort": "NAME",
+      "search": true,
+      "pageSize": 25
+    },
+    "properties": {
+      "permission": "customers.read",
+      "dependsOn": ["customersChanged"],
+      "args": { "customerId": "id" },
+      "row": "PropertyRow",
+      "sorts": ["ADDRESS"],
+      "defaultSort": "ADDRESS",
+      "pageSize": 50
+    }
+  },
+  "lookups": {
+    "customer": {
+      "permission": "customers.read",
+      "dependsOn": ["customersChanged"],
+      "args": { "id": "id" },
+      "result": "Customer"
+    },
+    "propertyChoices": {
+      "permission": "customers.read",
+      "dependsOn": ["customersChanged"],
+      "args": { "customerId": "id" },
+      "result": "PropertyChoices"
+    }
+  },
+  "commands": {
+    "addCustomer": {
+      "permission": "customers.write",
+      "emits": ["customersChanged"],
+      "input": {
+        "name": { "type": "text", "max": 120 },
+        "email": "email?",
+        "phone": "phone?",
+        "address": { "type": "text", "max": 200 },
+        "city": { "type": "text", "max": 80 },
+        "postalCode": { "type": "text", "max": 20 }
+      },
+      "result": "CustomerAdded"
+    },
+    "addProperty": {
+      "permission": "customers.write",
+      "emits": ["customersChanged"],
+      "input": {
+        "customerId": "id",
+        "address": { "type": "text", "max": 200 },
+        "city": { "type": "text", "max": 80 },
+        "postalCode": { "type": "text", "max": 20 },
+        "note": { "type": "text", "max": 500, "optional": true }
+      },
+      "result": "PropertyAdded"
+    }
+  }
+}

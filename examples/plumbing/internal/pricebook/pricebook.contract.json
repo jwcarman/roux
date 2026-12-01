@@ -1,0 +1,63 @@
+{
+  "permissions": {
+    "pricebook.read": "See the price book",
+    "pricebook.manage": "Add, retire and restore price book items"
+  },
+  "types": {
+    "PriceItemRow": {
+      "id": "id",
+      "name": "text",
+      "description": "text",
+      "price": "money",
+      "taxable": "boolean",
+      "status": { "choice": ["Active", "Retired"] },
+      "canRetire": "boolean",
+      "canRestore": "boolean",
+      "version": "integer"
+    },
+    "PriceChoice": { "value": "id", "label": "text" },
+    "PriceChoices": { "items": "PriceChoice[]" },
+    "PriceItemAdded": { "id": "id" },
+    "PriceItemChanged": { "id": "id" }
+  },
+  "queries": {
+    "priceItems": {
+      "permission": "pricebook.read",
+      "dependsOn": ["priceBookChanged"],
+      "args": { "status": { "choice": ["active", "retired"], "optional": true } },
+      "row": "PriceItemRow",
+      "sorts": ["NAME", "PRICE"],
+      "defaultSort": "NAME",
+      "search": true,
+      "pageSize": 25
+    }
+  },
+  "lookups": {
+    "priceChoices": { "permission": "pricebook.read", "dependsOn": ["priceBookChanged"], "result": "PriceChoices" }
+  },
+  "commands": {
+    "addPriceItem": {
+      "permission": "pricebook.manage",
+      "emits": ["priceBookChanged"],
+      "input": {
+        "name": { "type": "text", "max": 120 },
+        "description": { "type": "text", "max": 500, "optional": true },
+        "price": "money",
+        "taxable": "boolean?"
+      },
+      "result": "PriceItemAdded"
+    },
+    "retirePriceItem": {
+      "permission": "pricebook.manage",
+      "emits": ["priceBookChanged"],
+      "input": { "id": "id" },
+      "result": "PriceItemChanged"
+    },
+    "restorePriceItem": {
+      "permission": "pricebook.manage",
+      "emits": ["priceBookChanged"],
+      "input": { "id": "id" },
+      "result": "PriceItemChanged"
+    }
+  }
+}

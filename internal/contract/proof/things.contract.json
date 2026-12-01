@@ -23,7 +23,7 @@
     "things": {
       "permission": "things.read",
       "dependsOn": ["thingsChanged"],
-      "args": { "size": { "choice": ["small", "large"], "optional": true }, "from": "date?", "owner": "id?" },
+      "args": { "size": { "choice": ["small", "large"], "optional": true }, "from": "date?", "owner": "id?", "maker": "email?", "line": "phone?" },
       "row": "ThingRow",
       "sorts": ["NAME"],
       "defaultSort": "NAME",
@@ -73,7 +73,7 @@
       "emits": ["thingsChanged"],
       "input": {
         "day": "date", "at": "time", "count": "integer", "weight": "number", "flag": "boolean", "owner": "id",
-        "when": "moment", "size": { "choice": ["small", "large"] }, "label": "text"
+        "when": "moment", "size": { "choice": ["small", "large"] }, "label": "text", "mail": "email", "call": "phone"
       },
       "result": "Added"
     }

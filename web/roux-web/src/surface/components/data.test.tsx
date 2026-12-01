@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { screen, within } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import { pageOf } from "../../testing";
@@ -49,6 +49,59 @@ const table = (extra: Record<string, unknown> = {}) => [
 ];
 
 describe("DataTable", () => {
+  describe("row actions", () => {
+    const rows = [
+      { id: "7", name: "Ann Lee", open: true },
+      { id: "8", name: "Bo Diaz", open: false },
+    ];
+    const withActions = table({
+      columns: [{ header: "Name", field: "name" }],
+      actions: [
+        { label: "Close", event: "closeJob", context: { jobId: "id" }, when: "open" },
+        { label: "Copy", event: "copyJob", context: { jobId: "id", name: "name" } },
+      ],
+    });
+
+    it("shows each action on its row, and one with a when only where that field is true", () => {
+      renderSurface(withActions, { jobs: pageOf(rows, {}) });
+      const [, ann, bo] = screen.getAllByRole("row");
+      expect(within(ann).getByRole("button", { name: "Close" })).toBeTruthy();
+      expect(within(ann).getByRole("button", { name: "Copy" })).toBeTruthy();
+      expect(within(bo).queryByRole("button", { name: "Close" })).toBeNull();
+      expect(within(bo).getByRole("button", { name: "Copy" })).toBeTruthy();
+    });
+
+    it("puts the buttons in a last column with no heading and no sort, at the end of the row", () => {
+      renderSurface(withActions, { jobs: pageOf(rows, {}) });
+      const headers = screen.getAllByRole("columnheader");
+      const actions = headers[headers.length - 1];
+      expect(headers.map((header) => header.textContent)).toEqual(["Name", ""]);
+      expect(actions).not.toHaveAttribute("aria-sort");
+      expect(within(actions).queryByRole("button")).toBeNull();
+      const [, ann] = screen.getAllByRole("row");
+      const cell = within(ann).getByRole("button", { name: "Copy" }).closest("td") as HTMLElement;
+      expect(getComputedStyle(cell).textAlign).toBe("end");
+    });
+
+    it("sends its event with the row's fields as its context", async () => {
+      const sent: unknown[] = [];
+      renderSurface(withActions, { jobs: pageOf(rows, {}) }, (action) => sent.push(action));
+      const [, , bo] = screen.getAllByRole("row");
+      await userEvent.click(within(bo).getByRole("button", { name: "Copy" }));
+      await waitFor(() => expect(sent).toHaveLength(1));
+      expect(sent[0]).toMatchObject({
+        name: "copyJob",
+        context: { jobId: "8", name: "Bo Diaz" },
+        sourceComponentId: "root",
+      });
+    });
+
+    it("has no action column without actions", () => {
+      renderSurface(table(), { jobs: pageOf(rows, {}) });
+      expect(screen.getAllByRole("columnheader")).toHaveLength(3);
+    });
+  });
+
   describe("a column's emptyText", () => {
     const rows = [
       { name: "A", at: null, tag: "", crew: [] },
@@ -248,6 +301,27 @@ describe("DataTable", () => {
     renderSurface(table({ columns: [{ header: "At", field: "at", format: "time" }] }), { jobs: pageOf(names, {}) });
     expect(screen.getByText("10:30 AM")).toBeTruthy();
     expect(screen.getByText("2:05 PM")).toBeTruthy();
+  });
+
+  it("number shows a count", () => {
+    renderSurface(table({ columns: [{ header: "Id", field: "id", format: "number" }] }), { jobs: pageOf(names, {}) });
+    expect(screen.getByText("7")).toBeTruthy();
+  });
+
+  it("lines money and number columns up at the end, and every other column at the start", () => {
+    renderSurface(
+      table({
+        columns: [
+          { header: "Name", field: "name" },
+          { header: "Id", field: "id", format: "number" },
+          { header: "Owed", field: "owed", format: "money" },
+        ],
+      }),
+      { jobs: pageOf([{ name: "Ann", id: 7, owed: { minorUnits: 1250, currency: "USD" } }], {}) },
+    );
+    const align = (element: HTMLElement) => getComputedStyle(element).textAlign;
+    expect(screen.getAllByRole("columnheader").map(align)).toEqual(["start", "end", "end"]);
+    expect(screen.getAllByRole("cell").map(align)).toEqual(["start", "end", "end"]);
   });
 
   it("shows other values as text", () => {

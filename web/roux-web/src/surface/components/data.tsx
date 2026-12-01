@@ -1,5 +1,5 @@
 // Records from the data model: DataTable (roux's TableView) for desks, CardList for phones.
-import { Badge, Box, Card, Link as ChakraLink, HStack, Text, VStack } from "@chakra-ui/react";
+import { Badge, Box, Button, Card, Link as ChakraLink, HStack, Text, VStack } from "@chakra-ui/react";
 import { Link as RouterLink } from "@tanstack/react-router";
 import {
   functionalUpdate,
@@ -11,7 +11,7 @@ import {
 import type { z } from "zod3";
 import { rouxCatalog } from "../../a2ui";
 import { TableView } from "../../table";
-import { defineComponent, formatValue, TONES, useComponentId, type Tone } from "./layout";
+import { defineComponent, formatValue, TONES, useComponentId, useSurfaceModel, type Tone } from "./layout";
 
 const { CardList: CardListApi, DataTable: DataTableApi } = rouxCatalog.apis;
 
@@ -30,6 +30,37 @@ function ToneBadge({ value, tones }: { value: unknown; tones?: Tones }) {
 
 type Columns = z.infer<typeof DataTableApi.schema>["columns"];
 type Column = Columns[number];
+type Actions = NonNullable<z.infer<typeof DataTableApi.schema>["actions"]>;
+
+/**
+ * A row's action buttons: each sends its event through the surface (as a Button's does) carrying the row's fields its
+ * context names; one with a `when` shows only on a row where that field is true.
+ */
+function RowActions({ actions, row }: Readonly<{ actions: Actions; row: Record }>) {
+  const surface = useSurfaceModel();
+  const id = useComponentId();
+  return (
+    <HStack gap="2" justify="flex-end">
+      {actions
+        .filter((action) => action.when === undefined || row[action.when] === true)
+        .map((action) => (
+          <Button
+            key={action.event}
+            size="xs"
+            variant="outline"
+            onClick={() => {
+              const context = Object.fromEntries(
+                Object.entries(action.context).map(([key, field]) => [key, row[field]]),
+              );
+              void surface.dispatchAction({ event: { name: action.event, context } }, id);
+            }}
+          >
+            {action.label}
+          </Button>
+        ))}
+    </HStack>
+  );
+}
 
 /** A page of a list the server pages, as roux's page.Page answers it. */
 export type ServerPage = {
@@ -88,11 +119,13 @@ type Paging = {
  */
 function ServerTableView({
   columns,
+  actions,
   page,
   paging,
   emptyText,
 }: {
   columns: Columns;
+  actions?: Actions;
   page: ServerPage;
   paging: Paging;
   emptyText?: string;
@@ -104,7 +137,17 @@ function ServerTableView({
     sortDescFirst: false,
     accessorFn: (row) => row[c.field],
     cell: (info) => <Cell column={c} value={info.getValue()} row={info.row.original} />,
+    // Amounts and counts line up at the end, as a ledger's do.
+    meta: c.format === "money" || c.format === "number" ? { align: "end" } : {},
   }));
+  if (actions !== undefined) {
+    defs.push({
+      id: "actions",
+      header: "",
+      meta: { align: "end" },
+      cell: (info) => <RowActions actions={actions} row={info.row.original} />,
+    });
+  }
   const { pageIndex, pageSize, totalElementCount, totalPageCount } = page.pagination;
   const sorting = sortingOf(paging.sortBy, paging.sortDirection);
   const table = useReactTable({
@@ -133,7 +176,13 @@ const DataTable = defineComponent(DataTableApi, ({ props }) => (
   // The table scrolls inside its box rather than spilling out of its Card.
   <Box data-component-id={useComponentId()} data-data-table="" width="100%" minW="0" maxW="100%" overflowX="auto">
     {isServerPage(props.rows) ? (
-      <ServerTableView columns={props.columns} page={props.rows} paging={props} emptyText={props.emptyText} />
+      <ServerTableView
+        columns={props.columns}
+        actions={props.actions}
+        page={props.rows}
+        paging={props}
+        emptyText={props.emptyText}
+      />
     ) : (
       <Text color="fg.muted" data-data-table-empty="">
         {props.emptyText ?? "Nothing yet"}

@@ -1,0 +1,136 @@
+{
+  "permissions": {
+    "estimates.read": "See estimates",
+    "estimates.write": "Make, send and settle estimates"
+  },
+  "types": {
+    "EstimateRow": {
+      "id": "id",
+      "number": "integer",
+      "customerName": "text",
+      "propertyLabel": "text",
+      "status": { "choice": ["Draft", "Sent", "Accepted", "Declined"] },
+      "total": "money",
+      "expiresOn": "date?",
+      "version": "integer"
+    },
+    "Estimate": {
+      "id": "id",
+      "number": "integer",
+      "customerId": "id",
+      "customerName": "text",
+      "propertyLabel": "text",
+      "status": { "choice": ["Draft", "Sent", "Expired", "Accepted", "Declined"] },
+      "subtotal": "money",
+      "tax": "money",
+      "total": "money",
+      "taxRate": "number",
+      "lineCount": "integer",
+      "expiresOn": "date?",
+      "declineReason": "text?",
+      "canEdit": "boolean",
+      "canSend": "boolean",
+      "canDecide": "boolean",
+      "version": "integer"
+    },
+    "EstimateLineRow": {
+      "id": "id",
+      "name": "text",
+      "description": "text",
+      "quantity": "integer",
+      "unitPrice": "money",
+      "amount": "money",
+      "taxable": "boolean",
+      "canRemove": "boolean"
+    },
+    "EstimateCreated": { "id": "id" },
+    "EstimateChanged": { "id": "id" }
+  },
+  "queries": {
+    "estimates": {
+      "permission": "estimates.read",
+      "dependsOn": ["estimatesChanged"],
+      "args": {
+        "status": { "choice": ["draft", "sent", "accepted", "declined"], "optional": true },
+        "customerId": "id?"
+      },
+      "row": "EstimateRow",
+      "sorts": ["NUMBER", "CUSTOMER", "TOTAL"],
+      "defaultSort": "NUMBER",
+      "search": true,
+      "pageSize": 25
+    },
+    "estimateLines": {
+      "permission": "estimates.read",
+      "dependsOn": ["estimatesChanged"],
+      "args": { "estimateId": "id" },
+      "row": "EstimateLineRow",
+      "sorts": ["POSITION"],
+      "defaultSort": "POSITION",
+      "pageSize": 100
+    }
+  },
+  "lookups": {
+    "estimate": {
+      "permission": "estimates.read",
+      "dependsOn": ["estimatesChanged"],
+      "args": { "id": "id" },
+      "result": "Estimate"
+    }
+  },
+  "commands": {
+    "createEstimate": {
+      "permission": "estimates.write",
+      "emits": ["estimatesChanged"],
+      "input": { "customerId": "id", "propertyId": "id" },
+      "result": "EstimateCreated"
+    },
+    "addPriceBookLine": {
+      "permission": "estimates.write",
+      "emits": ["estimatesChanged"],
+      "input": {
+        "estimateId": "id",
+        "priceItemId": "id",
+        "quantity": { "type": "integer", "min": 1, "max": 999 }
+      },
+      "result": "EstimateChanged"
+    },
+    "addCustomLine": {
+      "permission": "estimates.write",
+      "emits": ["estimatesChanged"],
+      "input": {
+        "estimateId": "id",
+        "name": { "type": "text", "max": 120 },
+        "description": { "type": "text", "max": 500, "optional": true },
+        "unitPrice": "money",
+        "quantity": { "type": "integer", "min": 1, "max": 999 },
+        "taxable": "boolean?"
+      },
+      "result": "EstimateChanged"
+    },
+    "removeLine": {
+      "permission": "estimates.write",
+      "emits": ["estimatesChanged"],
+      "input": { "id": "id" },
+      "result": "EstimateChanged"
+    },
+    "sendEstimate": {
+      "permission": "estimates.write",
+      "emits": ["estimatesChanged"],
+      "input": { "id": "id" },
+      "result": "EstimateChanged"
+    },
+    "acceptEstimate": {
+      "permission": "estimates.write",
+      "emits": ["estimatesChanged"],
+      "input": { "id": "id" },
+      "result": "EstimateChanged"
+    },
+    "declineEstimate": {
+      "permission": "estimates.write",
+      "emits": ["estimatesChanged"],
+      "input": { "id": "id", "reason": { "type": "text", "max": 500, "optional": true } },
+      "result": "EstimateChanged"
+    }
+  }
+}

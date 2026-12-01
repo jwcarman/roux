@@ -26,6 +26,15 @@ All notable changes to this project are documented in this file. The format foll
   `from`/`to` not read, a switch with no path) is refused, naming the fix.
 - **`url(param, initial)`** in a binding: a path kept in the URL's search parameter, so a refresh,
   Back and a shared link keep it.
+- **Detail pages on a surface.** A binding's query arg may be `param(name)`, the route's `$name`; a
+  command's `{ navigate }` may go to a route with `$params`, filled from its result.
+- **`Dialog`, row actions and a count column in the catalog** (catalog 0.9.0): a button that opens
+  an add Form and closes once its command succeeds; a DataTable's `actions`, buttons at the end of
+  each row that send its fields (shown only where `when` is true); a `number` column format.
+  `InputField` takes `search` and `url`.
+- **`email` and `phone` contract kinds**, checked by the browser's `email()` and `phone()` and the
+  server's `problem.Email` and `problem.Phone`, one rule each (`contracts/email.json`,
+  `contracts/phone.json`).
 - **`activity.Register[A]()`**: a registered activity type's sentence is rendered from its stored
   details when it is read, so a type's wording can change without rewriting the log. Contract
   files register theirs.
@@ -37,6 +46,14 @@ All notable changes to this project are documented in this file. The format foll
   it).
 - **A malformed id in a read's args is a `400` naming the arg**, where a hand-written lookup
   answered `404`.
+- **Amounts and counts line up at the end of a table's cells**: a DataTable's `money` and `number`
+  columns, and a `TanstackTable` column with `meta: { align: "end" }`.
+- **`roux-surface-types` finds the surfaces itself.** Given no file, it types every
+  `*.surface.json` under `src/` at any depth, and an app with none yet passes, saying so; the
+  template's scripts pass it no glob (the shell's reached one folder deep, and failed with `file
+  not found` when nothing matched). A pattern left unexpanded is refused, naming the fix.
+- **`npm run surfaces` refuses a component the catalog refuses**, naming each prop, where the page
+  refused it when it rendered.
 
 ### Removed
 

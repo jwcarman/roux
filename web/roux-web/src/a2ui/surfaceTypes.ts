@@ -26,6 +26,7 @@ const object = (fields: Record<string, TypeNode>): ObjectNode => objectOf(new Ma
 const TEXT_CELL = leaf("string", true);
 const FORMAT: Record<string, Leaf> = {
   date: leaf("IsoDate", true),
+  number: leaf("number", true),
   money: leaf("Money", true),
   list: leaf("string[]"),
 };
@@ -59,6 +60,15 @@ function absoluteKeys(path: string, reader: string): string[] {
   return keysOf(path);
 }
 
+/** A row action: the event a row's button sends, with the row's fields it carries (key to field). */
+type RowAction = { event: string; context: Record<string, unknown> };
+
+/** A component's row actions (a DataTable's `actions`), as the catalog checked them; none when it has none. */
+function rowActionsOf(component: SurfaceComponent): RowAction[] {
+  const actions = component.actions;
+  return Array.isArray(actions) ? (actions as RowAction[]) : [];
+}
+
 function eventOf(value: unknown): Event | undefined {
   if (!isObject(value) || !isObject(value.event) || typeof value.event.name !== "string") return undefined;
   return value.event as Event;
@@ -90,7 +100,8 @@ function fieldsOf(param: string, def: ComponentDef, component: SurfaceComponent)
     switch (type.kind) {
       case "fieldOf":
         if (type.param === param && typeof value === "string") {
-          add(value, cell ?? leaf("string"));
+          // A field named for what it holds (a row action's when, a yes or no) is that, and present.
+          add(value, type.holds === undefined ? (cell ?? leaf("string")) : leaf(SCALAR[type.holds]));
         }
         return;
       case "array":
@@ -257,6 +268,7 @@ export function surfaceTypes(surface: SurfaceJson, defs: readonly ComponentDef[]
   const byName = new Map(defs.map((def) => [def.name, def]));
   let data = object({});
   const sent: Event[] = [];
+  const rowSent: RowAction[] = [];
 
   for (const component of inTreeOrder(surface.components, byName)) {
     const def = byName.get(component.component) as ComponentDef;
@@ -283,9 +295,21 @@ export function surfaceTypes(surface: SurfaceJson, defs: readonly ComponentDef[]
       const event = prop.kind === "event" ? eventOf(value) : undefined;
       if (event !== undefined) sent.push(event);
     }
+    rowSent.push(...rowActionsOf(component));
   }
 
   const events = new Map<string, TypeNode>();
+  const setEvent = (name: string, node: TypeNode): void => {
+    const earlier = events.get(name);
+    if (earlier !== undefined && render(earlier, "") !== render(node, "")) {
+      throw new Error(`${name} is sent with different contexts in different places; give each its own event name.`);
+    }
+    events.set(name, node);
+  };
+  // A row action carries row fields, each a row's text (an id): the generator typed the rows to have them.
+  for (const { event, context } of rowSent) {
+    setEvent(event, objectOf(new Map(Object.keys(context).map((key): [string, TypeNode] => [key, leaf("string")]))));
+  }
   for (const { name, context = {} } of sent) {
     const fields = Object.entries(context).map(([key, value]): [string, TypeNode] => {
       if (!isBinding(value)) return [key, literalType(value)];
@@ -297,12 +321,7 @@ export function surfaceTypes(surface: SurfaceJson, defs: readonly ComponentDef[]
       }
       return [key, found];
     });
-    const node = objectOf(new Map(fields));
-    const earlier = events.get(name);
-    if (earlier !== undefined && render(earlier, "") !== render(node, "")) {
-      throw new Error(`${name} is sent with different contexts in different places; give each its own event name.`);
-    }
-    events.set(name, node);
+    setEvent(name, objectOf(new Map(fields)));
   }
 
   const name = surface.id.charAt(0).toUpperCase() + surface.id.slice(1);

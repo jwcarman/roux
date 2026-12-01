@@ -1,0 +1,198 @@
+{
+  "id": "priceBook",
+  "components": [
+    {
+      "id": "root",
+      "component": "Column",
+      "children": ["header", "filters", "table"]
+    },
+    {
+      "id": "header",
+      "component": "Row",
+      "justify": "spaceBetween",
+      "align": "center",
+      "children": ["title", "adding"]
+    },
+    {
+      "id": "title",
+      "component": "Heading",
+      "text": "Price book",
+      "size": "xl"
+    },
+    {
+      "id": "filters",
+      "component": "Form",
+      "children": ["filterRow"]
+    },
+    {
+      "id": "filterRow",
+      "component": "Row",
+      "children": ["searchField", "shown"]
+    },
+    {
+      "id": "searchField",
+      "component": "InputField",
+      "label": "Search",
+      "type": "search",
+      "value": {
+        "@path": "/priceItemsArgs/search"
+      }
+    },
+    {
+      "id": "shown",
+      "component": "FilterChips",
+      "label": "Show",
+      "value": {
+        "@path": "/priceItemsArgs/status"
+      },
+      "options": [
+        {
+          "value": "active",
+          "label": "Active"
+        },
+        {
+          "value": "retired",
+          "label": "Retired"
+        },
+        {
+          "value": "",
+          "label": "All"
+        }
+      ]
+    },
+    {
+      "id": "table",
+      "component": "DataTable",
+      "rows": {
+        "@path": "/priceItems"
+      },
+      "pageIndex": {
+        "@path": "/priceItemsArgs/pageIndex"
+      },
+      "sortBy": {
+        "@path": "/priceItemsArgs/sortBy"
+      },
+      "sortDirection": {
+        "@path": "/priceItemsArgs/sortDirection"
+      },
+      "emptyText": "No items",
+      "columns": [
+        {
+          "header": "Service",
+          "field": "name",
+          "sort": "NAME"
+        },
+        {
+          "header": "Description",
+          "field": "description"
+        },
+        {
+          "header": "Price",
+          "field": "price",
+          "format": "money",
+          "sort": "PRICE"
+        },
+        {
+          "header": "Status",
+          "field": "status",
+          "format": "badge",
+          "tones": {
+            "Active": "success",
+            "Retired": "neutral"
+          }
+        }
+      ],
+      "actions": [
+        {
+          "label": "Retire",
+          "event": "retirePriceItem",
+          "context": {
+            "id": "id"
+          },
+          "when": "canRetire"
+        },
+        {
+          "label": "Restore",
+          "event": "restorePriceItem",
+          "context": {
+            "id": "id"
+          },
+          "when": "canRestore"
+        }
+      ]
+    },
+    {
+      "id": "adding",
+      "component": "Dialog",
+      "label": "New service",
+      "title": "Add a service",
+      "children": ["addForm"]
+    },
+    {
+      "id": "addForm",
+      "component": "Form",
+      "children": ["draftName", "addRow", "draftDescription", "add"]
+    },
+    {
+      "id": "addRow",
+      "component": "Row",
+      "children": ["draftPrice", "draftTaxable"]
+    },
+    {
+      "id": "draftName",
+      "component": "InputField",
+      "label": "Name",
+      "value": {
+        "@path": "/draft/name"
+      }
+    },
+    {
+      "id": "draftPrice",
+      "component": "MoneyField",
+      "label": "Price",
+      "value": {
+        "@path": "/draft/price"
+      }
+    },
+    {
+      "id": "draftTaxable",
+      "component": "CheckboxField",
+      "label": "Taxable",
+      "value": {
+        "@path": "/draft/taxable"
+      }
+    },
+    {
+      "id": "draftDescription",
+      "component": "InputField",
+      "label": "Description",
+      "value": {
+        "@path": "/draft/description"
+      }
+    },
+    {
+      "id": "add",
+      "component": "Button",
+      "label": "Add service",
+      "action": {
+        "event": {
+          "name": "addPriceItem",
+          "context": {
+            "name": {
+              "@path": "/draft/name"
+            },
+            "description": {
+              "@path": "/draft/description"
+            },
+            "price": {
+              "@path": "/draft/price"
+            },
+            "taxable": {
+              "@path": "/draft/taxable"
+            }
+          }
+        }
+      }
+    }
+  ]
+}

@@ -29,8 +29,8 @@ one.
 - Moving between screens is in the binding, never in React: an event that only goes somewhere is
   `navigate("/route")`; a command that ends somewhere ends `onSuccess` with `{ navigate: "/route" }`.
   Each screen of a drawing is its own surface on its own route.
-- A surface lives at `frontend/src/<feature>/<id>.surface.json` (the scripts' glob is
-  `src/**/*.surface.json`, one folder down).
+- A surface lives at `frontend/src/<feature>/<id>.surface.json`. `npm run surfaces`
+  (`roux-surface-types`, no arguments) finds every one under `src/` itself; never pass it a glob.
 
 ## Names
 
@@ -44,14 +44,17 @@ one.
   - `data`: every top-level path is `query(name, args?)` (args are values or `d` paths),
     `local(initial)`, or `url(param, initial)`: text kept in the URL's `?param=` (a change is a new
     history entry; Back undoes it; at `initial` it is left out). Use `url` for what a shared link
-    or a refresh should keep: a calendar's date and view.
+    or a refresh should keep: a calendar's date and view. A detail page's arg is `param("customerId")`,
+    the route's `$customerId` (a text arg only; a route without it is refused at render, naming the fix).
   - `events`: every event is `command(name, (context) => input, { onSuccess? })`,
     `navigate(to)` (goes to that page; no command) or `none()` (bound later; clicking it says so).
     The server's field problems show under the fields that send them; there is no errors path.
     `onSuccess` steps, in order: `{ reset: d.x }` (back to its `local` value), `{ set: d.x, value }`,
     `{ toast: "..." }`, and last, if at all, `{ navigate: to }`.
-  - `to` is a route of the app's router, without `$params` (`"/customers"`, `"/customers/new"`): a
-    route that doesn't exist, one with a `$param`, or a step after `navigate` doesn't compile.
+  - `to` is a route of the app's router (`"/customers"`). One with `$params` takes `params` from the
+    command's result, in `onSuccess` only: `{ navigate: "/customers/$customerId", params: (added) =>
+    ({ customerId: added.id }) }`. A route that doesn't exist, a wrong param, a result field the
+    command doesn't answer, or a step after `navigate` doesn't compile.
   - `<Surface surface={json} binding={binding} />`: renders it, in a route's `component`.
   - `IsoDate`, `Money`, `Pagination`: the value types the generated files name.
   - `surfaceComponents`: the catalog's React implementation (`Catalog<ReactCatalogComponent>`).
@@ -138,12 +141,20 @@ export const newCustomerBinding = bind<NewCustomerSurfaceData, NewCustomerSurfac
 );
 ```
 
+## Adding in a dialog, acting on a row
+
+- A list's add Form goes in a `Dialog` (`label` "New customer", `title`, `children: ["addForm"]`) in
+  the header Row (`justify: "spaceBetween"`, `align: "center"`) beside the Heading. It closes when a
+  command its Buttons send succeeds; a refusal keeps it open. Never an add Card under the table.
+- A row's commands are the DataTable's `actions`: `{label, event, context: {key: field}, when?}`;
+  bind the event with `command(...)` as any other. `when` is a yes-or-no row field (`canRetire`):
+  let the server's row say what may be done.
+
 ## Known limits (this round)
 
 - No permission gating of parts of a surface: a user without the write permission sees the form,
   and the server refuses it (`403`, toasted). Guard the whole route with `requirePermission`.
-- No detail surfaces (route parameters; `navigate` takes no params), modals, tabs or composites. A `DataTable` column may link
-  to a route (`link`).
+- No tabs or composites. A `DataTable` column may link to a route (`link`).
 
 ## Adding a primitive
 

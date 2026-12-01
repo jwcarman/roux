@@ -16,8 +16,8 @@
     "format": "lint-tools/node_modules/.bin/prettier --write .",
     "format:check": "lint-tools/node_modules/.bin/prettier --check .",
     "lint": "lint-tools/node_modules/.bin/eslint -c lint-tools/eslint.config.mjs .",
-    "surfaces": "roux-surface-types src/**/*.surface.json",
-    "surfaces:check": "roux-surface-types --check src/**/*.surface.json"
+    "surfaces": "roux-surface-types",
+    "surfaces:check": "roux-surface-types --check"
   },
   "dependencies": {
     "@a2ui/react": "^0.16.1",

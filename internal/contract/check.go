@@ -204,7 +204,7 @@ func (r *reader) typeRef(where, word string) TypeRef {
 		return ref
 	}
 	if !pascal.MatchString(w) {
-		r.bad(where, "%q is not a type: use text, integer, number, boolean, id, date, time, moment, a choice, or a type name", word)
+		r.bad(where, "%q is not a type: use text, email, phone, integer, number, boolean, id, date, time, moment, money, a choice, or a type name", word)
 	}
 	ref.Name = w
 	return ref

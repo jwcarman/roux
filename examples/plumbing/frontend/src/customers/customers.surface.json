@@ -1,0 +1,180 @@
+{
+  "id": "customers",
+  "components": [
+    {
+      "id": "root",
+      "component": "Column",
+      "children": ["header", "search", "table"]
+    },
+    {
+      "id": "header",
+      "component": "Row",
+      "justify": "spaceBetween",
+      "align": "center",
+      "children": ["title", "adding"]
+    },
+    {
+      "id": "title",
+      "component": "Heading",
+      "text": "Customers",
+      "size": "xl"
+    },
+    {
+      "id": "search",
+      "component": "Form",
+      "children": ["searchField"]
+    },
+    {
+      "id": "searchField",
+      "component": "InputField",
+      "label": "Search",
+      "type": "search",
+      "value": {
+        "@path": "/customersArgs/search"
+      }
+    },
+    {
+      "id": "table",
+      "component": "DataTable",
+      "rows": {
+        "@path": "/customers"
+      },
+      "pageIndex": {
+        "@path": "/customersArgs/pageIndex"
+      },
+      "sortBy": {
+        "@path": "/customersArgs/sortBy"
+      },
+      "sortDirection": {
+        "@path": "/customersArgs/sortDirection"
+      },
+      "emptyText": "No customers yet",
+      "columns": [
+        {
+          "header": "Name",
+          "field": "name",
+          "sort": "NAME"
+        },
+        {
+          "header": "Address",
+          "field": "firstAddress"
+        },
+        {
+          "header": "Phone",
+          "field": "phone"
+        },
+        {
+          "header": "Email",
+          "field": "email"
+        },
+        {
+          "header": "Properties",
+          "field": "propertyCount",
+          "format": "number"
+        }
+      ]
+    },
+    {
+      "id": "adding",
+      "component": "Dialog",
+      "label": "New customer",
+      "title": "Add a customer",
+      "children": ["addForm"]
+    },
+    {
+      "id": "addForm",
+      "component": "Form",
+      "children": ["draftName", "contact", "draftAddress", "place", "add"]
+    },
+    {
+      "id": "contact",
+      "component": "Row",
+      "children": ["draftPhone", "draftEmail"]
+    },
+    {
+      "id": "draftName",
+      "component": "InputField",
+      "label": "Name",
+      "value": {
+        "@path": "/draft/name"
+      }
+    },
+    {
+      "id": "draftPhone",
+      "component": "InputField",
+      "label": "Phone",
+      "type": "tel",
+      "value": {
+        "@path": "/draft/phone"
+      }
+    },
+    {
+      "id": "draftEmail",
+      "component": "InputField",
+      "label": "Email",
+      "type": "email",
+      "value": {
+        "@path": "/draft/email"
+      }
+    },
+    {
+      "id": "place",
+      "component": "Row",
+      "children": ["draftCity", "draftPostalCode"]
+    },
+    {
+      "id": "draftAddress",
+      "component": "InputField",
+      "label": "Address",
+      "value": {
+        "@path": "/draft/address"
+      }
+    },
+    {
+      "id": "draftCity",
+      "component": "InputField",
+      "label": "City",
+      "value": {
+        "@path": "/draft/city"
+      }
+    },
+    {
+      "id": "draftPostalCode",
+      "component": "InputField",
+      "label": "Postal code",
+      "value": {
+        "@path": "/draft/postalCode"
+      }
+    },
+    {
+      "id": "add",
+      "component": "Button",
+      "label": "Add customer",
+      "action": {
+        "event": {
+          "name": "addCustomer",
+          "context": {
+            "name": {
+              "@path": "/draft/name"
+            },
+            "phone": {
+              "@path": "/draft/phone"
+            },
+            "email": {
+              "@path": "/draft/email"
+            },
+            "address": {
+              "@path": "/draft/address"
+            },
+            "city": {
+              "@path": "/draft/city"
+            },
+            "postalCode": {
+              "@path": "/draft/postalCode"
+            }
+          }
+        }
+      }
+    }
+  ]
+}

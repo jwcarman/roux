@@ -28,7 +28,7 @@ export type TypeShape =
   | { readonly kind: "options"; readonly of: Type }
   | { readonly kind: "array"; readonly of: Type }
   | { readonly kind: "param"; readonly name: string }
-  | { readonly kind: "fieldOf"; readonly param: string }
+  | { readonly kind: "fieldOf"; readonly param: string; readonly holds?: Scalar }
   | { readonly kind: "optional"; readonly of: Type }
   | { readonly kind: "nullable"; readonly of: ScalarType };
 

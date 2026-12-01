@@ -52,6 +52,8 @@ func TestFieldObjectFormReadsLimits(t *testing.T) {
 func TestLimitsRefusedWhereTheyDontApply(t *testing.T) {
 	cases := []struct{ name, input, want string }{
 		{"a date", `"day": { "type": "date", "max": 3 }`, "field day: min and max apply to text, integer, number and lists"},
+		{"an email address", `"mail": { "type": "email", "max": 80 }`, "field mail: min and max apply to text, integer, number and lists, not email"},
+		{"a phone number", `"call": { "type": "phone", "min": 7 }`, "field call: min and max apply to text, integer, number and lists, not phone"},
 		{"a text min alone", `"title": { "type": "text", "min": 2 }`, "field title: text's min needs a max"},
 		{"a text max of 0", `"title": { "type": "text", "max": 0 }`, "field title: max must be at least 1"},
 		{"a min over the max", `"count": { "type": "integer", "min": 5, "max": 4 }`, "field count: min must not be more than max"},

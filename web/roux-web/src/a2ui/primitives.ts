@@ -25,7 +25,7 @@ import {
 import { toA2ui } from "./translate";
 
 export const CATALOG_ID = "https://jwcarman.github.io/roux/a2ui/catalog-v1.json";
-export const CATALOG_VERSION = "0.8.0";
+export const CATALOG_VERSION = "0.9.0";
 
 const tone = oneOf(["neutral", "info", "success", "warning", "danger"]);
 const justify = optional(
@@ -82,6 +82,17 @@ const Card = component("Card")
   )
   .build();
 
+const Dialog = component("Dialog")
+  .prop("label", bindable(text))
+  .prop("title", bindable(text))
+  .prop("children", children())
+  .describe(
+    "A button (label) that opens a dialog (title) over the page holding its children: how a list's page adds a " +
+      'record ("New customer", holding the add Form). It closes when a command one of its Buttons sends ' +
+      "succeeds; Escape and its close button close it without sending. Put it in the page's header Row, beside the Heading.",
+  )
+  .build();
+
 const StatValue = param("V");
 const Stat = component("Stat")
   .generic(StatValue)
@@ -115,7 +126,7 @@ const DataTable = component("DataTable")
           field: fieldOf(TableRow),
           sort: optional(text),
           emptyText: optional(text),
-          format: optional(oneOf(["text", "money", "date", "time", "badge", "list"])),
+          format: optional(oneOf(["text", "number", "money", "date", "time", "badge", "list"])),
           tones: optional(map(tone)),
           link: optional(record({ to: text, params: map(fieldOf(TableRow)) })),
         }),
@@ -127,6 +138,21 @@ const DataTable = component("DataTable")
   .prop("sortBy", bindable(text))
   .prop("sortDirection", bindable(oneOf(["ASC", "DESC"])))
   .prop("emptyText", optional(literal(text)))
+  .prop(
+    "actions",
+    optional(
+      literal(
+        array(
+          record({
+            label: text,
+            event: text,
+            context: map(fieldOf(TableRow)),
+            when: optional(fieldOf(TableRow, boolean)),
+          }),
+        ),
+      ),
+    ),
+  )
   .rule("a column's format fits its field's type: money for a money field, date for a date field")
   .describe(
     "A paged, sortable table of records. rows binds to a page of records in the data model; paging writes pageIndex. " +
@@ -136,7 +162,10 @@ const DataTable = component("DataTable")
       "format: date for ISO dates (yyyy-mm-dd), time for a time of day as HH:mm (10:30), money for {minorUnits, currency}, " +
       'badge for a short status word, list for an array of strings shown joined with ", ". ' +
       'emptyText is what a column shows for a missing value (null, "" or an empty list), e.g. "All day" for a time column. ' +
-      'tones colors badges by value: {"Unassigned": "warning", "Done": "success"} (neutral, info, success, warning, danger).',
+      'tones colors badges by value: {"Unassigned": "warning", "Done": "success"} (neutral, info, success, warning, danger). ' +
+      "actions are buttons at the end of each row: each sends its event (a command the app binds) carrying row fields, " +
+      'context {key: field}: {"label": "Remove", "event": "removeLine", "context": {"id": "id"}, "when": "canRemove"}; ' +
+      "when names a yes-or-no field of the row, and the button shows only where it is true.",
   )
   .build();
 
@@ -173,7 +202,7 @@ const Form = component("Form")
 const InputField = component("InputField")
   .prop("label", bindable(text))
   .prop("value", bindable(text))
-  .prop("type", optional(literal(oneOf(["text", "email", "tel", "date", "time"]))))
+  .prop("type", optional(literal(oneOf(["text", "email", "tel", "url", "search", "date", "time"]))))
   .prop("helperText", optional(bindable(text)))
   .describe(
     "A labelled text input bound to a data-model path, inside a Form. Its rules (required, length, format) are those " +
@@ -309,6 +338,7 @@ export const PRIMITIVES = [
   Heading,
   Text,
   Card,
+  Dialog,
   Stat,
   Button,
   DataTable,

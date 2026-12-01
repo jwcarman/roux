@@ -8,6 +8,10 @@ import (
 	"github.com/jwcarman/roux/app"
 	"github.com/jwcarman/roux/cqrs"
 	"github.com/jwcarman/roux/pgdb"
+
+	"plumbing/internal/customers"
+	"plumbing/internal/estimates"
+	"plumbing/internal/pricebook"
 )
 
 // modules is the list of what this application is made of: the features it turns on, and its
@@ -41,7 +45,7 @@ func modules(k *app.Kit) ([]app.Module, error) {
 	if err != nil {
 		return nil, err
 	}
-	mods = append(mods, email, members, cqrs.Module{})
+	mods = append(mods, email, members, cqrs.Module{}, customers.Module{}, pricebook.Module{}, estimates.Module{})
 	if passkeys != nil {
 		mods = append(mods, passkeys)
 	}
@@ -78,5 +82,5 @@ func (*appRoles) Migrations() []pgdb.Migration {
 // test's check of the grants. Each feature's generated Permissions is one more argument:
 // slices.Concat(app.RouxPermissions(), labels.Permissions, items.Permissions).
 func permissions() []string {
-	return slices.Concat(app.RouxPermissions())
+	return slices.Concat(app.RouxPermissions(), customers.Permissions, pricebook.Permissions, estimates.Permissions)
 }

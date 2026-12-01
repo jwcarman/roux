@@ -19,6 +19,7 @@ export type ContractEvents = {
 type QueryContract = { kind: "query" | "lookup"; args: object; row: unknown };
 type CommandContract = { input: unknown };
 type InputOf<C, N extends keyof C> = C[N] extends { input: infer I } ? I : never;
+type ResultOf<C, N extends keyof C> = C[N] extends { result: infer R } ? R : unknown;
 /** What `build` gets: each entry the command takes, as its input's rule reads it (an optional blank is null). */
 type ReadBy<X, I> = { [K in keyof X]: K extends keyof I ? Exclude<I[K], undefined> : X[K] };
 
@@ -48,6 +49,15 @@ function ref<V>(path: string): Ref<V> {
 const isRef = (value: unknown): value is Ref<unknown> => refs.has(value as object);
 const pathOf = (r: Ref<unknown>): string => r[PATH];
 
+// ---- The page's route params ----
+
+const PARAM = Symbol("param");
+/** A route param of the page (`$estimateId` in `/estimates/$estimateId`), read by name; made by `param`. */
+export type RouteParam = { readonly [PARAM]: string };
+// Every param() made, as refs are: a value is a param only if param() made it.
+const params = new WeakSet<object>();
+const isParam = (value: unknown): value is RouteParam => params.has(value as object);
+
 // ---- Sources: a query, or a value the surface keeps itself ----
 
 declare const ANSWER: unique symbol;
@@ -60,7 +70,10 @@ type Answer<Q, N extends keyof Q> = Q[N] extends { kind: "query"; row: infer R }
 
 /** An arg's value: written, or read from a path. A word from a set (a string union) may be read from any text path. */
 // never (an arg of NoArgs, Record<string, never>) takes nothing: without the first guard it would take a text path.
-type ArgValue<V> = [V] extends [never] ? never : V | Ref<V> | ([NonNullable<V>] extends [string] ? Ref<string> : never);
+// A text arg (an id, a word from a set) may also be read from the page's route param.
+type ArgValue<V> = [V] extends [never]
+  ? never
+  : V | Ref<V> | ([NonNullable<V>] extends [string] ? Ref<string> | RouteParam : never);
 type PageArgs = {
   pageIndex?: ArgValue<number>;
   pageSize?: ArgValue<number>;
@@ -88,9 +101,17 @@ export type UrlSource<V> = { url: string; value: V };
 
 /**
  * A page of the app to go to: a route the app's router knows (a typo does not compile). A route with a `$param` is not
- * one: a binding has no params to fill it with.
+ * one here: only a command's success, which has a result to fill it from, goes to one (`NavigateStep`).
  */
 type Page = Exclude<LinkProps["to"], `${string}$${string}` | undefined>;
+/** A route of the app with `$params`: `/estimates/$estimateId`. */
+type ParamPage = Extract<LinkProps["to"], `${string}$${string}`>;
+/** The names of a route's `$params`: `estimateId` for `/estimates/$estimateId`. */
+type ParamsOf<P> = P extends `${string}$${infer Name}/${infer Rest}`
+  ? Name | ParamsOf<Rest>
+  : P extends `${string}$${infer Name}`
+    ? Name
+    : never;
 
 /** What follows a command's success, in order: a path back to its first value, a path set, a success toast. */
 export type Step =
@@ -99,23 +120,31 @@ export type Step =
   | { set: Ref<string>; value: string }
   | { set: Ref<boolean>; value: boolean }
   | { toast: string };
-/** The last thing after a command's success, if any: going to another page. */
-export type NavigateStep = { navigate: Page };
+/**
+ * The last thing after a command's success, if any: going to another page, or to a page with `$params` filled from
+ * the command's result (`{ navigate: "/estimates/$estimateId", params: (made) => ({ estimateId: made.id }) }`).
+ */
+export type NavigateStep<R = unknown> =
+  | { navigate: Page }
+  | { [P in ParamPage]: { navigate: P; params: (result: R) => Record<ParamsOf<P>, string> } }[ParamPage];
 
 /** An event bound to a command; `X` is what the event carries, which the command's input is built from. */
 export type CommandBinding<X> = {
   command: string;
   build: (context: X) => unknown;
-  onSuccess?: Steps;
+  onSuccess?: Steps<never>;
 };
-/** The steps after a command's success: a navigate, if there is one, comes last. */
-export type Steps = Step[] | [...Step[], NavigateStep];
+/** The steps after a command's success, whose result is `R`: a navigate, if there is one, comes last. */
+export type Steps<R = unknown> = Step[] | [...Step[], NavigateStep<R>];
 /** An event that goes to another page. */
 export type NavigateBinding = { navigate: Page };
 /** An event left for later: running it says it is not bound yet. */
 export type Unbound = Record<string, never>;
 
-/** What a binding is written with: `d` (the surface's data as typed paths), `query`, `local`, `url`, `command`, `navigate` and `none`. */
+/**
+ * What a binding is written with: `d` (the surface's data as typed paths), `query`, `local`, `url`, `param`, `command`,
+ * `navigate` and `none`.
+ */
 export type Tools<D, Q, C> = {
   /** The surface's data, as typed paths. */
   d: Ref<D>;
@@ -130,6 +159,11 @@ export type Tools<D, Q, C> = {
    */
   url: <V extends string>(param: string, initial: V) => UrlSource<V>;
   /**
+   * The page's route param `name` (`estimateId` on `/estimates/$estimateId`), as a query's arg: the query refetches
+   * when the route's param changes. A surface whose route has no such param refuses to start, naming it.
+   */
+  param: (name: string) => RouteParam;
+  /**
    * Runs the command `name` with the input `build` makes from what the event carries, each entry first read by its
    * input's rule (text trimmed, an optional blank as null). The server's message for an input shows under the field
    * that sends it, or in a toast when none does; `onSuccess` runs after the queries the command affects are refetched.
@@ -137,7 +171,7 @@ export type Tools<D, Q, C> = {
   command: <N extends keyof C & string, X>(
     name: N,
     build: (context: ReadBy<X, InputOf<C, N>>) => InputOf<C, N>,
-    then?: { onSuccess?: Steps },
+    then?: { onSuccess?: Steps<ResultOf<C, N>> },
   ) => CommandBinding<X>;
   /** Goes to the page `to`, a route of the app. */
   navigate: (to: Page) => NavigateBinding;
@@ -157,10 +191,14 @@ declare const BINDING: unique symbol;
 /** A surface bound to the app's queries and commands, for `<Surface>`; made by `bind`. */
 export type Binding = { readonly [BINDING]: true };
 
-/** An arg read from a path, or written. */
-export type Arg = { path: string } | { value: unknown };
+/** An arg read from a path, written, or read from the page's route param. */
+export type Arg = { path: string } | { value: unknown } | { param: string };
 export type Port = { path: string; query: string; args: Record<string, Arg> };
-export type Effect = { reset: string } | { set: string; value: unknown } | { toast: string } | { navigate: string };
+export type Effect =
+  | { reset: string }
+  | { set: string; value: unknown }
+  | { toast: string }
+  | { navigate: string; params?: (result: unknown) => Record<string, string> };
 export type CommandWiring = {
   command: string;
   build: (context: Record<string, unknown>) => unknown;
@@ -179,10 +217,21 @@ export type Wiring = {
 
 export const wiringOf = (binding: Binding): Wiring => binding as unknown as Wiring;
 
-function effectOf(step: Step | NavigateStep): Effect {
+/** A navigate step as the runtime keeps it: its route, and the params its result fills, if any. */
+type NavigateWiring = { navigate: string; params?: (result: never) => Record<string, string> };
+
+function effectOf(step: Step | NavigateWiring): Effect {
   if ("reset" in step) return { reset: pathOf(step.reset) };
   if ("set" in step) return { set: pathOf(step.set), value: step.value };
-  return step;
+  // A toast as it is, or a navigate whose params reads the result of the command its step follows, which the
+  // runtime passes it.
+  return step as Effect;
+}
+
+function argOf(value: unknown): Arg {
+  if (isRef(value)) return { path: pathOf(value) };
+  if (isParam(value)) return { param: value[PARAM] };
+  return { value };
 }
 
 function bindWith<D, E, Q, C>(contract: ContractEvents, spec: (tools: Tools<D, Q, C>) => BindingSpec<D, E>): Binding {
@@ -191,6 +240,11 @@ function bindWith<D, E, Q, C>(contract: ContractEvents, spec: (tools: Tools<D, Q
     query: (name, args) => ({ query: name, args: { ...args } }),
     local: (value) => ({ value }),
     url: (param, value) => ({ url: param, value }),
+    param: (name) => {
+      const made: RouteParam = { [PARAM]: name };
+      params.add(made);
+      return made;
+    },
     // build reads the context after run has read each entry by its rule (ReadBy); stored, it takes what run gives.
     command: (name, build, then) => ({ command: name, build: build as (context: unknown) => unknown, ...then }),
     navigate: (to) => ({ navigate: to }),
@@ -205,10 +259,7 @@ function bindWith<D, E, Q, C>(contract: ContractEvents, spec: (tools: Tools<D, Q
     } else if ("value" in source) {
       wiring.initial[name] = source.value;
     } else {
-      const args = Object.entries(source.args).map(([arg, value]) => [
-        arg,
-        isRef(value) ? { path: pathOf(value) } : { value },
-      ]);
+      const args = Object.entries(source.args).map(([arg, value]) => [arg, argOf(value)]);
       wiring.ports.push({
         path: `/${name}`,
         query: source.query,
@@ -225,7 +276,7 @@ function bindWith<D, E, Q, C>(contract: ContractEvents, spec: (tools: Tools<D, Q
       wiring.events[name] = {
         command: binding.command,
         build: binding.build,
-        onSuccess: (binding.onSuccess ?? []).map(effectOf),
+        onSuccess: (binding.onSuccess ?? []).map((step) => effectOf(step as Step | NavigateWiring)),
       };
     }
   }

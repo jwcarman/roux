@@ -380,6 +380,10 @@ const COLUMNS: ColumnDef<ItemRow, unknown>[] = [
   }),
 ];
 
+// An amount or a count lines up at the end of its cells, heading and all:
+//   column.accessor("cost", { header: "Cost", meta: { align: "end" }, cell: (info) => formatMoney(info.getValue()) })
+// A surface's DataTable does this itself for its money and number columns.
+
 const route = getRouteApi("/_signedIn/items/");
 
 /** The team's items: paged, sortable, searchable, filtered by status, all kept in the URL. */
