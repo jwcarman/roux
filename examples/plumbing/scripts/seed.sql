@@ -4,13 +4,13 @@
 -- psql "$DATABASE_URL" -f scripts/seed.sql
 with o as (select id from roux_identity limit 1),
 c as (
-  insert into customer (name, email, phone, created_at, created_by, modified_at, modified_by)
-  select n, e, p, now(), o.id, now(), o.id from o, (values
-    ('Dana Diaz','dana.diaz@example.com','614-555-0142'),
-    ('Marcus Reed',null,'614-555-0187'),
-    ('Priya Shah','priya@example.com','614-555-0110'),
-    ('Tom & Ellen Becker','beckers@example.com','614-555-0163'),
-    ('Riverside Dental','office@riversidedental.example','614-555-0199')) v(n,e,p)
+  insert into customer (name, email, phone, send_texts, created_at, created_by, modified_at, modified_by)
+  select n, e, p, t, now(), o.id, now(), o.id from o, (values
+    ('Dana Diaz','dana.diaz@example.com','614-555-0142',true),
+    ('Marcus Reed',null,'614-555-0187',true),
+    ('Priya Shah','priya@example.com','614-555-0110',false),
+    ('Tom & Ellen Becker','beckers@example.com','614-555-0163',false),
+    ('Riverside Dental','office@riversidedental.example','614-555-0199',false)) v(n,e,p,t)
   returning id, name, created_by)
 insert into property (customer_id, address, city, postal_code, note, created_at, created_by)
 select c.id, a, ci, pc, nt, now(), c.created_by from c join (values

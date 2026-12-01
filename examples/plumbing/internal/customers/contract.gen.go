@@ -37,6 +37,7 @@ type CustomerRow struct {
 	Name          string    `json:"name" db:"name"`
 	Email         *string   `json:"email" db:"email"`
 	Phone         *string   `json:"phone" db:"phone"`
+	SendTexts     bool      `json:"sendTexts" db:"send_texts"`
 	PropertyCount int64     `json:"propertyCount" db:"property_count"`
 	FirstAddress  *string   `json:"firstAddress" db:"first_address"`
 	Version       int64     `json:"version" db:"version"`
@@ -45,11 +46,12 @@ type CustomerRow struct {
 // Customer is a type of the contract. Each field's db tag is its column, snake_case, for a
 // paginator or a scan of a view with those columns.
 type Customer struct {
-	ID      uuid.UUID `json:"id" db:"id"`
-	Name    string    `json:"name" db:"name"`
-	Email   *string   `json:"email" db:"email"`
-	Phone   *string   `json:"phone" db:"phone"`
-	Version int64     `json:"version" db:"version"`
+	ID        uuid.UUID `json:"id" db:"id"`
+	Name      string    `json:"name" db:"name"`
+	Email     *string   `json:"email" db:"email"`
+	Phone     *string   `json:"phone" db:"phone"`
+	SendTexts bool      `json:"sendTexts" db:"send_texts"`
+	Version   int64     `json:"version" db:"version"`
 }
 
 // PropertyRow is a type of the contract. Each field's db tag is its column, snake_case, for a
@@ -197,6 +199,7 @@ type AddCustomer struct {
 	Name       string
 	Email      *string
 	Phone      *string
+	SendTexts  *bool
 	Address    string
 	City       string
 	PostalCode string
@@ -207,6 +210,7 @@ type addCustomerWire struct {
 	Name       *string `json:"name"`
 	Email      *string `json:"email"`
 	Phone      *string `json:"phone"`
+	SendTexts  *bool   `json:"sendTexts"`
 	Address    *string `json:"address"`
 	City       *string `json:"city"`
 	PostalCode *string `json:"postalCode"`
@@ -244,6 +248,7 @@ func (w addCustomerWire) Validate() (addCustomerWire, error) {
 			in.Phone = &s
 		}
 	}
+	in.SendTexts = w.SendTexts
 	if w.Address != nil {
 		if s := strings.TrimSpace(*w.Address); s != "" {
 			if m := problem.TextLength(s, 1, 200); m != "" {

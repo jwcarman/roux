@@ -13,6 +13,7 @@ const DANA: CustomerRow = {
   name: "Dana Diaz",
   email: "dana@example.com",
   phone: "614-555-0142",
+  sendTexts: true,
   propertyCount: 2,
   firstAddress: "12 Elm St, Columbus",
   version: 0,
@@ -82,6 +83,7 @@ describe("/customers", () => {
     const dialog = await screen.findByRole("dialog", { name: "Add a customer" });
     await userEvent.type(field("Name"), "Lee Park");
     await userEvent.type(field("Phone"), "614 555 0100");
+    await userEvent.click(screen.getByRole("checkbox", { name: "Send texts" }));
     await userEvent.type(field("Property address"), "5 Pine St");
     await userEvent.type(field("City"), "Dublin");
     await userEvent.type(field("Postal code"), "43017");
@@ -92,6 +94,7 @@ describe("/customers", () => {
       {
         name: "Lee Park",
         phone: "614 555 0100",
+        sendTexts: true,
         email: null,
         address: "5 Pine St",
         city: "Dublin",

@@ -18,6 +18,9 @@ import (
 	"github.com/jwcarman/roux/money"
 	"github.com/jwcarman/roux/page"
 	"github.com/jwcarman/roux/problem"
+	"github.com/jwcarman/roux/sms"
+
+	"plumbing/internal/customers"
 )
 
 // What the customer sees and does, by the link the estimate's email carries: no sign-in.
@@ -25,11 +28,19 @@ import (
 // LinkKind is the kind of link an estimate's email carries (links.Issue).
 const LinkKind = "estimate"
 
-// NoEmailSuffix ends the refusal to send to a customer with no email address.
-const NoEmailSuffix = " has no email address: add one on their page, then send"
-
 //go:embed emails
 var emails embed.FS
+
+//go:embed texts
+var texts embed.FS
+
+// SentText is what the estimate-sent text says.
+type SentText struct {
+	Number string // "1042"
+	Link   string
+}
+
+var estimateTexted = sms.Define(texts, "estimate-sent", SentText{Number: "1042", Link: "https://example.test/customer/estimate/t"})
 
 // SentEmail is what the estimate-sent email says.
 type SentEmail struct {
@@ -49,34 +60,40 @@ var estimateSent = mail.Define(emails, "estimate-sent", SentEmail{
 // longDate is how an email writes a day.
 const longDate = "January 2, 2006"
 
-// email issues the estimate's link, revoking any before it, and emails it to the customer once the
-// transaction commits. A customer with no address is refused, naming them.
+// email issues the estimate's link, revoking any before it, and emails it to the customer, and texts it when they
+// take texts, once the transaction commits. A customer with no way to reach is refused, naming them, and the
+// refusal rolls the link back.
 func (s Service) email(ctx context.Context, tx pgx.Tx, id uuid.UUID) error {
 	var (
-		number         int64
-		name, property string
-		address        *string
-		total          money.Money
-		expires        time.Time
+		number   int64
+		customer uuid.UUID
+		property string
+		total    money.Money
+		expires  time.Time
 	)
 	err := tx.QueryRow(ctx, `
-		select e.number, l.customer_name, c.email, l.property_label, l.total, e.expires_on
-		  from estimate e join estimate_list l on l.id = e.id join customer c on c.id = e.customer_id
-		 where e.id = $1`, id).Scan(&number, &name, &address, &property, &total, &expires)
+		select e.number, e.customer_id, l.property_label, l.total, e.expires_on
+		  from estimate e join estimate_list l on l.id = e.id
+		 where e.id = $1`, id).Scan(&number, &customer, &property, &total, &expires)
 	if err != nil {
 		return err
 	}
-	if address == nil || *address == "" {
-		return problem.Conflict(name + NoEmailSuffix)
+	to, err := customers.ContactOf(ctx, tx, customer)
+	if err != nil {
+		return err
 	}
 	token, err := links.Issue(ctx, tx, s.Clock(), LinkKind, id)
 	if err != nil {
 		return err
 	}
-	return estimateSent.Send(ctx, s.Mail, *address, SentEmail{
-		CustomerName: name, Title: fmt.Sprintf("Estimate %d", number), Property: property,
-		Total: total.Format(s.Organization().Locale), ExpiresOn: expires.Format(longDate),
-		Link: app.PublicURL() + "/customer/estimate/" + token,
+	link := app.PublicURL() + "/customer/estimate/" + token
+	return to.Send(func(address string) error {
+		return estimateSent.Send(ctx, s.Mail, address, SentEmail{
+			CustomerName: to.Name, Title: fmt.Sprintf("Estimate %d", number), Property: property,
+			Total: total.Format(s.Organization().Locale), ExpiresOn: expires.Format(longDate), Link: link,
+		})
+	}, func(phone string) error {
+		return estimateTexted.Send(ctx, s.SMS, phone, SentText{Number: fmt.Sprint(number), Link: link})
 	})
 }
 

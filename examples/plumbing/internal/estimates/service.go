@@ -14,6 +14,7 @@ import (
 	"github.com/jwcarman/roux/money"
 	"github.com/jwcarman/roux/page"
 	"github.com/jwcarman/roux/problem"
+	"github.com/jwcarman/roux/sms"
 
 	"plumbing/internal/customers"
 	"plumbing/internal/jobs"
@@ -39,6 +40,8 @@ type Service struct {
 	TaxRate string
 	// Mail sends the estimate to its customer (Kit.Mail).
 	Mail *mail.Mailer
+	// SMS texts the estimate's link to a customer who takes texts (Kit.SMS).
+	SMS *sms.Texter
 }
 
 // header is what the rules need to know of an estimate, read under a lock.

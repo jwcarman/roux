@@ -8,7 +8,14 @@ import type { Customer, EstimateRow, PropertyRow } from "../../../contract.gen";
 import { CUSTOMERS_READ, CUSTOMERS_WRITE } from "../../../permissions.gen";
 import { renderRoute } from "../../../testing/route";
 
-const DANA: Customer = { id: "c-1", name: "Dana Diaz", email: "dana@example.com", phone: null, version: 0 };
+const DANA: Customer = {
+  id: "c-1",
+  name: "Dana Diaz",
+  email: "dana@example.com",
+  phone: null,
+  sendTexts: false,
+  version: 0,
+};
 const ELM: PropertyRow = {
   id: "p-1",
   address: "12 Elm St",
@@ -68,6 +75,7 @@ describe("/customers/$customerId", () => {
     expect(await screen.findByRole("heading", { name: "Dana Diaz" })).toBeInTheDocument();
     expect(within(valueOf("Email")).getByText("dana@example.com")).toBeInTheDocument();
     expect(within(valueOf("Phone")).getByText("—")).toBeInTheDocument();
+    expect(within(valueOf("Texts")).getByText("No")).toBeInTheDocument();
     expect(await screen.findByText("Dog in the yard")).toBeInTheDocument();
     expect(await screen.findByText("$467.85")).toBeInTheDocument();
     expect(asked.map(({ query, params }) => [query, params.get("id") ?? params.get("customerId")]).sort()).toEqual([

@@ -32,6 +32,11 @@
           "field": "phone"
         },
         {
+          "label": "Texts",
+          "field": "sendTexts",
+          "format": "boolean"
+        },
+        {
           "label": "Email",
           "field": "email"
         }

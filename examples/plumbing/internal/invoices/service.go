@@ -15,6 +15,7 @@ import (
 	"github.com/jwcarman/roux/money"
 	"github.com/jwcarman/roux/page"
 	"github.com/jwcarman/roux/problem"
+	"github.com/jwcarman/roux/sms"
 
 	"plumbing/internal/pricebook"
 )
@@ -46,6 +47,8 @@ type Service struct {
 	Organization orgContext
 	// Mail sends the invoice to its customer (Kit.Mail).
 	Mail *mail.Mailer
+	// SMS texts the invoice's link to a customer who takes texts (Kit.SMS).
+	SMS *sms.Texter
 }
 
 // header is what the rules need to know of an invoice, read under a lock.

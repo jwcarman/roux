@@ -6,6 +6,7 @@ export interface CustomerSurfaceData {
   customer: {
     name: string;
     phone: string | null;
+    sendTexts: boolean | null;
     email: string | null;
   };
   estimates: {

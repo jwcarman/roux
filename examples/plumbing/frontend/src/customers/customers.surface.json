@@ -95,7 +95,7 @@
     {
       "id": "contact",
       "component": "Row",
-      "children": ["draftPhone", "draftEmail"]
+      "children": ["draftPhone", "draftSendTexts", "draftEmail"]
     },
     {
       "id": "draftName",
@@ -121,6 +121,14 @@
       "type": "email",
       "value": {
         "@path": "/draft/email"
+      }
+    },
+    {
+      "id": "draftSendTexts",
+      "component": "CheckboxField",
+      "label": "Send texts",
+      "value": {
+        "@path": "/draft/sendTexts"
       }
     },
     {
@@ -177,6 +185,9 @@
             },
             "postalCode": {
               "@path": "/draft/postalCode"
+            },
+            "sendTexts": {
+              "@path": "/draft/sendTexts"
             }
           }
         }

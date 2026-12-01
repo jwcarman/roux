@@ -21,6 +21,7 @@ export interface AddCustomer {
   name: string;
   email?: string | null;
   phone?: string | null;
+  sendTexts?: boolean | null;
   address: string;
   city: string;
   postalCode: string;
@@ -87,6 +88,7 @@ export interface Customer {
   name: string;
   email: string | null;
   phone: string | null;
+  sendTexts: boolean;
   version: number;
 }
 
@@ -167,6 +169,7 @@ export interface CustomerRow {
   name: string;
   email: string | null;
   phone: string | null;
+  sendTexts: boolean;
   propertyCount: number;
   firstAddress: string | null;
   version: number;
@@ -691,6 +694,7 @@ export const commandSchemas = {
     name: text().max(120),
     email: email().optional(),
     phone: phone().optional(),
+    sendTexts: boolean().optional(),
     address: text().max(200),
     city: text().max(80),
     postalCode: text().max(20),

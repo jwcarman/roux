@@ -42,7 +42,7 @@ func setup(t *testing.T) *fx {
 	k := a.Kit()
 	cqrs.Mount(k, customers.Endpoints(customers.Service{Clock: a.Clock.Now})...)
 	cqrs.Mount(k, pricebook.Endpoints(pricebook.Service{Clock: a.Clock.Now, Locale: func() string { return "en-US" }})...)
-	cqrs.Mount(k, estimates.Endpoints(estimates.Service{Clock: a.Clock.Now, Organization: k.Organization, TaxRate: "7.25", Mail: k.Mail})...)
+	cqrs.Mount(k, estimates.Endpoints(estimates.Service{Clock: a.Clock.Now, Organization: k.Organization, TaxRate: "7.25", Mail: k.Mail, SMS: k.SMS})...)
 	a.Serve()
 	f := &fx{App: a, olive: a.Person("Olive Owner", "OWNER")}
 	f.owner, f.user = a.SignedIn(f.olive), a.SignedIn(a.Person("Pat Plumber", "USER"))

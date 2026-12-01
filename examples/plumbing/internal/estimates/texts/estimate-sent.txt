@@ -1,0 +1,1 @@
+{{.App}}: your estimate {{.Values.Number}} is ready: {{.Values.Link}}

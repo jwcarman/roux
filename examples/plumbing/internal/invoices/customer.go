@@ -17,15 +17,15 @@ import (
 	"github.com/jwcarman/roux/money"
 	"github.com/jwcarman/roux/page"
 	"github.com/jwcarman/roux/problem"
+	"github.com/jwcarman/roux/sms"
+
+	"plumbing/internal/customers"
 )
 
 // What the customer sees by the link the invoice's email carries: no sign-in.
 
 // LinkKind is the kind of link an invoice's email carries (links.Issue).
 const LinkKind = "invoice"
-
-// NoEmailSuffix ends the refusal to send to a customer with no email address.
-const NoEmailSuffix = " has no email address: add one on their page, then send"
 
 // OnlySentResend refuses to resend a draft or a void invoice.
 const OnlySentResend = "Only a sent invoice is sent again"
@@ -43,6 +43,20 @@ type SentEmail struct {
 	Link         string
 }
 
+//go:embed texts
+var texts embed.FS
+
+// SentText is what the invoice-sent text says.
+type SentText struct {
+	Number string // "INV-0042"
+	Total  string // what is still owed: "$1,234.00"
+	Link   string
+}
+
+var invoiceTexted = sms.Define(texts, "invoice-sent", SentText{
+	Number: "INV-0042", Total: "$1,234.00", Link: "https://example.test/customer/invoice/t",
+})
+
 var invoiceSent = mail.Define(emails, "invoice-sent", SentEmail{
 	CustomerName: "Dana Diaz", Title: "Invoice INV-0042", Property: "12 Elm St, Columbus", Balance: "$1,234.00",
 	DueOn: "December 31, 2026", Link: "https://example.test/customer/invoice/t",
@@ -51,33 +65,40 @@ var invoiceSent = mail.Define(emails, "invoice-sent", SentEmail{
 // longDate is how an email writes a day.
 const longDate = "January 2, 2006"
 
-// email issues the invoice's link, revoking any before it, and emails it to the customer once the
-// transaction commits. A customer with no address is refused, naming them.
+// email issues the invoice's link, revoking any before it, and emails it to the customer, and texts it when they
+// take texts, once the transaction commits. A customer with no way to reach is refused, naming them, and the
+// refusal rolls the link back.
 func (s Service) email(ctx context.Context, tx pgx.Tx, id uuid.UUID) error {
 	var (
-		reference, name, property string
-		address                   *string
-		balance                   money.Money
-		due                       time.Time
+		reference, property string
+		customer            uuid.UUID
+		balance             money.Money
+		due                 time.Time
 	)
 	err := tx.QueryRow(ctx, `
-		select l.reference, l.customer_name, c.email, l.property_label, l.balance, l.due_date
-		  from invoice_list l join customer c on c.id = l.customer_id
-		 where l.id = $1`, id).Scan(&reference, &name, &address, &property, &balance, &due)
+		select l.reference, l.customer_id, l.property_label, l.balance, l.due_date
+		  from invoice_list l
+		 where l.id = $1`, id).Scan(&reference, &customer, &property, &balance, &due)
 	if err != nil {
 		return err
 	}
-	if address == nil || *address == "" {
-		return problem.Conflict(name + NoEmailSuffix)
+	to, err := customers.ContactOf(ctx, tx, customer)
+	if err != nil {
+		return err
 	}
 	token, err := links.Issue(ctx, tx, s.Clock(), LinkKind, id)
 	if err != nil {
 		return err
 	}
-	return invoiceSent.Send(ctx, s.Mail, *address, SentEmail{
-		CustomerName: name, Title: "Invoice " + reference, Property: property,
-		Balance: balance.Format(s.Organization().Locale), DueOn: due.Format(longDate),
-		Link: app.PublicURL() + "/customer/invoice/" + token,
+	link := app.PublicURL() + "/customer/invoice/" + token
+	owed := balance.Format(s.Organization().Locale)
+	return to.Send(func(address string) error {
+		return invoiceSent.Send(ctx, s.Mail, address, SentEmail{
+			CustomerName: to.Name, Title: "Invoice " + reference, Property: property, Balance: owed,
+			DueOn: due.Format(longDate), Link: link,
+		})
+	}, func(phone string) error {
+		return invoiceTexted.Send(ctx, s.SMS, phone, SentText{Number: reference, Total: owed, Link: link})
 	})
 }
 

@@ -28,12 +28,12 @@ type Address struct {
 }
 
 // Add adds a customer with their first property.
-func (s Service) Add(ctx context.Context, tx pgx.Tx, caller *authn.Principal, name string, email, phone *string, first Address) (uuid.UUID, error) {
+func (s Service) Add(ctx context.Context, tx pgx.Tx, caller *authn.Principal, name string, email, phone *string, sendTexts bool, first Address) (uuid.UUID, error) {
 	var id uuid.UUID
 	err := tx.QueryRow(ctx, `
-		insert into customer (name, email, phone, created_at, created_by, modified_at, modified_by)
-		values ($1, $2, $3, $4, $5, $4, $5) returning id`,
-		name, email, phone, s.Clock(), caller.IdentityID).Scan(&id)
+		insert into customer (name, email, phone, send_texts, created_at, created_by, modified_at, modified_by)
+		values ($1, $2, $3, $4, $5, $6, $5, $6) returning id`,
+		name, email, phone, sendTexts, s.Clock(), caller.IdentityID).Scan(&id)
 	if err != nil {
 		return uuid.Nil, err
 	}
@@ -56,7 +56,7 @@ func (s Service) AddPropertyTo(ctx context.Context, tx pgx.Tx, caller *authn.Pri
 
 // Get is one customer; an unknown one is a 404.
 func Get(ctx context.Context, db page.Querier, id uuid.UUID) (Customer, error) {
-	rows, err := db.Query(ctx, `select id, name, email, phone, version from customer where id = $1`, id)
+	rows, err := db.Query(ctx, `select id, name, email, phone, send_texts, version from customer where id = $1`, id)
 	if err != nil {
 		return Customer{}, err
 	}

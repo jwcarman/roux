@@ -6,6 +6,7 @@ export interface CustomersSurfaceData {
   draft: {
     name: string;
     phone: string;
+    sendTexts: boolean;
     email: string;
     address: string;
     city: string;
@@ -39,5 +40,6 @@ export interface CustomersSurfaceEvents {
     address: string;
     city: string;
     postalCode: string;
+    sendTexts: boolean;
   };
 }

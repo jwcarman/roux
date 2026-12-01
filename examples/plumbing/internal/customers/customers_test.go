@@ -133,3 +133,19 @@ func TestTheListsMatchTheDatabase(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestACustomerWhoTakesTextsIsKeptSo(t *testing.T) {
+	_, owner, _ := setup(t)
+	body := customer("Dana Diaz", "12 Elm St")
+	body["sendTexts"] = true
+	id := owner.Post("/api/commands/addCustomer", body).Want(t, 200, "add").JSON(t)["result"].(map[string]any)["id"].(string)
+	add(t, owner, "Marcus Reed", "480 Oak Ave")
+
+	var one customers.Customer
+	owner.Get("/api/queries/customer?id="+id).Want(t, 200, "one").Decode(t, &one)
+	var pg struct{ Data []customers.CustomerRow }
+	owner.Get("/api/queries/customers").Want(t, 200, "list").Decode(t, &pg)
+	if !one.SendTexts || !pg.Data[0].SendTexts || pg.Data[1].SendTexts {
+		t.Fatalf("Dana takes texts, Marcus doesn't: %+v, %+v", one, pg.Data)
+	}
+}

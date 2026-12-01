@@ -4,6 +4,8 @@ create table customer (
     name        text        not null check (char_length(name) between 1 and 120),
     email       text        check (char_length(email) <= 254),
     phone       text        check (char_length(phone) <= 40),
+    -- The customer agreed to texts at this phone (a phone may be a landline, and US rules want consent).
+    send_texts  boolean     not null default false,
     version     bigint      not null default 0,
     created_at  timestamptz not null,
     created_by  uuid        not null references roux_identity (id),
@@ -32,7 +34,7 @@ select p.id, p.customer_id, p.address, p.city, p.postal_code, p.note, p.created_
 
 -- The list: one row per customer, with how many properties and the first one's address.
 create view customer_list as
-select c.id, c.name, c.email, c.phone, c.version,
+select c.id, c.name, c.email, c.phone, c.send_texts, c.version,
        (select count(*) from property p where p.customer_id = c.id)::integer as property_count,
        (select p.label from property_list p where p.customer_id = c.id order by p.created_at, p.id limit 1)
            as first_address

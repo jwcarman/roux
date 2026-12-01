@@ -7,6 +7,9 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jwcarman/roux/authn/authntest"
+
+	"plumbing/internal/customers"
 	"plumbing/internal/estimates"
 )
 
@@ -155,12 +158,79 @@ func TestAnExpiredEstimatesLinkStopsSayingWhen(t *testing.T) {
 	f.owner.Post("/api/commands/resendEstimate", map[string]any{"id": id}).Want(t, 409, estimates.ExpiredOnPrefix)
 }
 
+// reach sets how Dana is reached: an email address or none, a phone, and whether she takes texts.
+func (f *fx) reach(t *testing.T, email *string, phone string, texts bool) {
+	t.Helper()
+	if _, err := f.Pool.Exec(context.Background(), `update customer set email = $2, phone = $3, send_texts = $4 where id = $1`,
+		f.customer, email, phone, texts); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func (f *fx) send(t *testing.T) authntest.Reply {
+	t.Helper()
+	id := f.draft(t)
+	f.line(t, id, f.untaxed, 1)
+	return f.owner.Post("/api/commands/sendEstimate", map[string]any{"id": id})
+}
+
+func TestACustomerWhoTakesTextsIsTextedTheLinkToo(t *testing.T) {
+	f := setup(t)
+	email := "dana@example.com"
+	f.reach(t, &email, "614-555-0142", true)
+	f.send(t).Want(t, 200, "send")
+
+	token := f.lastToken(t)
+	texts := f.Texts()
+	if len(texts) != 1 || texts[0].To != "+16145550142" ||
+		texts[0].Body != "Test App: your estimate 1001 is ready: http://localhost:8080/customer/estimate/"+token {
+		t.Fatalf("texts %+v", texts)
+	}
+}
+
+func TestACustomerWithOnlyAPhoneForTextsIsOnlyTexted(t *testing.T) {
+	f := setup(t)
+	f.reach(t, nil, "614-555-0142", true)
+	f.send(t).Want(t, 200, "send")
+	if len(f.Emails()) != 0 || len(f.Texts()) != 1 {
+		t.Fatalf("%d emails, %d texts", len(f.Emails()), len(f.Texts()))
+	}
+}
+
+func TestACustomerWhoRepliedStopIsStillEmailed(t *testing.T) {
+	f := setup(t)
+	email := "dana@example.com"
+	f.reach(t, &email, "614-555-0142", true)
+	f.TextIn("+16145550142", "STOP")
+	f.send(t).Want(t, 200, "send")
+	if len(f.Emails()) != 1 || len(f.Texts()) != 0 {
+		t.Fatalf("%d emails, %d texts", len(f.Emails()), len(f.Texts()))
+	}
+}
+
+func TestACustomerWhoRepliedStopWithNoEmailAddressIsNotSentTo(t *testing.T) {
+	f := setup(t)
+	f.reach(t, nil, "614-555-0142", true)
+	f.TextIn("+16145550142", "STOP")
+	f.send(t).Want(t, 409, "Dana Diaz"+customers.RepliedStopSuffix)
+	if len(f.Texts()) != 0 {
+		t.Fatalf("texts %+v", f.Texts())
+	}
+}
+
+func TestAPhoneWithoutTextsIsNoWayToSend(t *testing.T) {
+	f := setup(t)
+	f.reach(t, nil, "614-555-0142", false)
+	f.send(t).Want(t, 409, "Dana Diaz"+customers.NoWayToSendSuffix)
+}
+
 func TestAnEstimateIsNotSentToACustomerWithNoEmailAddress(t *testing.T) {
 	f := setup(t)
 	id := f.id(t, "/api/commands/createEstimate", map[string]any{"customerId": f.marcus, "propertyId": f.other})
 	f.line(t, id, f.untaxed, 1)
 
-	f.owner.Post("/api/commands/sendEstimate", map[string]any{"id": id}).Want(t, 409, "Marcus Reed"+estimates.NoEmailSuffix)
+	f.owner.Post("/api/commands/sendEstimate", map[string]any{"id": id}).Want(t, 409,
+		"Marcus Reed has no email address or phone for texts: add one on their page, then send")
 	if e := f.get(t, f.owner, id); e.Status != estimates.EstimateStatusDraft || len(f.Emails()) != 0 {
 		t.Fatalf("still a draft, nothing sent: %+v, %d emails", e, len(f.Emails()))
 	}

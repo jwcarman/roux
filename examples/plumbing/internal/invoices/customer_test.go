@@ -120,8 +120,37 @@ func TestAnInvoiceIsNotSentToACustomerWithNoEmailAddress(t *testing.T) {
 	if _, err := f.Pool.Exec(context.Background(), `update customer set email = null`); err != nil {
 		t.Fatal(err)
 	}
-	f.owner.Post("/api/commands/sendInvoice", map[string]any{"id": id}).Want(t, 409, "Dana Diaz"+invoices.NoEmailSuffix)
+	f.owner.Post("/api/commands/sendInvoice", map[string]any{"id": id}).Want(t, 409,
+		"Dana Diaz has no email address or phone for texts: add one on their page, then send")
 	if i := f.get(t, id); i.Status != invoices.InvoiceStatusDraft || i.Reference != "Draft" {
 		t.Fatalf("still a draft, unnumbered: %+v", i)
+	}
+}
+
+func TestAnInvoiceIsTextedToACustomerWhoTakesTexts(t *testing.T) {
+	f := setup(t)
+	id := f.invoice(t, f.done(t))
+	if _, err := f.Pool.Exec(context.Background(), `update customer set phone = '614-555-0142', send_texts = true`); err != nil {
+		t.Fatal(err)
+	}
+	f.owner.Post("/api/commands/sendInvoice", map[string]any{"id": id}).Want(t, 200, "send")
+	token := f.lastToken(t)
+	texts := f.Texts()
+	if len(texts) != 1 || texts[0].To != "+16145550142" ||
+		texts[0].Body != "Test App: invoice INV-0001 for $354.96: http://localhost:8080/customer/invoice/"+token {
+		t.Fatalf("texts %+v", texts)
+	}
+}
+
+func TestAnInvoiceToACustomerWhoRepliedStopIsOnlyEmailed(t *testing.T) {
+	f := setup(t)
+	id := f.invoice(t, f.done(t))
+	if _, err := f.Pool.Exec(context.Background(), `update customer set phone = '614-555-0142', send_texts = true`); err != nil {
+		t.Fatal(err)
+	}
+	f.TextIn("+16145550142", "STOP")
+	f.owner.Post("/api/commands/sendInvoice", map[string]any{"id": id}).Want(t, 200, "send")
+	if len(f.Texts()) != 0 || len(f.Emails()) == 0 {
+		t.Fatalf("%d emails, %d texts", len(f.Emails()), len(f.Texts()))
 	}
 }

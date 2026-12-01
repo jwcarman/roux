@@ -1,0 +1,1 @@
+{{.App}}: invoice {{.Values.Number}} for {{.Values.Total}}: {{.Values.Link}}

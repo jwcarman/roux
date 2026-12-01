@@ -42,7 +42,7 @@ func (m Module) Mount(_ context.Context, k *app.Kit) error {
 	if now == nil {
 		now = time.Now
 	}
-	cqrs.Mount(k, Endpoints(Service{Clock: now, Organization: k.Organization, Mail: k.Mail})...)
+	cqrs.Mount(k, Endpoints(Service{Clock: now, Organization: k.Organization, Mail: k.Mail, SMS: k.SMS})...)
 	return nil
 }
 
