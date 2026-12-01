@@ -609,7 +609,9 @@ describe("list", () => {
   it("is required once it has a min", () => {
     expect(fieldRules.get(list(id()).min(1))).toEqual({ kind: "list", required: true });
     expect(fieldRules.get(list(id()))).toEqual({ kind: "list", required: false });
-    expect(fieldRules.get(list(id()).max(3))).toEqual({ kind: "list", required: false });
+    expect(fieldRules.get(list(id()).max(3))).toEqual({ kind: "list", required: false, maxItems: 3 });
+    expect(fieldRules.get(list(id()).max(50))).toStrictEqual({ kind: "list", required: false, maxItems: 50 });
+    expect(fieldRules.get(list(id()).min(1))).toStrictEqual({ kind: "list", required: true });
   });
 
   it("refuses something that is not a list", () => {

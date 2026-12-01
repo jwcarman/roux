@@ -38,6 +38,7 @@ export { Form, ResetButton, SubmitButton, SubmittingIndicator } from "./fields/f
 export { FormField, type FormFieldProps } from "./fields/FormField";
 export { InputField, type InputFieldProps } from "./fields/InputField";
 export { MoneyField, type MoneyFieldProps } from "./fields/MoneyField";
+export { MultiSelectField, type MultiSelectFieldProps, type MultiSelectOption } from "./fields/MultiSelectField";
 export { NumberField, type NumberFieldProps } from "./fields/NumberField";
 export { RadioGroupField, type RadioGroupFieldProps } from "./fields/RadioGroupField";
 export { SelectField, type Option, type SelectFieldProps, type SelectValue } from "./fields/SelectField";

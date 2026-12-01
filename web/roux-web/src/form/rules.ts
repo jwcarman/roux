@@ -36,6 +36,8 @@ export interface FieldRule {
   required: boolean;
   /** The longest text the field takes (`.max(n)`). */
   maxLength?: number;
+  /** The most choices a list takes (`list(...).max(n)`). */
+  maxItems?: number;
   /**
    * What the rule reads, set by every rule helper here: a surface's field holds text, so it fills only a text, date,
    * time or choice input. A plain checkbox's `z.boolean()` has none.
@@ -426,7 +428,7 @@ function listOf<Out, In>(item: z.core.$ZodType<Out, In>, state: ListState): List
   const schema = checked(z.array(item, { error: INVALID_VALUE }), (items) => listProblem(items, state));
   return rule(
     schema,
-    { kind: "list", required: (state.min ?? 0) > 0 },
+    { kind: "list", required: (state.min ?? 0) > 0, ...(state.max === undefined ? {} : { maxItems: state.max }) },
     {
       min: (n: number) => listOf(item, { ...state, min: n }),
       max: (n: number) => listOf(item, { ...state, max: n }),

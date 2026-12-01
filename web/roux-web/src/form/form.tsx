@@ -5,6 +5,7 @@ import { InputField } from "./fields/InputField";
 import { MoneyField } from "./fields/MoneyField";
 import { NumberField } from "./fields/NumberField";
 import { RadioGroupField } from "./fields/RadioGroupField";
+import { MultiSelectField } from "./fields/MultiSelectField";
 import { SelectField } from "./fields/SelectField";
 import { TextAreaField } from "./fields/TextAreaField";
 import { fieldContext, formContext } from "./formContext";
@@ -31,7 +32,16 @@ import type { Problem } from "../problem/problem";
 export const { useAppForm, withForm } = createFormHook({
   fieldContext,
   formContext,
-  fieldComponents: { CheckboxField, InputField, MoneyField, NumberField, TextAreaField, SelectField, RadioGroupField },
+  fieldComponents: {
+    CheckboxField,
+    InputField,
+    MoneyField,
+    MultiSelectField,
+    NumberField,
+    TextAreaField,
+    SelectField,
+    RadioGroupField,
+  },
   formComponents: { Form, SubmitButton, ResetButton, SubmittingIndicator },
 });
 
