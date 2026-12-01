@@ -40,6 +40,10 @@ describe("Dialog", () => {
     renderDialog();
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(screen.queryByLabelText("Name")).toBeNull();
+    // A plus before its label says it adds; the icon is hidden from a screen reader, which reads the label.
+    const button = screen.getByRole("button", { name: "New customer" });
+    expect(button.firstElementChild).toHaveAttribute("aria-hidden", "true");
+    expect(button.firstElementChild?.tagName.toLowerCase()).toBe("svg");
 
     await open();
 

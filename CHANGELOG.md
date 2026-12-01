@@ -28,8 +28,8 @@ All notable changes to this project are documented in this file. The format foll
   Back and a shared link keep it.
 - **Detail pages on a surface.** A binding's query arg may be `param(name)`, the route's `$name`; a
   command's `{ navigate }` may go to a route with `$params`, filled from its result.
-- **`Dialog`, row actions and a count column in the catalog** (catalog 0.9.0): a button that opens
-  an add Form, ends it with Cancel and its solid Button at the bottom right, and closes once its
+- **`Dialog`, row actions and a count column in the catalog** (catalog 0.9.0): a button, a plus icon
+  before its label, that opens an add Form, ends it with Cancel and its solid Button at the bottom right, and closes once its
   command succeeds; a DataTable's `actions`, buttons at the end of
   each row that send its fields (shown only where `when` is true); a `number` column format.
   `InputField` takes `search` and `url`.

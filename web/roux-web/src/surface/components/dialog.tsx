@@ -1,5 +1,6 @@
 // A Dialog: a button that opens its children over the page, closed again by a command its children send.
 import { Button, CloseButton, Dialog, Portal, VStack } from "@chakra-ui/react";
+import { LuPlus } from "react-icons/lu";
 import { createContext, useContext, useEffect, useRef, useState } from "react";
 import { rouxCatalog } from "../../a2ui";
 import { buildChildren, CloseDialogContext, defineComponent, useComponentId } from "./layout";
@@ -45,6 +46,7 @@ const DialogC = defineComponent(DialogApi, ({ props, buildChild }) => {
     <Dialog.Root size="lg" open={open} onOpenChange={(event) => setOpen(event.open)} lazyMount unmountOnExit>
       <Dialog.Trigger asChild>
         <Button data-component-id={id} alignSelf="flex-start">
+          <LuPlus aria-hidden />
           {props.label}
         </Button>
       </Dialog.Trigger>
