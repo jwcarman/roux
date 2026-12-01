@@ -225,7 +225,8 @@ looked up by the schema object a field's name leads to in the form's schema. `ma
 `.max(n)`, the most a `MultiSelectField` lets be chosen. `kind` is what the rule
 reads (`text`, `date`, `time`, `choice`, `number`, `list`, `boolean`, `moment`, `money`); every helper
 sets it. A surface's `InputField` or `SelectField`, which holds text, fills only a text, date, time or
-choice input; its `MultiSelectField` fills only a list. Fields read it; an app only adds to
+choice input; its `MultiSelectField` only a list, `NumberField` only a number and `CheckboxField`
+only a yes or no. Fields read it; an app only adds to
 it as above.
 
 ## A form in a dialog

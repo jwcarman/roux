@@ -132,8 +132,13 @@ value`). A test that matched the old words names itself.
 **Picking several.** roux-web's form has `MultiSelectField` (`f.MultiSelectField`, with
 `MultiSelectOption` and `MultiSelectFieldProps`), a search box and a chip per choice for a `list(...)`
 field, and the catalog has a primitive of the same name, so a surface's Form can send a list input.
-The catalog is 0.6.0. Nothing to change; a hand-written pick-several field (a checkbox per person)
-can become one (Roux The Day's Item page did).
+Nothing to change; a hand-written pick-several field (a checkbox per person) can become one (Roux The
+Day's Item page did).
+
+**Numbers and yes or no on a surface.** The catalog has `NumberField` and `CheckboxField`, so a
+surface's Form can send a number or a boolean input; the catalog's builder has `nullable(scalar)`.
+The catalog is 0.7.0. Nothing to change: a surface that sent a number or a yes or no from its data
+keeps working.
 
 **The template's files.**
 

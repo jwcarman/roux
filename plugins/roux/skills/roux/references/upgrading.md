@@ -86,8 +86,10 @@ Template files:
 - Answers that change: a missing non-text member is `Must not be empty` (was `Must not be blank`); a
   malformed date or time is `Is not in the expected format` (was `Invalid value`).
 - New, nothing to change: `MultiSelectField` (`f.MultiSelectField`, `MultiSelectOption`,
-  `MultiSelectFieldProps`) picks several for a `list(...)` field, and the catalog (0.6.0) has it for
-  a surface's list input. A checkbox-per-person field can become one.
+  `MultiSelectFieldProps`) picks several for a `list(...)` field, and the catalog has it for a
+  surface's list input. A checkbox-per-person field can become one. The catalog (0.7.0) also has
+  `NumberField` and `CheckboxField` for a surface's number and boolean inputs, and its builder
+  `nullable(scalar)`.
 - Replace `.claude/skills/roux/` with the fresh app's copy.
 
 ## 0.11.0 to 0.12.0

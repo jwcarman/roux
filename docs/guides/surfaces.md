@@ -169,6 +169,18 @@ the submit's context sends `"assigneeIds": { "@path": "/draft/assigneeIds" }`. T
 text field's does (an asterisk for a `min` of 1, `Must not be empty`), it offers no more once the
 list's `max` are chosen, and a reset after the save empties its chips without a message.
 
+A `NumberField` fills a number input (`{ "type": "integer", "min": 0, "max": 1440, "optional": true }`)
+and a `CheckboxField` a yes-or-no one (`"done": "boolean?"`). Roux The Day's Add row has both:
+
+```json
+{ "id": "draftEstimate", "component": "NumberField", "label": "Estimate (minutes)", "value": { "@path": "/draft/estimate" } },
+{ "id": "draftDone", "component": "CheckboxField", "label": "Done", "value": { "@path": "/draft/done" } }
+```
+
+The binding starts them `draft: local({ ..., estimate: null, done: false })`. An empty number is
+absent from the data model (A2UI drops a `null`), and an optional number left empty is sent as
+`null`. A reset after the save empties the number and unticks the box, without a message.
+
 A Form with no solid Button (a filter) has no submit, and its fields no rules. `<Surface>` checks
 every Form against its command when it starts, and refuses, naming the fix:
 
@@ -181,14 +193,17 @@ every Form against its command when it starts, and refuses, naming the fix:
 - `InputField "a" and InputField "b" are both bound to /draft/title; a path is one field's`;
 - `InputField "draftTitle": its value is not bound to a path; bind it with { "@path": "/..." }`;
 - `Form "addForm": its submit sends "colour", which addItem does not take`;
-- `InputField "draftGuests": addItem's "guests" is a number, which a field's text can't fill; make
-  it text, a date, a time or a choice in the contract (a surface has no field for the rest yet)`: a
-  field fills only a text, date, time or choice input (a number, a yes or no, a moment or an
-  amount sent from the data, not a field, is fine);
 - `InputField "draftWho": addItem's "assigneeIds" is a list, which a field's text can't fill; draw a
-  MultiSelectField for it`;
+  MultiSelectField for it` (for a number, `draw a NumberField`; for a yes or no, `draw a
+  CheckboxField`);
 - `MultiSelectField "draftWho": addItem's "title" is text, which a MultiSelectField can't fill; it
-  sends a list (id[] in the contract)` (the same for a date, a time or a choice);
+  sends a list (id[] in the contract)`, and the same for a `NumberField` (`it sends a number (integer
+  or number in the contract)`) or a `CheckboxField` (`it sends a yes or no (boolean in the
+  contract)`) sent as anything else;
+- `InputField "draftWhen": addItem's "when" is a moment, which a field's text can't fill; make it
+  text, a date, a time, a choice, a number or a yes or no in the contract (a surface has no field for
+  the rest yet)`: no field fills a moment or an amount of money yet (one sent from the data, not a
+  field, is fine);
 - `Form "addForm": addItem needs "day"; add it to the submit's context`: a required input that
   neither the context nor the binding's `build` gives. A `build` that adds one (an id from the
   page) satisfies it.
@@ -384,8 +399,8 @@ This round, a surface can't do everything a hand-written page could:
 - **No detail surfaces, modals, tabs or composites.** A surface has no route parameters yet, so a
   screen about one record (Roux The Day's item page) stays React for now. A table's column can link
   to such a page.
-- **A field holds text or a list.** `InputField` and `SelectField` fill a text, date, time or choice
-  input, `MultiSelectField` a list; a number, yes-or-no or moment input has no field yet, and
-  `<Surface>` refuses a field sent as one.
+- **No field for a moment or money yet.** `InputField` and `SelectField` fill a text, date, time or
+  choice input, `MultiSelectField` a list, `NumberField` a number and `CheckboxField` a yes or no; a
+  moment or money input has no field yet, and `<Surface>` refuses a field sent as one.
 - **A MultiSelectField's options are loaded whole.** It filters them in the browser; a list of
   thousands (customers, products) needs a server-searched field, which roux does not have yet.

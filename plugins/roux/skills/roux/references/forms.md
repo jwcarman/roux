@@ -45,13 +45,16 @@ of the React form layer the catalog is built on.
   `choice`), `placeholder`. `MultiSelectField` (pick several: a search box, a chip per choice) fills
   a list input (`{ "type": "id[]", "max": 50 }`): `value` a path holding a list (`local` starts it
   `[]`), `options` `[{ value, label }]` literal or bound to a lookup (`{ "@path": "/assignable/people" }`),
-  `placeholder`. All: `label`, `value`, `helperText`.
+  `placeholder`. `NumberField` fills an `integer` or `number` input (`local` starts it `null`; empty is
+  sent as `null`); `CheckboxField` fills a `boolean` input (`local` starts it `false`). All: `label`,
+  `value`, `helperText`.
 - Every field is inside a `Form`, and the Form's solid Button's `context` sends its path. `<Surface>`
   refuses, naming the fix: `required`, `@checks` or `serverError` on a field; a field its submit
   doesn't send; two fields on one path; a context entry the command doesn't take; a required input
   neither the context nor the binding's `build` gives; a submit bound to a page instead of a command;
-  an `InputField` or `SelectField` sent as a list (`draw a MultiSelectField for it`), a
-  `MultiSelectField` sent as anything but a list; any field sent as a number, yes-or-no or moment.
+  an `InputField` or `SelectField` sent as a list, a number or a yes or no (`draw a MultiSelectField`,
+  `a NumberField`, `a CheckboxField for it`); a `MultiSelectField`, `NumberField` or `CheckboxField`
+  sent as anything but its own kind; any field sent as a moment or money.
 - A Form with no solid Button (a filter) has no submit: its fields have no rules.
 
 ## The rules on both sides
