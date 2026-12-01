@@ -3,11 +3,17 @@ import { useFieldContext } from "../formContext";
 import { rulesOfField } from "./fieldRules";
 import { FormField, type FormFieldProps } from "./FormField";
 
-/** What InputField takes: the field's label and hint, and any Chakra `Input` props but its value's. */
-export type InputFieldProps = Omit<InputProps, "value" | "onChange" | "onBlur" | "name" | "required"> &
-  Omit<FormFieldProps, "children">;
+/**
+ * The kinds of text an InputField takes. A moment is a DateTimeField (typed in the organization's time zone, not the
+ * browser's), a number a NumberField, an amount a MoneyField.
+ */
+export type InputFieldType = "text" | "email" | "tel" | "url" | "password" | "search" | "date" | "time";
 
-/** A text input (or email, password, search: any `type`) for a string field. */
+/** What InputField takes: the field's label and hint, its `type`, and any Chakra `Input` props but its value's. */
+export type InputFieldProps = Omit<InputProps, "value" | "onChange" | "onBlur" | "name" | "required" | "type"> &
+  Omit<FormFieldProps, "children"> & { type?: InputFieldType };
+
+/** A text input (or email, password, search, a date, a time) for a string field. */
 export function InputField({ label, helperText, required, ...props }: InputFieldProps) {
   const field = useFieldContext<string>();
   return (

@@ -122,7 +122,10 @@ it matters when adding a primitive (`surfaces.md`).
   `SubmittingIndicator`.
 - A custom control: `FormField` with `useFieldContext<T>()`; `useFormContext()`;
   `errorMessages(errors)`; `fieldContext` and `formContext`.
-- Inputs from records: `inputOf(v)`, `numberInputOf(v)`, `timeInputOf(iso)`, `dateTimeInputOf(iso)`.
+- Inputs from records: `inputOf(v)`, `numberInputOf(v)`, `timeInputOf(iso)`, `moneyInputOf(m)`; a moment's
+  `DateTimeField` takes the record's instant as it is (`item.finishedAt ?? ""`). `InputField`'s `type` is an
+  `InputFieldType` (`text`, `email`, `tel`, `url`, `password`, `search`, `date`, `time`): never a moment
+  (`datetime-local` does not compile; the browser's zone is not the organization's).
 - Dates on the wire: `parseIsoDate`, `formatIsoDate`, `parseIsoTime`, `formatIsoTime` (`/dates`).
 
 ## Check

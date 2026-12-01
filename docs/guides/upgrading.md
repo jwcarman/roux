@@ -155,6 +155,9 @@ catalog is 0.8.0. What changes:
   `money()` reads amounts as that locale writes them; `moneyInputOf` writes the locale's decimal mark.
   An en-US app sees no change but the panel; elsewhere, an amount typed with a separator where the
   locale puts none (`450.50` in de-DE) is `Must be an amount`.
+- `dateTimeInputOf` is gone, and `InputField`'s `type` is an `InputFieldType` without `datetime-local`:
+  it showed a moment in the browser's time zone. A moment is a `DateTimeField` (the organization's zone),
+  whose default is the record's instant as it is.
 - A moment read from Postgres is in UTC (`2026-11-24T15:30:00Z`), not the machine's zone. A test that
   matched an offset (`-05:00`) names itself.
 

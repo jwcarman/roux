@@ -17,17 +17,6 @@ export function inputOf(value: string | null): string {
   return value ?? "";
 }
 
-const pad = (n: number) => String(n).padStart(2, "0");
-
-/** An ISO instant as a `datetime-local` input's value, in the browser's time zone. */
-export function dateTimeInputOf(iso: string | null): string {
-  if (iso === null) {
-    return "";
-  }
-  const d = new Date(iso);
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
-}
-
 /**
  * A record's time of day as a `time` input's value (`HH:mm`, without any seconds the server writes);
  * `null` as `""`. Text that is not a time is kept as it is, so the form's rule refuses it.

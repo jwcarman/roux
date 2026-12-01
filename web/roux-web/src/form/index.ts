@@ -32,12 +32,12 @@ export {
   type TextRule,
   type TimeRule,
 } from "./rules";
-export { dateTimeInputOf, inputOf, moneyInputOf, numberInputOf, timeInputOf } from "./values";
+export { inputOf, moneyInputOf, numberInputOf, timeInputOf } from "./values";
 export { CheckboxField, type CheckboxFieldProps } from "./fields/CheckboxField";
 export { Form, ResetButton, SubmitButton, SubmittingIndicator } from "./fields/formComponents";
 export { DateTimeField, type DateTimeFieldProps } from "./fields/DateTimeField";
 export { FormField, type FormFieldProps } from "./fields/FormField";
-export { InputField, type InputFieldProps } from "./fields/InputField";
+export { InputField, type InputFieldProps, type InputFieldType } from "./fields/InputField";
 export { MoneyField, type MoneyFieldProps } from "./fields/MoneyField";
 export { MultiSelectField, type MultiSelectFieldProps, type MultiSelectOption } from "./fields/MultiSelectField";
 export { NumberField, type NumberFieldProps } from "./fields/NumberField";

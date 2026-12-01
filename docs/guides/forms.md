@@ -338,15 +338,14 @@ on submit when the mutation names `meta.refreshes` and the app's client is not `
 `defaultValues` holds what the inputs hold, not what the record holds. A record's `null` must become
 the input's empty value; the schema's parse turns it back into `null` on the way out. Use `inputOf`
 for text, `numberInputOf` for a `NumberField`, `timeInputOf` for a time of day in a `type="time"`
-input, `moneyInputOf` for a `MoneyField` ([Money](money.md)), and `dateTimeInputOf` for an ISO instant
-shown in an `InputField` of `type="datetime-local"`. A `DateTimeField` holds the instant itself, so its
-default is the record's (`item.finishedAt ?? ""`):
+input, and `moneyInputOf` for a `MoneyField` ([Money](money.md)). A moment is a `DateTimeField`, which
+holds the instant itself and shows it in the organization's time zone, so its default is the record's
+(`item.finishedAt ?? ""`):
 
 ```ts
 function inputOf(value: string | null): string; // null as ""
 function numberInputOf(value: number | null): number | undefined; // null as undefined
 function timeInputOf(iso: string | null): string; // a time of day as a time input's value (HH:mm); null as ""
-function dateTimeInputOf(iso: string | null): string; // an ISO instant as a datetime-local value, in the browser's time zone; null as ""
 ```
 
 For a contact (a supplier, a venue) whose `email` and `phone` may be `null`:
@@ -536,7 +535,7 @@ reserved, so an error appearing does not move the buttons.
 
 | Component | Field value | Props besides the above (type) |
 | --- | --- | --- |
-| `InputField` | `string` | any Chakra `Input` prop but `value`, `onChange`, `onBlur`, `name`, `required`: `type` (`email`, `tel`, `date`, `datetime-local`, `password`, ...), `placeholder`, `autoComplete`, ... `maxLength` comes from the schema's `.max(n)`. (`InputFieldProps`) |
+| `InputField` | `string` | any Chakra `Input` prop but `value`, `onChange`, `onBlur`, `name`, `required`: `type` (an `InputFieldType`: `text`, `email`, `tel`, `url`, `password`, `search`, `date`, `time`; a moment is a `DateTimeField`, a number a `NumberField`), ...), `placeholder`, `autoComplete`, ... `maxLength` comes from the schema's `.max(n)`. (`InputFieldProps`) |
 | `TextAreaField` | `string` | any Chakra `Textarea` prop but the same five; `maxLength` from the schema. (`TextAreaFieldProps`) |
 | `NumberField` | `number \| undefined` (empty or unreadable is `undefined`, never `NaN`) | `min`, `max`, `step`; these limit the stepper only and are not read from the schema. (`NumberFieldProps`) |
 | `SelectField` | the chosen option's value, or `""` for the placeholder | `options`, `labels`, `placeholder` (`SelectFieldProps<V>`) |
@@ -881,7 +880,7 @@ Gaps that a builder hits:
 
 - **A nullable record field needs `inputOf` in `defaultValues`.** An optional text's input is
   `string`, so `email: contact.email` (`string | null`) does not compile (`Type 'string | null' is
-  not assignable to type 'string'`). Use `inputOf`, `numberInputOf`, `timeInputOf` or `dateTimeInputOf`.
+  not assignable to type 'string'`). Use `inputOf`, `numberInputOf`, `timeInputOf` or `moneyInputOf`.
 - **`url()` rejects a host without a dot**, such as `http://localhost:8080`, and **`email()` rejects a
   domain without a dot**, such as `ann@localhost`, though Go's `net/url` and `net/mail` accept both.
   Where such values are valid, write that field's schema with Zod and register it in `fieldRules`
