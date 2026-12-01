@@ -86,3 +86,79 @@ func TestAFileWhoseContractIsGoneIsReportedRemoved(t *testing.T) {
 		t.Fatalf("exit %d: %q", code, out.String())
 	}
 }
+
+// labelsModule is a module whose contract has a list and a record to scaffold.
+func labelsModule(t *testing.T) string {
+	t.Helper()
+	root := t.TempDir()
+	for _, f := range []struct{ path, text string }{
+		{"go.mod", "module example.com/app\n"},
+		{"internal/labels/labels.go", "package labels\n"},
+		{"internal/labels/labels.contract.json", `{
+  "permissions": {"labels.read": "See labels", "labels.manage": "Add labels"},
+  "types": {"LabelRow": {"id": "id", "name": "text", "version": "integer"}, "Added": {"id": "id"}},
+  "queries": {"labels": {"permission": "labels.read", "row": "LabelRow", "sorts": ["NAME"], "defaultSort": "NAME"}},
+  "commands": {"addLabel": {"permission": "labels.manage", "input": {"name": "text"}, "result": "Added"}}
+}`},
+	} {
+		full := filepath.Join(root, f.path)
+		if err := os.MkdirAll(filepath.Dir(full), 0o750); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(full, []byte(f.text), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return root
+}
+
+func noFormat(string, []string) error { return nil }
+
+func TestNewSurfaceWritesAListPageAndSaysWhatIsNext(t *testing.T) {
+	root := labelsModule(t)
+	var out, errs bytes.Buffer
+	args := []string{"new", "surface", "/labels", "--query", "labels", "--command", "addLabel"}
+	if code := runWith(args, root, &out, &errs, noFormat); code != 0 {
+		t.Fatalf("exit %d: %s", code, errs.String())
+	}
+	for _, want := range []string{
+		"wrote frontend/src/labels/labels.surface.json",
+		"wrote frontend/src/routes/_signedIn/labels/-index.test.tsx",
+		"next: cd frontend && npm run surfaces",
+	} {
+		if !strings.Contains(out.String(), want) {
+			t.Errorf("out lacks %q:\n%s", want, out.String())
+		}
+	}
+	if _, err := os.Stat(filepath.Join(root, "frontend/src/labels/labels.binding.ts")); err != nil {
+		t.Error(err)
+	}
+}
+
+func TestNewSurfaceRefusesNamingTheFix(t *testing.T) {
+	var out, errs bytes.Buffer
+	args := []string{"new", "surface", "/labels", "--query", "lables"}
+	if code := runWith(args, labelsModule(t), &out, &errs, noFormat); code != 1 {
+		t.Fatalf("exit %d", code)
+	}
+	if !strings.Contains(errs.String(), "no query named lables: the queries are labels") {
+		t.Errorf("errs = %q", errs.String())
+	}
+}
+
+func TestNewSurfaceUsage(t *testing.T) {
+	for _, args := range [][]string{
+		{"new", "surface"},
+		{"new", "surface", "/labels", "--qery", "labels"},
+		{"new", "page", "/labels"},
+		{"new", "surface", "/labels", "--query", "labels", "extra"},
+	} {
+		var out, errs bytes.Buffer
+		if code := runWith(args, labelsModule(t), &out, &errs, noFormat); code != 2 {
+			t.Errorf("%v: exit %d", args, code)
+		}
+		if !strings.Contains(errs.String(), "roux new surface <route> --query <query> [--command <command>]") {
+			t.Errorf("%v: errs = %q", args, errs.String())
+		}
+	}
+}
