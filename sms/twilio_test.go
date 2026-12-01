@@ -15,6 +15,7 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/jwcarman/roux/pgdb"
 	"github.com/jwcarman/roux/sms"
 )
 
@@ -118,9 +119,14 @@ func TestAWebhookWithABadSignatureIsRefused(t *testing.T) {
 // optedOut is whether +16145550142 is refused texts.
 func optedOut(t *testing.T, texter *sms.Texter, pool *pgxpool.Pool) bool {
 	t.Helper()
+	tx, err := pool.Begin(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Rolled back now, not when the test ends: a test that asks many times must not hold a connection each time.
+	defer pgdb.Rollback(context.Background(), tx)
 	ctx, _ := withTx()
-	err := sms.Define(files, "on-my-way", sample).Send(ctx, begin(t, pool), texter, "+16145550142", sample)
-	return err != nil
+	return sms.Define(files, "on-my-way", sample).Send(ctx, tx, texter, "+16145550142", sample) != nil
 }
 
 func TestStopWordsOptOutAndStartWordsOptIn(t *testing.T) {
