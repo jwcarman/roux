@@ -183,6 +183,13 @@ describe("surfaceTypes", () => {
     expect(out).toContain("  team: {\n    people: {\n      value: string;\n      label: string;\n    }[];\n  };");
   });
 
+  it("aNumberFieldsValueIsANumberOrNullAndACheckboxFieldsABoolean", () => {
+    const estimate = { id: "e", component: "NumberField", label: "Estimate", value: at("/draft/estimate") };
+    const done = { id: "d", component: "CheckboxField", label: "Done", value: at("/draft/done") };
+    const out = types(column("root", ["e", "d"]), estimate, done);
+    expect(out).toContain("  draft: {\n    estimate: number | null;\n    done: boolean;\n  };");
+  });
+
   it("aBoundFlagAndAMapAreTyped", () => {
     const out = types(
       column("root", ["b", "t"]),

@@ -168,14 +168,50 @@ describe("checkForms", () => {
   });
 
   it.each([
-    ["a number", integer()],
-    ["a number", number().optional()],
+    ["a number", integer(), "NumberField"],
+    ["a number", number().optional(), "NumberField"],
+    ["a yes or no", boolean(), "CheckboxField"],
+  ])("refuses a text field sent as %s input, naming the field to draw", (kind, rule, draw) => {
+    expect(() => checkForms(surface(title, day, add(BOTH)), takes(rule))).toThrow(
+      `InputField "title": addItem's "title" is ${kind}, which a field's text can't fill; draw a ${draw} for it`,
+    );
+  });
+
+  const estimate = { ...title, component: "NumberField" };
+  const done = { ...title, component: "CheckboxField" };
+
+  it.each([
+    ["an integer", estimate, integer()],
+    ["an optional number", estimate, number().optional()],
+    ["a yes or no", done, boolean()],
+  ])("passes a NumberField or CheckboxField sent as %s input", (_, field, rule) => {
+    expect(() => checkForms(surface(field, day, add(BOTH)), takes(rule))).not.toThrow();
+  });
+
+  it.each([
+    ["text", text().max(9)],
     ["a yes or no", boolean()],
+  ])("refuses a NumberField sent as %s input", (kind, rule) => {
+    expect(() => checkForms(surface(estimate, day, add(BOTH)), takes(rule))).toThrow(
+      `NumberField "title": addItem's "title" is ${kind}, which a NumberField can't fill; it sends a number (integer or number in the contract)`,
+    );
+  });
+
+  it.each([
+    ["text", text().max(9)],
+    ["a number", integer()],
+  ])("refuses a CheckboxField sent as %s input", (kind, rule) => {
+    expect(() => checkForms(surface(done, day, add(BOTH)), takes(rule))).toThrow(
+      `CheckboxField "title": addItem's "title" is ${kind}, which a CheckboxField can't fill; it sends a yes or no (boolean in the contract)`,
+    );
+  });
+
+  it.each([
     ["a moment", moment()],
     ["an amount of money", money()],
-  ])("refuses a field sent as %s input: a field's text can never fill it", (kind, rule) => {
+  ])("refuses a field sent as %s input: no field fills it yet", (kind, rule) => {
     expect(() => checkForms(surface(title, day, add(BOTH)), takes(rule))).toThrow(
-      `InputField "title": addItem's "title" is ${kind}, which a field's text can't fill; make it text, a date, a time or a choice in the contract (a surface has no field for the rest yet)`,
+      `InputField "title": addItem's "title" is ${kind}, which a field's text can't fill; make it text, a date, a time, a choice, a number or a yes or no in the contract (a surface has no field for the rest yet)`,
     );
   });
 

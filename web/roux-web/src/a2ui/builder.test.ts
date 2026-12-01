@@ -6,6 +6,7 @@ import {
   boolean,
   checks,
   child,
+  type ChildPropsOf,
   children,
   component,
   date,
@@ -18,18 +19,18 @@ import {
   literal,
   map,
   money,
+  nullable,
   number,
   oneOf,
   optional,
   options,
   param,
   phone,
+  type PropsOf,
   record,
   text,
   time,
   url,
-  type ChildPropsOf,
-  type PropsOf,
 } from "./builder";
 import type { Type } from "./types";
 
@@ -56,6 +57,7 @@ describe("types", () => {
     expect(array(text)).toEqual({ kind: "array", of: text });
     expect(fieldOf(T)).toEqual({ kind: "fieldOf", param: "T" });
     expect(optional(text)).toEqual({ kind: "optional", of: text });
+    expect(nullable(number)).toEqual({ kind: "nullable", of: number });
   });
 
   it("gives each type its A2UI value", () => {
@@ -63,6 +65,7 @@ describe("types", () => {
       Type<{ name: string; total: { minorUnits: number; currency: string }; phone?: string }>
     >();
     expectTypeOf(oneOf(["sm", "md"])).toEqualTypeOf<Type<"sm" | "md">>();
+    expectTypeOf(nullable(number)).toEqualTypeOf<Type<number | null>>();
   });
 });
 

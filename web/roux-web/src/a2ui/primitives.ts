@@ -13,6 +13,7 @@ import {
   literal,
   list,
   map,
+  nullable,
   number,
   oneOf,
   optional,
@@ -24,7 +25,7 @@ import {
 import { toA2ui } from "./translate";
 
 export const CATALOG_ID = "https://jwcarman.github.io/roux/a2ui/catalog-v1.json";
-export const CATALOG_VERSION = "0.6.0";
+export const CATALOG_VERSION = "0.7.0";
 
 const tone = oneOf(["neutral", "info", "success", "warning", "danger"]);
 const justify = optional(
@@ -205,6 +206,26 @@ const MultiSelectField = component("MultiSelectField")
   )
   .build();
 
+const NumberField = component("NumberField")
+  .prop("label", bindable(text))
+  .prop("value", bindable(nullable(number)))
+  .prop("helperText", optional(bindable(text)))
+  .describe(
+    "A labelled number input bound to a data-model path holding a number, or null while empty. Must be inside a " +
+      "Form; its rules are its command input's, an integer or a number.",
+  )
+  .build();
+
+const CheckboxField = component("CheckboxField")
+  .prop("label", bindable(text))
+  .prop("value", bindable(boolean))
+  .prop("helperText", optional(bindable(text)))
+  .describe(
+    "A labelled checkbox bound to a data-model path holding true or false. Must be inside a Form; its rules are " +
+      "its command input's, a boolean.",
+  )
+  .build();
+
 const FilterChips = component("FilterChips")
   .prop("label", bindable(text))
   .prop("value", bindable(text))
@@ -256,6 +277,8 @@ const Calendar = component("Calendar")
 export const PRIMITIVES = [
   SelectField,
   MultiSelectField,
+  NumberField,
+  CheckboxField,
   FilterChips,
   CardList,
   Column,

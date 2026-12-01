@@ -29,7 +29,11 @@ export type TypeShape =
   | { readonly kind: "array"; readonly of: Type }
   | { readonly kind: "param"; readonly name: string }
   | { readonly kind: "fieldOf"; readonly param: string }
-  | { readonly kind: "optional"; readonly of: Type };
+  | { readonly kind: "optional"; readonly of: Type }
+  | { readonly kind: "nullable"; readonly of: ScalarType };
+
+/** A scalar type: text, a date, a number, a yes or no... */
+export type ScalarType<V = unknown> = Type<V> & { readonly kind: "scalar" };
 
 /** A type whose literal A2UI value is `V`. */
 export type Type<V = unknown> = TypeShape & { readonly [WIRE]?: V };

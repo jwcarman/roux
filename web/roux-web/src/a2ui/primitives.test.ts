@@ -59,7 +59,7 @@ describe("roux's primitives", () => {
   it("are listed in the prompt's order", () => {
     expect(PRIMITIVES.map((def) => def.name)).toEqual(Object.keys(golden.components));
     expect(rouxCatalog.catalog().id).toBe(CATALOG_ID);
-    expect(CATALOG_VERSION).toBe("0.6.0");
+    expect(CATALOG_VERSION).toBe("0.7.0");
   });
 
   it("keep tasting's descriptions, with Row and Column's layout, a Form's Enter and a DataTable's paging explained", () => {
@@ -267,6 +267,42 @@ describe("MultiSelectField", () => {
       "A labelled pick-several field: a search box, each choice a chip, bound to a data-model path holding a list. " +
         "options is a list of {value, label} (literal, or bound to a list in the data). Must be inside a Form; its " +
         "rules are its command input's, a list's.",
+    );
+  });
+});
+
+describe("NumberField", () => {
+  const field = { label: "Estimate (minutes)", value: { "@path": "/draft/estimate" } };
+
+  it("takes a label and a bound number, and a hint", () => {
+    expect(accepts("NumberField", field)).toBe(true);
+    expect(accepts("NumberField", { ...field, helperText: "Leave it empty if unsure" })).toBe(true);
+    expect(accepts("NumberField", { label: "Estimate" })).toBe(false);
+  });
+
+  it("tells an agent what it holds and where it goes", () => {
+    const entry = rouxCatalog.promptEntries.find((e) => e.name === "NumberField");
+    expect(entry?.description).toBe(
+      "A labelled number input bound to a data-model path holding a number, or null while empty. Must be inside a " +
+        "Form; its rules are its command input's, an integer or a number.",
+    );
+  });
+});
+
+describe("CheckboxField", () => {
+  const field = { label: "Done", value: { "@path": "/draft/done" } };
+
+  it("takes a label and a bound yes or no, and a hint", () => {
+    expect(accepts("CheckboxField", field)).toBe(true);
+    expect(accepts("CheckboxField", { ...field, helperText: "Already finished" })).toBe(true);
+    expect(accepts("CheckboxField", { label: "Done" })).toBe(false);
+  });
+
+  it("tells an agent what it holds and where it goes", () => {
+    const entry = rouxCatalog.promptEntries.find((e) => e.name === "CheckboxField");
+    expect(entry?.description).toBe(
+      "A labelled checkbox bound to a data-model path holding true or false. Must be inside a Form; its rules are " +
+        "its command input's, a boolean.",
     );
   });
 });

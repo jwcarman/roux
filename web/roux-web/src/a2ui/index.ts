@@ -16,6 +16,7 @@ export {
   literal,
   map,
   money,
+  nullable,
   number,
   oneOf,
   optional,

@@ -26,6 +26,7 @@ import {
   literal,
   map,
   money,
+  nullable,
   number,
   oneOf,
   optional,
@@ -87,6 +88,10 @@ describe("bound props", () => {
     expect(lowered(bindable(optional(number)))).toBe(CommonSchemas.DynamicNumber);
   });
 
+  it("look through a nullable type", () => {
+    expect(lowered(bindable(nullable(number)))).toBe(CommonSchemas.DynamicNumber);
+  });
+
   it("are optional when the prop is", () => {
     const schema = lowered(optional(bindable(text)));
     expect(accepts(schema, undefined)).toBe(true);
@@ -106,6 +111,8 @@ describe("literal props", () => {
       expect(accepts(schema, 1)).toBe(false);
       expect(accepts(schema, { "@path": "/a" })).toBe(false);
     }
+    expect(accepts(lowered(literal(nullable(number))), null)).toBe(true);
+    expect(accepts(lowered(literal(nullable(number))), "2")).toBe(false);
     for (const type of [number, integer]) {
       expect(accepts(lowered(literal(type)), 2)).toBe(true);
       expect(accepts(lowered(literal(type)), "2")).toBe(false);

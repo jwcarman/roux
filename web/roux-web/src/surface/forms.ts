@@ -12,13 +12,26 @@ export type FormField = { componentId: string; kind: string; path: string | unde
 /** A Form: its submit, if it has a solid Button (a filter Form has none), and its fields. */
 export type FormPlan = { formId: string; submit?: FormSubmit; fields: FormField[] };
 
-/** Each field component, and the rule kinds it fills: a text field holds text, a MultiSelectField a list. */
+/**
+ * Each field component, and the rule kinds it fills: a text field holds text; each other field one kind, and what it
+ * sends as its refusal says it.
+ */
 const TEXT_KINDS = new Set(["text", "date", "time", "choice"]);
-const FIELDS = new Map([
-  ["InputField", TEXT_KINDS],
-  ["SelectField", TEXT_KINDS],
-  ["MultiSelectField", new Set(["list"])],
-]);
+const FIELDS: Record<string, Set<string>> = {
+  InputField: TEXT_KINDS,
+  SelectField: TEXT_KINDS,
+  MultiSelectField: new Set(["list"]),
+  NumberField: new Set(["number"]),
+  CheckboxField: new Set(["boolean"]),
+};
+const isField = (component: string): boolean => Object.hasOwn(FIELDS, component);
+const SENDS: Record<string, string> = {
+  MultiSelectField: "a list (id[] in the contract)",
+  NumberField: "a number (integer or number in the contract)",
+  CheckboxField: "a yes or no (boolean in the contract)",
+};
+/** The field to draw for a kind a text field can't fill. */
+const DRAW: Record<string, string> = { list: "MultiSelectField", number: "NumberField", boolean: "CheckboxField" };
 /** Props a field had before its rules came from the contract; a surface that still writes one is refused. */
 const GONE = ["required", "@checks", "serverError"];
 
@@ -64,7 +77,7 @@ export function formsOf(surface: SurfaceJson): FormPlan[] {
       const inside = under(byId, form);
       const button = inside.find((c) => c.component === "Button" && (c.variant ?? "solid") === "solid");
       const fields = inside
-        .filter((c) => FIELDS.has(c.component))
+        .filter((c) => isField(c.component))
         .map((c) => ({ componentId: c.id, kind: c.component, path: pathOf(c.value) }));
       return { formId: form.id, ...(button && { submit: submitOf(button) }), fields };
     });
@@ -100,7 +113,7 @@ function builtKeys(build: (context: Record<string, unknown>) => unknown, keys: I
 /** Refuses, naming the fix, a surface whose Forms don't line up with their commands' input (see the file's header). */
 export function checkForms(surface: SurfaceJson, wiring: Wiring): void {
   for (const c of surface.components) {
-    const gone = FIELDS.has(c.component) ? GONE.find((prop) => prop in c) : undefined;
+    const gone = isField(c.component) ? GONE.find((prop) => prop in c) : undefined;
     if (gone !== undefined) {
       throw new Error(
         `${c.component} "${c.id}": "${gone}" is gone: a field's rules come from its command's input in the contract`,
@@ -150,16 +163,14 @@ export function checkForms(surface: SurfaceJson, wiring: Wiring): void {
     for (const [key, path] of submit.inputs) {
       const field = form.fields.find((f) => f.path === path);
       const kind = fieldRules.get(shape[key])?.kind;
-      if (field === undefined || kind === undefined || FIELDS.get(field.kind)?.has(kind)) continue;
+      if (field === undefined || kind === undefined || FIELDS[field.kind].has(kind)) continue;
       const what = `${field.kind} "${field.componentId}": ${wired.command}'s "${key}" is ${KIND_NAMES[kind]}`;
-      if (field.kind === "MultiSelectField") {
-        throw new Error(`${what}, which a MultiSelectField can't fill; it sends a list (id[] in the contract)`);
-      }
-      if (kind === "list") {
-        throw new Error(`${what}, which a field's text can't fill; draw a MultiSelectField for it`);
-      }
+      const sends = SENDS[field.kind];
+      if (sends !== undefined) throw new Error(`${what}, which a ${field.kind} can't fill; it sends ${sends}`);
+      const draw = DRAW[kind];
+      if (draw !== undefined) throw new Error(`${what}, which a field's text can't fill; draw a ${draw} for it`);
       throw new Error(
-        `${what}, which a field's text can't fill; make it text, a date, a time or a choice in the contract (a surface has no field for the rest yet)`,
+        `${what}, which a field's text can't fill; make it text, a date, a time, a choice, a number or a yes or no in the contract (a surface has no field for the rest yet)`,
       );
     }
     const built = builtKeys(wired.build, submit.inputs.keys());

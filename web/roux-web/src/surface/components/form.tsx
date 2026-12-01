@@ -5,8 +5,10 @@ import { type AnyFieldApi } from "@tanstack/react-form";
 import { Flex, Text, VStack } from "@chakra-ui/react";
 import { FilterChips as RouxFilterChips } from "../../table";
 import {
+  CheckboxField as RouxCheckboxField,
   InputField as RouxInputField,
   MultiSelectField as RouxMultiSelectField,
+  NumberField as RouxNumberField,
   SelectField as RouxSelectField,
   useAppForm,
 } from "../../form";
@@ -17,7 +19,6 @@ import {
   buildChildren,
   defineComponent,
   FormSubmitContext,
-  formatValue,
   newFormSubmit,
   useComponentId,
   type FormSubmit,
@@ -28,6 +29,8 @@ const {
   InputField: InputFieldApi,
   SelectField: SelectFieldApi,
   MultiSelectField: MultiSelectFieldApi,
+  NumberField: NumberFieldApi,
+  CheckboxField: CheckboxFieldApi,
   FilterChips: FilterChipsApi,
 } = rouxCatalog.apis;
 
@@ -61,21 +64,27 @@ const Form = defineComponent(FormApi, ({ props, buildChild }) => (
   <FormHost id={useComponentId()}>{buildChildren(props.children, buildChild)}</FormHost>
 ));
 
-/** What a field holds in the data model: text, or a MultiSelectField's list. */
-type FieldValue = string | string[];
+/**
+ * What a field holds: text, a MultiSelectField's list, a NumberField's number (undefined while empty) or a
+ * CheckboxField's yes or no.
+ */
+type FieldValue = string | string[] | number | boolean | undefined;
+
+/** Empty: what a reset after a save writes, so the field starts fresh rather than "left empty". */
+const isEmpty = (value: FieldValue): boolean =>
+  value === undefined || value === "" || (Array.isArray(value) && value.length === 0);
 
 type Sync = {
   value: FieldValue;
   setValue: (value: FieldValue) => void;
 };
 
-/** Two field values are the same when they hold the same text, or the same list in the same order. */
+/** Two field values are the same when they hold the same value, or the same list in the same order. */
 const sameValue = (a: unknown, b: unknown): boolean => JSON.stringify(a) === JSON.stringify(b);
 
 /** The field's new value to the data model, unless the data model already holds it (it was written from there). */
-export function writeBack(value: unknown, sync: Pick<Sync, "value" | "setValue">): void {
-  const next = Array.isArray(value) ? (value as string[]) : formatValue(value);
-  if (!sameValue(next, sync.value)) sync.setValue(next);
+export function writeBack(value: FieldValue, sync: Pick<Sync, "value" | "setValue">): void {
+  if (!sameValue(value, sync.value)) sync.setValue(value);
 }
 
 /** What the bridge does to a TanStack field. */
@@ -115,7 +124,8 @@ function BridgeField({ kind, sync, children }: { kind: string; sync: Sync; child
       listeners={{
         onChange: ({ value }) => {
           rules.clearError(id);
-          writeBack(value, sync);
+          // The field holds what its sync gave it, and what its component writes: a FieldValue.
+          writeBack(value as FieldValue, sync);
         },
       }}
     >
@@ -153,9 +163,11 @@ function FieldSync({
   const fillWith = useEffectEvent((next: FieldValue) => {
     // Typing wrote the data model, which already holds what the field does.
     if (sameValue(field.value(), next)) return;
-    // Emptied from outside (a reset after a save, "" or []): the field starts fresh, not "left empty".
-    if (next.length === 0) {
+    // Emptied from outside (a reset after a save: "", [] or null): the field starts fresh, not "left empty".
+    if (isEmpty(next)) {
       field.restart();
+      // A reset goes back to the field's first value, which for a number is not always empty.
+      field.fill(next);
       return;
     }
     field.fill(next);
@@ -164,9 +176,10 @@ function FieldSync({
   });
   const showServerError = useEffectEvent((message: string | undefined) => field.showServerError(message));
 
-  // Data model → field: the data model is the truth. A list is keyed by what it holds, not by which array it is.
-  const key = JSON.stringify(value);
-  useEffect(() => fillWith(JSON.parse(key) as FieldValue), [key]);
+  // Data model → field: the data model is the truth. A list is keyed by what it holds, not by which array it is;
+  // nothing (an empty number) is keyed as null.
+  const key = JSON.stringify(value) ?? "null";
+  useEffect(() => fillWith((JSON.parse(key) as FieldValue | null) ?? undefined), [key]);
 
   // The server's message for the field shows at once, and goes when the field is edited.
   useEffect(() => showServerError(serverError), [serverError]);
@@ -206,6 +219,33 @@ const SelectField = defineComponent(SelectFieldApi, ({ props }) => (
       label={textOf(props.label)}
       options={optionsOf(props.options)}
       placeholder={props.placeholder}
+      required={useFieldRule().required}
+      helperText={textOf(props.helperText) || undefined}
+    />
+  </BridgeField>
+));
+
+const NumberField = defineComponent(NumberFieldApi, ({ props }) => (
+  <BridgeField
+    kind="A number field"
+    sync={{
+      value: typeof props.value === "number" ? props.value : undefined,
+      // An empty number is null in the data model, as the command takes it.
+      setValue: (value) => props.setValue((value as number | undefined) ?? null),
+    }}
+  >
+    <RouxNumberField
+      label={textOf(props.label)}
+      required={useFieldRule().required}
+      helperText={textOf(props.helperText) || undefined}
+    />
+  </BridgeField>
+));
+
+const CheckboxField = defineComponent(CheckboxFieldApi, ({ props }) => (
+  <BridgeField kind="A checkbox" sync={{ value: props.value === true, setValue: props.setValue }}>
+    <RouxCheckboxField
+      label={textOf(props.label)}
       required={useFieldRule().required}
       helperText={textOf(props.helperText) || undefined}
     />
@@ -252,4 +292,12 @@ const FilterChips = defineComponent(FilterChipsApi, ({ props }) => (
   </Flex>
 ));
 
-export const formComponents = [Form, InputField, SelectField, MultiSelectField, FilterChips];
+export const formComponents = [
+  Form,
+  InputField,
+  SelectField,
+  MultiSelectField,
+  NumberField,
+  CheckboxField,
+  FilterChips,
+];

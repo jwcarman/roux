@@ -50,6 +50,7 @@ const TEXT_LIKE = new Set(["text", "email", "url", "phone", "date", "time", "id"
 function boundSchema(type: Type): z.ZodTypeAny {
   switch (type.kind) {
     case "optional":
+    case "nullable":
       return boundSchema(type.of);
     case "oneOf":
     case "fieldOf":
@@ -81,6 +82,8 @@ function literalSchema(type: Type): z.ZodTypeAny {
       );
     case "optional":
       return literalSchema(type.of).optional();
+    case "nullable":
+      return literalSchema(type.of).nullable();
     case "map":
       return z.record(z.string(), literalSchema(type.of));
     case "array":

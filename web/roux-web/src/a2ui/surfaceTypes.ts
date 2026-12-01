@@ -124,6 +124,8 @@ function nodeOf(type: Type, def: ComponentDef, component: SurfaceComponent): Typ
       return leaf("string");
     case "optional":
       return nodeOf(type.of, def, component);
+    case "nullable":
+      return leaf(SCALAR[type.of.scalar], true);
     case "record":
       return object(Object.fromEntries(Object.entries(type.fields).map(([k, f]) => [k, nodeOf(f, def, component)])));
     case "map":

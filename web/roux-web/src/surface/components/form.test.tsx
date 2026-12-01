@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
-import { fireEvent, screen } from "@testing-library/react";
+import { fireEvent, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import { FieldApi, FormApi, type AnyFieldApi } from "@tanstack/react-form";
-import { email, id, list, oneOf, text } from "../../form/rules";
+import { boolean, email, id, integer, list, oneOf, text } from "../../form/rules";
 import { renderSurface } from "../testSurface";
 import { opsOf, writeBack } from "./form";
 
@@ -286,7 +286,7 @@ describe("the bridge's field operations", () => {
 
   it("writes a field's value back only when the data model does not hold it", () => {
     const written: unknown[] = [];
-    const sync = { value: "Bea", setValue: (text: string | string[]) => written.push(text) };
+    const sync = { value: "Bea", setValue: (text: unknown) => written.push(text) };
     writeBack("Bea", sync);
     expect(written).toEqual([]);
     writeBack("Bo", sync);
@@ -335,6 +335,11 @@ describe("a MultiSelectField", () => {
     await userEvent.click(screen.getByRole("button", { name: "Remove Ann Lee" }));
     await userEvent.type(screen.getByRole("combobox", { name: /People/ }), "bo");
     await userEvent.click(screen.getByRole("option", { name: "Bo Park" }));
+    await userEvent.click(screen.getByRole("button", { name: "Remove Bo Park" }));
+    await userEvent.click(screen.getByRole("combobox", { name: /People/ }));
+    await userEvent.tab();
+    expect(shownBy("people")).toContain("Must not be empty");
+    surface.write("/draft/people", ["a"]);
     // A save succeeded, and the app empties the draft: the field starts fresh, not "left empty".
     surface.write("/draft/people", []);
     expect(screen.queryByRole("button", { name: /^Remove/ })).not.toBeInTheDocument();
@@ -371,6 +376,16 @@ describe("a MultiSelectField", () => {
     expect(shownBy("people")).toContain("Who does it");
   });
 
+  it("keeps a shown message when the data model gets a list that still fails", async () => {
+    const surface = renderSurface(picker, { draft: { people: ["a"] } }, undefined, peopleRule());
+    await userEvent.click(screen.getByRole("button", { name: "Remove Ann Lee" }));
+    await userEvent.click(screen.getByRole("combobox", { name: /People/ }));
+    await userEvent.tab();
+    expect(shownBy("people")).toContain("Must not be empty");
+    surface.write("/draft/people", ["a", "b", "c"]);
+    expect(shownBy("people")).toContain("Must be at most 2");
+  });
+
   it("shows a value that is not a list as no chips", () => {
     renderSurface(picker, { draft: { people: "a" } }, undefined, peopleRule());
     expect(screen.queryByRole("button", { name: /^Remove/ })).not.toBeInTheDocument();
@@ -378,11 +393,102 @@ describe("a MultiSelectField", () => {
 
   it("writes a list back only when the data model does not hold it", () => {
     const written: unknown[] = [];
-    const sync = { value: ["a"], setValue: (value: string | string[]) => written.push(value) };
+    const sync = { value: ["a"], setValue: (value: unknown) => written.push(value) };
     writeBack(["a"], sync);
     expect(written).toEqual([]);
     writeBack(["a", "b"], sync);
     expect(written).toEqual([["a", "b"]]);
+  });
+});
+
+describe("a NumberField and a CheckboxField", () => {
+  const fields = [
+    { id: "root", component: "Form", children: ["estimate", "done", "save"] },
+    { id: "estimate", component: "NumberField", label: "Estimate", value: { "@path": "/draft/estimate" } },
+    { id: "done", component: "CheckboxField", label: "Done", value: { "@path": "/draft/done" } },
+    { id: "save", component: "Button", label: "Save", action: { event: { name: "save" } } },
+  ];
+  const rules = () => ({ estimate: integer().min(0).max(1440), done: boolean() });
+  const draft = (estimate: unknown, done: unknown) => ({ draft: { estimate, done } });
+  const estimate = () => screen.getByRole<HTMLInputElement>("spinbutton", { name: /^Estimate/ });
+  const done = () => screen.getByRole<HTMLInputElement>("checkbox", { name: "Done" });
+
+  it("typing a number writes the number, and clearing it empties the path (A2UI drops a null)", async () => {
+    const surface = renderSurface(fields, draft(null, false), undefined, rules());
+    await userEvent.type(estimate(), "45");
+    expect(surface.read("/draft/estimate")).toBe(45);
+    await userEvent.clear(estimate());
+    expect(surface.read("/draft/estimate")).toBeUndefined();
+  });
+
+  it("a data-model update fills the number, and anything but a number shows as empty", () => {
+    const surface = renderSurface(fields, draft("12", false), undefined, rules());
+    expect(estimate().value).toBe("");
+    surface.write("/draft/estimate", 90);
+    expect(estimate().value).toBe("90");
+  });
+
+  it("shows the number's rule: an asterisk, and its message on leaving", async () => {
+    renderSurface(fields, draft(null, false), undefined, rules());
+    expect(screen.getByText("Estimate").closest("label")).toHaveTextContent("*");
+    await userEvent.type(estimate(), "2000");
+    await userEvent.tab();
+    expect(shownBy("estimate")).toContain("Must be at most 1440");
+  });
+
+  it("a reset empties the number without a message", async () => {
+    const surface = renderSurface(fields, draft(null, false), undefined, rules());
+    await userEvent.type(estimate(), "30");
+    await userEvent.tab();
+    surface.write("/draft/estimate", null);
+    await waitFor(() => expect(estimate().value).toBe(""));
+    expect(shownBy("estimate")).not.toContain("Must not be empty");
+  });
+
+  it("a click writes true, and a data-model update unticks it", async () => {
+    const surface = renderSurface(fields, draft(null, false), undefined, rules());
+    await userEvent.click(done());
+    expect(surface.read("/draft/done")).toBe(true);
+    surface.write("/draft/done", false);
+    expect(done()).not.toBeChecked();
+  });
+
+  it("shows anything but true or false as unticked", () => {
+    renderSurface(fields, draft(null, "yes"), undefined, rules());
+    expect(done()).not.toBeChecked();
+  });
+
+  it("sends nothing while the number its rule needs is empty", async () => {
+    const actions: unknown[] = [];
+    renderSurface(fields, draft(null, false), (action) => actions.push(action), rules());
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(actions).toEqual([]);
+    expect(shownBy("estimate")).toContain("Must not be empty");
+  });
+
+  it("has no asterisk when no submit gives either a rule", () => {
+    renderSurface(
+      fields.slice(0, 3).map((c) => (c.id === "root" ? { ...c, children: ["estimate", "done"] } : c)),
+      {
+        draft: { estimate: 5, done: true },
+      },
+    );
+    expect(screen.getByText("Estimate").closest("label")).not.toHaveTextContent("*");
+    expect(estimate().value).toBe("5");
+    expect(done()).toBeChecked();
+  });
+
+  it("shows each one's helper text", () => {
+    renderSurface(
+      [
+        { ...fields[0], children: ["estimate", "done"] },
+        { ...fields[1], helperText: "In minutes" },
+        { ...fields[2], helperText: "Already finished" },
+      ],
+      draft(null, false),
+    );
+    expect(shownBy("estimate")).toContain("In minutes");
+    expect(shownBy("done")).toContain("Already finished");
   });
 });
 

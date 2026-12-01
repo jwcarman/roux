@@ -10,29 +10,35 @@ import type {
   Prop,
   PropShape,
   Scalar,
+  ScalarType,
   Type,
   TypeShape,
   ValueOf,
 } from "./types";
 
-function scalar<V>(name: Scalar): Type<V> {
+function scalar<V>(name: Scalar): ScalarType<V> {
   return { kind: "scalar", scalar: name };
 }
 
-export const text: Type<string> = scalar("text");
-export const email: Type<string> = scalar("email");
-export const url: Type<string> = scalar("url");
-export const phone: Type<string> = scalar("phone");
+export const text: ScalarType<string> = scalar("text");
+export const email: ScalarType<string> = scalar("email");
+export const url: ScalarType<string> = scalar("url");
+export const phone: ScalarType<string> = scalar("phone");
 /** An ISO date, `yyyy-mm-dd`. */
-export const date: Type<string> = scalar("date");
+export const date: ScalarType<string> = scalar("date");
 /** A time of day, `hh:mm`. */
-export const time: Type<string> = scalar("time");
-export const number: Type<number> = scalar("number");
-export const integer: Type<number> = scalar("integer");
+export const time: ScalarType<string> = scalar("time");
+export const number: ScalarType<number> = scalar("number");
+export const integer: ScalarType<number> = scalar("integer");
 /** roux's money: `{minorUnits, currency}`. */
-export const money: Type<{ minorUnits: number; currency: string }> = scalar("money");
-export const id: Type<string> = scalar("id");
-export const boolean: Type<boolean> = scalar("boolean");
+export const money: ScalarType<{ minorUnits: number; currency: string }> = scalar("money");
+export const id: ScalarType<string> = scalar("id");
+export const boolean: ScalarType<boolean> = scalar("boolean");
+
+/** A scalar or null: a field's value while it is empty (a NumberField's), `number | null` in the generated types. */
+export function nullable<V>(of: ScalarType<V>): Type<V | null> {
+  return { kind: "nullable", of };
+}
 
 /** One of a fixed set of words. */
 export function oneOf<const V extends readonly [string, ...string[]]>(values: V): Type<V[number]> {

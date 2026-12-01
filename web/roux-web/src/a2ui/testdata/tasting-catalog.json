@@ -73,6 +73,48 @@
       },
       "required": ["component", "label", "value", "options"]
     },
+    "NumberField": {
+      "type": "object",
+      "properties": {
+        "component": {
+          "const": "NumberField"
+        },
+        "label": {
+          "$ref": "common_types.json#/$defs/DynamicString",
+          "description": "Represents a string"
+        },
+        "value": {
+          "$ref": "common_types.json#/$defs/DynamicNumber",
+          "description": "Represents a value that can be either a literal number, a path to a number in the data model, or a function call returning a number."
+        },
+        "helperText": {
+          "$ref": "common_types.json#/$defs/DynamicString",
+          "description": "Represents a string"
+        }
+      },
+      "required": ["component", "label", "value"]
+    },
+    "CheckboxField": {
+      "type": "object",
+      "properties": {
+        "component": {
+          "const": "CheckboxField"
+        },
+        "label": {
+          "$ref": "common_types.json#/$defs/DynamicString",
+          "description": "Represents a string"
+        },
+        "value": {
+          "$ref": "common_types.json#/$defs/DynamicBoolean",
+          "description": "A boolean value that can be a literal, a path, or a function call returning a boolean or a validation result object (coerced to its 'valid' boolean)."
+        },
+        "helperText": {
+          "$ref": "common_types.json#/$defs/DynamicString",
+          "description": "Represents a string"
+        }
+      },
+      "required": ["component", "label", "value"]
+    },
     "FilterChips": {
       "type": "object",
       "properties": {
@@ -677,6 +719,12 @@
         },
         {
           "$ref": "#/components/MultiSelectField"
+        },
+        {
+          "$ref": "#/components/NumberField"
+        },
+        {
+          "$ref": "#/components/CheckboxField"
         },
         {
           "$ref": "#/components/FilterChips"
