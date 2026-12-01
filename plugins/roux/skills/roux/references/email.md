@@ -90,10 +90,12 @@ app's texts are the same shape: `sms.Define` and `Send`, through Twilio (Mailpit
 
   `sms.Define` renders the sample at start-up and panics naming the file and the fix (no file, a
   `.Values.X` the type lacks, a sample past `sms.MaxLength`, 320 characters: two texts).
-- Send from the command's `Run`: `estimateTexted.Send(ctx, s.SMS, phone, SentText{...})`. `s.SMS` is the
+- Send from the command's `Run`: `estimateTexted.Send(ctx, tx, s.SMS, phone, SentText{...})` (`tx`, the
+  command's transaction: the opt-outs are read in it). `s.SMS` is the
   service's `*sms.Texter`, set from `k.SMS` when the module mounts (in tests `a.Kit().SMS`). Renders
   now, delivers after the commit; a failed delivery is logged, the change stands. The number is read
-  in `ORG_LOCALE`'s country (`614-555-0142` or `+16145550142`); not a number is an error.
+  in `ORG_LOCALE`'s country (`614-555-0142` or `+16145550142`); not a number, or one with no area
+  code (`555-0142`), is `sms.ErrNotAPhoneNumber`: refuse naming the person and the fix.
   `sms.Number(raw, region)` returns E.164 (`+16145550142`).
 - Opt-outs: a reply STOP (STOPALL, UNSUBSCRIBE, CANCEL, END, QUIT) makes `Send` to that number
   `sms.ErrOptedOut` (`errors.Is`), nothing sent; START (YES, UNSTOP) opts back in; HELP (INFO) is

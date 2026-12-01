@@ -1,6 +1,7 @@
 package sms_test
 
 import (
+	"errors"
 	"strings"
 	"testing"
 
@@ -24,9 +25,10 @@ func TestANumberIsReadInTheOrganizationsCountry(t *testing.T) {
 }
 
 func TestWhatIsNotANumberIsRefusedNamingTheForm(t *testing.T) {
-	for _, raw := range []string{"not a number", "", "12"} {
+	// 555-0142 has no area code: a local number, which no provider can send to.
+	for _, raw := range []string{"not a number", "", "12", "555-0142", "12345678"} {
 		_, err := sms.Number(raw, "US")
-		if err == nil || !strings.Contains(err.Error(), "+16145550142") {
+		if !errors.Is(err, sms.ErrNotAPhoneNumber) || !strings.Contains(err.Error(), "+16145550142") {
 			t.Errorf("Number(%q) = %v; want an error showing the form", raw, err)
 		}
 	}

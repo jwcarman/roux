@@ -493,3 +493,13 @@ func TestTheArrivalIsRoundedUpToFiveMinutes(t *testing.T) {
 		}
 	}
 }
+
+func TestOnMyWayToAPhoneTextsCannotGoToIsRefused(t *testing.T) {
+	f := setup(t)
+	job := f.sold(t)
+	if _, err := f.Pool.Exec(t.Context(), `update customer set phone = '555-0142', send_texts = true`); err != nil {
+		t.Fatal(err)
+	}
+	f.schedule(t, job, "2026-12-01", "14:00", f.rosa)
+	f.rosaB.Post("/api/commands/onMyWay", map[string]any{"id": job, "minutes": "15"}).Want(t, 409, "Dana Diaz"+customers.NotAPhoneSuffix)
+}

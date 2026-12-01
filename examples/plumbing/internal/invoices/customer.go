@@ -98,7 +98,7 @@ func (s Service) email(ctx context.Context, tx pgx.Tx, id uuid.UUID) error {
 			DueOn: due.Format(longDate), Link: link,
 		})
 	}, func(phone string) error {
-		return invoiceTexted.Send(ctx, s.SMS, phone, SentText{Number: reference, Total: owed, Link: link})
+		return invoiceTexted.Send(ctx, tx, s.SMS, phone, SentText{Number: reference, Total: owed, Link: link})
 	})
 }
 

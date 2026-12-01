@@ -233,16 +233,19 @@ the fix. A text sent with longer values than the sample's still goes, and the lo
 `Send` sends it, from a command's `Run`:
 
 ```go
-err := estimateTexted.Send(ctx, s.SMS, customerPhone, SentText{...})
+err := estimateTexted.Send(ctx, tx, s.SMS, customerPhone, SentText{...})
 ```
 
-`s.SMS` is the app's `*sms.Texter`, `k.SMS` on the Kit, handed to the feature's service when it
-mounts, as `k.Mail` is. As for an email, `Send` renders the text now and delivers it after the
+`tx` is the command's transaction, which `Run` is given: unlike an email, a text reads the opt-outs
+first, in it. `s.SMS` is the app's `*sms.Texter`, `k.SMS` on the Kit, handed to the feature's
+service when it mounts, as `k.Mail` is. As for an email, `Send` renders the text now and delivers it after the
 command commits, so a refused command sends nothing; a failed delivery is logged as an ERROR, and
 the change stands. The number may be written as people write it (`614-555-0142`) or with its
 country (`+16145550142`): it is read in the organization's country (`ORG_LOCALE`'s, `en-US` reads
-US numbers), and one that isn't a phone number is an error. `sms.Number(raw, region)` is that
-reading, and returns the number in E.164 (`+16145550142`).
+US numbers). One no text can go to (not a number, or `555-0142`, with no area code) is
+`sms.ErrNotAPhoneNumber`: refuse naming the person and the fix, so the owner hears of it now.
+`sms.Number(raw, region)` is that reading, and returns the number in E.164 (`+16145550142`). A
+provider that doesn't answer within 30 seconds is given up on, and the text logged as not sent.
 
 **Opt-outs.** A person who replies STOP (or STOPALL, UNSUBSCRIBE, CANCEL, END, QUIT) gets no more
 texts, as the carriers require: `Send` to their number returns `sms.ErrOptedOut`, and nothing is

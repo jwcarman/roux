@@ -17,6 +17,9 @@ const NoWayToSendSuffix = " has no email address or phone for texts: add one on 
 // RepliedStopSuffix ends the refusal to send to a customer whose only way is texts, after they replied STOP.
 const RepliedStopSuffix = " replied STOP to texts and has no email address: add one on their page, then send"
 
+// NotAPhoneSuffix ends the refusal to text a customer whose phone no text can go to (no area code: 555-0142).
+const NotAPhoneSuffix = " has a phone number texts can't go to: write it with its area code (614-555-0142) on their page, then send"
+
 // Contact is how a customer is reached: their email address, and their phone when they agreed to texts.
 type Contact struct {
 	Name  string
@@ -43,7 +46,8 @@ func ContactOf(ctx context.Context, db page.Querier, customer uuid.UUID) (Contac
 
 // Send emails the customer and texts them when they take texts, each through its function, which sends once the
 // command commits. With neither way it is refused, naming the customer. A customer who replied STOP is only
-// emailed; with no email address that is refused too, naming STOP.
+// emailed; with no email address that is refused too, naming STOP. A phone no text can go to is refused, naming
+// the fix, so the owner learns of it now rather than never.
 func (c Contact) Send(email func(address string) error, text func(phone string) error) error {
 	if c.Email == nil && c.Phone == nil {
 		return problem.Conflict(c.Name + NoWayToSendSuffix)
@@ -57,10 +61,12 @@ func (c Contact) Send(email func(address string) error, text func(phone string) 
 		return nil
 	}
 	err := text(*c.Phone)
-	if errors.Is(err, sms.ErrOptedOut) {
-		if c.Email != nil {
-			return nil
-		}
+	switch {
+	case errors.Is(err, sms.ErrNotAPhoneNumber):
+		return problem.Conflict(c.Name + NotAPhoneSuffix)
+	case errors.Is(err, sms.ErrOptedOut) && c.Email != nil:
+		return nil
+	case errors.Is(err, sms.ErrOptedOut):
 		return problem.Conflict(c.Name + RepliedStopSuffix)
 	}
 	return err

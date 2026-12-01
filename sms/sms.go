@@ -69,6 +69,9 @@ type Config struct {
 	Pool *pgxpool.Pool
 	// Clock is now (time.Now when nil).
 	Clock func() time.Time
+	// SendTimeout is how long one delivery may take before it is given up and logged (30 seconds when zero), so a
+	// provider that never answers cannot hold shutdown up.
+	SendTimeout time.Duration
 }
 
 // Texter sends an app's texts: Kit.SMS.
@@ -90,6 +93,9 @@ func New(cfg Config) (*Texter, error) {
 	}
 	if cfg.Clock == nil {
 		cfg.Clock = time.Now
+	}
+	if cfg.SendTimeout == 0 {
+		cfg.SendTimeout = 30 * time.Second
 	}
 	return &Texter{cfg: cfg}, nil
 }
@@ -158,9 +164,10 @@ func (t Text[Values]) render(app string, values Values) (string, error) {
 
 // Send renders the text to the number now and hands it to the provider once the transaction in ctx
 // commits (a command's Run's): a command that fails or is refused sends nothing. Outside such a
-// transaction it is pgdb.ErrNoTransaction. The number is read in the organization's country; one that
-// replied STOP is ErrOptedOut. A failed delivery is logged, not returned: the change stands.
-func (t Text[Values]) Send(ctx context.Context, texter *Texter, to string, values Values) error {
+// transaction it is pgdb.ErrNoTransaction. tx is that transaction, the command's: the opt-outs are read in it.
+// The number is read in the organization's country (ErrNotAPhoneNumber when it isn't one); one that replied
+// STOP is ErrOptedOut. A failed delivery is logged, not returned: the change stands.
+func (t Text[Values]) Send(ctx context.Context, tx pgx.Tx, texter *Texter, to string, values Values) error {
 	if texter == nil {
 		return fmt.Errorf("sms: no texter to send the %s text: Kit.SMS is set by the SMS module (app.SMSFromEnv), "+
 			"which mounts first; take it from the kit in Mount", t.name)
@@ -170,7 +177,7 @@ func (t Text[Values]) Send(ctx context.Context, texter *Texter, to string, value
 		return err
 	}
 	var word string
-	err = texter.cfg.Pool.QueryRow(ctx, `select word from roux_sms_opt_out where number = $1`, number).Scan(&word)
+	err = tx.QueryRow(ctx, `select word from roux_sms_opt_out where number = $1`, number).Scan(&word)
 	switch {
 	case err == nil:
 		return optedOut{number: number, word: word}
@@ -192,7 +199,9 @@ func (t Text[Values]) Send(ctx context.Context, texter *Texter, to string, value
 }
 
 func (t *Texter) deliver(ctx context.Context, name string, msg Message) {
-	id, err := t.cfg.Sender.Send(ctx, msg)
+	sending, cancel := context.WithTimeout(ctx, t.cfg.SendTimeout)
+	defer cancel()
+	id, err := t.cfg.Sender.Send(sending, msg)
 	if err != nil {
 		slog.ErrorContext(ctx, "a text did not go out", "text", name, "err", err)
 		return

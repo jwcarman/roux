@@ -235,3 +235,13 @@ func TestAnEstimateIsNotSentToACustomerWithNoEmailAddress(t *testing.T) {
 		t.Fatalf("still a draft, nothing sent: %+v, %d emails", e, len(f.Emails()))
 	}
 }
+
+func TestAPhoneTextsCannotGoToIsRefusedNamingTheCustomer(t *testing.T) {
+	f := setup(t)
+	email := "dana@example.com"
+	f.reach(t, &email, "555-0142", true)
+	f.send(t).Want(t, 409, "Dana Diaz"+customers.NotAPhoneSuffix)
+	if len(f.Emails()) != 0 || len(f.Texts()) != 0 {
+		t.Fatalf("%d emails, %d texts", len(f.Emails()), len(f.Texts()))
+	}
+}

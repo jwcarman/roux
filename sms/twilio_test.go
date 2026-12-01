@@ -13,6 +13,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/jackc/pgx/v5/pgxpool"
+
 	"github.com/jwcarman/roux/sms"
 )
 
@@ -101,42 +103,42 @@ func reply(from, body string) url.Values {
 }
 
 func TestAWebhookWithABadSignatureIsRefused(t *testing.T) {
-	texter, _, _ := setup(t)
+	texter, _, pool := setup(t)
 	r := signed(t, reply("+16145550142", "STOP"), "https://elsewhere.example.com/api/roux/sms/twilio")
 	w := httptest.NewRecorder()
 	err := sms.TwilioWebhook(texter, token, publicURL)(w, r)
 	if w.Code != http.StatusForbidden && err == nil {
 		t.Fatalf("a request signed for another URL was accepted: %d", w.Code)
 	}
-	if optedOut(t, texter) {
+	if optedOut(t, texter, pool) {
 		t.Fatal("an unsigned STOP opted the number out")
 	}
 }
 
 // optedOut is whether +16145550142 is refused texts.
-func optedOut(t *testing.T, texter *sms.Texter) bool {
+func optedOut(t *testing.T, texter *sms.Texter, pool *pgxpool.Pool) bool {
 	t.Helper()
 	ctx, _ := withTx()
-	err := sms.Define(files, "on-my-way", sample).Send(ctx, texter, "+16145550142", sample)
+	err := sms.Define(files, "on-my-way", sample).Send(ctx, begin(t, pool), texter, "+16145550142", sample)
 	return err != nil
 }
 
 func TestStopWordsOptOutAndStartWordsOptIn(t *testing.T) {
-	texter, _, _ := setup(t)
+	texter, _, pool := setup(t)
 	for _, stop := range []string{"stop", " Stop ", "UNSUBSCRIBE", "CANCEL", "END", "QUIT", "STOPALL"} {
 		hook(t, texter, signed(t, reply("+16145550142", stop), publicURL))
-		if !optedOut(t, texter) {
+		if !optedOut(t, texter, pool) {
 			t.Errorf("%q did not opt out", stop)
 		}
 		hook(t, texter, signed(t, reply("+16145550142", "START"), publicURL))
-		if optedOut(t, texter) {
+		if optedOut(t, texter, pool) {
 			t.Errorf("START after %q did not opt back in", stop)
 		}
 	}
 	for _, start := range []string{"YES", "unstop"} {
 		hook(t, texter, signed(t, reply("+16145550142", "STOP"), publicURL))
 		hook(t, texter, signed(t, reply("+16145550142", start), publicURL))
-		if optedOut(t, texter) {
+		if optedOut(t, texter, pool) {
 			t.Errorf("%q did not opt back in", start)
 		}
 	}
@@ -155,9 +157,9 @@ func TestHelpIsAnswered(t *testing.T) {
 }
 
 func TestAnotherReplyIsDropped(t *testing.T) {
-	texter, _, _ := setup(t)
+	texter, _, pool := setup(t)
 	w := hook(t, texter, signed(t, reply("+16145550142", "Is 2pm ok?"), publicURL))
-	if strings.Contains(w.Body.String(), "<Message>") || optedOut(t, texter) {
+	if strings.Contains(w.Body.String(), "<Message>") || optedOut(t, texter, pool) {
 		t.Fatalf("answered %q", w.Body.String())
 	}
 }
@@ -165,7 +167,7 @@ func TestAnotherReplyIsDropped(t *testing.T) {
 func TestAStatusCallbackIsRecorded(t *testing.T) {
 	texter, _, pool := setup(t)
 	ctx, commit := withTx()
-	if err := sms.Define(files, "on-my-way", sample).Send(ctx, texter, "614-555-0142", sample); err != nil {
+	if err := sms.Define(files, "on-my-way", sample).Send(ctx, begin(t, pool), texter, "614-555-0142", sample); err != nil {
 		t.Fatal(err)
 	}
 	commit(context.Background())

@@ -404,11 +404,14 @@ func (s Service) SayOnMyWay(ctx context.Context, tx pgx.Tx, caller *authn.Princi
 	if err != nil {
 		return err
 	}
-	err = onMyWay.Send(ctx, s.SMS, *to.Phone, OnMyWayText{
+	err = onMyWay.Send(ctx, tx, s.SMS, *to.Phone, OnMyWayText{
 		Plumber: *r.PlumberName, Arrival: arrival(s.Clock().In(zone), minutes).Format("3:04 PM"),
 	})
-	if errors.Is(err, sms.ErrOptedOut) {
+	switch {
+	case errors.Is(err, sms.ErrOptedOut):
 		return problem.Conflict(to.Name + RepliedStopSuffix)
+	case errors.Is(err, sms.ErrNotAPhoneNumber):
+		return problem.Conflict(to.Name + customers.NotAPhoneSuffix)
 	}
 	return err
 }

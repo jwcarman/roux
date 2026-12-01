@@ -15,8 +15,13 @@ var hello = sms.Define(os.DirFS("testdata"), "hello", "Dana")
 
 func sendHello(t *testing.T, a *rouxtest.App, to string) error {
 	t.Helper()
+	tx, err := a.Pool.Begin(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer pgdb.Rollback(context.Background(), tx)
 	ctx, commit := pgdb.WithAfterCommit(context.Background())
-	err := hello.Send(ctx, a.Kit().SMS, to, "Dana")
+	err = hello.Send(ctx, tx, a.Kit().SMS, to, "Dana")
 	commit(context.Background())
 	return err
 }

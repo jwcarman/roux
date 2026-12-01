@@ -93,7 +93,7 @@ func (s Service) email(ctx context.Context, tx pgx.Tx, id uuid.UUID) error {
 			Total: total.Format(s.Organization().Locale), ExpiresOn: expires.Format(longDate), Link: link,
 		})
 	}, func(phone string) error {
-		return estimateTexted.Send(ctx, s.SMS, phone, SentText{Number: fmt.Sprint(number), Link: link})
+		return estimateTexted.Send(ctx, tx, s.SMS, phone, SentText{Number: fmt.Sprint(number), Link: link})
 	})
 }
 

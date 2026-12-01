@@ -9,6 +9,7 @@ import (
 	"testing/fstest"
 	"time"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/jwcarman/roux/pgdb"
@@ -56,6 +57,17 @@ func withTx() (context.Context, func(context.Context)) {
 	return pgdb.WithAfterCommit(context.Background())
 }
 
+// begin is a transaction for a test's Send, rolled back when the test ends.
+func begin(t *testing.T, pool *pgxpool.Pool) pgx.Tx {
+	t.Helper()
+	tx, err := pool.Begin(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { pgdb.Rollback(context.Background(), tx) })
+	return tx
+}
+
 func setup(t *testing.T) (*sms.Texter, *phone, *pgxpool.Pool) {
 	t.Helper()
 	pool := pgtest.Pool(t, "sms")
@@ -75,7 +87,7 @@ func TestATextGoesOutOnceItsTransactionCommits(t *testing.T) {
 	onMyWayText := sms.Define(files, "on-my-way", sample)
 
 	ctx, commit := pgdb.WithAfterCommit(context.Background())
-	if err := onMyWayText.Send(ctx, texter, "614-555-0142", sample); err != nil {
+	if err := onMyWayText.Send(ctx, begin(t, pool), texter, "614-555-0142", sample); err != nil {
 		t.Fatal(err)
 	}
 	texter.Wait()
@@ -100,10 +112,10 @@ func TestATextGoesOutOnceItsTransactionCommits(t *testing.T) {
 }
 
 func TestARolledBackSendSendsNothing(t *testing.T) {
-	texter, p, _ := setup(t)
+	texter, p, pool := setup(t)
 	onMyWayText := sms.Define(files, "on-my-way", sample)
 	ctx, _ := pgdb.WithAfterCommit(context.Background())
-	if err := onMyWayText.Send(ctx, texter, "614-555-0142", sample); err != nil {
+	if err := onMyWayText.Send(ctx, begin(t, pool), texter, "614-555-0142", sample); err != nil {
 		t.Fatal(err)
 	}
 	texter.Wait()
@@ -113,21 +125,21 @@ func TestARolledBackSendSendsNothing(t *testing.T) {
 }
 
 func TestSendOutsideATransactionIsRefused(t *testing.T) {
-	texter, _, _ := setup(t)
-	err := sms.Define(files, "on-my-way", sample).Send(context.Background(), texter, "614-555-0142", sample)
+	texter, _, pool := setup(t)
+	err := sms.Define(files, "on-my-way", sample).Send(context.Background(), begin(t, pool), texter, "614-555-0142", sample)
 	if !errors.Is(err, pgdb.ErrNoTransaction) {
 		t.Fatalf("got %v", err)
 	}
 }
 
 func TestANumberThatOptedOutIsNotTexted(t *testing.T) {
-	texter, p, _ := setup(t)
+	texter, p, pool := setup(t)
 	onMyWayText := sms.Define(files, "on-my-way", sample)
 	if err := texter.OptOut(context.Background(), "+16145550142", "STOP"); err != nil {
 		t.Fatal(err)
 	}
 	ctx, commit := pgdb.WithAfterCommit(context.Background())
-	err := onMyWayText.Send(ctx, texter, "(614) 555-0142", sample)
+	err := onMyWayText.Send(ctx, begin(t, pool), texter, "(614) 555-0142", sample)
 	if !errors.Is(err, sms.ErrOptedOut) || !strings.Contains(err.Error(), "+16145550142") {
 		t.Fatalf("got %v, want ErrOptedOut naming the number", err)
 	}
@@ -141,7 +153,7 @@ func TestANumberThatOptedOutIsNotTexted(t *testing.T) {
 		t.Fatal(err)
 	}
 	ctx, commit = pgdb.WithAfterCommit(context.Background())
-	if err := onMyWayText.Send(ctx, texter, "614-555-0142", sample); err != nil {
+	if err := onMyWayText.Send(ctx, begin(t, pool), texter, "614-555-0142", sample); err != nil {
 		t.Fatal(err)
 	}
 	commit(context.Background())
@@ -154,7 +166,7 @@ func TestANumberThatOptedOutIsNotTexted(t *testing.T) {
 func TestADeliveryStatusIsRecorded(t *testing.T) {
 	texter, _, pool := setup(t)
 	ctx, commit := pgdb.WithAfterCommit(context.Background())
-	if err := sms.Define(files, "on-my-way", sample).Send(ctx, texter, "614-555-0142", sample); err != nil {
+	if err := sms.Define(files, "on-my-way", sample).Send(ctx, begin(t, pool), texter, "614-555-0142", sample); err != nil {
 		t.Fatal(err)
 	}
 	commit(context.Background())
@@ -172,7 +184,7 @@ func TestAFailedDeliveryIsNotTheCommandsError(t *testing.T) {
 	texter, p, pool := setup(t)
 	p.fail = errors.New("carrier unreachable")
 	ctx, commit := pgdb.WithAfterCommit(context.Background())
-	if err := sms.Define(files, "on-my-way", sample).Send(ctx, texter, "614-555-0142", sample); err != nil {
+	if err := sms.Define(files, "on-my-way", sample).Send(ctx, begin(t, pool), texter, "614-555-0142", sample); err != nil {
 		t.Fatal(err)
 	}
 	commit(context.Background())
@@ -212,17 +224,63 @@ func TestDefinePanicsNamingTheFix(t *testing.T) {
 
 func TestSendWithNoTexterNamesTheFix(t *testing.T) {
 	ctx, _ := pgdb.WithAfterCommit(context.Background())
-	err := sms.Define(files, "on-my-way", sample).Send(ctx, nil, "614-555-0142", sample)
+	err := sms.Define(files, "on-my-way", sample).Send(ctx, nil, nil, "614-555-0142", sample)
 	if err == nil || !strings.Contains(err.Error(), "Kit.SMS") {
 		t.Fatalf("got %v", err)
 	}
 }
 
 func TestSendToWhatIsNotANumberIsAnError(t *testing.T) {
-	texter, _, _ := setup(t)
+	texter, _, pool := setup(t)
 	ctx, _ := pgdb.WithAfterCommit(context.Background())
-	err := sms.Define(files, "on-my-way", sample).Send(ctx, texter, "call me", sample)
+	err := sms.Define(files, "on-my-way", sample).Send(ctx, begin(t, pool), texter, "call me", sample)
 	if err == nil || !strings.Contains(err.Error(), "+16145550142") {
 		t.Fatalf("got %v", err)
 	}
+}
+
+func TestTheOptOutIsReadInTheCommandsTransaction(t *testing.T) {
+	texter, p, pool := setup(t)
+	tx, err := pool.Begin(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer pgdb.Rollback(context.Background(), tx)
+	// A STOP this command itself recorded, not yet committed: only the command's transaction sees it.
+	if _, err := tx.Exec(context.Background(), `insert into roux_sms_opt_out (number, at, word) values ('+16145550142', now(), 'STOP')`); err != nil {
+		t.Fatal(err)
+	}
+	ctx, _ := withTx()
+	if err := sms.Define(files, "on-my-way", sample).Send(ctx, tx, texter, "614-555-0142", sample); !errors.Is(err, sms.ErrOptedOut) {
+		t.Fatalf("Send = %v, want ErrOptedOut", err)
+	}
+	if len(p.all()) != 0 {
+		t.Fatalf("sent %+v", p.all())
+	}
+}
+
+// stalled is a provider that never answers: it waits until it is given up on.
+type stalled struct{ gaveUp chan struct{} }
+
+func (s stalled) Send(ctx context.Context, _ sms.Message) (string, error) {
+	<-ctx.Done()
+	close(s.gaveUp)
+	return "", ctx.Err()
+}
+
+func TestADeliveryThatNeverAnswersIsGivenUp(t *testing.T) {
+	_, _, pool := setup(t)
+	s := stalled{gaveUp: make(chan struct{})}
+	texter, err := sms.New(sms.Config{App: "Northside Plumbing", Region: "US", Sender: s, Pool: pool, Clock: func() time.Time { return noon },
+		SendTimeout: time.Millisecond})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, commit := withTx()
+	if err := sms.Define(files, "on-my-way", sample).Send(ctx, begin(t, pool), texter, "614-555-0142", sample); err != nil {
+		t.Fatal(err)
+	}
+	commit(context.Background())
+	texter.Wait()
+	<-s.gaveUp
 }

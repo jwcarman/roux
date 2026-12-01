@@ -9,7 +9,7 @@ All notable changes to this project are documented in this file. The format foll
 ### Added
 
 - **Texts** (package `sms`): an app's text is a file in the feature's `texts/` folder, `sms.Define` and
-  `Send` from a command, delivered after the commit, as an app's own emails are. Twilio delivers them
+  `Send(ctx, tx, k.SMS, to, values)` from a command, delivered after the commit, as an app's own emails are. Twilio delivers them
   (`SMS_PROVIDER=twilio`, `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `SMS_FROM`); in development they
   go to Mailpit as emails. A number is read in the organization's country. STOP opts a number out
   (`sms.ErrOptedOut`), START back in, HELP is answered, through a signed Twilio webhook at
