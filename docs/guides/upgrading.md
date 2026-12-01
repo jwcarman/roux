@@ -190,6 +190,11 @@ commits, its status kept. It migrates `roux-outbox`, `roux-mail` and River's tab
   status.
 - The `mailpit` service binding and `E2E_MAILPIT_URL` are gone: the dev server and the end-to-end
   suite read the inbox (`/api/roux/inbox`).
+- New, nothing to change (catalog 0.14.0): the view `roux_delivery` gives each record's delivery
+  `state` and a `note` on what bounced or failed; the contract's `delivery` kind types it, a
+  `delivery` format shows it, and a DataList item's `detail` puts the note behind a button after the
+  value ([Showing delivery on a record](email.md#delivery)). `app.Assemble` now stops the modules it
+  started when a later one fails to start.
 
 **Start places, moments, card links.** The catalog is 0.12.0. Nothing to change: a `moment` column format, a
 CardList's `link`, a Dialog's `adds` and `variant`, several `start` places in the navigation (one per role; the

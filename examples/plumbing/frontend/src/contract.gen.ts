@@ -197,9 +197,8 @@ export interface Estimate {
   declineReason: string | null;
   signedBy: string | null;
   viewedAt: string | null;
-  delivery: "Sending" | "Sent" | "Delivered" | "Not delivered" | null;
-  deliveryWarning: string | null;
-  deliveryFailure: string | null;
+  delivery: "delivered" | "sent" | "sending" | "not_delivered" | null;
+  deliveryNote: string | null;
   canEdit: boolean;
   canSend: boolean;
   canResend: boolean;
@@ -285,9 +284,8 @@ export interface Invoice {
   dueOn: string | null;
   reissuedAsId: string | null;
   viewedAt: string | null;
-  delivery: "Sending" | "Sent" | "Delivered" | "Not delivered" | null;
-  deliveryWarning: string | null;
-  deliveryFailure: string | null;
+  delivery: "delivered" | "sent" | "sending" | "not_delivered" | null;
+  deliveryNote: string | null;
   canEdit: boolean;
   canSend: boolean;
   canResend: boolean;

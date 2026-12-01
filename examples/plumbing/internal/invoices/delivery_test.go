@@ -15,8 +15,8 @@ func TestAnInvoiceShowsWhetherItWasDelivered(t *testing.T) {
 		t.Fatalf("sent: %v", e.Delivery)
 	}
 	f.EmailDelivered("dana@example.com")
-	if e := f.get(t, id); *e.Delivery != invoices.InvoiceDeliveryDelivered || e.DeliveryWarning != nil || e.DeliveryFailure != nil {
-		t.Fatalf("delivered: %v %v %v", *e.Delivery, e.DeliveryWarning, e.DeliveryFailure)
+	if e := f.get(t, id); *e.Delivery != invoices.InvoiceDeliveryDelivered || e.DeliveryNote != nil {
+		t.Fatalf("delivered: %v %v", *e.Delivery, e.DeliveryNote)
 	}
 }
 
@@ -25,8 +25,8 @@ func TestABouncedInvoiceIsNotDeliveredAndTheAddressIsRefused(t *testing.T) {
 	id, _ := f.sentInvoice(t)
 	f.EmailBounced("dana@example.com")
 	e := f.get(t, id)
-	if *e.Delivery != invoices.InvoiceDeliveryNotDelivered || e.DeliveryFailure == nil || *e.DeliveryFailure != "Email to dana@example.com bounced" {
-		t.Fatalf("bounced: %v %v", *e.Delivery, e.DeliveryFailure)
+	if *e.Delivery != invoices.InvoiceDeliveryNotDelivered || e.DeliveryNote == nil || *e.DeliveryNote != "Email to dana@example.com bounced" {
+		t.Fatalf("bounced: %v %v", *e.Delivery, e.DeliveryNote)
 	}
 	f.conflict(t, "resendInvoice", map[string]any{"id": id}, "Dana Diaz"+customers.SuppressedSuffix)
 }
@@ -40,7 +40,7 @@ func TestABouncedInvoiceTextedTooIsDeliveredWithAWarning(t *testing.T) {
 	f.EmailBounced("dana@example.com")
 	f.TextDelivered("+16145550142")
 	e := f.get(t, id)
-	if *e.Delivery != invoices.InvoiceDeliveryDelivered || e.DeliveryWarning == nil || *e.DeliveryWarning != "Email to dana@example.com bounced" {
-		t.Fatalf("%v %v", *e.Delivery, e.DeliveryWarning)
+	if *e.Delivery != invoices.InvoiceDeliveryDelivered || e.DeliveryNote == nil || *e.DeliveryNote != "Email to dana@example.com bounced" {
+		t.Fatalf("%v %v", *e.Delivery, e.DeliveryNote)
 	}
 }

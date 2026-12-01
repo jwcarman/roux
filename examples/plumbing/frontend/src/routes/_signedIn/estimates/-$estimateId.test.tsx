@@ -28,8 +28,7 @@ const draft = (changes: Partial<Estimate> = {}): Estimate => ({
   signedBy: null,
   viewedAt: null,
   delivery: null,
-  deliveryWarning: null,
-  deliveryFailure: null,
+  deliveryNote: null,
   canResend: false,
   canEdit: true,
   canSend: true,
@@ -153,15 +152,15 @@ describe("/estimates/$estimateId", () => {
       canEdit: false,
       canSend: false,
       canResend: true,
-      delivery: "Not delivered",
-      deliveryFailure: "Email to dana@example.com bounced",
+      delivery: "not_delivered",
+      deliveryNote: "Email to dana@example.com bounced",
     });
     renderRoute("/estimates/e-1", { permissions: [ESTIMATES_READ] });
     await screen.findByRole("heading", { name: "Estimate 1001" });
 
     expect(within(valueOf("Delivery")).getByText("Not delivered")).toBeInTheDocument();
-    expect(within(valueOf("Why not delivered")).getByText("Email to dana@example.com bounced")).toBeInTheDocument();
-    expect(screen.queryByText("Delivery note")).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "About Delivery" }));
+    expect(await screen.findByText("Email to dana@example.com bounced")).toBeInTheDocument();
   });
 
   it("shows no delivery for a draft", async () => {

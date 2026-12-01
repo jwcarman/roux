@@ -32,11 +32,12 @@ them.
   children over the page; it closes when a command its Buttons send succeeds, and adds a Cancel beside its Form's
   solid Button; `adds: false` drops the plus (a Dialog that changes the record, not adds one), `variant`
   solid/outline/ghost as a Button's. A DataTable column's `format`:
-  `text`, `number`, `money` (both end-aligned), `date`, `time`, `moment` (an instant in the organization's zone), `badge`, `list`, `boolean` (`Yes`/`No`); its `actions` are row buttons
+  `text`, `number`, `money` (both end-aligned), `date`, `time`, `moment` (an instant in the organization's zone), `badge`, `list`, `boolean` (`Yes`/`No`), `delivery` (a contract `delivery`: Delivered, Sent, Sending, Not delivered, toned); its `actions` are row buttons
   (`{label, event, context: {key: field}, when?: booleanField}`); a click on a row opens its first `link` column's
   route, so link the record's page on its first column. A DataList (`record` bound to one record, `items: [{label,
-  field, format?, emptyText?, hideWhenEmpty?, tones?}]`) shows a detail page's fields, a dash for a missing one;
-  `hideWhenEmpty: true` leaves an item out until it has a value (an "Accepted by" not yet accepted).
+  field, format?, emptyText?, hideWhenEmpty?, tones?, detail?}]`) shows a detail page's fields, a dash for a missing one;
+  `hideWhenEmpty: true` leaves an item out until it has a value (an "Accepted by" not yet accepted);
+  `detail` (a text field) puts it behind an icon button after the value, opening a popover (why a delivery failed).
   Its `money` and `number` values sit flush right, so a Totals DataList reads like a receipt. A Button's or
   Dialog's `when` (bound to a yes-or-no value, `{"@path": "/estimate/canSend"}`) shows it only while true. A Card's
   `actions` (ids: an add Dialog) sit at the right of its title. A BarChart (`rows` bound to a list, not a page; `x`

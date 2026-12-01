@@ -314,10 +314,17 @@ func mountAll(ctx context.Context, k *Kit, mods []Module) error {
 	return nil
 }
 
+// startAll starts the modules in order. When one fails, those started before it are drained, last first,
+// so nothing they started (the outbox's workers) outlives the failed assembly and its database.
 func startAll(ctx context.Context, k *Kit, mods []Module) error {
-	for _, m := range mods {
+	for i, m := range mods {
 		if st, ok := m.(Starter); ok {
 			if err := st.Start(ctx, k); err != nil {
+				for _, started := range slices.Backward(mods[:i]) {
+					if d, ok := started.(Drainer); ok {
+						d.Drain()
+					}
+				}
 				return fmt.Errorf("app: starting %s: %w", m.Name(), err)
 			}
 		}

@@ -333,14 +333,21 @@ func TestProviderSignInRefusesWhatItCannotUse(t *testing.T) {
 	wantError(t, err, "PublicURL")
 }
 
+// assemble is app.Assemble in a test: the kit drains when the test ends, so the outbox Assemble started
+// stops before the test's database closes.
+func assemble(t *testing.T, k *app.Kit, mods ...app.Module) error {
+	t.Helper()
+	t.Cleanup(k.Drain)
+	return app.Assemble(context.Background(), k, mods...)
+}
+
 // assembled runs the users module, with email sign-in, against a database of its own.
 func assembled(t *testing.T, schema string) (*app.Kit, error) {
 	t.Helper()
 	e := emailLink(t)
 	k := kit()
 	k.Pool = pgtest.Pool(t, schema)
-	t.Cleanup(k.Drain) // stops the outbox before the database closes
-	return k, app.Assemble(context.Background(), k, e, app.UsersFromEnv(e))
+	return k, assemble(t, k, e, app.UsersFromEnv(e))
 }
 
 func TestTheUsersModuleSetsUpTheOrganizationAndTheFirstOwner(t *testing.T) {
@@ -384,8 +391,7 @@ func TestTheUsersModuleKeepsTheOwnerItHasWithoutOwnerSettings(t *testing.T) {
 	t.Setenv("OWNER_NAME", "")
 	e := emailLink(t)
 	restarted := &app.Kit{Mux: api.NewMux(), AppName: "Acme", Pool: k.Pool}
-	t.Cleanup(restarted.Drain)
-	if err := app.Assemble(context.Background(), restarted, e, app.UsersFromEnv(e)); err != nil {
+	if err := assemble(t, restarted, e, app.UsersFromEnv(e)); err != nil {
 		t.Fatalf("a restart once the owner exists: %v", err)
 	}
 }
@@ -433,15 +439,13 @@ func TestARoutesPermissionMustBeOneSomeRoleHolds(t *testing.T) {
 	e := emailLink(t)
 	k := kit()
 	k.Pool = pgtest.Pool(t, "app_route_permissions")
-	t.Cleanup(k.Drain)
-	err := app.Assemble(context.Background(), k, e, app.UsersFromEnv(e), routeModule{"users.raed"})
+	err := assemble(t, k, e, app.UsersFromEnv(e), routeModule{"users.raed"})
 	wantError(t, err, `GET /api/notes needs "users.raed"`, "grant it to OWNER")
 
 	e = emailLink(t)
 	k = kit()
 	k.Pool = pgtest.Pool(t, "app_route_permissions")
-	t.Cleanup(k.Drain)
-	if err := app.Assemble(context.Background(), k, e, app.UsersFromEnv(e), routeModule{"users.read"}); err != nil {
+	if err := assemble(t, k, e, app.UsersFromEnv(e), routeModule{"users.read"}); err != nil {
 		t.Fatalf("a permission OWNER holds: %v", err)
 	}
 }
@@ -498,8 +502,7 @@ func TestTheOwnersChoicesKeepWhileTheRestFollowTheLook(t *testing.T) {
 	k := kit()
 	k.DefaultTheme = spa.Friendly.Theme("Acme")
 	k.Pool = pgtest.Pool(t, "app_theme_look")
-	t.Cleanup(k.Drain)
-	if err := app.Assemble(context.Background(), k, e, app.UsersFromEnv(e)); err != nil {
+	if err := assemble(t, k, e, app.UsersFromEnv(e)); err != nil {
 		t.Fatal(err)
 	}
 	th, err := k.ShellTheme(context.Background())

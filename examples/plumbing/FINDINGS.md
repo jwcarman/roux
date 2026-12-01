@@ -286,7 +286,8 @@ made overnight without James are marked *call*, for his review.
 
 - **A DataList item has no tone for plain text.** "Why not delivered: Email to dana@example.com bounced" reads
   plain; only the Delivery badge beside it is red. *roux could:* `tone` on a DataList item (danger, warning), as a
-  Card and a Stat have.
+  Card and a Stat have. *Done differently:* the reason moved behind the value (`detail`, below), and a
+  not-delivered value's button is an alert icon in its tone.
 - **Delivery was missing, and now isn't.** Before this round an estimate said "Sent" when roux had handed the
   email to SMTP, and a bounce was invisible: the owner learned of a typo when the customer called. Now each
   message carries the record it is about (`outbox.About`), its status lands in `roux_message`, and the estimate
@@ -294,15 +295,19 @@ made overnight without James are marked *call*, for his review.
   on the next send (`mail.ErrSuppressed`), and Northside's `Contact.Send` falls back to a text.
 - **The roll-up belongs in roux, the words in the app.** `roux_delivery` says `delivered`, `sent`, `sending` or
   `not_delivered`; Northside's view turns them into "Delivered" and "Not delivered". A second app will write the
-  same `case`. *roux could:* a `delivery` kind in the contract whose badge and words are roux's.
+  same `case`. *roux could:* a `delivery` kind in the contract whose badge and words are roux's. *Done:* the
+  contract's `delivery` kind and the catalog's `delivery` format (0.14.0); the view selects `d.state` as it is.
 - **The catalog has no "status with a reason".** Delivery is three DataList items (the badge, "Why not
   delivered", "Delivery note"), each `hideWhenEmpty`. One item that shows a badge with its reason beneath would
-  read better and cost one line. *roux could:* a DataList item `detail` path shown under its value.
+  read better and cost one line. *roux could:* a DataList item `detail` path shown under its value. *Done:* a
+  `detail` opens in a popover from a button after the value (beneath it read cluttered); `roux_delivery` gives
+  one `note`, so delivery is one item.
 - **River costs tests something.** `Assemble` starts River, so every test that assembles modules must drain the
   kit (`t.Cleanup(k.Drain)`) or River outlives the test database and logs "pool is closed". rouxtest polls
   every 25ms without LISTEN, and `a.Emails()` waits for the queue to settle; the suite got no slower that we
   could measure, but a test that forgets to drain fails noisily, not loudly. *roux could:* have
-  `rouxtest`/`app` tests register the drain themselves.
+  `rouxtest`/`app` tests register the drain themselves. *Done:* `app.Assemble` drains what it started when a
+  later start fails, and roux's app tests assemble through one helper that registers the drain.
 - **Ties on a frozen clock.** Tests freeze time, so two messages queued in one test share `queued_at`, and
   "latest" was a coin toss: resend-then-decline flaked. `roux_message.seq` breaks the tie; any roux table read
   as "latest" under a frozen clock needs one.

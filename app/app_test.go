@@ -6,6 +6,7 @@ import (
 	"errors"
 	"log/slog"
 	"net/http"
+	"slices"
 	"strings"
 	"testing"
 	"testing/fstest"
@@ -237,5 +238,17 @@ func TestTheDefaultThemeIsTheKitsLookAndCleanWithoutOne(t *testing.T) {
 	}
 	if th, err := plain.ShellTheme(context.Background()); err != nil || th != spa.Clean.Theme("Acme") {
 		t.Fatalf("%+v %v", th, err)
+	}
+}
+
+func TestAFailedStartDrainsWhatStarted(t *testing.T) {
+	var log []string
+	err := app.Assemble(context.Background(), kit(),
+		&probe{name: "outbox", log: &log}, &probe{name: "broken", log: &log, fail: "start"}, &probe{name: "later", log: &log})
+	if err == nil {
+		t.Fatal("assembled")
+	}
+	if !slices.Contains(log, "drain outbox") || slices.Contains(log, "drain later") || slices.Contains(log, "start later") {
+		t.Fatalf("a module that started must stop before Assemble returns its error, and none after it start: %v", log)
 	}
 }

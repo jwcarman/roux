@@ -282,7 +282,7 @@
               },
               "format": {
                 "type": "string",
-                "enum": ["text", "number", "money", "date", "time", "moment", "badge", "list", "boolean"]
+                "enum": ["text", "number", "money", "date", "time", "moment", "badge", "delivery", "list", "boolean"]
               },
               "emptyText": {
                 "type": "string"
@@ -296,6 +296,9 @@
                   "type": "string",
                   "enum": ["neutral", "info", "success", "warning", "danger"]
                 }
+              },
+              "detail": {
+                "type": "string"
               }
             },
             "required": ["label", "field"],
@@ -577,7 +580,7 @@
               },
               "format": {
                 "type": "string",
-                "enum": ["text", "number", "money", "date", "time", "moment", "badge", "list", "boolean"]
+                "enum": ["text", "number", "money", "date", "time", "moment", "badge", "delivery", "list", "boolean"]
               },
               "tones": {
                 "type": "object",

@@ -60,6 +60,10 @@ const (
 	Named   Kind = "named"
 )
 
+// DeliveryStates are the words of the type word delivery: roux_delivery's state, which a record's view
+// left joins. A delivery is a choice of them, and the catalog's delivery format shows each in roux's words.
+var DeliveryStates = []string{"delivered", "sent", "sending", "not_delivered"}
+
 // scalars are the kinds that are a single word.
 var scalars = []Kind{Text, Email, Phone, Integer, Number, Boolean, ID, Date, Time, Moment, Money}
 

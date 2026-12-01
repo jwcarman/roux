@@ -37,8 +37,8 @@ create table roux_inbox (
 create index roux_inbox_to on roux_inbox (lower(to_address));
 
 -- A record's delivery, from each channel's latest message about it: the best any channel reached
--- (delivered, sent, sending; not_delivered only when every one bounced or failed), a warning naming
--- each channel that failed while another got through, and the failure when none did.
+-- (delivered, sent, sending; not_delivered only when every one bounced or failed), and a note naming
+-- each channel that bounced or failed, a line each: why nothing arrived, or what failed while another got through.
 create view roux_delivery as
 with latest as (
     select distinct on (about_kind, about_id, channel) about_kind, about_id, channel, to_address, status
@@ -59,11 +59,9 @@ with latest as (
                when bool_or(status = 'queued') then 'sending'
                else 'not_delivered'
            end as state,
-           string_agg(trouble, '; ' order by channel) as troubles
+           string_agg(trouble, E'\n' order by channel) as troubles
     from words
     group by about_kind, about_id
 )
-select about_kind, about_id, state,
-       case when state <> 'not_delivered' then troubles end as warning,
-       case when state = 'not_delivered' then troubles end as failure
+select about_kind, about_id, state, troubles as note
 from rolled;

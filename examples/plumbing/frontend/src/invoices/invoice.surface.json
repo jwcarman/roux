@@ -223,23 +223,8 @@
         {
           "label": "Delivery",
           "field": "delivery",
-          "format": "badge",
-          "tones": {
-            "Sending": "neutral",
-            "Sent": "info",
-            "Delivered": "success",
-            "Not delivered": "danger"
-          },
-          "hideWhenEmpty": true
-        },
-        {
-          "label": "Why not delivered",
-          "field": "deliveryFailure",
-          "hideWhenEmpty": true
-        },
-        {
-          "label": "Delivery note",
-          "field": "deliveryWarning",
+          "format": "delivery",
+          "detail": "deliveryNote",
           "hideWhenEmpty": true
         }
       ]

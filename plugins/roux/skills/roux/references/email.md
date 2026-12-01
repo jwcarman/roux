@@ -56,15 +56,14 @@ names (Resend, SMTP, or the inbox in development), its status joinable per recor
   a try cut off after the provider took it is tried again (Resend dedupes; SMTP and Twilio may not). `roux_message` keeps the
   status, never the content.
 - `roux_delivery` (by `about_kind`, `about_id`): `state` `delivered`, `sent`, `sending` or
-  `not_delivered` (the best of the record's latest email and text), `warning` (a channel failed
-  while another arrived), `failure` (why nothing arrived). A feature that joins it lists
-  `After: []string{"roux-outbox"}` on its migration. No row until sent: an optional choice in the
-  contract, a badge with `hideWhenEmpty`.
+  `not_delivered` (the best of the record's latest email and text), `note` (each bounced or failed
+  channel, a line each; null when none). A feature that joins it lists
+  `After: []string{"roux-outbox"}` on its migration. No row until sent: contract
+  `"delivery": "delivery?"`, `"deliveryNote": "text?"`; one DataList item
+  `{label: "Delivery", field: "delivery", format: "delivery", detail: "deliveryNote", hideWhenEmpty: true}`.
 
   ```sql
-  case d.state when 'delivered' then 'Delivered' when 'sent' then 'Sent' when 'sending' then 'Sending'
-               when 'not_delivered' then 'Not delivered' end as delivery,
-  d.warning as delivery_warning, d.failure as delivery_failure
+  d.state as delivery, d.note as delivery_note
   ...
   left join roux_delivery d on d.about_kind = 'estimate' and d.about_id = e.id
   ```

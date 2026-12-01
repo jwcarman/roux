@@ -168,10 +168,12 @@ test("an estimate whose email bounces shows Not delivered", async ({
 
   await bounce(request, customerEmail);
   await page.reload();
+  await expect(page.getByText("Not delivered", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "About Delivery" }).click();
   await expect(
     page.getByText(`Email to ${customerEmail} bounced`),
   ).toBeVisible();
-  await expect(page.getByText("Not delivered", { exact: true })).toBeVisible();
+  await page.keyboard.press("Escape");
 
   await page.getByRole("button", { name: "Send again" }).click();
   await expect(

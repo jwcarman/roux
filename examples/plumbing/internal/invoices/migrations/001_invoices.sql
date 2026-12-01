@@ -101,9 +101,7 @@ select i.id, i.number, i.state, i.job_id, j.number as job_number, j.reference as
        i.sent_on as sent_date, to_char(i.sent_on, 'YYYY-MM-DD') as sent_on,
        i.due_on as due_date, to_char(i.due_on, 'YYYY-MM-DD') as due_on,
        i.reissued_as_id, i.version, i.tax_rate, l.first_viewed_at as viewed_at,
-       case d.state when 'delivered' then 'Delivered' when 'sent' then 'Sent' when 'sending' then 'Sending'
-                    when 'not_delivered' then 'Not delivered' end as delivery,
-       d.warning as delivery_warning, d.failure as delivery_failure
+       d.state as delivery, d.note as delivery_note
   from invoice i
   join job_list j on j.id = i.job_id
   join invoice_amounts a on a.id = i.id

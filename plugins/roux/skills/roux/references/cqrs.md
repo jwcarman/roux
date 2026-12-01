@@ -72,7 +72,7 @@ builds a query and a command.
 ```
 
 - Field types: `text`, `email` (an email address), `phone` (a phone number), `integer`, `number`, `boolean`, `id`, `date` (`2026-11-24`), `time`
-  (`14:30`), `moment` (a timestamp), `money` (`money.md`: checked in the organization's currency, which
+  (`14:30`), `moment` (a timestamp), `delivery` (`roux_delivery.state`, `email.md`; no `delivery[]`), `money` (`money.md`: checked in the organization's currency, which
   `ORG_CURRENCY` must set; no `money[]`), a type the file names, `users.Member`. `?` optional, `[]` a
   list. A choice: `{ "choice": [...] }`, `"optional": true` for an optional one.
 - `email` and `phone` are text both sides check with one rule (`problem.Email`, `problem.Phone`; the

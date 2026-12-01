@@ -104,7 +104,8 @@ COLOUR, CREATED_BY, NAME").
 
 - `format`: `text` (the default), `date` (`yyyy-mm-dd`), `time` (`HH:mm`), `money`
   (`{minorUnits, currency}`), `badge` (a short status word; `tones` colour it by value: `neutral`,
-  `info`, `success`, `warning`, `danger`), `list` (strings joined with ", ").
+  `info`, `success`, `warning`, `danger`), `list` (strings joined with ", "), `delivery` (a contract `delivery`: Delivered, Sent, Sending,
+  Not delivered, toned).
 - `link` makes a column's cells links to an app route; its `params` name row fields. The row must
   answer each (`id` above), and the generated types say so.
 - Search: an `InputField` bound to `/<x>Args/search`, read into the query's `search` arg. A filter:

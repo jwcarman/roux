@@ -70,9 +70,7 @@ select e.id, e.number, e.customer_id, c.name as customer_name, p.label as proper
        to_char(e.expires_on, 'YYYY-MM-DD') as expires_on, e.decline_reason, e.signed_by, e.version,
        e.sent_at, e.decided_at,
        l.first_viewed_at as viewed_at,
-       case d.state when 'delivered' then 'Delivered' when 'sent' then 'Sent' when 'sending' then 'Sending'
-                    when 'not_delivered' then 'Not delivered' end as delivery,
-       d.warning as delivery_warning, d.failure as delivery_failure,
+       d.state as delivery, d.note as delivery_note,
        to_money(a.subtotal, e.currency) as subtotal,
        to_money(a.tax, e.currency) as tax,
        to_money(a.subtotal + a.tax, e.currency) as total,

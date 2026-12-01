@@ -82,16 +82,16 @@ func TestUpdateOfAnUnknownIDIsIgnored(t *testing.T) {
 }
 
 type delivery struct {
-	state            string
-	warning, failure *string
-	found            bool
+	state string
+	note  *string
+	found bool
 }
 
 func rollup(t *testing.T, pool *pgxpool.Pool, about outbox.About) delivery {
 	t.Helper()
 	var d delivery
-	err := pool.QueryRow(context.Background(), `select state, warning, failure from roux_delivery where about_kind = $1 and about_id = $2`,
-		about.Kind, about.ID).Scan(&d.state, &d.warning, &d.failure)
+	err := pool.QueryRow(context.Background(), `select state, note from roux_delivery where about_kind = $1 and about_id = $2`,
+		about.Kind, about.ID).Scan(&d.state, &d.note)
 	if err == nil {
 		d.found = true
 	}
@@ -110,37 +110,37 @@ func TestDeliveryRollup(t *testing.T) {
 	const email, phone = "dana@exmaple.com", "+16145550142"
 	bounced := "Email to dana@exmaple.com bounced"
 	cases := []struct {
-		name                    string
-		arrange                 func(about outbox.About)
-		state, warning, failure string
+		name        string
+		arrange     func(about outbox.About)
+		state, note string
 	}{
 		{"an email delivered", func(a outbox.About) {
 			update(t, pool, message(t, pool, a, "email", email, noon), outbox.Delivered, "")
-		}, "delivered", "<null>", "<null>"},
+		}, "delivered", "<null>"},
 		{"a bounce and a delivered text", func(a outbox.About) {
 			update(t, pool, message(t, pool, a, "email", email, noon), outbox.Bounced, "mailbox does not exist")
 			update(t, pool, message(t, pool, a, "text", phone, noon), outbox.Delivered, "")
-		}, "delivered", bounced, "<null>"},
+		}, "delivered", bounced},
 		{"a bounce and a failed text", func(a outbox.About) {
 			update(t, pool, message(t, pool, a, "email", email, noon), outbox.Bounced, "mailbox does not exist")
 			update(t, pool, message(t, pool, a, "text", phone, noon), outbox.Failed, "30003")
-		}, "not_delivered", "<null>", bounced + "; Text to +16145550142 failed"},
+		}, "not_delivered", bounced + "\nText to +16145550142 failed"},
 		{"a bounce and a queued text", func(a outbox.About) {
 			update(t, pool, message(t, pool, a, "email", email, noon), outbox.Bounced, "mailbox does not exist")
 			message(t, pool, a, "text", phone, noon)
-		}, "sending", bounced, "<null>"},
+		}, "sending", bounced},
 		{"a bounce, then a newer email sent", func(a outbox.About) {
 			update(t, pool, message(t, pool, a, "email", email, noon), outbox.Bounced, "mailbox does not exist")
 			update(t, pool, message(t, pool, a, "email", "dana@example.com", noon.Add(time.Hour)), outbox.Sent, "")
-		}, "sent", "<null>", "<null>"},
+		}, "sent", "<null>"},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			about := outbox.About{Kind: "estimate", ID: uuid.New()}
 			c.arrange(about)
 			d := rollup(t, pool, about)
-			if !d.found || d.state != c.state || text(d.warning) != c.warning || text(d.failure) != c.failure {
-				t.Fatalf("got %v %q %q %q, want %q %q %q", d.found, d.state, text(d.warning), text(d.failure), c.state, c.warning, c.failure)
+			if !d.found || d.state != c.state || text(d.note) != c.note {
+				t.Fatalf("got %v %q %q, want %q %q", d.found, d.state, text(d.note), c.state, c.note)
 			}
 		})
 	}
@@ -167,7 +167,7 @@ func TestTheLatestMessageWinsATieOnTheClock(t *testing.T) {
 	update(t, pool, first, outbox.Bounced, "mailbox does not exist")
 	second := message(t, pool, about, "email", "dana@example.com", noon) // sent again in the same instant
 	update(t, pool, second, outbox.Sent, "")
-	if d := rollup(t, pool, about); d.state != "sent" || d.failure != nil || d.warning != nil {
+	if d := rollup(t, pool, about); d.state != "sent" || d.note != nil {
 		t.Fatalf("%+v", d)
 	}
 }

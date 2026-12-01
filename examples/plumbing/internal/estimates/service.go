@@ -231,26 +231,25 @@ func (s Service) touch(ctx context.Context, tx pgx.Tx, caller *authn.Principal, 
 
 // detailRow is estimate_list's row as the estimate lookup reads it.
 type detailRow struct {
-	ID              uuid.UUID         `db:"id"`
-	Number          int64             `db:"number"`
-	CustomerID      uuid.UUID         `db:"customer_id"`
-	CustomerName    string            `db:"customer_name"`
-	PropertyLabel   string            `db:"property_label"`
-	Status          string            `db:"status"`
-	Subtotal        money.Money       `db:"subtotal"`
-	Tax             money.Money       `db:"tax"`
-	Total           money.Money       `db:"total"`
-	TaxRate         float64           `db:"tax_rate"`
-	LineCount       int64             `db:"line_count"`
-	ExpiresDate     *time.Time        `db:"expires_date"`
-	ExpiresOn       *string           `db:"expires_on"`
-	DeclineReason   *string           `db:"decline_reason"`
-	SignedBy        *string           `db:"signed_by"`
-	ViewedAt        *time.Time        `db:"viewed_at"`
-	Delivery        *EstimateDelivery `db:"delivery"`
-	DeliveryWarning *string           `db:"delivery_warning"`
-	DeliveryFailure *string           `db:"delivery_failure"`
-	Version         int64             `db:"version"`
+	ID            uuid.UUID         `db:"id"`
+	Number        int64             `db:"number"`
+	CustomerID    uuid.UUID         `db:"customer_id"`
+	CustomerName  string            `db:"customer_name"`
+	PropertyLabel string            `db:"property_label"`
+	Status        string            `db:"status"`
+	Subtotal      money.Money       `db:"subtotal"`
+	Tax           money.Money       `db:"tax"`
+	Total         money.Money       `db:"total"`
+	TaxRate       float64           `db:"tax_rate"`
+	LineCount     int64             `db:"line_count"`
+	ExpiresDate   *time.Time        `db:"expires_date"`
+	ExpiresOn     *string           `db:"expires_on"`
+	DeclineReason *string           `db:"decline_reason"`
+	SignedBy      *string           `db:"signed_by"`
+	ViewedAt      *time.Time        `db:"viewed_at"`
+	Delivery      *EstimateDelivery `db:"delivery"`
+	DeliveryNote  *string           `db:"delivery_note"`
+	Version       int64             `db:"version"`
 }
 
 // Get is one estimate, with what may be done with it today.
@@ -258,7 +257,7 @@ func (s Service) Get(ctx context.Context, db page.Querier, id uuid.UUID) (Estima
 	rows, err := db.Query(ctx, `
 		select id, number, customer_id, customer_name, property_label, status, subtotal, tax, total, tax_rate::float8 as tax_rate,
 		       line_count, expires_date, expires_on, decline_reason, signed_by, viewed_at,
-		       delivery, delivery_warning, delivery_failure, version
+		       delivery, delivery_note, version
 		  from estimate_list where id = $1`, id)
 	if err != nil {
 		return Estimate{}, err
@@ -283,6 +282,6 @@ func (s Service) Get(ctx context.Context, db page.Querier, id uuid.UUID) (Estima
 		PropertyLabel: r.PropertyLabel, Status: status, Subtotal: r.Subtotal, Tax: r.Tax, Total: r.Total,
 		TaxRate: r.TaxRate, LineCount: r.LineCount, ExpiresOn: r.ExpiresOn, DeclineReason: r.DeclineReason,
 		SignedBy: r.SignedBy, ViewedAt: r.ViewedAt,
-		Delivery: r.Delivery, DeliveryWarning: r.DeliveryWarning, DeliveryFailure: r.DeliveryFailure, CanEdit: draft, CanSend: draft && r.LineCount > 0,
+		Delivery: r.Delivery, DeliveryNote: r.DeliveryNote, CanEdit: draft, CanSend: draft && r.LineCount > 0,
 		CanResend: status == EstimateStatusSent, CanDecide: status == EstimateStatusSent, Version: r.Version}, nil
 }

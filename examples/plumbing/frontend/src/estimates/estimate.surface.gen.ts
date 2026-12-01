@@ -14,8 +14,7 @@ export interface EstimateSurfaceData {
     expiresOn: IsoDate | null;
     viewedAt: string | null;
     delivery: string | null;
-    deliveryFailure: string | null;
-    deliveryWarning: string | null;
+    deliveryNote: string | null;
     signedBy: string | null;
     declineReason: string | null;
     subtotal: Money | null;

@@ -116,8 +116,9 @@ function walkType(walk: FieldWalk, type: Type, value: unknown, cell: Leaf | unde
   switch (type.kind) {
     case "fieldOf":
       if (type.param === walk.param && typeof value === "string") {
-        // A field named for what it holds (a row action's when, a yes or no) is that, and present.
-        walk.add(value, type.holds === undefined ? (cell ?? leaf("string")) : leaf(SCALAR[type.holds]));
+        // A field named for what it holds (a row action's when, a yes or no) is that, and present; text (a
+        // DataList item's detail) is a text the record may lack, so it may be null.
+        walk.add(value, holding(type.holds, cell));
       }
       return;
     case "array":
@@ -130,6 +131,11 @@ function walkType(walk: FieldWalk, type: Type, value: unknown, cell: Leaf | unde
     case "record":
       if (isObject(value)) walkRecord(walk, type.fields, value);
   }
+}
+
+function holding(holds: string | undefined, cell: Leaf | undefined): Leaf {
+  if (holds === undefined) return cell ?? leaf("string");
+  return holds === "text" ? TEXT_CELL : leaf(SCALAR[holds]);
 }
 
 function walkRecord(walk: FieldWalk, fields: Record<string, Type>, value: Record<string, unknown>): void {

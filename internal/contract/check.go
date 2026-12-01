@@ -204,6 +204,13 @@ func (r *reader) typeRef(where, word string) TypeRef {
 	} else if s, ok := strings.CutSuffix(w, "?"); ok {
 		ref.Optional, w = true, s
 	}
+	if w == "delivery" {
+		if ref.List {
+			r.bad(where, "a delivery is one record's state (roux_delivery.state): name a type holding each record's delivery")
+		}
+		ref.Kind, ref.Choice = Choice, slices.Clone(DeliveryStates)
+		return ref
+	}
 	if slices.Contains(scalars, Kind(w)) {
 		ref.Kind = Kind(w)
 		if ref.Kind == Money && ref.List {
@@ -220,7 +227,7 @@ func (r *reader) typeRef(where, word string) TypeRef {
 		return ref
 	}
 	if !pascal.MatchString(w) {
-		r.bad(where, "%q is not a type: use text, email, phone, integer, number, boolean, id, date, time, moment, money, a choice, or a type name", word)
+		r.bad(where, "%q is not a type: use text, email, phone, integer, number, boolean, id, date, time, moment, money, delivery, a choice, or a type name", word)
 	}
 	ref.Name = w
 	return ref

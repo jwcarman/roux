@@ -113,6 +113,9 @@ Template files:
   `compose.yaml`, `Makefile`, `scripts/dev.sh`, `cmd/e2eservices/`, `e2e/run.sh`,
   `e2e/playwright.config.ts`, `e2e/tests/helpers.ts` (take the template's; merge the app's own
   helpers). The `mailpit` binding and `E2E_MAILPIT_URL` are gone.
+- New, nothing to change (catalog 0.14.0): `roux_delivery`'s `state` and `note`, the contract's
+  `delivery` kind, the `delivery` format, a DataList item's `detail`; `app.Assemble` stops what it
+  started when a later module fails to start.
 - New, nothing to change (catalog 0.12.0): `moment` format, CardList `link`, Dialog `adds`/`variant`, a
   `start` place per role, `users.ActiveMembersWith`/`MustBeActiveWith`.
 - Charts (catalog 0.11.0, `BarChart`): add `"@chakra-ui/charts": "^3.38.0"` and `"recharts": "^3.11.3"` to

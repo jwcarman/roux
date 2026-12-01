@@ -182,21 +182,27 @@ message lost.
 **Showing delivery on a record.** The view `roux_delivery` rolls up every message about a record,
 by `about_kind` and `about_id` (the `outbox.About` it was sent with), to one row: `state` is
 `delivered`, `sent`, `sending` or `not_delivered` (the best of the record's latest email and latest
-text), `warning` names a channel that failed while another arrived ("Email to dana@example.com
-bounced"), and `failure` names why nothing arrived. Left join it in the record's view, and list the
+text), and `note` names each channel that bounced or failed, a line each ("Email to dana@example.com
+bounced: mailbox does not exist"), or is null when none did. Left join it in the record's view, and list the
 outbox's migration before the feature's (`After: []string{"roux-outbox"}`):
 
 ```sql
 select e.id, ...,
-       case d.state when 'delivered' then 'Delivered' when 'sent' then 'Sent' when 'sending' then 'Sending'
-                    when 'not_delivered' then 'Not delivered' end as delivery,
-       d.warning as delivery_warning, d.failure as delivery_failure
+       d.state as delivery, d.note as delivery_note
   from estimate e
   left join roux_delivery d on d.about_kind = 'estimate' and d.about_id = e.id;
 ```
 
-The record has no row there until it is sent, so `delivery` is null: in the contract an optional
-choice, shown as a badge that hides when empty.
+The record has no row there until it is sent, so `delivery` is null. In the contract it is
+`"delivery": "delivery?"` (the `delivery` type word is `roux_delivery.state`'s four values) and
+`"deliveryNote": "text?"`. A DataList shows both in one item: `format: "delivery"` shows the state in
+roux's words and tones (Delivered, Sent, Sending, Not delivered), `detail` puts the note behind a
+button after it (an alert icon when the state is Not delivered), and `hideWhenEmpty` leaves it out
+until the record is sent:
+
+```json
+{ "label": "Delivery", "field": "delivery", "format": "delivery", "detail": "deliveryNote", "hideWhenEmpty": true }
+```
 
 ### The provider
 

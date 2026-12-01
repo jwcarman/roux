@@ -81,7 +81,8 @@ All notable changes to this project are documented in this file. The format foll
   `roux_message` keeps each message's status (`outbox.Queued`, `Sent`, `Delivered`, `Bounced`,
   `Failed`), never its content, about the record it was sent for (`outbox.About{Kind, ID}`); the
   view `roux_delivery` rolls them up per record (`delivered`, `sent`, `sending`, `not_delivered`,
-  with a warning and a failure), for a record's view to join. `Kit.Outbox` is the app's outbox.
+  with a `note` naming each channel that bounced or failed), for a record's view to join; the
+  contract's `delivery` kind types its state. `Kit.Outbox` is the app's outbox.
 - **`MAIL_PROVIDER`**: `resend` (Resend's API, `RESEND_API_KEY`, `RESEND_WEBHOOK_SECRET`; its signed
   webhook at `/api/roux/mail/resend` moves statuses to delivered and bounced), `smtp` (`SMTP_ADDR`),
   or `inbox`. A hard bounce or a spam complaint suppresses the address: the next `Send` to it is
@@ -99,9 +100,15 @@ All notable changes to this project are documented in this file. The format foll
 - **`PublicFrame`** (`@jwcarman/roux-web/navigation`): a customer's page, in the app's name, with a
   Print button, as a sheet that prints alone.
 - **A DataList item's `hideWhenEmpty`** (catalog 0.13.0) leaves it out until its field has a value.
+- **A DataList item's `detail`** (catalog 0.14.0): a text field that explains the value, behind a
+  button after it (an alert icon when the value's tone is danger or warning), opening a popover
+  headed by the label and value. A `delivery` format shows a contract `delivery` as Delivered,
+  Sent, Sending or Not delivered, toned.
 
 ### Changed
 
+- **`app.Assemble` stops what it started when a module fails to start**, in reverse, so a
+  failed start leaves no outbox or server running.
 - **Mail's delivery moved out of sign-in, into the outbox**: `emaillink.Message` is `mail.Message`
   and `emaillink.SMTPSender` is `mail.SMTP`, a provider the outbox hands each email to.
 - **A deployed app names its mail provider.** Behind an `https://` `PUBLIC_URL`, `MAIL_PROVIDER`

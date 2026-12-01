@@ -134,6 +134,7 @@ func TestLoadRefuses(t *testing.T) {
 		{"an anchor that is not a path", `{"types": {"R": {"id": "id"}}, "commands": {"add": {"permission": "users.read", "input": {}, "result": "R", "activity": {"type": "thing.added", "text": "Added", "anchor": "id"}}}}`, `the anchor is input.<field> or result.<field>`},
 		{"a related field that is not an id", `{"types": {"R": {"id": "id"}}, "commands": {"add": {"permission": "users.read", "input": {"title": "text"}, "result": "R", "activity": {"type": "thing.added", "text": "Added", "anchor": "result.id", "related": ["input.title"]}}}}`, `related input.title must be an id`},
 		{"a list as a placeholder", `{"types": {"R": {"id": "id"}}, "commands": {"add": {"permission": "users.read", "input": {"ids": "id[]"}, "result": "R", "activity": {"type": "thing.added", "text": "Added {input.ids}", "anchor": "result.id"}}}}`, `{input.ids} is not a single value`},
+		{"a list of deliveries", `{"types": {"R": {"id": "id", "deliveries": "delivery[]"}}}`, `a delivery is one record's state`},
 		{"sorts with no default", `{"types": {"R": {"id": "id"}}, "queries": {"rows": {"permission": "users.read", "row": "R", "sorts": ["A"]}}}`, `defaultSort "" is not one of its sorts`},
 	}
 	for _, c := range cases {
@@ -206,6 +207,23 @@ func TestGoIsGeneratedForEveryKindOfFieldAndPlaceholder(t *testing.T) {
 	for _, want := range []string{"strconv.FormatInt", "strconv.FormatFloat", "strconv.FormatBool", "time.DateOnly", "time.RFC3339", "related = append(related, w.clean.Boss"} {
 		if !strings.Contains(string(src), want) {
 			t.Errorf("the generated Go has no %q", want)
+		}
+	}
+}
+
+func TestDeliveryIsRouxDeliveryStates(t *testing.T) {
+	root := t.TempDir()
+	feature(t, root, "things", `{"types": {"R": {"id": "id", "delivery": "delivery?", "sent": "delivery"}}}`)
+	set, err := contract.Load(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	fields := set.Features[0].Types[0].Fields
+	states := []string{"delivered", "sent", "sending", "not_delivered"}
+	for i, optional := range map[int]bool{1: true, 2: false} {
+		ref := fields[i].Type
+		if ref.Kind != contract.Choice || !slices.Equal(ref.Choice, states) || ref.Optional != optional {
+			t.Errorf("%s: %+v", fields[i].Name, ref)
 		}
 	}
 }

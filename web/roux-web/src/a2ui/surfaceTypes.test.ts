@@ -59,6 +59,18 @@ const calendar = (extra: Record<string, unknown> = {}): SurfaceComponent => ({
 });
 
 describe("surfaceTypes", () => {
+  it("aDataListItemsDetailIsTextItsRecordMayLack", () => {
+    const listed = {
+      id: "l",
+      component: "DataList",
+      record: at("/estimate"),
+      items: [{ label: "Delivery", field: "delivery", format: "delivery", detail: "deliveryFailure" }],
+    };
+    expect(types(column("root", ["l"]), listed)).toContain(
+      "    delivery: string | null;\n    deliveryFailure: string | null;\n",
+    );
+  });
+
   it("aRowActionIsAnEventCarryingItsRowsFieldsAndItsWhenIsAYesOrNo", () => {
     const withActions = {
       ...table("t", [{ header: "Name", field: "name" }]),

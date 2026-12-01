@@ -6,12 +6,12 @@ import (
 	"plumbing/internal/customers"
 )
 
-// delivery is what the estimate's page says of its delivery: the state, and the warning and failure lines.
-func (f *fx) delivery(t *testing.T, id string) (state, warning, failure any) {
+// delivery is what the estimate's page says of its delivery: roux_delivery's state, and its note.
+func (f *fx) delivery(t *testing.T, id string) (state, note any) {
 	t.Helper()
 	var e map[string]any
 	f.owner.Get("/api/queries/estimate?id="+id).Want(t, 200, "estimate").Decode(t, &e)
-	return e["delivery"], e["deliveryWarning"], e["deliveryFailure"]
+	return e["delivery"], e["deliveryNote"]
 }
 
 func (f *fx) sentTo(t *testing.T) string {
@@ -24,7 +24,7 @@ func (f *fx) sentTo(t *testing.T) string {
 
 func TestADraftHasNoDelivery(t *testing.T) {
 	f := setup(t)
-	if state, _, _ := f.delivery(t, f.draft(t)); state != nil {
+	if state, _ := f.delivery(t, f.draft(t)); state != nil {
 		t.Fatalf("delivery %v", state)
 	}
 }
@@ -33,12 +33,12 @@ func TestASentEstimateIsSentThenDelivered(t *testing.T) {
 	f := setup(t)
 	id := f.sentTo(t)
 	f.Emails()
-	if state, _, _ := f.delivery(t, id); state != "Sent" {
+	if state, _ := f.delivery(t, id); state != "sent" {
 		t.Fatalf("once the inbox has it: %v", state)
 	}
 	f.EmailDelivered("dana@example.com")
-	if state, warning, failure := f.delivery(t, id); state != "Delivered" || warning != nil || failure != nil {
-		t.Fatalf("delivered: %v %v %v", state, warning, failure)
+	if state, note := f.delivery(t, id); state != "delivered" || note != nil {
+		t.Fatalf("delivered: %v %v", state, note)
 	}
 }
 
@@ -46,9 +46,9 @@ func TestABouncedEstimateIsNotDelivered(t *testing.T) {
 	f := setup(t)
 	id := f.sentTo(t)
 	f.EmailBounced("dana@example.com")
-	state, warning, failure := f.delivery(t, id)
-	if state != "Not delivered" || warning != nil || failure != "Email to dana@example.com bounced" {
-		t.Fatalf("%v %v %v", state, warning, failure)
+	state, note := f.delivery(t, id)
+	if state != "not_delivered" || note != "Email to dana@example.com bounced" {
+		t.Fatalf("%v %v", state, note)
 	}
 }
 
@@ -59,9 +59,9 @@ func TestABouncedEmailWithADeliveredTextIsDeliveredWithAWarning(t *testing.T) {
 	id := f.sentTo(t)
 	f.EmailBounced("dana@example.com")
 	f.TextDelivered("+16145550142")
-	state, warning, failure := f.delivery(t, id)
-	if state != "Delivered" || warning != "Email to dana@example.com bounced" || failure != nil {
-		t.Fatalf("%v %v %v", state, warning, failure)
+	state, note := f.delivery(t, id)
+	if state != "delivered" || note != "Email to dana@example.com bounced" {
+		t.Fatalf("%v %v", state, note)
 	}
 }
 
@@ -91,12 +91,12 @@ func TestResendingAfterABounceGoesByText(t *testing.T) {
 	id := f.sentTo(t)
 	f.EmailBounced("dana@example.com")
 	f.TextFailed("+16145550142")
-	if state, _, _ := f.delivery(t, id); state != "Not delivered" {
+	if state, _ := f.delivery(t, id); state != "not_delivered" {
 		t.Fatalf("both failed: %v", state)
 	}
 	f.owner.Post("/api/commands/resendEstimate", map[string]any{"id": id}).Want(t, 200, "resend by text")
 	f.Texts()
-	if state, warning, _ := f.delivery(t, id); state != "Sent" || warning != "Email to dana@example.com bounced" {
-		t.Fatalf("resent by text: %v %v", state, warning)
+	if state, note := f.delivery(t, id); state != "sent" || note != "Email to dana@example.com bounced" {
+		t.Fatalf("resent by text: %v %v", state, note)
 	}
 }

@@ -25,7 +25,7 @@ import {
 import { toA2ui } from "./translate";
 
 export const CATALOG_ID = "https://jwcarman.github.io/roux/a2ui/catalog-v1.json";
-export const CATALOG_VERSION = "0.13.0";
+export const CATALOG_VERSION = "0.14.0";
 
 const tone = oneOf(["neutral", "info", "success", "warning", "danger"]);
 const justify = optional(
@@ -141,7 +141,9 @@ const DataTable = component("DataTable")
           field: fieldOf(TableRow),
           sort: optional(text),
           emptyText: optional(text),
-          format: optional(oneOf(["text", "number", "money", "date", "time", "moment", "badge", "list", "boolean"])),
+          format: optional(
+            oneOf(["text", "number", "money", "date", "time", "moment", "badge", "delivery", "list", "boolean"]),
+          ),
           tones: optional(map(tone)),
           link: optional(record({ to: text, params: map(fieldOf(TableRow)) })),
         }),
@@ -178,6 +180,8 @@ const DataTable = component("DataTable")
       "format: date for ISO dates (yyyy-mm-dd), time for a time of day as HH:mm (10:30), moment for an instant " +
       "(2026-12-01T14:30:00Z) shown with its date and time where the organization is, money for {minorUnits, currency}, " +
       'badge for a short status word, list for an array of strings shown joined with ", ". ' +
+      "delivery for a contract field of kind delivery (roux_delivery's state): Delivered, Sent, Sending or " +
+      "Not delivered, as a badge in roux's tones. " +
       'emptyText is what a column shows for a missing value (null, "" or an empty list), e.g. "All day" for a time column. ' +
       'tones colors badges by value: {"Unassigned": "warning", "Done": "success"} (neutral, info, success, warning, danger). ' +
       "actions are buttons at the end of each row: each sends its event (a command the app binds) carrying row fields, " +
@@ -227,10 +231,13 @@ const DataList = component("DataList")
         record({
           label: text,
           field: fieldOf(ListedRecord),
-          format: optional(oneOf(["text", "number", "money", "date", "time", "moment", "badge", "list", "boolean"])),
+          format: optional(
+            oneOf(["text", "number", "money", "date", "time", "moment", "badge", "delivery", "list", "boolean"]),
+          ),
           emptyText: optional(text),
           hideWhenEmpty: optional(boolean),
           tones: optional(map(tone)),
+          detail: optional(fieldOf(ListedRecord, text)),
         }),
       ),
     ),
@@ -243,7 +250,9 @@ const DataList = component("DataList")
       "boolean: Yes or No). " +
       'A missing value (null, "" or an empty list) shows emptyText, or a muted dash without one; ' +
       "an item with hideWhenEmpty: true is left out, label and all, until its field has a value " +
-      '(an estimate\'s "Accepted by" before anyone has accepted it).',
+      '(an estimate\'s "Accepted by" before anyone has accepted it). ' +
+      "detail names a text field shown small under the value when it has one: why a delivery failed " +
+      '({"label": "Delivery", "field": "delivery", "format": "delivery", "detail": "deliveryFailure"}).',
   )
   .build();
 

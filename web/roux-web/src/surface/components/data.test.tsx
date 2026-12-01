@@ -198,6 +198,37 @@ describe("DataTable", () => {
     expect(screen.getByText("Open").dataset.palette).toBe("gray");
   });
 
+  it("shows a delivery column in roux's words, a state roux does not know as it is, and nothing before one", () => {
+    renderSurface(
+      [
+        {
+          id: "root",
+          component: "DataTable",
+          ...pagingPaths,
+          rows: { "@path": "/jobs" },
+          columns: [
+            { header: "Customer", field: "customer" },
+            { header: "Delivery", field: "delivery", format: "delivery" },
+          ],
+        },
+      ],
+      {
+        jobs: pageOf(
+          [
+            { customer: "Ann", delivery: "not_delivered" },
+            { customer: "Bo", delivery: "bounced" },
+            { customer: "Cy", delivery: null },
+          ],
+          {},
+        ),
+      },
+    );
+    expect(screen.getByText("Not delivered").dataset.palette).toBe("red");
+    expect(screen.getByText("bounced").dataset.palette).toBe("gray");
+    const cy = screen.getByText("Cy").closest("tr");
+    expect(cy?.querySelectorAll("td")[1]?.textContent).toBe("");
+  });
+
   it("shows the page's rows and its pagination", () => {
     renderSurface(table(), { jobs: pageOf(names, { pageIndex: 1, pageSize: 2 }) });
     expect(screen.getByText("Cy Fox")).toBeTruthy();
@@ -635,6 +666,94 @@ describe("DataList", () => {
     );
     expect(within(valueOf("Owed")).getByText("$189.00")).toBeInTheDocument();
     expect(within(valueOf("Status")).getByText("Late")).toHaveAttribute("data-palette", "red");
+  });
+
+  it("opens an item's detail from a button after its value, headed by the value, a line per reason", async () => {
+    renderSurface(
+      list([
+        { label: "Delivery", field: "delivery", format: "delivery", detail: "why" },
+        { label: "Name", field: "name", detail: "note" },
+      ]),
+      {
+        customer: {
+          ...customer,
+          delivery: "not_delivered",
+          why: "Email to dana@example.com bounced\nText to +16145550142 failed",
+          note: null,
+        },
+      },
+    );
+    expect(screen.queryByText(/bounced/)).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "About Name" })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "About Delivery" }));
+    const popover = await screen.findByRole("dialog");
+    expect(popover).toHaveAttribute("data-placement", "bottom-start");
+    expect(within(popover).getByRole("heading", { name: "Not delivered" })).toBeInTheDocument();
+    expect(within(popover).getByText(/Email to dana@example.com bounced\s+Text to \+16145550142 failed/)).toHaveStyle({
+      whiteSpace: "pre-line",
+    });
+  });
+
+  it("marks a detail behind a warning or danger value as an alert, and behind any other value as information", () => {
+    renderSurface(
+      list([
+        { label: "Delivery", field: "delivery", format: "delivery", detail: "why" },
+        { label: "Status", field: "status", format: "badge", tones: { Late: "danger" }, detail: "why" },
+        { label: "Stage", field: "status", format: "badge", tones: { Late: "warning" }, detail: "why" },
+        { label: "Plain", field: "status", tones: { Late: "danger" }, detail: "why" },
+        { label: "Untoned", field: "status", format: "badge", detail: "why" },
+        { label: "Owed", field: "owed", format: "money", detail: "why" },
+      ]),
+      { customer: { ...customer, delivery: "delivered", why: "Text to +16145550142 failed" } },
+    );
+    const iconOf = (label: string) => screen.getByRole("button", { name: `About ${label}` });
+    const colorOf = (label: string) => /color:var\(--chakra-colors-([a-z.-]+)\)/.exec(rulesFor(iconOf(label)))?.[1];
+    expect(iconOf("Delivery")).toHaveAttribute("data-alert", "false");
+    expect(iconOf("Status")).toHaveAttribute("data-alert", "true");
+    expect(colorOf("Status")).toBe("red-fg");
+    expect(iconOf("Stage")).toHaveAttribute("data-alert", "true");
+    expect(colorOf("Stage")).toBe("orange-fg");
+    expect(iconOf("Plain")).toHaveAttribute("data-alert", "false");
+    expect(iconOf("Untoned")).toHaveAttribute("data-alert", "false");
+    expect(iconOf("Owed")).toHaveAttribute("data-alert", "false");
+    expect(colorOf("Owed")).toBe("fg-muted");
+  });
+
+  it("shows no detail button for an item without a detail, whatever its record holds", () => {
+    renderSurface(list([{ label: "Name", field: "name" }]), {
+      customer: { ...customer, undefined: "a field named undefined" },
+    });
+    expect(screen.queryByRole("button", { name: "About Name" })).not.toBeInTheDocument();
+  });
+
+  it("shows a delivery state in roux's words and tones", () => {
+    const states = {
+      delivered: ["Delivered", "green"],
+      sent: ["Sent", "gray"],
+      sending: ["Sending", "gray"],
+      not_delivered: ["Not delivered", "red"],
+    };
+    for (const [state, [words, palette]] of Object.entries(states)) {
+      const { view } = renderSurface(list([{ label: "Delivery", field: "delivery", format: "delivery" }]), {
+        customer: { ...customer, delivery: state },
+      });
+      expect(within(valueOf("Delivery")).getByText(words)).toHaveAttribute("data-palette", palette);
+      view.unmount();
+    }
+  });
+
+  it("shows a delivery state roux does not know as it is, neutral", () => {
+    renderSurface(list([{ label: "Delivery", field: "delivery", format: "delivery" }]), {
+      customer: { ...customer, delivery: "bounced" },
+    });
+    expect(within(valueOf("Delivery")).getByText("bounced")).toHaveAttribute("data-palette", "gray");
+  });
+
+  it("shows a delivery not yet started as empty", () => {
+    renderSurface(list([{ label: "Delivery", field: "delivery", format: "delivery", hideWhenEmpty: true }]), {
+      customer: { ...customer, delivery: null },
+    });
+    expect(screen.queryByText("Delivery")).not.toBeInTheDocument();
   });
 
   it("shows dashes before its record is there", () => {

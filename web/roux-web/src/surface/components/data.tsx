@@ -1,5 +1,20 @@
 // Records from the data model: DataTable (roux's TableView) for desks, CardList for phones, DataList for one record.
-import { Badge, Box, Button, Card, Link as ChakraLink, DataList, HStack, Text, VStack } from "@chakra-ui/react";
+import {
+  Badge,
+  Box,
+  Button,
+  Card,
+  CloseButton,
+  Link as ChakraLink,
+  DataList,
+  HStack,
+  IconButton,
+  Popover,
+  Portal,
+  Text,
+  VStack,
+} from "@chakra-ui/react";
+import { LuCircleAlert, LuInfo } from "react-icons/lu";
 import { Link as RouterLink, useNavigate } from "@tanstack/react-router";
 import {
   functionalUpdate,
@@ -28,6 +43,23 @@ function ToneBadge({ value, tones }: Readonly<{ value: unknown; tones?: Tones }>
       {text}
     </Badge>
   );
+}
+
+/** roux_delivery's states, in roux's words and tones: the same on every app's page. */
+const DELIVERY: { [state: string]: { words: string; tone: Tone } } = {
+  delivered: { words: "Delivered", tone: "success" },
+  sent: { words: "Sent", tone: "neutral" },
+  sending: { words: "Sending", tone: "neutral" },
+  not_delivered: { words: "Not delivered", tone: "danger" },
+};
+
+/** A delivery state in roux's words and tone; a state roux does not know shows as it is, neutral. */
+const deliveryOf = (state: unknown): { words: string; tone: Tone } =>
+  DELIVERY[String(state)] ?? { words: formatValue(state), tone: "neutral" };
+
+function DeliveryBadge({ state }: Readonly<{ state: unknown }>) {
+  const { words, tone } = deliveryOf(state);
+  return <ToneBadge value={words} tones={{ [words]: tone }} />;
 }
 
 type Columns = z.infer<typeof DataTableApi.schema>["columns"];
@@ -97,6 +129,7 @@ const paramsOf = (link: { params: { [name: string]: string } }, row: Record): { 
 function Cell({ column, value, row }: Readonly<{ column: Column; value: unknown; row: Record }>) {
   if (column.emptyText !== undefined && isEmpty(value)) return <Text color="fg.muted">{column.emptyText}</Text>;
   if (column.format === "badge") return <ToneBadge value={value} tones={column.tones} />;
+  if (column.format === "delivery") return isEmpty(value) ? null : <DeliveryBadge state={value} />;
   const text = formatValue(value, column.format);
   if (!column.link) return text;
   const params = paramsOf(column.link, row);
@@ -264,6 +297,71 @@ const CardList = defineComponent(CardListApi, ({ props }) => {
 /** What a DataList shows for a missing value when its item names no emptyText: a dash, not a blank. */
 const NO_VALUE = "—";
 
+type Items = z.infer<typeof DataListApi.schema>["items"];
+
+/** The words and tone an item's value shows as: a delivery's in roux's words, a badge's by its tones, else no tone. */
+function shownAs(item: Items[number], value: unknown): { words: string; tone?: Tone } {
+  if (item.format === "delivery") return deliveryOf(value);
+  const words = formatValue(value, item.format);
+  return { words, tone: item.format === "badge" ? item.tones?.[words] : undefined };
+}
+
+/**
+ * An item's value, and, when the record has its detail (why a delivery failed), a button after it whose popover
+ * says it: the value stays the summary, the reason one tap away (a tap, not a hover, so a phone shows it). The
+ * button and the popover's heading take the value's tone: a red alert beside "Not delivered", a grey info elsewhere.
+ * The detail keeps its line breaks, one line per reason.
+ */
+function ItemValue({ item, record }: Readonly<{ item: Items[number]; record: Record }>) {
+  const cell = (
+    <Cell
+      column={{ ...item, header: item.label, emptyText: item.emptyText ?? NO_VALUE }}
+      value={record[item.field]}
+      row={record}
+    />
+  );
+  if (item.detail === undefined || isEmpty(record[item.detail])) return cell;
+  const { words, tone } = shownAs(item, record[item.field]);
+  const alert = tone === "danger" || tone === "warning";
+  const color = alert ? `${TONES[tone]}.fg` : "fg.muted";
+  const Icon = alert ? LuCircleAlert : LuInfo;
+  return (
+    <HStack gap="1">
+      {cell}
+      <Popover.Root positioning={{ placement: "bottom-start" }} lazyMount unmountOnExit>
+        <Popover.Trigger asChild>
+          <IconButton aria-label={`About ${item.label}`} data-alert={alert} size="2xs" variant="ghost" color={color}>
+            <Icon />
+          </IconButton>
+        </Popover.Trigger>
+        <Portal>
+          <Popover.Positioner>
+            <Popover.Content width="auto" maxW="min(var(--chakra-sizes-sm), calc(100vw - 2rem))">
+              <Popover.Arrow />
+              <Popover.CloseTrigger asChild position="absolute" top="2" insetEnd="2">
+                <CloseButton size="2xs" />
+              </Popover.CloseTrigger>
+              <Popover.Header pe="10">
+                <Popover.Title display="flex" alignItems="center" gap="2" fontWeight="semibold">
+                  <Box as="span" color={color} display="inline-flex">
+                    <Icon />
+                  </Box>
+                  {words}
+                </Popover.Title>
+              </Popover.Header>
+              <Popover.Body pt="0">
+                <Popover.Description color="fg.muted" whiteSpace="pre-line" ps="6">
+                  {formatValue(record[item.detail])}
+                </Popover.Description>
+              </Popover.Body>
+            </Popover.Content>
+          </Popover.Positioner>
+        </Portal>
+      </Popover.Root>
+    </HStack>
+  );
+}
+
 /**
  * One record's fields, each label beside its value. The labels share one column, as wide as the longest, so the values
  * line up whatever the labels say: each item lays its label and value straight into the list's grid.
@@ -289,11 +387,7 @@ const DataListC = defineComponent(DataListApi, ({ props }) => {
                 ? { justifySelf: "end", fontVariantNumeric: "tabular-nums" }
                 : {})}
             >
-              <Cell
-                column={{ ...item, header: item.label, emptyText: item.emptyText ?? NO_VALUE }}
-                value={shown[item.field]}
-                row={shown}
-              />
+              <ItemValue item={item} record={shown} />
             </DataList.ItemValue>
           </DataList.Item>
         ))}

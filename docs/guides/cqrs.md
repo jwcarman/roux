@@ -76,7 +76,8 @@ Roux The Day's items, shortened:
   `permission` must be one of them or one of roux's (`app.RouxPermissions()`).
 - **types**: the shapes the endpoints answer, by name. A field's type is one word: `text`, `email`
   (an email address), `phone` (a phone number), `integer`, `number`, `boolean`, `id` (a UUID), `date` (`2026-11-24`), `time` (`14:30`), `moment`
-  (a timestamp), `money` (an amount in the organization's currency, `{ "minorUnits": 45000, "currency": "USD" }`:
+  (a timestamp), `delivery` (a record's delivery, `roux_delivery.state`: `delivered`, `sent`, `sending` or
+  `not_delivered`; see [Email](email.md); never a list), `money` (an amount in the organization's currency, `{ "minorUnits": 45000, "currency": "USD" }`:
   [Money](money.md); never a list or a placeholder), a type the file names, or `users.Member`, roux's member type. `?` makes it
   optional, `[]` a list. A choice is `{ "choice": ["open", "done"] }`, with `"optional": true` for
   an optional one.
