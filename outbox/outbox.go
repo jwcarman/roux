@@ -59,11 +59,15 @@ type Text struct {
 
 // EmailProvider delivers emails: SMTP, Resend, the inbox. It returns the provider's id for the email.
 type EmailProvider interface {
+	// Name is what roux_message.provider records: smtp, resend, inbox.
+	Name() string
 	SendEmail(ctx context.Context, e Email) (string, error)
 }
 
 // TextProvider delivers texts: Twilio, the inbox. It returns the provider's id for the text.
 type TextProvider interface {
+	// Name is what roux_message.provider records: twilio, inbox.
+	Name() string
 	SendText(ctx context.Context, t Text) (string, error)
 }
 

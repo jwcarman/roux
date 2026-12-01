@@ -29,6 +29,9 @@ type InboxMessage struct {
 	At        time.Time `json:"at"`
 }
 
+// Name is the inbox's provider name in roux_message.
+func (*Inbox) Name() string { return "inbox" }
+
 // SendEmail keeps the email.
 func (i *Inbox) SendEmail(ctx context.Context, e Email) (string, error) {
 	return i.keep(ctx, InboxMessage{MessageID: e.ID, Channel: "email", To: e.To, Subject: e.Subject, Text: e.Text, HTML: e.HTML})
