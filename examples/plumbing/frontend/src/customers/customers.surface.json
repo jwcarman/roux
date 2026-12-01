@@ -53,10 +53,16 @@
         {
           "header": "Name",
           "field": "name",
-          "sort": "NAME"
+          "sort": "NAME",
+          "link": {
+            "to": "/customers/$customerId",
+            "params": {
+              "customerId": "id"
+            }
+          }
         },
         {
-          "header": "Address",
+          "header": "Property",
           "field": "firstAddress"
         },
         {
@@ -125,7 +131,7 @@
     {
       "id": "draftAddress",
       "component": "InputField",
-      "label": "Address",
+      "label": "Property address",
       "value": {
         "@path": "/draft/address"
       }

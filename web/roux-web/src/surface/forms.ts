@@ -113,9 +113,15 @@ export function fieldsOfSubmits(surface: SurfaceJson): Map<string, Map<string, s
  * The keys `build` returns for an event carrying `keys`, each null; null when it cannot run on nulls (it reads a
  * value), and then what it adds is not known and is trusted.
  */
-function builtKeys(build: (context: Record<string, unknown>) => unknown, keys: Iterable<string>): string[] | null {
+/** A route for a dry run of a build: no params, so each one it reads is missing, as each context value is. */
+const NO_ROUTE: Readonly<Record<string, string>> = {};
+
+function builtKeys(
+  build: (context: Record<string, unknown>, route: Readonly<Record<string, string>>) => unknown,
+  keys: Iterable<string>,
+): string[] | null {
   try {
-    return Object.keys(Object(build(Object.fromEntries([...keys].map((key) => [key, null])))) as object);
+    return Object.keys(Object(build(Object.fromEntries([...keys].map((key) => [key, null])), NO_ROUTE)) as object);
   } catch {
     return null;
   }

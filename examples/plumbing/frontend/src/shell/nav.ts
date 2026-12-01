@@ -1,4 +1,4 @@
-import { LuBookOpen, LuContact, LuHouse, LuPalette, LuUsers } from "react-icons/lu";
+import { LuBookOpen, LuContact, LuFileText, LuHouse, LuPalette, LuUsers } from "react-icons/lu";
 import { defineNav } from "@jwcarman/roux-web/navigation";
 import { PERMISSIONS } from "../permissions.gen";
 
@@ -21,6 +21,13 @@ export const nav = defineNav(PERMISSIONS, [
     icon: LuContact,
     permission: "customers.read",
     description: "Who the work is for, and where.",
+  },
+  {
+    label: "Estimates",
+    to: "/estimates",
+    icon: LuFileText,
+    permission: "estimates.read",
+    description: "Prices offered for a job, until the customer decides.",
   },
   {
     label: "Price book",

@@ -21,8 +21,8 @@ them.
   pass it to `createComponentImplementation`), `.componentApis` (in order), `.catalog()` (a new web_core `Catalog`
   with v1.0's checks), `.document` (the A2UI catalog JSON; typing under `metadata.extensions.roux`),
   `.promptEntries` (a `PromptEntry` each: `name`, `description`, `schema`).
-- `CATALOG_ID` (`https://jwcarman.github.io/roux/a2ui/catalog-v1.json`), `CATALOG_VERSION` (`0.9.0`), `PRIMITIVES`: Column,
-  Row, Heading, Text, Card, Dialog, Stat, Button, DataTable, CardList, Form, InputField, SelectField, MultiSelectField, NumberField, CheckboxField, MoneyField,
+- `CATALOG_ID` (`https://jwcarman.github.io/roux/a2ui/catalog-v1.json`), `CATALOG_VERSION` (`0.10.0`), `PRIMITIVES`: Column,
+  Row, Heading, Text, Card, Dialog, Stat, Button, DataTable, CardList, DataList, Form, InputField, SelectField, MultiSelectField, NumberField, CheckboxField, MoneyField,
   DateTimeField, FilterChips, Calendar. Row and Column take
   `gap`, `justify` (start, center, end, spaceBetween, spaceAround, spaceEvenly, stretch), `align` (start, center,
   end, stretch); their children take `weight`. A Row's children share its width unless `justify` is set: then each
@@ -32,7 +32,11 @@ them.
   children over the page; it closes when a command its Buttons send succeeds, and adds a Cancel beside its Form's
   solid Button. A DataTable column's `format`:
   `text`, `number`, `money` (both end-aligned), `date`, `time`, `badge`, `list`; its `actions` are row buttons
-  (`{label, event, context: {key: field}, when?: booleanField}`).
+  (`{label, event, context: {key: field}, when?: booleanField}`); a click on a row opens its first `link` column's
+  route, so link the record's page on its first column. A DataList (`record` bound to one record, `items: [{label,
+  field, format?, emptyText?, tones?}]`) shows a detail page's fields, a dash for a missing one. A Button's or
+  Dialog's `when` (bound to a yes-or-no value, `{"@path": "/estimate/canSend"}`) shows it only while true. A Card's
+  `actions` (ids: an add Dialog) sit at the right of its title.
 - `component(name)` → `.generic(T)`, `.prop(name, prop)`, `.childProp(name, prop)`, `.rule(text)`,
   `.describe(text)`, `.build()` → `ComponentDef`. `PropsOf<typeof def>` is the renderer's props type.
 - Types: `text`, `email`, `url`, `phone`, `date`, `time`, `number`, `integer`, `money`, `id`, `boolean`,

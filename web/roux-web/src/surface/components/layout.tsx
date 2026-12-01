@@ -201,7 +201,9 @@ const Column = defineComponent(ColumnApi, ({ props, buildChild }) => (
  */
 export const ROW_SLOT = {
   minW: { base: "100%", md: "16rem" },
-  css: { "&:has(table)": { flexGrow: 2 } },
+  // A slot whose child shows nothing (a Button whose when is false) takes no room and no gap. The renderer wraps
+  // each component in an element of its own, so the slot holds that wrapper, empty.
+  css: { "&:has(table)": { flexGrow: 2 }, "&:has(> :empty:only-child)": { display: "none" } },
 } as const;
 
 /** Whether the Row places its children (justify set), so they take their own width instead of sharing it. */
@@ -225,7 +227,8 @@ function RowSlot({ children }: { children: ReactNode }) {
       display="flex"
       flexDirection="column"
       {...ROW_SLOT}
-      minW={atBottom ? undefined : ROW_SLOT.minW}
+      // A Row in a Row (a header's buttons) is as wide as its own children, which keep their least widths.
+      minW={atBottom || type === "Row" ? undefined : ROW_SLOT.minW}
       flex={sharing ? "1 1 0" : atBottom ? "0 0 auto" : undefined}
       flexGrow={atBottom ? undefined : weight}
       alignSelf={atBottom ? "flex-end" : undefined}
@@ -276,9 +279,15 @@ const ALONE_IN_CARD = {
 
 const CardC = defineComponent(CardApi, ({ props, buildChild }) => (
   <Card.Root data-component-id={useComponentId()} flex="1" minW="0" borderColor={props.tone && BORDERS[props.tone]}>
-    {props.title && (
-      <Card.Header>
+    {(props.title !== undefined || props.actions !== undefined) && (
+      // The title at the start, the actions at the end, on one line while they fit.
+      <Card.Header flexDirection="row" flexWrap="wrap" alignItems="center" justifyContent="space-between" gap="3">
         <Card.Title>{props.title}</Card.Title>
+        {props.actions !== undefined && (
+          <HStack gap="2" wrap="wrap">
+            {buildChildren(props.actions, buildChild)}
+          </HStack>
+        )}
       </Card.Header>
     )}
     {/* A table alone in the Card runs edge to edge: it takes the Card's background, and its cells, footer and empty message carry the padding. The catalog wraps each component in an element of its own, hence the extra level. */}
@@ -353,6 +362,7 @@ const ButtonC = defineComponent(ButtonApi, ({ props }) => {
   const formSubmit = useContext(FormSubmitContext);
   const variant = props.variant ?? "solid";
   const disabled = props.disabled === true;
+  if (props.when === false) return null;
   if (formSubmit !== null && variant === "solid") {
     return (
       <SubmitButton formSubmit={formSubmit} disabled={disabled} action={props.action}>

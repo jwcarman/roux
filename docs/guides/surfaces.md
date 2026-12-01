@@ -296,7 +296,11 @@ export const itemsBinding = bind<ItemsSurfaceData, ItemsSurfaceEvents>(({ d, que
   refetches. A surface whose query reads a `$param` its route lacks is refused when it renders,
   naming the param and the fix.
 - `events` names every event. `command(name, build, { onSuccess })` runs the command with the input
-  `build` makes from what the event carries, each entry read by its input's rule first; `navigate(to)` goes to another page of the
+  `build` makes from what the event carries, each entry read by its input's rule first, and from
+  the page's route params: `build`'s second argument holds them by name, so a detail page's command
+  takes its record's id from the path,
+  `command("addProperty", (property, route) => ({ ...property, customerId: route.customerId }))`
+  on `/customers/$customerId`; reading a param the route lacks sends nothing and says so, naming it; `navigate(to)` goes to another page of the
   app, with no command; `none()` leaves an event for later, and clicking it says it isn't bound yet.
 - The server's problems land under the fields that send them ([Forms](#forms)). `onSuccess` steps
   run in order:

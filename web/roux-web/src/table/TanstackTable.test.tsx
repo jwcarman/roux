@@ -7,6 +7,7 @@ import {
   type SortingState,
 } from "@tanstack/react-table";
 import { screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import { people, type Person } from "../testing/fakeServer";
 import { rulesFor } from "../testing/css";
@@ -41,6 +42,32 @@ function Harness({
 }
 
 describe("TanstackTable", () => {
+  describe("a row click", () => {
+    const withButton: ColumnDef<Person, unknown>[] = [
+      ...flat,
+      column.display({ id: "act", header: "", cell: () => <button type="button">Act</button> }),
+    ];
+
+    it("opens the row from a click anywhere on it but its own buttons and links, and shows it can", async () => {
+      const opened: string[] = [];
+      renderWithProviders(<Harness columns={withButton} rows={2} onRowClick={(person) => opened.push(person.name)} />);
+      const [, first, second] = screen.getAllByRole("row");
+
+      await userEvent.click(within(second).getAllByRole("cell")[1]);
+      await userEvent.click(within(first).getByRole("button", { name: "Act" }));
+
+      expect(opened).toEqual([people(2)[1].name]);
+      expect(getComputedStyle(first).cursor).toBe("pointer");
+    });
+
+    it("leaves the rows alone without one", async () => {
+      renderWithProviders(<Harness rows={1} />);
+      const [, first] = screen.getAllByRole("row");
+      await userEvent.click(within(first).getAllByRole("cell")[0]);
+      expect(getComputedStyle(first).cursor).not.toBe("pointer");
+    });
+  });
+
   it("leaves the cell above an ungrouped column empty when other columns are grouped", () => {
     renderWithProviders(<Harness columns={grouped} />);
     const [groupRow] = within(screen.getByRole("table", { name: "People" })).getAllByRole("row");

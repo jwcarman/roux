@@ -97,7 +97,9 @@ Template files:
   `money()` reads the locale's format (`450.50` in de-DE is `Must be an amount`); `moneyInputOf` writes
   the locale's decimal mark. `dateTimeInputOf` is gone and `InputField` takes no `datetime-local`: use `DateTimeField`. A moment reads back from Postgres in UTC (`...Z`): a test matching an offset
   fails. `rouxtest`'s Kit has an organization (UTC, en-US, USD).
-- New, nothing to change (catalog 0.9.0): `param("x")` query args and `{ navigate, params }` after a
+- New, nothing to change (catalog 0.10.0): `build(context, route)` reads the page's `$params`;
+  `DataList`; Button and Dialog `when`; a DataTable row click opens its first link column's route (`TanstackTable`'s
+  `onRowClick`); `param("x")` query args and `{ navigate, params }` after a
   command (`surfaces.md`); `Dialog`; DataTable `actions` and its `number` format; money and number
   columns end-aligned (`meta: { align: "end" }` on a hand-written table's column); `InputField` types
   `search` and `url`; `npm run surfaces` refuses a prop the catalog refuses. The contract's `email` and

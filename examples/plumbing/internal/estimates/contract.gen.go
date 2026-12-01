@@ -47,6 +47,7 @@ const (
 type EstimateRow struct {
 	ID            uuid.UUID         `json:"id" db:"id"`
 	Number        int64             `json:"number" db:"number"`
+	Reference     string            `json:"reference" db:"reference"`
 	CustomerName  string            `json:"customerName" db:"customer_name"`
 	PropertyLabel string            `json:"propertyLabel" db:"property_label"`
 	Status        EstimateRowStatus `json:"status" db:"status"`
@@ -71,6 +72,7 @@ const (
 type Estimate struct {
 	ID            uuid.UUID      `json:"id" db:"id"`
 	Number        int64          `json:"number" db:"number"`
+	Title         string         `json:"title" db:"title"`
 	CustomerID    uuid.UUID      `json:"customerId" db:"customer_id"`
 	CustomerName  string         `json:"customerName" db:"customer_name"`
 	PropertyLabel string         `json:"propertyLabel" db:"property_label"`

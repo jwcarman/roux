@@ -17,6 +17,9 @@ import { Route as SignedInSettingsRouteImport } from './routes/_signedIn/setting
 import { Route as SigninIndexRouteImport } from './routes/signin/index'
 import { Route as SigninLinkRouteImport } from './routes/signin/link'
 import { Route as SignedInCustomersIndexRouteImport } from './routes/_signedIn/customers/index'
+import { Route as SignedInCustomersCustomerIdRouteImport } from './routes/_signedIn/customers/$customerId'
+import { Route as SignedInEstimatesIndexRouteImport } from './routes/_signedIn/estimates/index'
+import { Route as SignedInEstimatesEstimateIdRouteImport } from './routes/_signedIn/estimates/$estimateId'
 import { Route as SignedInUsersIndexRouteImport } from './routes/_signedIn/users/index'
 import { Route as SignedInUsersUserIdRouteImport } from './routes/_signedIn/users/$userId'
 
@@ -59,6 +62,23 @@ const SignedInCustomersIndexRoute = SignedInCustomersIndexRouteImport.update({
   path: '/customers/',
   getParentRoute: () => SignedInRoute,
 } as any)
+const SignedInCustomersCustomerIdRoute =
+  SignedInCustomersCustomerIdRouteImport.update({
+    id: '/customers/$customerId',
+    path: '/customers/$customerId',
+    getParentRoute: () => SignedInRoute,
+  } as any)
+const SignedInEstimatesIndexRoute = SignedInEstimatesIndexRouteImport.update({
+  id: '/estimates/',
+  path: '/estimates/',
+  getParentRoute: () => SignedInRoute,
+} as any)
+const SignedInEstimatesEstimateIdRoute =
+  SignedInEstimatesEstimateIdRouteImport.update({
+    id: '/estimates/$estimateId',
+    path: '/estimates/$estimateId',
+    getParentRoute: () => SignedInRoute,
+  } as any)
 const SignedInUsersIndexRoute = SignedInUsersIndexRouteImport.update({
   id: '/users/',
   path: '/users/',
@@ -77,8 +97,11 @@ export interface FileRoutesByFullPath {
   '/settings': typeof SignedInSettingsRoute
   '/signin/link': typeof SigninLinkRoute
   '/signin/': typeof SigninIndexRoute
+  '/customers/$customerId': typeof SignedInCustomersCustomerIdRoute
+  '/estimates/$estimateId': typeof SignedInEstimatesEstimateIdRoute
   '/users/$userId': typeof SignedInUsersUserIdRoute
   '/customers/': typeof SignedInCustomersIndexRoute
+  '/estimates/': typeof SignedInEstimatesIndexRoute
   '/users/': typeof SignedInUsersIndexRoute
 }
 export interface FileRoutesByTo {
@@ -88,8 +111,11 @@ export interface FileRoutesByTo {
   '/signin/link': typeof SigninLinkRoute
   '/': typeof SignedInIndexRoute
   '/signin': typeof SigninIndexRoute
+  '/customers/$customerId': typeof SignedInCustomersCustomerIdRoute
+  '/estimates/$estimateId': typeof SignedInEstimatesEstimateIdRoute
   '/users/$userId': typeof SignedInUsersUserIdRoute
   '/customers': typeof SignedInCustomersIndexRoute
+  '/estimates': typeof SignedInEstimatesIndexRoute
   '/users': typeof SignedInUsersIndexRoute
 }
 export interface FileRoutesById {
@@ -101,8 +127,11 @@ export interface FileRoutesById {
   '/signin/link': typeof SigninLinkRoute
   '/_signedIn/': typeof SignedInIndexRoute
   '/signin/': typeof SigninIndexRoute
+  '/_signedIn/customers/$customerId': typeof SignedInCustomersCustomerIdRoute
+  '/_signedIn/estimates/$estimateId': typeof SignedInEstimatesEstimateIdRoute
   '/_signedIn/users/$userId': typeof SignedInUsersUserIdRoute
   '/_signedIn/customers/': typeof SignedInCustomersIndexRoute
+  '/_signedIn/estimates/': typeof SignedInEstimatesIndexRoute
   '/_signedIn/users/': typeof SignedInUsersIndexRoute
 }
 export interface FileRouteTypes {
@@ -114,8 +143,11 @@ export interface FileRouteTypes {
     | '/settings'
     | '/signin/link'
     | '/signin/'
+    | '/customers/$customerId'
+    | '/estimates/$estimateId'
     | '/users/$userId'
     | '/customers/'
+    | '/estimates/'
     | '/users/'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -125,8 +157,11 @@ export interface FileRouteTypes {
     | '/signin/link'
     | '/'
     | '/signin'
+    | '/customers/$customerId'
+    | '/estimates/$estimateId'
     | '/users/$userId'
     | '/customers'
+    | '/estimates'
     | '/users'
   id:
     | '__root__'
@@ -137,8 +172,11 @@ export interface FileRouteTypes {
     | '/signin/link'
     | '/_signedIn/'
     | '/signin/'
+    | '/_signedIn/customers/$customerId'
+    | '/_signedIn/estimates/$estimateId'
     | '/_signedIn/users/$userId'
     | '/_signedIn/customers/'
+    | '/_signedIn/estimates/'
     | '/_signedIn/users/'
   fileRoutesById: FileRoutesById
 }
@@ -206,6 +244,27 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SignedInCustomersIndexRouteImport
       parentRoute: typeof SignedInRoute
     }
+    '/_signedIn/customers/$customerId': {
+      id: '/_signedIn/customers/$customerId'
+      path: '/customers/$customerId'
+      fullPath: '/customers/$customerId'
+      preLoaderRoute: typeof SignedInCustomersCustomerIdRouteImport
+      parentRoute: typeof SignedInRoute
+    }
+    '/_signedIn/estimates/': {
+      id: '/_signedIn/estimates/'
+      path: '/estimates'
+      fullPath: '/estimates/'
+      preLoaderRoute: typeof SignedInEstimatesIndexRouteImport
+      parentRoute: typeof SignedInRoute
+    }
+    '/_signedIn/estimates/$estimateId': {
+      id: '/_signedIn/estimates/$estimateId'
+      path: '/estimates/$estimateId'
+      fullPath: '/estimates/$estimateId'
+      preLoaderRoute: typeof SignedInEstimatesEstimateIdRouteImport
+      parentRoute: typeof SignedInRoute
+    }
     '/_signedIn/users/': {
       id: '/_signedIn/users/'
       path: '/users'
@@ -228,8 +287,11 @@ interface SignedInRouteChildren {
   SignedInPriceBookRoute: typeof SignedInPriceBookRoute
   SignedInSettingsRoute: typeof SignedInSettingsRoute
   SignedInIndexRoute: typeof SignedInIndexRoute
+  SignedInCustomersCustomerIdRoute: typeof SignedInCustomersCustomerIdRoute
+  SignedInEstimatesEstimateIdRoute: typeof SignedInEstimatesEstimateIdRoute
   SignedInUsersUserIdRoute: typeof SignedInUsersUserIdRoute
   SignedInCustomersIndexRoute: typeof SignedInCustomersIndexRoute
+  SignedInEstimatesIndexRoute: typeof SignedInEstimatesIndexRoute
   SignedInUsersIndexRoute: typeof SignedInUsersIndexRoute
 }
 
@@ -238,8 +300,11 @@ const SignedInRouteChildren: SignedInRouteChildren = {
   SignedInPriceBookRoute: SignedInPriceBookRoute,
   SignedInSettingsRoute: SignedInSettingsRoute,
   SignedInIndexRoute: SignedInIndexRoute,
+  SignedInCustomersCustomerIdRoute: SignedInCustomersCustomerIdRoute,
+  SignedInEstimatesEstimateIdRoute: SignedInEstimatesEstimateIdRoute,
   SignedInUsersUserIdRoute: SignedInUsersUserIdRoute,
   SignedInCustomersIndexRoute: SignedInCustomersIndexRoute,
+  SignedInEstimatesIndexRoute: SignedInEstimatesIndexRoute,
   SignedInUsersIndexRoute: SignedInUsersIndexRoute,
 }
 

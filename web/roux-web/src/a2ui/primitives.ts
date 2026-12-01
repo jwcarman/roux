@@ -25,7 +25,7 @@ import {
 import { toA2ui } from "./translate";
 
 export const CATALOG_ID = "https://jwcarman.github.io/roux/a2ui/catalog-v1.json";
-export const CATALOG_VERSION = "0.9.0";
+export const CATALOG_VERSION = "0.10.0";
 
 const tone = oneOf(["neutral", "info", "success", "warning", "danger"]);
 const justify = optional(
@@ -77,8 +77,11 @@ const Card = component("Card")
   .prop("title", optional(bindable(text)))
   .prop("tone", optional(literal(oneOf(["neutral", "warning", "danger"]))))
   .prop("children", children())
+  .prop("actions", optional(children()))
   .describe(
-    'A bordered panel with an optional title; groups related content. tone colors the border: warning or danger for "needs attention" groups.',
+    'A bordered panel with an optional title; groups related content. tone colors the border: warning or danger for "needs attention" groups. ' +
+      "actions are Buttons or Dialogs drawn at the right of its header, beside the title: what adds to or acts on what " +
+      'the Card holds (a Properties Card\'s "New property" Dialog).',
   )
   .build();
 
@@ -86,12 +89,14 @@ const Dialog = component("Dialog")
   .prop("label", bindable(text))
   .prop("title", bindable(text))
   .prop("children", children())
+  .prop("when", optional(bindable(boolean)))
   .describe(
     "A button (label, after a plus icon) that opens a dialog (title) over the page holding its children: how a list's page adds a " +
       'record ("New customer", holding the add Form). It closes when a command one of its Buttons sends ' +
       "succeeds; Cancel, Escape and its close button close it without sending. Its Form's solid Button sits at the " +
       "bottom right with a Cancel beside it, which the Dialog adds: give the Form no Cancel of its own. Put it in " +
-      "the page's header Row, beside the Heading.",
+      "the page's header Row, beside the Heading. when, bound to a yes-or-no value, shows it only while that is " +
+      'true ({"@path": "/estimate/canEdit"}).',
   )
   .build();
 
@@ -113,7 +118,12 @@ const Button = component("Button")
   .prop("action", event())
   .prop("variant", optional(literal(oneOf(["solid", "outline", "ghost"]))))
   .prop("disabled", optional(bindable(boolean)))
-  .describe("A button. Its action is an event the app handles (name it as a verb: saveCustomer, sendInvoice).")
+  .prop("when", optional(bindable(boolean)))
+  .describe(
+    "A button. Its action is an event the app handles (name it as a verb: saveCustomer, sendInvoice). when, bound " +
+      "to a yes-or-no value of the record, shows it only while that is true: what the record allows now " +
+      '({"@path": "/estimate/canSend"}), as a DataTable action\'s when does for a row.',
+  )
   .build();
 
 const TableRow = param("T");
@@ -160,7 +170,8 @@ const DataTable = component("DataTable")
     "A paged, sortable table of records. rows binds to a page of records in the data model; paging writes pageIndex. " +
       "pageIndex, sortBy and sortDirection are always bound to paths (the query's args read them): without them its pager and headers would do nothing. " +
       "Each column shows one field; a column with sort is sortable: clicking its header writes sortBy (the column's sort) and sortDirection. " +
-      'link makes the column\'s cells links to an app route whose $params are row fields: {to: "/jobs/$id", params: {id: "id"}}. ' +
+      'link makes the column\'s cells links to an app route whose $params are row fields: {to: "/jobs/$id", params: {id: "id"}}; ' +
+      "a click anywhere on a row opens its first link column's route, so link the record's own page on its first column. " +
       "format: date for ISO dates (yyyy-mm-dd), time for a time of day as HH:mm (10:30), money for {minorUnits, currency}, " +
       'badge for a short status word, list for an array of strings shown joined with ", ". ' +
       'emptyText is what a column shows for a missing value (null, "" or an empty list), e.g. "All day" for a time column. ' +
@@ -188,6 +199,33 @@ const CardList = component("CardList")
       "rows binds to an array in the data model; title is the field shown as each card's heading; " +
       "lines are further fields shown under it (format: text, money, date); badge shows one field as a status word, " +
       "with tones mapping value to neutral, info, success, warning or danger.",
+  )
+  .build();
+
+const ListedRecord = param("T");
+const DataList = component("DataList")
+  .generic(ListedRecord)
+  .prop("record", bindable(ListedRecord))
+  .prop(
+    "items",
+    literal(
+      array(
+        record({
+          label: text,
+          field: fieldOf(ListedRecord),
+          format: optional(oneOf(["text", "number", "money", "date", "time", "badge", "list"])),
+          emptyText: optional(text),
+          tones: optional(map(tone)),
+        }),
+      ),
+    ),
+  )
+  .rule("an item's format fits its field's type: money for a money field, date for a date field")
+  .describe(
+    "One record's fields as labelled values, a label beside each: how a detail page shows its record " +
+      '(record bound to a lookup\'s answer, {"@path": "/customer"}). Each item shows one field under its label, ' +
+      "formatted as a DataTable column's format says (money, date, time, badge with tones, list, number). " +
+      'A missing value (null, "" or an empty list) shows emptyText, or a muted dash without one.',
   )
   .build();
 
@@ -335,6 +373,7 @@ export const PRIMITIVES = [
   DateTimeField,
   FilterChips,
   CardList,
+  DataList,
   Column,
   Row,
   Heading,

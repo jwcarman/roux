@@ -57,6 +57,42 @@ made overnight without James are marked *call*, for his review.
 - **No way to act on a row.** Retiring a service needed a page of its own or a form with an id.
   *Fixed in roux:* a DataTable's `actions`, buttons at the end of each row sending its fields, shown
   only where a yes-or-no field of the row says so (`canRetire`, `canRestore`).
+- **A detail page's command couldn't reach the route's id.** Adding a property on
+  `/customers/$customerId` needs the customer's id, but a `build` saw only the event's context, and a
+  context path to `/customer/id` is refused, since nothing on the surface shows it. *Fixed in roux:*
+  `build(context, route)` reads the page's `$params` by name (`route.customerId`); one the route lacks
+  sends nothing and says so.
+- **A detail page had no way to show its record.** A Text bound to an optional phone is a type error,
+  and labelled values are what every detail page shows. *Fixed in roux:* the catalog's `DataList`
+  (0.10.0): a record's fields as labelled values with a DataTable column's formats, a dash for a
+  missing one.
+- **Only a cell's link opened a record.** James expected to click a row to open it. *Fixed in roux:*
+  a click anywhere on a DataTable's row opens its first link column's route (`TanstackTable`'s
+  `onRowClick`); buttons and links in the row keep their own clicks.
+- **A detail page's commands showed when they couldn't run.** An estimate's Send, Accept and Decline
+  and its add buttons depend on its status; a disabled button leaves the owner guessing why. *Fixed in
+  roux:* a Button's or Dialog's `when`, bound to the record's `canSend`, `canDecide`, `canEdit`: the
+  server says what may be done and the page shows only that. A hidden button's slot takes no space.
+- **A card's add button had nowhere to go.** The customer page has two child lists (estimates,
+  properties); one "New" button in the page header can't say which. *Fixed in roux:* a Card's
+  `actions`, at the right of its title. And a Row inside a Row kept the 16rem a field's slot keeps, so
+  "Send to customer" stopped short of the right edge; a nested Row now takes its children's width.
+- *call:* an estimate's number shows as a text `reference` (`1001`), not a `number` column: it is a
+  name, not an amount, so it reads at the start of its cell, not lined up at the end like a count.
+- *call:* `scripts/seed.sql` gives a fresh database five customers, their properties and a price
+  book, so the pages show something on a first look. roux could seed through the app's own commands;
+  noted.
+- **`make db-reset` reset the wrong database.** It dropped `app` (the template's name), but
+  `scripts/dev.sh` runs plumbing on `plumbing`, so two examples on one machine don't share a
+  database. After a migration was edited in place the dev server refused to start ("modified after
+  it was applied"). *Fixed here:* `db-reset` drops `plumbing`. The template is consistent; the slip
+  was renaming the database in one place.
+- *call:* the price-book picker labels each service with its price ("Drain cleaning ($189.00)"), so
+  the owner sees what a line costs before adding it; the label is built by the lookup, in Go.
+- **No way back from a detail page but the sidebar.** *roux could:* a breadcrumb above a detail
+  page's heading ("Customers / Dana Diaz"), from the route and the record's name.
+- *call:* the customers list calls the first property's column "Property" and the add dialog's line
+  "Property address", in the trade's words (James: "Let's use domain language").
 - **Changing a customer needs a form filled from a lookup.** A surface's form starts from a `local`
   value; nothing starts it from a lookup's answer (with its version, for a 409). Customers can be
   added, not edited, this round. Already on the catalog roadmap's first tier.

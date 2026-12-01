@@ -86,6 +86,7 @@ export interface DeclineEstimate {
 export interface Estimate {
   id: string;
   number: number;
+  title: string;
   customerId: string;
   customerName: string;
   propertyLabel: string;
@@ -133,6 +134,7 @@ export interface EstimateLinesArgs {
 export interface EstimateRow {
   id: string;
   number: number;
+  reference: string;
   customerName: string;
   propertyLabel: string;
   status: "Draft" | "Sent" | "Accepted" | "Declined";

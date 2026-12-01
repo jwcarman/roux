@@ -1,0 +1,262 @@
+{
+  "id": "customer",
+  "components": [
+    {
+      "id": "root",
+      "component": "Column",
+      "children": ["name", "contactCard", "estimatesCard", "propertiesCard"]
+    },
+    {
+      "id": "name",
+      "component": "Heading",
+      "text": {
+        "@path": "/customer/name"
+      },
+      "size": "xl"
+    },
+    {
+      "id": "contactCard",
+      "component": "Card",
+      "title": "Contact",
+      "children": ["contact"]
+    },
+    {
+      "id": "contact",
+      "component": "DataList",
+      "record": {
+        "@path": "/customer"
+      },
+      "items": [
+        {
+          "label": "Phone",
+          "field": "phone"
+        },
+        {
+          "label": "Email",
+          "field": "email"
+        }
+      ]
+    },
+    {
+      "id": "propertiesCard",
+      "component": "Card",
+      "title": "Properties",
+      "children": ["properties"],
+      "actions": ["addingProperty"]
+    },
+    {
+      "id": "properties",
+      "component": "DataTable",
+      "rows": {
+        "@path": "/properties"
+      },
+      "pageIndex": {
+        "@path": "/propertiesArgs/pageIndex"
+      },
+      "sortBy": {
+        "@path": "/propertiesArgs/sortBy"
+      },
+      "sortDirection": {
+        "@path": "/propertiesArgs/sortDirection"
+      },
+      "emptyText": "No properties yet",
+      "columns": [
+        {
+          "header": "Address",
+          "field": "address",
+          "sort": "ADDRESS"
+        },
+        {
+          "header": "City",
+          "field": "city"
+        },
+        {
+          "header": "Postal code",
+          "field": "postalCode"
+        },
+        {
+          "header": "Note",
+          "field": "note",
+          "emptyText": "\u2014"
+        }
+      ]
+    },
+    {
+      "id": "addingProperty",
+      "component": "Dialog",
+      "label": "New property",
+      "title": "Add a property",
+      "children": ["propertyForm"]
+    },
+    {
+      "id": "propertyForm",
+      "component": "Form",
+      "children": ["draftAddress", "place", "draftNote", "addProperty"]
+    },
+    {
+      "id": "draftAddress",
+      "component": "InputField",
+      "label": "Address",
+      "value": {
+        "@path": "/draft/address"
+      }
+    },
+    {
+      "id": "place",
+      "component": "Row",
+      "children": ["draftCity", "draftPostalCode"]
+    },
+    {
+      "id": "draftCity",
+      "component": "InputField",
+      "label": "City",
+      "value": {
+        "@path": "/draft/city"
+      }
+    },
+    {
+      "id": "draftPostalCode",
+      "component": "InputField",
+      "label": "Postal code",
+      "value": {
+        "@path": "/draft/postalCode"
+      }
+    },
+    {
+      "id": "draftNote",
+      "component": "InputField",
+      "label": "Note",
+      "value": {
+        "@path": "/draft/note"
+      }
+    },
+    {
+      "id": "addProperty",
+      "component": "Button",
+      "label": "Add property",
+      "action": {
+        "event": {
+          "name": "addProperty",
+          "context": {
+            "address": {
+              "@path": "/draft/address"
+            },
+            "city": {
+              "@path": "/draft/city"
+            },
+            "postalCode": {
+              "@path": "/draft/postalCode"
+            },
+            "note": {
+              "@path": "/draft/note"
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "estimatesCard",
+      "component": "Card",
+      "title": "Estimates",
+      "children": ["estimates"],
+      "actions": ["startingEstimate"]
+    },
+    {
+      "id": "estimates",
+      "component": "DataTable",
+      "rows": {
+        "@path": "/estimates"
+      },
+      "pageIndex": {
+        "@path": "/estimatesArgs/pageIndex"
+      },
+      "sortBy": {
+        "@path": "/estimatesArgs/sortBy"
+      },
+      "sortDirection": {
+        "@path": "/estimatesArgs/sortDirection"
+      },
+      "emptyText": "No estimates yet",
+      "columns": [
+        {
+          "header": "Estimate",
+          "field": "reference",
+          "sort": "NUMBER",
+          "link": {
+            "to": "/estimates/$estimateId",
+            "params": {
+              "estimateId": "id"
+            }
+          }
+        },
+        {
+          "header": "Property",
+          "field": "propertyLabel"
+        },
+        {
+          "header": "Status",
+          "field": "status",
+          "format": "badge",
+          "tones": {
+            "Draft": "neutral",
+            "Sent": "info",
+            "Expired": "warning",
+            "Accepted": "success",
+            "Declined": "danger"
+          }
+        },
+        {
+          "header": "Expires",
+          "field": "expiresOn",
+          "format": "date",
+          "emptyText": "\u2014"
+        },
+        {
+          "header": "Total",
+          "field": "total",
+          "sort": "TOTAL",
+          "format": "money"
+        }
+      ]
+    },
+    {
+      "id": "startingEstimate",
+      "component": "Dialog",
+      "label": "New estimate",
+      "title": "Start an estimate",
+      "children": ["estimateForm"]
+    },
+    {
+      "id": "estimateForm",
+      "component": "Form",
+      "children": ["estimateProperty", "createEstimate"]
+    },
+    {
+      "id": "estimateProperty",
+      "component": "SelectField",
+      "label": "Property",
+      "value": {
+        "@path": "/estimateDraft/propertyId"
+      },
+      "options": {
+        "@path": "/propertyChoices/properties"
+      },
+      "placeholder": "Which property?"
+    },
+    {
+      "id": "createEstimate",
+      "component": "Button",
+      "label": "Start estimate",
+      "action": {
+        "event": {
+          "name": "createEstimate",
+          "context": {
+            "propertyId": {
+              "@path": "/estimateDraft/propertyId"
+            }
+          }
+        }
+      }
+    }
+  ]
+}

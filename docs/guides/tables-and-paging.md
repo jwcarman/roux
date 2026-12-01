@@ -623,8 +623,10 @@ export function OpenItemsTable() {
   `getRowId`, `params`, `onParamsChange`). The result is `{ table, page, isLoading, isError, refetch
   }`: the TanStack `table`, the `PageDto` on screen (the last one loaded while the next loads),
   `isLoading` while the first page loads, `isError` when a page failed.
-- `TanstackTable` (`TanstackTableProps<T>`: `table`, `isLoading?`, `isError?`, `emptyText?`, and
-  Chakra `Table.Root` props) draws the rows and the sortable headers; while it loads with no rows, three
+- `TanstackTable` (`TanstackTableProps<T>`: `table`, `isLoading?`, `isError?`, `emptyText?`,
+  `onRowClick?`, and Chakra `Table.Root` props) draws the rows and the sortable headers;
+  `onRowClick(row)` opens a row from a click anywhere on it but a link, button or field in it, and
+  shows a pointer over it: the pointer's shortcut, so keep a link to the same place in a cell; while it loads with no rows, three
   placeholder rows and a `status` named "Loading".
 - `TableView` (`TableViewProps<T>`: `TanstackTable`'s props plus `pageSizes?`, `fixedPageSize?`) is `TanstackTable`
   with the pager (more than one page), the status and the page size (more rows than the smallest size)

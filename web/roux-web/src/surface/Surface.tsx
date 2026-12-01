@@ -191,6 +191,27 @@ function checkParams(wiring: Wiring, params: Params): void {
     }
   }
 }
+/** The page's route params as a command's build reads them: one the route lacks throws, naming the fix. */
+function routeOf(params: Params): Readonly<Record<string, string>> {
+  return new Proxy(
+    {},
+    {
+      get: (_target, name) => {
+        // A symbol is no param's name: its String() names no param either, so it throws too.
+        const param = String(name);
+        const value = params[param];
+        if (value === undefined) {
+          throw new Error(
+            `it reads the route's $${param}, but this page's route has none: render the surface on a route whose ` +
+              `path has $${param} (as /things/$${param}), or send the value in the event's context.`,
+          );
+        }
+        return value;
+      },
+    },
+  );
+}
+
 const argPaths = (port: Port): string[] =>
   Object.values(port.args)
     .filter(isPath)
@@ -333,7 +354,7 @@ function Live({
     // A build that throws is the binding's mistake, not the server's refusal: it says so, naming the event.
     let input: unknown;
     try {
-      input = event.build(context);
+      input = event.build(context, routeOf(routeParams));
     } catch (error) {
       notify.error(`"${action.name}": its build threw: ${String(error)}`);
       return;

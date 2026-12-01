@@ -69,7 +69,8 @@ select e.id, e.number, e.customer_id, c.name as customer_name, p.label as proper
        to_money(a.tax, e.currency) as tax,
        to_money(a.subtotal + a.tax, e.currency) as total,
        a.subtotal + a.tax as total_minor_units,
-       a.line_count
+       a.line_count,
+       e.number::text as reference
   from estimate e
   join customer c on c.id = e.customer_id
   join property_list p on p.id = e.property_id

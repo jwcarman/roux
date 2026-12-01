@@ -26,6 +26,12 @@ All notable changes to this project are documented in this file. The format foll
   `from`/`to` not read, a switch with no path) is refused, naming the fix.
 - **`url(param, initial)`** in a binding: a path kept in the URL's search parameter, so a refresh,
   Back and a shared link keep it.
+- **A detail page's record and commands.** `DataList` (catalog 0.10.0) shows one record's fields as
+  labelled values, a dash for a missing one; a Button's or Dialog's `when` shows it only while a
+  yes-or-no value (the record's `canSend`) is true; a Card's `actions` (an add Dialog) sit at the right
+  of its title; a command's `build` takes the page's route params,
+  `(property, route) => ({ ...property, customerId: route.customerId })`; a click anywhere on a
+  DataTable's row opens its first link column's route (`TanstackTable`'s `onRowClick`).
 - **Detail pages on a surface.** A binding's query arg may be `param(name)`, the route's `$name`; a
   command's `{ navigate }` may go to a route with `$params`, filled from its result.
 - **`Dialog`, row actions and a count column in the catalog** (catalog 0.9.0): a button, a plus icon

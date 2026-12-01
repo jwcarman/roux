@@ -1,6 +1,6 @@
-// Records from the data model: DataTable (roux's TableView) for desks, CardList for phones.
-import { Badge, Box, Button, Card, Link as ChakraLink, HStack, Text, VStack } from "@chakra-ui/react";
-import { Link as RouterLink } from "@tanstack/react-router";
+// Records from the data model: DataTable (roux's TableView) for desks, CardList for phones, DataList for one record.
+import { Badge, Box, Button, Card, Link as ChakraLink, DataList, HStack, Text, VStack } from "@chakra-ui/react";
+import { Link as RouterLink, useNavigate } from "@tanstack/react-router";
 import {
   functionalUpdate,
   getCoreRowModel,
@@ -13,7 +13,7 @@ import { rouxCatalog } from "../../a2ui";
 import { TableView } from "../../table";
 import { defineComponent, formatValue, TONES, useComponentId, useSurfaceModel, type Tone } from "./layout";
 
-const { CardList: CardListApi, DataTable: DataTableApi } = rouxCatalog.apis;
+const { CardList: CardListApi, DataList: DataListApi, DataTable: DataTableApi } = rouxCatalog.apis;
 
 type Record = { [field: string]: unknown };
 type Tones = { [value: string]: Tone };
@@ -82,13 +82,19 @@ export const asRows = (rows: unknown): Record[] => (isServerPage(rows) ? rows.da
 const isEmpty = (value: unknown): boolean =>
   value == null || value === "" || (Array.isArray(value) && value.length === 0);
 
+type ColumnLink = NonNullable<Column["link"]>;
+
+/** A link's route params, each read from the row's field it names. */
+const paramsOf = (link: ColumnLink, row: Record): { [name: string]: unknown } =>
+  Object.fromEntries(Object.entries(link.params).map(([name, field]) => [name, row[field]]));
+
 /** A cell's text, or, for a column with a link, a link to the app route whose params are the row's fields. */
 function Cell({ column, value, row }: { column: Column; value: unknown; row: Record }) {
   if (column.emptyText !== undefined && isEmpty(value)) return <Text color="fg.muted">{column.emptyText}</Text>;
   if (column.format === "badge") return <ToneBadge value={value} tones={column.tones} />;
   const text = formatValue(value, column.format);
   if (!column.link) return text;
-  const params = Object.fromEntries(Object.entries(column.link.params).map(([name, field]) => [name, row[field]]));
+  const params = paramsOf(column.link, row);
   return (
     <ChakraLink asChild>
       <RouterLink to={column.link.to} params={params}>
@@ -148,6 +154,10 @@ function ServerTableView({
       cell: (info) => <RowActions actions={actions} row={info.row.original} />,
     });
   }
+  // A row opens where its first linked column goes: the record's own page, a click away anywhere on the row.
+  const navigate = useNavigate();
+  const opens = columns.find((c) => c.link !== undefined)?.link;
+  const onRowClick = opens && ((row: Record) => void navigate({ to: opens.to, params: paramsOf(opens, row) }));
   const { pageIndex, pageSize, totalElementCount, totalPageCount } = page.pagination;
   const sorting = sortingOf(paging.sortBy, paging.sortDirection);
   const table = useReactTable({
@@ -169,7 +179,7 @@ function ServerTableView({
       paging.setPageIndex(0);
     },
   });
-  return <TableView table={table} emptyText={emptyText ?? "Nothing yet"} fixedPageSize />;
+  return <TableView table={table} emptyText={emptyText ?? "Nothing yet"} fixedPageSize onRowClick={onRowClick} />;
 }
 
 const DataTable = defineComponent(DataTableApi, ({ props }) => (
@@ -220,4 +230,27 @@ const CardList = defineComponent(CardListApi, ({ props }) => {
   );
 });
 
-export const dataComponents = [DataTable, CardList];
+/** What a DataList shows for a missing value when its item names no emptyText: a dash, not a blank. */
+const NO_VALUE = "—";
+
+const DataListC = defineComponent(DataListApi, ({ props }) => {
+  const shown = (props.record ?? {}) as Record;
+  return (
+    <DataList.Root data-component-id={useComponentId()} orientation="horizontal" gap="3">
+      {props.items.map((item) => (
+        <DataList.Item key={item.field}>
+          <DataList.ItemLabel>{item.label}</DataList.ItemLabel>
+          <DataList.ItemValue>
+            <Cell
+              column={{ ...item, header: item.label, emptyText: item.emptyText ?? NO_VALUE }}
+              value={shown[item.field]}
+              row={shown}
+            />
+          </DataList.ItemValue>
+        </DataList.Item>
+      ))}
+    </DataList.Root>
+  );
+});
+
+export const dataComponents = [DataTable, CardList, DataListC];

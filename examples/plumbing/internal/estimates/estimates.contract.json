@@ -7,6 +7,7 @@
     "EstimateRow": {
       "id": "id",
       "number": "integer",
+      "reference": "text",
       "customerName": "text",
       "propertyLabel": "text",
       "status": { "choice": ["Draft", "Sent", "Accepted", "Declined"] },
@@ -17,6 +18,7 @@
     "Estimate": {
       "id": "id",
       "number": "integer",
+      "title": "text",
       "customerId": "id",
       "customerName": "text",
       "propertyLabel": "text",

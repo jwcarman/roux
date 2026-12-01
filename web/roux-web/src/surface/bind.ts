@@ -131,7 +131,7 @@ export type NavigateStep<R = unknown> =
 /** An event bound to a command; `X` is what the event carries, which the command's input is built from. */
 export type CommandBinding<X> = {
   command: string;
-  build: (context: X) => unknown;
+  build: (context: X, route: Readonly<Record<string, string>>) => unknown;
   onSuccess?: Steps<never>;
 };
 /** The steps after a command's success, whose result is `R`: a navigate, if there is one, comes last. */
@@ -165,12 +165,13 @@ export type Tools<D, Q, C> = {
   param: (name: string) => RouteParam;
   /**
    * Runs the command `name` with the input `build` makes from what the event carries, each entry first read by its
-   * input's rule (text trimmed, an optional blank as null). The server's message for an input shows under the field
+   * input's rule (text trimmed, an optional blank as null), and from the page's route params, by name (a detail
+   * page's `route.customerId` on `/customers/$customerId`; one the route lacks throws, naming it). The server's message for an input shows under the field
    * that sends it, or in a toast when none does; `onSuccess` runs after the queries the command affects are refetched.
    */
   command: <N extends keyof C & string, X>(
     name: N,
-    build: (context: ReadBy<X, InputOf<C, N>>) => InputOf<C, N>,
+    build: (context: ReadBy<X, InputOf<C, N>>, route: Readonly<Record<string, string>>) => InputOf<C, N>,
     then?: { onSuccess?: Steps<ResultOf<C, N>> },
   ) => CommandBinding<X>;
   /** Goes to the page `to`, a route of the app. */
@@ -201,7 +202,7 @@ export type Effect =
   | { navigate: string; params?: (result: unknown) => Record<string, string> };
 export type CommandWiring = {
   command: string;
-  build: (context: Record<string, unknown>) => unknown;
+  build: (context: Record<string, unknown>, route: Readonly<Record<string, string>>) => unknown;
   onSuccess: Effect[];
 };
 export type EventWiring = CommandWiring | { navigate: string };
@@ -246,7 +247,11 @@ function bindWith<D, E, Q, C>(contract: ContractEvents, spec: (tools: Tools<D, Q
       return made;
     },
     // build reads the context after run has read each entry by its rule (ReadBy); stored, it takes what run gives.
-    command: (name, build, then) => ({ command: name, build: build as (context: unknown) => unknown, ...then }),
+    command: (name, build, then) => ({
+      command: name,
+      build: build as (context: unknown, route: Readonly<Record<string, string>>) => unknown,
+      ...then,
+    }),
     navigate: (to) => ({ navigate: to }),
     none: () => ({}),
   };

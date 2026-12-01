@@ -42,6 +42,7 @@ const DialogC = defineComponent(DialogApi, ({ props, buildChild }) => {
       }),
     [successes],
   );
+  if (props.when === false) return null;
   return (
     <Dialog.Root size="lg" open={open} onOpenChange={(event) => setOpen(event.open)} lazyMount unmountOnExit>
       <Dialog.Trigger asChild>

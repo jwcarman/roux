@@ -29,8 +29,9 @@ const prompt = rouxCatalog.promptEntries;        // each component's description
   `schema`). A renderer passes it to `createComponentImplementation`; the schema's type is the props it receives.
 - `rouxCatalog.componentApis` — the same APIs, in order.
 - `rouxCatalog.catalog()` — a new web_core `Catalog` of the components and A2UI v1.0's check functions, under
-  `CATALOG_ID` (`https://jwcarman.github.io/roux/a2ui/catalog-v1.json`). `CATALOG_VERSION` (`0.9.0`) is the catalog's
-  version (0.9.0: `Dialog` is new, a DataTable takes `actions` and a `number` column, an InputField `search` and
+  `CATALOG_ID` (`https://jwcarman.github.io/roux/a2ui/catalog-v1.json`). `CATALOG_VERSION` (`0.10.0`) is the catalog's
+  version (0.10.0: `DataList` is new, a Button and a Dialog take `when`, and a click on a DataTable's row opens its first
+  link column's route; 0.9.0: `Dialog` is new, a DataTable takes `actions` and a `number` column, an InputField `search` and
   `url`; 0.8.0: `MoneyField` and `DateTimeField` are new; 0.7.0: `NumberField` and `CheckboxField` are new; 0.6.0: `MultiSelectField` is new; 0.5.0: `InputField` and `SelectField` lost `required`,
   `serverError` and `@checks`; a field's rules come from its command's input).
 - `rouxCatalog.document` — the A2UI catalog document (JSON), with the typed definitions under
@@ -39,15 +40,18 @@ const prompt = rouxCatalog.promptEntries;        // each component's description
   agent reads about each one.
 
 `PRIMITIVES` is the list of definitions behind it: Column, Row, Heading, Text, Card, Dialog, Stat, Button, DataTable,
-CardList, Form, InputField, SelectField, MultiSelectField, NumberField, CheckboxField, MoneyField, DateTimeField, FilterChips and Calendar. Row and Column lay out like flexbox: `gap`, `justify` (start, center,
+CardList, DataList, Form, InputField, SelectField, MultiSelectField, NumberField, CheckboxField, MoneyField, DateTimeField, FilterChips and Calendar. Row and Column lay out like flexbox: `gap`, `justify` (start, center,
 end, spaceBetween, spaceAround, spaceEvenly, stretch), `align` (start, center, end, stretch), and a child's
 `weight` (its share of the spare space). A Row's children share its width equally; once the Row sets `justify`,
 each takes its own width and `justify` places them, while a weighted child still grows.
 A Button in a Row always takes its own width and lines up with the bottom of the inputs beside it (not of
 the space each field keeps under its input for a message), so an "Add" button sits level with its input whatever the
 Row's `justify` or the fields' weights, and while a field shows an error. A CheckboxField in a Row does the same: it
-takes its own width and its box sits level with the inputs beside it. A DataTable alone in a Card fills it edge to
-edge. A Form submits as roux's other forms do (`form.Form`): its one solid Button is its submit, and a click on it
+takes its own width and its box sits level with the inputs beside it. A Row inside a Row takes only the width its
+children need. A DataTable alone in a Card fills it edge to
+edge. A Card's `actions` are components (a Dialog, a Button) at the right of its title, so a card of a record's
+child rows carries its own add button. A slot whose only child shows nothing (a Button hidden by `when`) takes no
+space. A Form submits as roux's other forms do (`form.Form`): its one solid Button is its submit, and a click on it
 or Enter in a field checks every field, shows each failing check, and runs the Button's action only if all pass. So an
 add bar works from the keyboard. An outline or ghost Button (a Cancel) runs its
 own action on its click and never on Enter. A second solid Button in a Form shows an error in its place: make it
@@ -74,6 +78,29 @@ context from the row, and refuses an event sent with two different contexts:
 
 ```json
 "actions": [{ "label": "Retire", "event": "retirePriceItem", "context": { "id": "id" }, "when": "canRetire" }]
+```
+
+A column's `link` makes its cells links to an app route, `{ "to": "/customers/$customerId", "params": { "customerId":
+"id" } }`, and a click anywhere else on the row (not on a button, link or field in it) opens the first link column's
+route too: put the record's own page on the first linked column. The linked cell stays a real link, for the keyboard
+and a screen reader.
+
+A Button's or a Dialog's `when`, bound to a yes-or-no value, shows it only while that is true: what the record on
+the page allows now, as a row action's `when` does for a row. The server's record says it (`canSend`, `canDecide`),
+so the page never offers what the server would refuse; a hidden Button takes no room in its Row:
+
+```json
+{ "id": "send", "component": "Button", "label": "Send", "when": { "@path": "/estimate/canSend" },
+  "action": { "event": { "name": "sendEstimate", "context": { "id": { "@path": "/estimate/id" } } } } }
+```
+
+`DataList` shows one record's fields as labelled values, a label beside each: how a detail page shows its record.
+`record` binds to the record (a lookup's answer), and each of its `items` names a field under a `label`, with a
+DataTable column's `format`, `tones` and `emptyText`. A missing value shows `emptyText`, or a muted dash without one:
+
+```json
+{ "id": "contact", "component": "DataList", "record": { "@path": "/customer" },
+  "items": [{ "label": "Phone", "field": "phone" }, { "label": "Email", "field": "email" }] }
 ```
 
 `Dialog` is a button (`label`, after a plus icon) that opens a dialog (`title`) over the page holding its `children`: a list page's add

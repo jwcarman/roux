@@ -18,7 +18,16 @@ export type TanstackTableProps<T> = Omit<TableRootProps, "children"> & {
   isError?: boolean;
   /** Shown in place of rows when there are none. */
   emptyText?: string;
+  /**
+   * Opens a row: a click anywhere on it, except on a link, button or field inside it, calls this with its record.
+   * It is the pointer's shortcut; keep a link to the same place in one of its cells for the keyboard.
+   */
+  onRowClick?: (row: T) => void;
 };
+
+/** A click that a link, button or field inside the row answers itself. */
+const isOwnClick = (target: EventTarget): boolean =>
+  target instanceof Element && target.closest("a, button, input, select, textarea, label") !== null;
 
 function ariaSort<T>(header: Header<T, unknown>): "ascending" | "descending" | "none" {
   const sorted = header.column.getIsSorted();
@@ -65,6 +74,7 @@ export function TanstackTable<T>({
   isLoading = false,
   isError = false,
   emptyText = "No rows.",
+  onRowClick,
   ...props
 }: TanstackTableProps<T>) {
   const rows = table.getRowModel().rows;
@@ -114,7 +124,16 @@ export function TanstackTable<T>({
         </Table.Header>
         <Table.Body>
           {rows.map((row) => (
-            <Table.Row key={row.id}>
+            <Table.Row
+              key={row.id}
+              cursor={onRowClick && "pointer"}
+              onClick={
+                onRowClick &&
+                ((event) => {
+                  if (!isOwnClick(event.target)) onRowClick(row.original);
+                })
+              }
+            >
               {row.getVisibleCells().map((cell) => (
                 <Table.Cell key={cell.id} {...CELL} textAlign={alignOf(cell.column.columnDef.meta)}>
                   {flexRender(cell.column.columnDef.cell, cell.getContext())}

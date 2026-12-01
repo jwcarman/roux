@@ -1,0 +1,69 @@
+// Generated from customer.surface.json and the typed catalog. Do not edit.
+import type { IsoDate, Money, Pagination } from "@jwcarman/roux-web/surface";
+
+/** What the customer surface shows, by top-level path: each is bound to a query or kept locally. */
+export interface CustomerSurfaceData {
+  customer: {
+    name: string;
+    phone: string | null;
+    email: string | null;
+  };
+  estimates: {
+    data: {
+      reference: string | null;
+      id: string;
+      propertyLabel: string | null;
+      status: string | null;
+      expiresOn: IsoDate | null;
+      total: Money | null;
+    }[];
+    pagination: Pagination;
+  };
+  estimatesArgs: {
+    pageIndex: number;
+    sortBy: string;
+    sortDirection: string;
+  };
+  estimateDraft: {
+    propertyId: string;
+  };
+  propertyChoices: {
+    properties: {
+      value: string;
+      label: string;
+    }[];
+  };
+  properties: {
+    data: {
+      address: string | null;
+      city: string | null;
+      postalCode: string | null;
+      note: string | null;
+    }[];
+    pagination: Pagination;
+  };
+  propertiesArgs: {
+    pageIndex: number;
+    sortBy: string;
+    sortDirection: string;
+  };
+  draft: {
+    address: string;
+    city: string;
+    postalCode: string;
+    note: string;
+  };
+}
+
+/** What each of the customer surface's events carries. */
+export interface CustomerSurfaceEvents {
+  createEstimate: {
+    propertyId: string;
+  };
+  addProperty: {
+    address: string;
+    city: string;
+    postalCode: string;
+    note: string;
+  };
+}

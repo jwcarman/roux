@@ -291,6 +291,31 @@ describe("DataTable", () => {
     expect(screen.getByRole("link", { name: "Cy Fox" }).getAttribute("href")).toBe("/members/9");
   });
 
+  it("opens a row where its first link column goes, from a click anywhere on it", async () => {
+    const { element } = startSurface(
+      table({
+        columns: [
+          { header: "At", field: "at" },
+          { header: "Name", field: "name", link: { to: "/members/$memberId", params: { memberId: "id" } } },
+          { header: "Crew", field: "crew", format: "list", link: { to: "/ranks", params: {} } },
+        ],
+      }),
+      { jobs: pageOf(names, {}) },
+    );
+    const { router } = renderInRouter(element);
+    const at = await screen.findByText("10:30");
+
+    await userEvent.click(at.closest("td") as HTMLElement);
+
+    await waitFor(() => expect(router.state.location.pathname).toBe("/members/7"));
+  });
+
+  it("leaves a row alone when no column links", () => {
+    renderSurface(table({ columns: [{ header: "Name", field: "name" }] }), { jobs: pageOf(names, {}) });
+    const [, first] = screen.getAllByRole("row");
+    expect(getComputedStyle(first).cursor).not.toBe("pointer");
+  });
+
   it("list joins with commas", () => {
     renderSurface(table({ columns: [{ header: "Crew", field: "crew", format: "list" }] }), { jobs: pageOf(names, {}) });
     expect(screen.getByText("Cy, Di")).toBeTruthy();
@@ -406,5 +431,54 @@ describe("CardList", () => {
       jobs: "loading",
     });
     expect(screen.getByText("Nothing yet")).toBeTruthy();
+  });
+});
+
+describe("DataList", () => {
+  const customer = {
+    name: "Dana Diaz",
+    phone: null,
+    email: "",
+    owed: { minorUnits: 18900, currency: "USD" },
+    status: "Late",
+  };
+  const list = (items: Record<string, unknown>[]) => [
+    { id: "root", component: "DataList", record: { "@path": "/customer" }, items },
+  ];
+  // A label's value is the element beside it.
+  const valueOf = (label: string) => screen.getByText(label).nextElementSibling as HTMLElement;
+
+  it("shows each item's label beside its value", () => {
+    renderSurface(list([{ label: "Name", field: "name" }]), { customer });
+    expect(within(valueOf("Name")).getByText("Dana Diaz")).toBeInTheDocument();
+  });
+
+  it("shows a dash for a missing value, or the item's emptyText", () => {
+    renderSurface(
+      list([
+        { label: "Phone", field: "phone" },
+        { label: "Email", field: "email", emptyText: "No email" },
+      ]),
+      { customer },
+    );
+    expect(within(valueOf("Phone")).getByText("—")).toBeInTheDocument();
+    expect(within(valueOf("Email")).getByText("No email")).toBeInTheDocument();
+  });
+
+  it("formats a value as a DataTable column does", () => {
+    renderSurface(
+      list([
+        { label: "Owed", field: "owed", format: "money" },
+        { label: "Status", field: "status", format: "badge", tones: { Late: "danger" } },
+      ]),
+      { customer },
+    );
+    expect(within(valueOf("Owed")).getByText("$189.00")).toBeInTheDocument();
+    expect(within(valueOf("Status")).getByText("Late")).toHaveAttribute("data-palette", "red");
+  });
+
+  it("shows dashes before its record is there", () => {
+    renderSurface(list([{ label: "Name", field: "name" }]));
+    expect(within(valueOf("Name")).getByText("—")).toBeInTheDocument();
   });
 });

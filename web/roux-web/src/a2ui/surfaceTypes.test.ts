@@ -85,6 +85,19 @@ describe("surfaceTypes", () => {
     ).toThrow("removeLine is sent with different contexts in different places; give each its own event name.");
   });
 
+  it("aCardsActionsAreItsChildrenNotRowActions", () => {
+    const card: SurfaceComponent = { id: "card", component: "Card", title: "Lines", actions: ["add"], children: [] };
+    const add: SurfaceComponent = {
+      id: "add",
+      component: "Button",
+      label: "Add",
+      action: { event: { name: "addLine", context: { name: at("/draft/name") } } },
+    };
+    const name: SurfaceComponent = { id: "name", component: "InputField", label: "Name", value: at("/draft/name") };
+    const out = types(column("root", ["card", "name"]), card, add, name);
+    expect(out).toContain("  addLine: {\n    name: string;\n  };\n");
+  });
+
   it("aCalendarTypesItsRowsAndPaths", () => {
     const out = types(
       column("root", ["c"]),

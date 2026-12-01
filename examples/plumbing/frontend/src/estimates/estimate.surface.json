@@ -1,0 +1,352 @@
+{
+  "id": "estimate",
+  "components": [
+    {
+      "id": "root",
+      "component": "Column",
+      "children": ["header", "detailsRow", "linesCard"]
+    },
+    {
+      "id": "header",
+      "component": "Row",
+      "justify": "spaceBetween",
+      "align": "center",
+      "children": ["title", "actions"]
+    },
+    {
+      "id": "title",
+      "component": "Heading",
+      "text": {
+        "@path": "/estimate/title"
+      },
+      "size": "xl"
+    },
+    {
+      "id": "actions",
+      "component": "Row",
+      "children": ["send", "accept", "decline"]
+    },
+    {
+      "id": "send",
+      "component": "Button",
+      "label": "Send to customer",
+      "when": {
+        "@path": "/estimate/canSend"
+      },
+      "action": {
+        "event": {
+          "name": "sendEstimate"
+        }
+      }
+    },
+    {
+      "id": "accept",
+      "component": "Button",
+      "label": "Accept",
+      "when": {
+        "@path": "/estimate/canDecide"
+      },
+      "action": {
+        "event": {
+          "name": "acceptEstimate"
+        }
+      }
+    },
+    {
+      "id": "decline",
+      "component": "Button",
+      "label": "Decline",
+      "variant": "outline",
+      "when": {
+        "@path": "/estimate/canDecide"
+      },
+      "action": {
+        "event": {
+          "name": "declineEstimate"
+        }
+      }
+    },
+    {
+      "id": "detailsRow",
+      "component": "Row",
+      "children": ["detailsCard", "totalsCard"]
+    },
+    {
+      "id": "detailsCard",
+      "component": "Card",
+      "title": "Details",
+      "children": ["details"]
+    },
+    {
+      "id": "details",
+      "component": "DataList",
+      "record": {
+        "@path": "/estimate"
+      },
+      "items": [
+        {
+          "label": "Customer",
+          "field": "customerName"
+        },
+        {
+          "label": "Property",
+          "field": "propertyLabel"
+        },
+        {
+          "label": "Status",
+          "field": "status",
+          "format": "badge",
+          "tones": {
+            "Draft": "neutral",
+            "Sent": "info",
+            "Expired": "warning",
+            "Accepted": "success",
+            "Declined": "danger"
+          }
+        },
+        {
+          "label": "Expires",
+          "field": "expiresOn",
+          "format": "date",
+          "emptyText": "When sent"
+        }
+      ]
+    },
+    {
+      "id": "totalsCard",
+      "component": "Card",
+      "title": "Totals",
+      "children": ["totals"]
+    },
+    {
+      "id": "totals",
+      "component": "DataList",
+      "record": {
+        "@path": "/estimate"
+      },
+      "items": [
+        {
+          "label": "Subtotal",
+          "field": "subtotal",
+          "format": "money"
+        },
+        {
+          "label": "Tax",
+          "field": "tax",
+          "format": "money"
+        },
+        {
+          "label": "Total",
+          "field": "total",
+          "format": "money"
+        }
+      ]
+    },
+    {
+      "id": "linesCard",
+      "component": "Card",
+      "title": "Lines",
+      "children": ["lines"],
+      "actions": ["addingService", "addingCustom"]
+    },
+    {
+      "id": "lines",
+      "component": "DataTable",
+      "rows": {
+        "@path": "/lines"
+      },
+      "pageIndex": {
+        "@path": "/linesArgs/pageIndex"
+      },
+      "sortBy": {
+        "@path": "/linesArgs/sortBy"
+      },
+      "sortDirection": {
+        "@path": "/linesArgs/sortDirection"
+      },
+      "emptyText": "No lines yet: add a service from the price book, or a custom line",
+      "columns": [
+        {
+          "header": "Service",
+          "field": "name"
+        },
+        {
+          "header": "Description",
+          "field": "description",
+          "emptyText": ""
+        },
+        {
+          "header": "Qty",
+          "field": "quantity",
+          "format": "number"
+        },
+        {
+          "header": "Unit price",
+          "field": "unitPrice",
+          "format": "money"
+        },
+        {
+          "header": "Amount",
+          "field": "amount",
+          "format": "money"
+        }
+      ],
+      "actions": [
+        {
+          "label": "Remove",
+          "event": "removeLine",
+          "context": {
+            "id": "id"
+          },
+          "when": "canRemove"
+        }
+      ]
+    },
+    {
+      "id": "addingService",
+      "component": "Dialog",
+      "label": "Add service",
+      "title": "Add a service from the price book",
+      "when": {
+        "@path": "/estimate/canEdit"
+      },
+      "children": ["serviceForm"]
+    },
+    {
+      "id": "serviceForm",
+      "component": "Form",
+      "children": ["servicePick", "addService"]
+    },
+    {
+      "id": "servicePick",
+      "component": "Row",
+      "children": ["service", "serviceQuantity"]
+    },
+    {
+      "id": "service",
+      "component": "SelectField",
+      "label": "Service",
+      "value": {
+        "@path": "/serviceDraft/priceItemId"
+      },
+      "options": {
+        "@path": "/priceChoices/items"
+      },
+      "placeholder": "Pick a service",
+      "weight": 3
+    },
+    {
+      "id": "serviceQuantity",
+      "component": "NumberField",
+      "label": "Qty",
+      "value": {
+        "@path": "/serviceDraft/quantity"
+      }
+    },
+    {
+      "id": "addService",
+      "component": "Button",
+      "label": "Add line",
+      "action": {
+        "event": {
+          "name": "addPriceBookLine",
+          "context": {
+            "priceItemId": {
+              "@path": "/serviceDraft/priceItemId"
+            },
+            "quantity": {
+              "@path": "/serviceDraft/quantity"
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "addingCustom",
+      "component": "Dialog",
+      "label": "Custom line",
+      "title": "Add a custom line",
+      "when": {
+        "@path": "/estimate/canEdit"
+      },
+      "children": ["customForm"]
+    },
+    {
+      "id": "customForm",
+      "component": "Form",
+      "children": ["customName", "customDescription", "customPrice", "addCustom"]
+    },
+    {
+      "id": "customName",
+      "component": "InputField",
+      "label": "Name",
+      "value": {
+        "@path": "/customDraft/name"
+      }
+    },
+    {
+      "id": "customDescription",
+      "component": "InputField",
+      "label": "Description",
+      "value": {
+        "@path": "/customDraft/description"
+      }
+    },
+    {
+      "id": "customPrice",
+      "component": "Row",
+      "children": ["customUnitPrice", "customQuantity", "customTaxable"]
+    },
+    {
+      "id": "customUnitPrice",
+      "component": "MoneyField",
+      "label": "Unit price",
+      "value": {
+        "@path": "/customDraft/unitPrice"
+      }
+    },
+    {
+      "id": "customQuantity",
+      "component": "NumberField",
+      "label": "Qty",
+      "value": {
+        "@path": "/customDraft/quantity"
+      }
+    },
+    {
+      "id": "customTaxable",
+      "component": "CheckboxField",
+      "label": "Taxable",
+      "value": {
+        "@path": "/customDraft/taxable"
+      }
+    },
+    {
+      "id": "addCustom",
+      "component": "Button",
+      "label": "Add line",
+      "action": {
+        "event": {
+          "name": "addCustomLine",
+          "context": {
+            "name": {
+              "@path": "/customDraft/name"
+            },
+            "description": {
+              "@path": "/customDraft/description"
+            },
+            "unitPrice": {
+              "@path": "/customDraft/unitPrice"
+            },
+            "quantity": {
+              "@path": "/customDraft/quantity"
+            },
+            "taxable": {
+              "@path": "/customDraft/taxable"
+            }
+          }
+        }
+      }
+    }
+  ]
+}

@@ -59,7 +59,7 @@ describe("roux's primitives", () => {
   it("are listed in the prompt's order", () => {
     expect(PRIMITIVES.map((def) => def.name)).toEqual(Object.keys(golden.components));
     expect(rouxCatalog.catalog().id).toBe(CATALOG_ID);
-    expect(CATALOG_VERSION).toBe("0.9.0");
+    expect(CATALOG_VERSION).toBe("0.10.0");
   });
 
   it("keep tasting's descriptions, with Row and Column's layout, a Form's Enter and a DataTable's paging explained", () => {
@@ -151,6 +151,10 @@ describe("roux's primitives", () => {
     expect(typing.CardList).toEqual([
       ["T"],
       ["a line's format fits its field's type: money for a money field, date for a date field"],
+    ]);
+    expect(typing.DataList).toEqual([
+      ["T"],
+      ["an item's format fits its field's type: money for a money field, date for a date field"],
     ]);
     expect(table?.props.rows).toEqual({
       kind: "bindable",

@@ -70,7 +70,7 @@ var list = page.New(page.ListConfig[EstimatesSort, EstimateRow]{
 		EstimatesSortTotal:    {page.By("total_minor_units"), page.By("number")},
 	},
 	DefaultSort: EstimatesSortNumber,
-	Search:      []page.Field{page.Contains("customer_name"), page.Contains("property_label")},
+	Search:      []page.Field{page.Contains("reference"), page.Contains("customer_name"), page.Contains("property_label")},
 })
 
 // lines is the estimateLines query's paginator, in the order they were added.

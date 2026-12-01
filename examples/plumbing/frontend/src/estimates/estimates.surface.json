@@ -1,0 +1,128 @@
+{
+  "id": "estimates",
+  "components": [
+    {
+      "id": "root",
+      "component": "Column",
+      "children": ["title", "filters", "table"]
+    },
+    {
+      "id": "title",
+      "component": "Heading",
+      "text": "Estimates",
+      "size": "xl"
+    },
+    {
+      "id": "filters",
+      "component": "Form",
+      "children": ["filterRow"]
+    },
+    {
+      "id": "filterRow",
+      "component": "Row",
+      "children": ["search", "status"]
+    },
+    {
+      "id": "search",
+      "component": "InputField",
+      "label": "Search",
+      "value": {
+        "@path": "/estimatesArgs/search"
+      },
+      "type": "search"
+    },
+    {
+      "id": "status",
+      "component": "FilterChips",
+      "label": "Show",
+      "value": {
+        "@path": "/estimatesArgs/status"
+      },
+      "options": [
+        {
+          "value": "",
+          "label": "All"
+        },
+        {
+          "value": "draft",
+          "label": "Draft"
+        },
+        {
+          "value": "sent",
+          "label": "Sent"
+        },
+        {
+          "value": "accepted",
+          "label": "Accepted"
+        },
+        {
+          "value": "declined",
+          "label": "Declined"
+        }
+      ]
+    },
+    {
+      "id": "table",
+      "component": "DataTable",
+      "rows": {
+        "@path": "/estimates"
+      },
+      "pageIndex": {
+        "@path": "/estimatesArgs/pageIndex"
+      },
+      "sortBy": {
+        "@path": "/estimatesArgs/sortBy"
+      },
+      "sortDirection": {
+        "@path": "/estimatesArgs/sortDirection"
+      },
+      "emptyText": "No estimates yet: start one from a customer's page",
+      "columns": [
+        {
+          "header": "Estimate",
+          "field": "reference",
+          "sort": "NUMBER",
+          "link": {
+            "to": "/estimates/$estimateId",
+            "params": {
+              "estimateId": "id"
+            }
+          }
+        },
+        {
+          "header": "Customer",
+          "field": "customerName",
+          "sort": "CUSTOMER"
+        },
+        {
+          "header": "Property",
+          "field": "propertyLabel"
+        },
+        {
+          "header": "Status",
+          "field": "status",
+          "format": "badge",
+          "tones": {
+            "Draft": "neutral",
+            "Sent": "info",
+            "Expired": "warning",
+            "Accepted": "success",
+            "Declined": "danger"
+          }
+        },
+        {
+          "header": "Expires",
+          "field": "expiresOn",
+          "format": "date",
+          "emptyText": "\u2014"
+        },
+        {
+          "header": "Total",
+          "field": "total",
+          "sort": "TOTAL",
+          "format": "money"
+        }
+      ]
+    }
+  ]
+}

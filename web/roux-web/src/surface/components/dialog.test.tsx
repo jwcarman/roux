@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import { ThemeProvider } from "../../theme";
@@ -86,6 +86,15 @@ describe("Dialog", () => {
 
     expect(screen.getByRole("button", { name: "Add customer" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Cancel" })).toBeNull();
+  });
+
+  it("shows its button only while its when is true", () => {
+    const allowedBy = (path: string) => withDialog.map((c) => (c.id === "add" ? { ...c, when: { "@path": path } } : c));
+    renderSurface(allowedBy("/no"), { no: false, draft: { name: "" } });
+    expect(screen.queryByRole("button", { name: "New customer" })).toBeNull();
+    cleanup();
+    renderSurface(allowedBy("/yes"), { yes: true, draft: { name: "" } });
+    expect(screen.getByRole("button", { name: "New customer" })).toBeInTheDocument();
   });
 
   it("closes on its close button", async () => {

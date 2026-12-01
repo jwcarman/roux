@@ -504,6 +504,73 @@ describe("content", () => {
     expect(classOf("go")).not.toBe(classOf("same"));
   });
 
+  it("draws a Card's actions at the end of its header, beside its title", () => {
+    renderSurface([
+      { id: "root", component: "Card", title: "Properties", actions: ["add"], children: ["body"] },
+      { id: "add", component: "Button", label: "New property", action: { event: { name: "add" } } },
+      { id: "body", component: "Text", text: "12 Elm St" },
+    ]);
+    const button = screen.getByRole("button", { name: "New property" });
+    const header = screen.getByText("Properties").parentElement as HTMLElement;
+    expect(header).toContainElement(button);
+    expect(header).not.toContainElement(screen.getByText("12 Elm St"));
+    expect(getComputedStyle(header).justifyContent).toBe("space-between");
+    expect(getComputedStyle(header).flexDirection).toBe("row");
+  });
+
+  it("draws a header for a Card's actions without a title, and none without either", () => {
+    renderSurface([
+      { id: "root", component: "Column", children: ["acting", "plain"] },
+      { id: "acting", component: "Card", actions: ["add"], children: [] },
+      { id: "add", component: "Button", label: "Add", action: { event: { name: "add" } } },
+      { id: "plain", component: "Card", children: [] },
+    ]);
+    expect(screen.getByRole("button", { name: "Add" })).toBeInTheDocument();
+    expect((byId("plain") as HTMLElement).childElementCount).toBe(1);
+  });
+
+  it("keeps no least width for a Row in a Row, so a header's buttons end at its edge", () => {
+    renderSurface([
+      { id: "root", component: "Row", justify: "spaceBetween", children: ["title", "actions"] },
+      { id: "title", component: "Heading", text: "Estimate 1001" },
+      { id: "actions", component: "Row", children: ["send"] },
+      { id: "send", component: "Button", label: "Send", action: { event: { name: "send" } } },
+    ]);
+    const slotOf = (id: string) => (byId(id) as HTMLElement).closest("[data-row-slot]") as HTMLElement;
+    expect(getComputedStyle(slotOf("actions")).minWidth).toBe("auto");
+    expect(getComputedStyle(slotOf("title")).minWidth).toBe("256px");
+  });
+
+  it("shows a Button only while its when is true, its Row slot taking no room while it is hidden", () => {
+    renderSurface(
+      [
+        { id: "root", component: "Row", children: ["send", "accept"] },
+        {
+          id: "send",
+          component: "Button",
+          label: "Send",
+          when: { "@path": "/estimate/canSend" },
+          action: { event: { name: "send" } },
+        },
+        {
+          id: "accept",
+          component: "Button",
+          label: "Accept",
+          when: { "@path": "/estimate/canDecide" },
+          action: { event: { name: "accept" } },
+        },
+      ],
+      { estimate: { canSend: true, canDecide: false } },
+    );
+    expect(screen.getByRole("button", { name: "Send" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Accept" })).toBeNull();
+    const [, hidden] = Array.from((byId("root") as HTMLElement).children);
+    // The renderer's wrapper of the hidden Button, with nothing in it.
+    expect(hidden.childElementCount).toBe(1);
+    expect(hidden.firstElementChild?.childElementCount).toBe(0);
+    expect(rulesFor(hidden)).toMatch(/:has\(> :empty:only-child\)\s*\{\s*display:\s*none/);
+  });
+
   it("follows a component's weight when the agent changes it", () => {
     const surface = renderSurface([
       { id: "root", component: "Row", children: ["a"] },

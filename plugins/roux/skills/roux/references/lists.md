@@ -20,6 +20,8 @@ is the rules and names for the server side, the query's args, and the table.
   themselves. A row's commands are the DataTable's `actions` (`surfaces.md`), never a column of
   links to a page that only runs a command. In a hand-written `TanstackTable`, give an amount's
   column `meta: { align: "end" }`.
+- A list whose records have a page links its first column there (`link: {to, params}`): a click
+  anywhere on a row opens it. A hand-written `TanstackTable` takes `onRowClick(row)` for the same.
 - Give each list a view with one row per record and every column it shows, sorts by or searches:
   joined and computed values sort and search like any column. The view also gives each column in
   the form the row answers: `to_char(day, 'YYYY-MM-DD')` for a date (`format: "date"`),

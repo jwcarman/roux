@@ -243,6 +243,49 @@
       },
       "required": ["component", "rows", "title", "lines"]
     },
+    "DataList": {
+      "type": "object",
+      "properties": {
+        "component": {
+          "const": "DataList"
+        },
+        "record": {
+          "$ref": "common_types.json#/$defs/DynamicValue",
+          "description": "A value that can be a literal, a path, or a function call returning any type."
+        },
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "label": {
+                "type": "string"
+              },
+              "field": {
+                "type": "string"
+              },
+              "format": {
+                "type": "string",
+                "enum": ["text", "number", "money", "date", "time", "badge", "list"]
+              },
+              "emptyText": {
+                "type": "string"
+              },
+              "tones": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "string",
+                  "enum": ["neutral", "info", "success", "warning", "danger"]
+                }
+              }
+            },
+            "required": ["label", "field"],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": ["component", "record", "items"]
+    },
     "Column": {
       "type": "object",
       "properties": {
@@ -322,6 +365,9 @@
         },
         "children": {
           "$ref": "common_types.json#/$defs/ChildList"
+        },
+        "actions": {
+          "$ref": "common_types.json#/$defs/ChildList"
         }
       },
       "required": ["component", "children"]
@@ -342,6 +388,10 @@
         },
         "children": {
           "$ref": "common_types.json#/$defs/ChildList"
+        },
+        "when": {
+          "$ref": "common_types.json#/$defs/DynamicBoolean",
+          "description": "A boolean value that can be a literal, a path, or a function call returning a boolean or a validation result object (coerced to its 'valid' boolean)."
         }
       },
       "required": ["component", "label", "title", "children"]
@@ -390,6 +440,10 @@
           "enum": ["solid", "outline", "ghost"]
         },
         "disabled": {
+          "$ref": "common_types.json#/$defs/DynamicBoolean",
+          "description": "A boolean value that can be a literal, a path, or a function call returning a boolean or a validation result object (coerced to its 'valid' boolean)."
+        },
+        "when": {
           "$ref": "common_types.json#/$defs/DynamicBoolean",
           "description": "A boolean value that can be a literal, a path, or a function call returning a boolean or a validation result object (coerced to its 'valid' boolean)."
         }
@@ -824,6 +878,9 @@
         },
         {
           "$ref": "#/components/CardList"
+        },
+        {
+          "$ref": "#/components/DataList"
         },
         {
           "$ref": "#/components/Column"

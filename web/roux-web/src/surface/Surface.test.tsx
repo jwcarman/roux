@@ -1017,6 +1017,72 @@ describe("Surface", () => {
       await waitFor(() => expect(asked.at(-1)?.get("status")).toBe("done"));
     });
 
+    function buildingFromRoute(param: string) {
+      return bind<ItemsData, ItemsEvents>(({ d, query, local, command, none }) => ({
+        data: {
+          counts: query("counts"),
+          items: query("items", { ...paged(d), pageSize: 2 }),
+          itemsArgs: local({ search: "", status: "open", pageIndex: 0, sortBy: "", sortDirection: "" }),
+          draft: local({ ...emptyDraft, title: "Milk", day: "2026-11-27" }),
+          errors: local(noErrors),
+        },
+        events: {
+          addItem: command("addItem", (item, route) => ({ ...item, title: route[param] })),
+          saveSupplier: none(),
+        },
+      }));
+    }
+
+    function renderAt(binding: Binding) {
+      return renderInRouter(
+        <>
+          <Surface surface={items} binding={binding} />
+          <Toaster />
+        </>,
+        "/members/open",
+      );
+    }
+
+    it("aCommandsBuildReadsTheRoutesParam", async () => {
+      answerQueries();
+      const sent: unknown[] = [];
+      server.use(
+        http.post("/api/commands/addItem", async ({ request }) => {
+          sent.push(await request.json());
+          return HttpResponse.json({ result: { id: "i1" }, events: [] });
+        }),
+      );
+      renderAt(buildingFromRoute("memberId"));
+      await screen.findByText("Apples");
+
+      await userEvent.click(screen.getByRole("button", { name: "Add item" }));
+
+      await waitFor(() => expect(sent).toEqual([expect.objectContaining({ title: "open" })]));
+    });
+
+    it("aBuildReadingAParamThePageLacksSaysSoAndSendsNothing", async () => {
+      answerQueries();
+      let sent = false;
+      server.use(
+        http.post("/api/commands/addItem", () => {
+          sent = true;
+          return HttpResponse.json({ result: {}, events: [] });
+        }),
+      );
+      renderAt(buildingFromRoute("jobId"));
+      await screen.findByText("Apples");
+
+      await userEvent.click(screen.getByRole("button", { name: "Add item" }));
+
+      expect(
+        await screen.findByText(
+          `"addItem": its build threw: Error: it reads the route's $jobId, but this page's route has none: render ` +
+            `the surface on a route whose path has $jobId (as /things/$jobId), or send the value in the event's context.`,
+        ),
+      ).toBeInTheDocument();
+      expect(sent).toBe(false);
+    });
+
     it("aParamThePageLacksSaysSoNamingTheFix", () => {
       expect(() => renderWithProviders(<Surface surface={items} binding={byParam} />)).toThrow(
         "The items query reads the route's $memberId, but this page's route has none: render the surface on a " +

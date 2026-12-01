@@ -63,10 +63,13 @@ function absoluteKeys(path: string, reader: string): string[] {
 /** A row action: the event a row's button sends, with the row's fields it carries (key to field). */
 type RowAction = { event: string; context: Record<string, unknown> };
 
-/** A component's row actions (a DataTable's `actions`), as the catalog checked them; none when it has none. */
-function rowActionsOf(component: SurfaceComponent): RowAction[] {
+/**
+ * A component's row actions (a DataTable's literal `actions`), as the catalog checked them; none when it has none. A
+ * Card's `actions` are its children's ids, not row actions.
+ */
+function rowActionsOf(def: ComponentDef, component: SurfaceComponent): RowAction[] {
   const actions = component.actions;
-  return Array.isArray(actions) ? (actions as RowAction[]) : [];
+  return def.props.actions?.kind === "literal" && Array.isArray(actions) ? (actions as RowAction[]) : [];
 }
 
 function eventOf(value: unknown): Event | undefined {
@@ -295,7 +298,7 @@ export function surfaceTypes(surface: SurfaceJson, defs: readonly ComponentDef[]
       const event = prop.kind === "event" ? eventOf(value) : undefined;
       if (event !== undefined) sent.push(event);
     }
-    rowSent.push(...rowActionsOf(component));
+    rowSent.push(...rowActionsOf(def, component));
   }
 
   const events = new Map<string, TypeNode>();

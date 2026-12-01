@@ -161,8 +161,14 @@ catalog is 0.8.0. What changes:
 - A moment read from Postgres is in UTC (`2026-11-24T15:30:00Z`), not the machine's zone. A test that
   matched an offset (`-05:00`) names itself.
 
-**Detail pages, dialogs, row actions, email and phone.** The catalog is 0.9.0. Nothing to change:
+**Detail pages, dialogs, row actions, email and phone.** The catalog is 0.10.0. Nothing to change:
 each is new.
+
+- A command's `build` takes the page's route params as its second argument, `(context, route)`, so a
+  detail page's command reads `route.customerId`. `DataList` shows a detail page's record; a Button's
+  or Dialog's `when` shows it only while a yes-or-no value is true; a Card's `actions` sit at the right
+  of its title. A click on
+  a DataTable's row opens its first link column's route; `TanstackTable` takes `onRowClick`.
 
 - A binding's query arg may be `param("customerId")`, the route's `$customerId`, and a command's
   `{ navigate }` may go to a route with `$params`, filled from its result ([Surfaces](surfaces.md)).

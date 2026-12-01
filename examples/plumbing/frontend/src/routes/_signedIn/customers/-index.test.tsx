@@ -49,6 +49,22 @@ describe("/customers", () => {
     expect(Object.fromEntries(asked[0])).toMatchObject({ pageIndex: "0", sortBy: "NAME", sortDirection: "ASC" });
   });
 
+  it("opens a customer's page from a click anywhere on their row", async () => {
+    server.use(
+      http.get("/api/queries/customer", () => HttpResponse.json({ ...DANA, version: 0 })),
+      http.get("/api/queries/properties", () => HttpResponse.json(pageOf([], {}))),
+      http.get("/api/queries/estimates", () => HttpResponse.json(pageOf([], {}))),
+      http.get("/api/queries/propertyChoices", () => HttpResponse.json({ properties: [] })),
+    );
+    const { router } = renderRoute("/customers", { permissions: [CUSTOMERS_READ] });
+    const row = (await screen.findByText("Dana Diaz")).closest("tr") as HTMLElement;
+
+    await userEvent.click(within(row).getByText("614-555-0142"));
+
+    expect(await screen.findByRole("heading", { name: "Dana Diaz" })).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe("/customers/c-1");
+  });
+
   it("searches as the owner types", async () => {
     renderRoute("/customers", { permissions: [CUSTOMERS_READ] });
     await screen.findByText("Dana Diaz");
@@ -66,7 +82,7 @@ describe("/customers", () => {
     const dialog = await screen.findByRole("dialog", { name: "Add a customer" });
     await userEvent.type(field("Name"), "Lee Park");
     await userEvent.type(field("Phone"), "614 555 0100");
-    await userEvent.type(field("Address"), "5 Pine St");
+    await userEvent.type(field("Property address"), "5 Pine St");
     await userEvent.type(field("City"), "Dublin");
     await userEvent.type(field("Postal code"), "43017");
     await userEvent.click(screen.getByRole("button", { name: "Add customer" }));

@@ -3,6 +3,7 @@ package estimates
 import (
 	"context"
 	"errors"
+	"fmt"
 	"time"
 
 	"github.com/google/uuid"
@@ -246,7 +247,7 @@ func (s Service) Get(ctx context.Context, db page.Querier, id uuid.UUID) (Estima
 		status = EstimateStatusExpired
 	}
 	draft := status == EstimateStatusDraft
-	return Estimate{ID: r.ID, Number: r.Number, CustomerID: r.CustomerID, CustomerName: r.CustomerName,
+	return Estimate{ID: r.ID, Number: r.Number, Title: fmt.Sprintf("Estimate %d", r.Number), CustomerID: r.CustomerID, CustomerName: r.CustomerName,
 		PropertyLabel: r.PropertyLabel, Status: status, Subtotal: r.Subtotal, Tax: r.Tax, Total: r.Total,
 		TaxRate: r.TaxRate, LineCount: r.LineCount, ExpiresOn: r.ExpiresOn, DeclineReason: r.DeclineReason,
 		CanEdit: draft, CanSend: draft && r.LineCount > 0, CanDecide: status == EstimateStatusSent, Version: r.Version}, nil

@@ -30,7 +30,10 @@ function surface(...components: Record<string, unknown>[]): SurfaceJson {
   };
 }
 
-function wiring(build: (context: Record<string, unknown>) => unknown = (c) => c, bound = true): Wiring {
+function wiring(
+  build: (context: Record<string, unknown>, route: Readonly<Record<string, string>>) => unknown = (c) => c,
+  bound = true,
+): Wiring {
   return {
     contract,
     ports: [],
@@ -356,6 +359,13 @@ describe("checkForms", () => {
     };
     expect(() => checkForms(surface(title, day, add(BOTH)), strict)).toThrow(
       `Form "form": addItem needs "code"; add it to the submit's context`,
+    );
+  });
+
+  it("checks a build that reads the route as any other: an input it leaves out is still needed", () => {
+    const build = (c: Record<string, unknown>, route: Readonly<Record<string, string>>) => ({ ...c, note: route.day });
+    expect(() => checkForms(surface(title, add({ title: { "@path": "/draft/title" } })), wiring(build))).toThrow(
+      `Form "form": addItem needs "day"; add it to the submit's context`,
     );
   });
 

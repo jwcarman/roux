@@ -46,7 +46,9 @@ one.
     history entry; Back undoes it; at `initial` it is left out). Use `url` for what a shared link
     or a refresh should keep: a calendar's date and view. A detail page's arg is `param("customerId")`,
     the route's `$customerId` (a text arg only; a route without it is refused at render, naming the fix).
-  - `events`: every event is `command(name, (context) => input, { onSuccess? })`,
+  - `events`: every event is `command(name, (context, route) => input, { onSuccess? })` (`route`:
+    the page's `$params` by name; a detail page's command reads `route.customerId`, never a
+    context path to the record's id),
     `navigate(to)` (goes to that page; no command) or `none()` (bound later; clicking it says so).
     The server's field problems show under the fields that send them; there is no errors path.
     `onSuccess` steps, in order: `{ reset: d.x }` (back to its `local` value), `{ set: d.x, value }`,
@@ -69,7 +71,7 @@ one.
 
 Components (`a2ui-catalog.md` has their definitions): `Column`, `Row` (`children`, `gap`, `justify`,
 `align`; a child's `weight`), `Heading` (`text`, `size`), `Text` (`text`, `muted`), `Card` (`title`,
-`tone`, `children`), `Stat` (`label`, `value`, `format` `number`/`money`), `Button` (`label`,
+`tone`, `children`, `actions`: ids at the right of its title), `Stat` (`label`, `value`, `format` `number`/`money`), `Button` (`label`,
 `action`, `variant`, `disabled`), `DataTable` (`rows`, `columns`, and always `pageIndex`, `sortBy`,
 `sortDirection`, `emptyText`: `lists.md`), `CardList` (`rows`, `title`, `lines`, `badge`,
 `emptyText`), `Form` (`children`), `InputField` (`label`, `value`, `type` text/email/tel/date/time,
@@ -143,6 +145,13 @@ export const newCustomerBinding = bind<NewCustomerSurfaceData, NewCustomerSurfac
 
 ## Adding in a dialog, acting on a row
 
+- A detail page shows its record in a `DataList` (`record: {"@path": "/customer"}`, `items` of
+  `{label, field}`) inside a Card; its child records in a DataTable in another Card. The list's
+  first column `link`s to it: then a click anywhere on a row opens it. The Dialog that adds a child
+  goes in that Card's `actions`, beside its title, not in the page's header.
+- A record's commands on its page are Buttons (a Dialog when they need a Form) with `when` bound
+  to the record's `can...` field: shown only when the server would allow them. Never a disabled
+  button the person must guess about.
 - A list's add Form goes in a `Dialog` (`label` "New customer", `title`, `children: ["addForm"]`) in
   the header Row (`justify: "spaceBetween"`, `align: "center"`) beside the Heading. It closes when a
   command its Buttons send succeeds; a refusal keeps it open. It adds the Cancel beside the Form's solid

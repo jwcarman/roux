@@ -116,7 +116,7 @@ func TestOnlyTheOwnerSeesOrChangesEstimates(t *testing.T) {
 func TestADraftIsMadeForACustomerAtTheirProperty(t *testing.T) {
 	f := setup(t)
 	e := f.get(t, f.owner, f.draft(t))
-	if e.Number != 1001 || e.CustomerName != "Dana Diaz" || e.PropertyLabel != "12 Elm St, Columbus" ||
+	if e.Number != 1001 || e.Title != "Estimate 1001" || e.CustomerName != "Dana Diaz" || e.PropertyLabel != "12 Elm St, Columbus" ||
 		e.Status != estimates.EstimateStatusDraft || e.TaxRate != 7.25 || e.Total.MinorUnits != 0 || e.Total.Currency != "USD" ||
 		!e.CanEdit || e.CanSend || e.CanDecide || e.ExpiresOn != nil {
 		t.Fatalf("estimate %+v", e)
