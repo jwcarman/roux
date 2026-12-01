@@ -239,3 +239,45 @@ made overnight without James are marked *call*, for his review.
 - **Vite kept roux-web's old build** after `npm run build` in `web/`: a new export (`PublicFrame`) was "not
   provided" until `node_modules/.vite` was cleared and dev restarted. Only roux's own examples hit it (an app gets
   roux-web from npm).
+
+## Round 6: texting
+
+- **A customer expects a text, and nothing in roux sent one.** SMS has no common protocol, as SMTP is for mail.
+  *roux did:* package `sms`, shaped as `mail`: `sms.Define` (one file in the feature's `texts/`, rendered with a
+  sample at start-up, panicking past 320 characters) and `Send` after the commit; an `sms.Sender` with Twilio
+  behind it (REST over `net/http`, no SDK); `app.SMSFromEnv(email)` and `k.SMS`; `a.Texts()` and `a.TextIn` in tests.
+  Mail got the same shape: `mail.Message`, `mail.Sender` and `mail.SMTP` moved out of sign-in.
+- **Carriers require STOP.** *roux did:* Twilio's signed webhook at `/api/roux/sms/twilio` keeps opt-outs (STOP,
+  START, HELP answered with the business's name); `Send` to an opted-out number is `sms.ErrOptedOut`, so an app
+  can never text one.
+- **Development needs no Twilio account.** *call:* with no `SMS_PROVIDER`, texts go to Mailpit as emails to
+  `<number>@sms.localhost`, so the e2e reads a text as it reads an email. A deployed app (an `https://` PUBLIC_URL)
+  that defines a text refuses to start without a provider.
+- **A number arrives as people type it** (`614-555-0142`). *call:* the phone kind stays as typed; `Send` reads it in
+  the organization's country (`ORG_LOCALE`) with nyaruka/phonenumbers and sends E.164.
+- **Consent is the app's.** *call:* a customer's "Send texts" checkbox; estimates and invoices are texted as well as
+  emailed to one who agreed, only emailed after STOP, and refused with neither way. The two features share it as
+  `customers.Contact.Send`.
+- **"On my way"**: the plumber picks a drive (15, 30, 45 minutes) and the customer gets "Rosa Diaz from Northside
+  Plumbing is on the way, arriving about 2:15 PM", rounded up to five minutes in the organization's zone. *call:* no
+  maps; nothing is recorded, so the owner doesn't see that it was sent. *roux could:* a sent-texts list on a record
+  (`roux_sms_message` already has them).
+- **No way to edit a record on a surface.** Northside has never had an edit-customer page: `local(...)` starts a
+  draft from a constant, so a Dialog can't open prefilled with the record. "Send texts" is therefore only on the add
+  form, and the refusal's "add one on their page" can't be done yet. *roux could:* a draft that starts from a
+  query's answer (`local(from(d.customer))`), the edit dialog that follows. The biggest gap this round found.
+- **A yes or no showed `true` or `false`**, and `npm run surfaces` typed a DataList's boolean as text. *roux did:*
+  booleans show `Yes`/`No`, and `format: "boolean"` types the field.
+- **A Dialog's title and a toast can't name the record** ("Texted Dana Diaz"): both are fixed words. *roux could:*
+  a value in a toast (`{ toast: "Texted {customerName}" }`).
+- **Playwright's `getByLabel("Send texts").check()` hung** on the CheckboxField (Chakra hides the input); clicking
+  its label works. *roux could:* say so in the testing guide, or make the input checkable.
+- **The test fixtures had to gain `SMS: k.SMS`** wherever a service is built by hand, as with `Mail` last round;
+  the nil texter's error named the fix (`Kit.SMS is set by the SMS module`), and it took one run to find.
+- **Mailpit is an outside tool to look in.** *roux could (James, 2026-12-01):* a development outbox behind
+  `mail.Sender` and `sms.Sender`: every email and text kept in a roux table and shown on a page inside the app (a dev
+  console), what people look at while they build. Mailpit stays where roux's SMTP sender is tested against a real
+  SMTP server.
+- **Left for later rounds:** signing in by text (`smslink`, inviting a plumber by phone); a conversation thread
+  of replies on a customer; and carrier registration (A2P 10DLC), which is a step in setting up a client's
+  Twilio number before going live, now in the guide.
