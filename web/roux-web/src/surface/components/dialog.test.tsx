@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import { ThemeProvider } from "../../theme";
@@ -20,10 +20,11 @@ const newCustomer = [
   },
 ];
 
+const withDialog = newCustomer.map((c) => (c.id === "root" ? { ...c, children: ["page", "add"] } : c));
+
 function renderDialog() {
   const successes = new CommandSuccesses();
-  const components = newCustomer.map((c) => (c.id === "root" ? { ...c, children: ["page", "add"] } : c));
-  const { element } = startSurface(components, { draft: { name: "" } });
+  const { element } = startSurface(withDialog, { draft: { name: "" } });
   render(
     <ThemeProvider>
       <CommandSuccessesContext.Provider value={successes}>{element}</CommandSuccessesContext.Provider>
@@ -45,6 +46,42 @@ describe("Dialog", () => {
     const dialog = await screen.findByRole("dialog", { name: "Add a customer" });
     expect(dialog).toContainElement(screen.getByLabelText("Name"));
     expect(dialog).toContainElement(screen.getByRole("button", { name: "Add customer" }));
+  });
+
+  it("ends its Form with Cancel, then the Form's submit, at the bottom right", async () => {
+    renderDialog();
+    await open();
+    const dialog = await screen.findByRole("dialog");
+
+    const cancel = within(dialog).getByRole("button", { name: "Cancel" });
+    const footer = cancel.parentElement as HTMLElement;
+    expect(
+      within(footer)
+        .getAllByRole("button")
+        .map((button) => button.textContent),
+    ).toEqual(["Cancel", "Add customer"]);
+    expect(getComputedStyle(footer).justifyContent).toBe("flex-end");
+    expect(cancel).toHaveAttribute("type", "button");
+  });
+
+  it("closes on Cancel without sending anything", async () => {
+    const sent: unknown[] = [];
+    renderSurface(withDialog, { draft: { name: "Lee" } }, (action) => sent.push(action));
+    await open();
+    await screen.findByRole("dialog");
+
+    await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
+
+    await waitFor(() => expect(screen.getByRole("dialog")).toHaveAttribute("data-state", "closed"));
+    expect(sent).toEqual([]);
+  });
+
+  it("leaves a Form on the page as it is: its submit alone, no Cancel", () => {
+    const onPage = newCustomer.map((c) => (c.id === "root" ? { ...c, children: ["page", "addForm"] } : c));
+    renderSurface(onPage);
+
+    expect(screen.getByRole("button", { name: "Add customer" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Cancel" })).toBeNull();
   });
 
   it("closes on its close button", async () => {

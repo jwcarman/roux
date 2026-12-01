@@ -145,7 +145,8 @@ export const newCustomerBinding = bind<NewCustomerSurfaceData, NewCustomerSurfac
 
 - A list's add Form goes in a `Dialog` (`label` "New customer", `title`, `children: ["addForm"]`) in
   the header Row (`justify: "spaceBetween"`, `align: "center"`) beside the Heading. It closes when a
-  command its Buttons send succeeds; a refusal keeps it open. Never an add Card under the table.
+  command its Buttons send succeeds; a refusal keeps it open. It adds the Cancel beside the Form's solid
+  Button, bottom right: write no Cancel Button. Never an add Card under the table.
 - A row's commands are the DataTable's `actions`: `{label, event, context: {key: field}, when?}`;
   bind the event with `command(...)` as any other. `when` is a yes-or-no row field (`canRetire`):
   let the server's row say what may be done.

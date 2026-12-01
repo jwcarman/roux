@@ -29,7 +29,8 @@ them.
   takes its own width (a weighted child still grows). A Form has one solid Button, its submit: a click or Enter in a
   field checks every field and runs the action only if all pass. Others are outline or ghost (own action, never on
   Enter); a second solid one shows an error. A Dialog (`label`, `title`, `children`) is a button opening its
-  children over the page; it closes when a command its Buttons send succeeds. A DataTable column's `format`:
+  children over the page; it closes when a command its Buttons send succeeds, and adds a Cancel beside its Form's
+  solid Button. A DataTable column's `format`:
   `text`, `number`, `money` (both end-aligned), `date`, `time`, `badge`, `list`; its `actions` are row buttons
   (`{label, event, context: {key: field}, when?: booleanField}`).
 - `component(name)` → `.generic(T)`, `.prop(name, prop)`, `.childProp(name, prop)`, `.rule(text)`,

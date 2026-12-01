@@ -95,6 +95,9 @@ export function newFormSubmit(): FormSubmit {
 /** The enclosing Form's submit; null outside a Form. */
 export const FormSubmitContext = createContext<FormSubmit | null>(null);
 
+/** Closes the Dialog a component is drawn in, without sending anything; null outside a Dialog. */
+export const CloseDialogContext = createContext<(() => void) | null>(null);
+
 type Render<Api extends ComponentApi> = Parameters<typeof createComponentImplementation<Api>>[1];
 
 /** A Row slot's setter for its child's weight; only the slot's own child sees it. */
@@ -312,6 +315,7 @@ type SubmitButtonProps = { formSubmit: FormSubmit; disabled: boolean; action: ()
 // Enter presses.
 function SubmitButton({ formSubmit, disabled, action, children }: SubmitButtonProps) {
   const id = useComponentId();
+  const closeDialog = useContext(CloseDialogContext);
   // The latest action: the agent may redraw the Button while it holds the submit.
   const latest = useRef(action);
   useLayoutEffect(() => {
@@ -325,10 +329,20 @@ function SubmitButton({ formSubmit, disabled, action, children }: SubmitButtonPr
       </Text>
     );
   }
-  return (
+  const submit = (
     <Button data-component-id={id} type="submit" alignSelf="flex-start" disabled={disabled}>
       {children}
     </Button>
+  );
+  if (closeDialog === null) return submit;
+  // In a Dialog, the submit closes the form at the bottom right, Cancel to its left, as dialogs place them.
+  return (
+    <HStack justify="flex-end" gap="3" pt="4">
+      <Button type="button" variant="outline" onClick={closeDialog}>
+        Cancel
+      </Button>
+      {submit}
+    </HStack>
   );
 }
 

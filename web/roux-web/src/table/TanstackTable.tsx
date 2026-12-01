@@ -91,13 +91,15 @@ export function TanstackTable<T>({
                 }
                 return (
                   <Table.ColumnHeader key={header.id} aria-sort={ariaSort(header)} {...HEADING} textAlign={align}>
-                    {/* Its padding taken back, so the heading starts (or ends) where the values under it do. */}
+                    {/* Its padding taken back, so the heading starts (or ends) where the values under it do; at the
+                        end its arrow goes first, so the label, not the arrow, ends over the values. */}
                     <Button
                       className="group"
                       size="xs"
                       variant="ghost"
                       ms={align === "end" ? undefined : "-2.5"}
                       me={align === "end" ? "-2.5" : undefined}
+                      flexDirection={align === "end" ? "row-reverse" : undefined}
                       color="inherit"
                       onClick={header.column.getToggleSortingHandler()}
                     >

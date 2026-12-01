@@ -2,7 +2,7 @@
 import { Button, CloseButton, Dialog, Portal, VStack } from "@chakra-ui/react";
 import { createContext, useContext, useEffect, useRef, useState } from "react";
 import { rouxCatalog } from "../../a2ui";
-import { buildChildren, defineComponent, useComponentId } from "./layout";
+import { buildChildren, CloseDialogContext, defineComponent, useComponentId } from "./layout";
 
 const { Dialog: DialogApi } = rouxCatalog.apis;
 
@@ -26,6 +26,8 @@ export const CommandSuccessesContext = createContext<CommandSuccesses | null>(nu
 const DialogC = defineComponent(DialogApi, ({ props, buildChild }) => {
   const id = useComponentId();
   const [open, setOpen] = useState(false);
+  // Made once, so the fields under it are not redrawn when it is.
+  const [close] = useState(() => () => setOpen(false));
   const body = useRef<HTMLDivElement>(null);
   const successes = useContext(CommandSuccessesContext);
   // A command sent from inside it (its Form's submit) closes it once it succeeds; one from elsewhere leaves it be.
@@ -54,9 +56,11 @@ const DialogC = defineComponent(DialogApi, ({ props, buildChild }) => {
               <Dialog.Title>{props.title}</Dialog.Title>
             </Dialog.Header>
             <Dialog.Body ref={body}>
-              <VStack align="stretch" gap="4">
-                {buildChildren(props.children, buildChild)}
-              </VStack>
+              <CloseDialogContext.Provider value={close}>
+                <VStack align="stretch" gap="4">
+                  {buildChildren(props.children, buildChild)}
+                </VStack>
+              </CloseDialogContext.Provider>
             </Dialog.Body>
             <Dialog.CloseTrigger asChild>
               <CloseButton size="sm" aria-label="Close" />

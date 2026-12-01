@@ -64,6 +64,8 @@ describe("TanstackTable", () => {
     const button = (header: HTMLElement) => getComputedStyle(within(header).getByRole("button"));
     expect([button(name).marginInlineStart, button(name).marginInlineEnd]).toEqual(["-10px", "0px"]);
     expect([button(email).marginInlineStart, button(email).marginInlineEnd]).toEqual(["0px", "-10px"]);
+    // At the end its arrow goes before the words, so the words, not the arrow, end over the values.
+    expect([button(name).flexDirection, button(email).flexDirection]).toEqual(["row", "row-reverse"]);
   });
 
   it("says there are no rows, not that it is loading or failed, by default", () => {

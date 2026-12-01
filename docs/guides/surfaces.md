@@ -342,7 +342,8 @@ shows on the next page. A refused command stays where it is.
 A list's page adds a record in a `Dialog`: a button in the page's header Row, beside the Heading,
 that opens the add Form over the page. It closes once a command one of its Buttons sends succeeds
 (after the `onSuccess` steps' reset and toast; a `navigate` leaves the page anyway), and stays open
-showing a refusal under its field. The binding is the Form's, as on any page:
+showing a refusal under its field. The Dialog ends the Form with Cancel and then its solid Button,
+at the bottom right; write no Cancel Button yourself. The binding is the Form's, as on any page:
 
 ```json
 { "id": "header", "component": "Row", "justify": "spaceBetween", "align": "center", "children": ["title", "adding"] },

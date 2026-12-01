@@ -78,8 +78,9 @@ context from the row, and refuses an event sent with two different contexts:
 
 `Dialog` is a button (`label`) that opens a dialog (`title`) over the page holding its `children`: a list page's add
 Form. In a Row it takes its own width, as a Button does. It closes when a command one of its Buttons sends succeeds;
-a refusal keeps it open, showing the problem under its field, and Escape and its close button close it without
-sending:
+a refusal keeps it open, showing the problem under its field, and Cancel, Escape and its close button close it
+without sending. Its Form's solid Button sits at the bottom right with Cancel to its left, as dialogs place them; the
+Dialog adds that Cancel, so the Form has none of its own:
 
 ```json
 { "id": "adding", "component": "Dialog", "label": "New customer", "title": "Add a customer", "children": ["addForm"] }

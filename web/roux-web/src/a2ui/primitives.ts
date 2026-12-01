@@ -89,7 +89,9 @@ const Dialog = component("Dialog")
   .describe(
     "A button (label) that opens a dialog (title) over the page holding its children: how a list's page adds a " +
       'record ("New customer", holding the add Form). It closes when a command one of its Buttons sends ' +
-      "succeeds; Escape and its close button close it without sending. Put it in the page's header Row, beside the Heading.",
+      "succeeds; Cancel, Escape and its close button close it without sending. Its Form's solid Button sits at the " +
+      "bottom right with a Cancel beside it, which the Dialog adds: give the Form no Cancel of its own. Put it in " +
+      "the page's header Row, beside the Heading.",
   )
   .build();
 
