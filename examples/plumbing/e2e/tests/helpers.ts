@@ -140,12 +140,15 @@ export async function openLink(page: Page, link: string) {
   await page.goto(url.pathname + url.search + url.hash);
 }
 
-/** Home's heading, where signing in lands unless the visitor was going somewhere. */
-const HOME_HEADING = { name: /^Welcome/, level: 2 };
+/**
+ * The start page's heading, where signing in lands unless the visitor was going somewhere: the Dashboard for
+ * whoever may read estimates, Home's welcome for everyone else.
+ */
+const HOME_HEADING = { name: /^(Welcome|Dashboard$)/, level: 2 };
 
 /**
  * Asks for a sign-in link on the sign-in page (already open), reads it from Mailpit and opens it
- * in the same tab. Signing in lands on Home, unless the visitor was sent to sign in from a page of
+ * in the same tab. Signing in lands on the start page, unless the visitor was sent to sign in from a page of
  * their own: then `landsOn` is that page's heading.
  */
 export async function signInByLink(

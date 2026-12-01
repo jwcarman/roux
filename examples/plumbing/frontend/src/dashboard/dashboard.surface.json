@@ -1,0 +1,57 @@
+{
+  "id": "dashboard",
+  "components": [
+    { "id": "root", "component": "Column", "children": ["title", "stats", "charts"] },
+    { "id": "title", "component": "Heading", "text": "Dashboard", "size": "xl" },
+    { "id": "stats", "component": "Row", "children": ["openCard", "openValueCard", "wonCard"] },
+    { "id": "openCard", "component": "Card", "children": ["open"] },
+    {
+      "id": "open",
+      "component": "Stat",
+      "label": "Open estimates",
+      "value": { "@path": "/summary/openCount" },
+      "format": "number"
+    },
+    { "id": "openValueCard", "component": "Card", "children": ["openValue"] },
+    {
+      "id": "openValue",
+      "component": "Stat",
+      "label": "Waiting on customers",
+      "value": { "@path": "/summary/openValue" },
+      "format": "money",
+      "tone": "accent"
+    },
+    { "id": "wonCard", "component": "Card", "children": ["won"] },
+    {
+      "id": "won",
+      "component": "Stat",
+      "label": "Won, last 6 months",
+      "value": { "@path": "/summary/wonValue" },
+      "format": "money"
+    },
+    { "id": "charts", "component": "Row", "children": ["sentCard", "decidedCard"] },
+    { "id": "sentCard", "component": "Card", "title": "Estimates sent", "children": ["sent"] },
+    {
+      "id": "sent",
+      "component": "BarChart",
+      "rows": { "@path": "/summary/months" },
+      "x": "month",
+      "xFormat": "month",
+      "format": "money",
+      "series": [{ "label": "Sent", "field": "sent" }]
+    },
+    { "id": "decidedCard", "component": "Card", "title": "Won and lost", "children": ["decided"] },
+    {
+      "id": "decided",
+      "component": "BarChart",
+      "rows": { "@path": "/summary/months" },
+      "x": "month",
+      "xFormat": "month",
+      "format": "money",
+      "series": [
+        { "label": "Won", "field": "won", "tone": "success" },
+        { "label": "Lost", "field": "lost", "tone": "danger" }
+      ]
+    }
+  ]
+}

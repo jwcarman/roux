@@ -1,45 +1,44 @@
 import { describe, expect, it } from "vitest";
-import { USERS_READ, THEME_MANAGE } from "./../permissions.gen";
+import { ESTIMATES_READ, USERS_READ, THEME_MANAGE } from "./../permissions.gen";
 import { navItemsFor, openingRedirect } from "@jwcarman/roux-web/navigation";
 import { nav } from "./nav";
 
 describe("the app's navigation", () => {
   it("lists every page to someone who may see them all", () => {
-    expect(navItemsFor(nav, [USERS_READ, THEME_MANAGE]).map((item) => item.label)).toEqual([
-      "Home",
+    expect(navItemsFor(nav, [ESTIMATES_READ, USERS_READ, THEME_MANAGE]).map((item) => item.label)).toEqual([
+      "Dashboard",
+      "Estimates",
       "Users",
       "Appearance",
     ]);
   });
 
   it("leaves out a page that needs a permission the caller lacks", () => {
-    expect(navItemsFor(nav, []).map((item) => item.label)).toEqual(["Home"]);
+    expect(navItemsFor(nav, [USERS_READ]).map((item) => item.label)).toEqual(["Users"]);
   });
 
-  it("opens on Home", () => {
+  it("opens on the Dashboard for someone who may see estimates", () => {
+    expect(openingRedirect(nav, [ESTIMATES_READ], {})).toBe("/dashboard");
+  });
+
+  it("opens on Home for someone who may not", () => {
     expect(openingRedirect(nav, [USERS_READ], {})).toBeNull();
   });
 
-  it("says where each page is and what it is for, opening on Home", () => {
+  it("says where each page is and what it is for, opening on the Dashboard", () => {
     expect(
-      navItemsFor(nav, [USERS_READ, THEME_MANAGE]).map(({ label, to, description, start }) => ({
+      navItemsFor(nav, [ESTIMATES_READ]).map(({ label, to, description, start }) => ({
         label,
         to,
         description,
         start,
       })),
     ).toEqual([
-      { label: "Home", to: "/", description: "A welcome page.", start: true },
+      { label: "Dashboard", to: "/dashboard", description: "What is open, won and lost, at a glance.", start: true },
       {
-        label: "Users",
-        to: "/users",
-        description: "Who can use the app and what they may do.",
-        start: undefined,
-      },
-      {
-        label: "Appearance",
-        to: "/appearance",
-        description: "The app's colours, corners and font.",
+        label: "Estimates",
+        to: "/estimates",
+        description: "Prices offered for a job, until the customer decides.",
         start: undefined,
       },
     ]);

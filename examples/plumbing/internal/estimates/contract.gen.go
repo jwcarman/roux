@@ -103,6 +103,33 @@ type EstimateLineRow struct {
 	CanRemove   bool        `json:"canRemove" db:"can_remove"`
 }
 
+// EstimateMonth is a type of the contract. Each field's db tag is its column, snake_case, for a
+// paginator or a scan of a view with those columns.
+type EstimateMonth struct {
+	Month string      `json:"month" db:"month"`
+	Sent  money.Money `json:"sent" db:"sent"`
+	Won   money.Money `json:"won" db:"won"`
+	Lost  money.Money `json:"lost" db:"lost"`
+}
+
+// EstimateSummary is a type of the contract. Each field's db tag is its column, snake_case, for a
+// paginator or a scan of a view with those columns.
+type EstimateSummary struct {
+	Months    []EstimateMonth `json:"months" db:"months"`
+	OpenCount int64           `json:"openCount" db:"open_count"`
+	OpenValue money.Money     `json:"openValue" db:"open_value"`
+	WonValue  money.Money     `json:"wonValue" db:"won_value"`
+}
+
+// MarshalJSON writes an empty list where a list is nil: a list is never null.
+func (v EstimateSummary) MarshalJSON() ([]byte, error) {
+	type plain EstimateSummary
+	if v.Months == nil {
+		v.Months = []EstimateMonth{}
+	}
+	return json.Marshal(plain(v))
+}
+
 // EstimateCreated is a type of the contract. Each field's db tag is its column, snake_case, for a
 // paginator or a scan of a view with those columns.
 type EstimateCreated struct {
@@ -585,6 +612,7 @@ type Handlers interface {
 	Estimates(ctx context.Context, db page.Querier, caller *authn.Principal, req page.Request, search string, args EstimatesArgs) (page.Page[EstimateRow], error)
 	EstimateLines(ctx context.Context, db page.Querier, caller *authn.Principal, req page.Request, args EstimateLinesArgs) (page.Page[EstimateLineRow], error)
 	Estimate(ctx context.Context, db page.Querier, caller *authn.Principal, args EstimateArgs) (Estimate, error)
+	EstimateSummary(ctx context.Context, db page.Querier, caller *authn.Principal) (EstimateSummary, error)
 	CreateEstimate(ctx context.Context, tx pgx.Tx, caller *authn.Principal, in CreateEstimate) (EstimateCreated, error)
 	AddPriceBookLine(ctx context.Context, tx pgx.Tx, caller *authn.Principal, in AddPriceBookLine) (EstimateChanged, error)
 	AddCustomLine(ctx context.Context, tx pgx.Tx, caller *authn.Principal, in AddCustomLine) (EstimateChanged, error)
@@ -628,6 +656,12 @@ func Endpoints(h Handlers) []cqrs.Endpoint {
 					return zero, err
 				}
 				return h.Estimate(ctx, db, caller, args)
+			},
+		},
+		cqrs.Lookup[cqrs.NoArgs, EstimateSummary]{
+			Name: "estimateSummary", Permission: "estimates.read", DependsOn: []string{"estimatesChanged"},
+			Run: func(ctx context.Context, db page.Querier, caller *authn.Principal, _ cqrs.NoArgs) (EstimateSummary, error) {
+				return h.EstimateSummary(ctx, db, caller)
 			},
 		},
 		cqrs.Command[createEstimateWire, EstimateCreated]{

@@ -45,6 +45,13 @@
       "taxable": "boolean",
       "canRemove": "boolean"
     },
+    "EstimateMonth": { "month": "date", "sent": "money", "won": "money", "lost": "money" },
+    "EstimateSummary": {
+      "months": "EstimateMonth[]",
+      "openCount": "integer",
+      "openValue": "money",
+      "wonValue": "money"
+    },
     "EstimateCreated": { "id": "id" },
     "EstimateChanged": { "id": "id" }
   },
@@ -78,7 +85,8 @@
       "dependsOn": ["estimatesChanged"],
       "args": { "id": "id" },
       "result": "Estimate"
-    }
+    },
+    "estimateSummary": { "permission": "estimates.read", "dependsOn": ["estimatesChanged"], "result": "EstimateSummary" }
   },
   "commands": {
     "createEstimate": {

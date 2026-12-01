@@ -53,4 +53,11 @@ test("the owner prices a job for a new customer and the customer accepts it", as
   await expect(page.getByText("Estimate accepted")).toBeVisible();
   await expect(page.getByRole("button", { name: "Accept" })).toHaveCount(0);
   await expect(page.getByText("Accepted", { exact: true })).toBeVisible();
+
+  // The dashboard counts it as won this month, in its chart and the table a screen reader reads.
+  await nav.getByRole("link", { name: "Dashboard" }).click();
+  await expect(page.getByRole("heading", { name: "Dashboard" })).toBeVisible();
+  await expect(page.locator(".recharts-bar-rectangle").first()).toBeVisible();
+  const won = page.getByText("Won, last 6 months").locator("xpath=..");
+  await expect(won).not.toHaveText(/\$0\.00/);
 });

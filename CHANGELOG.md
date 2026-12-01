@@ -26,6 +26,10 @@ All notable changes to this project are documented in this file. The format foll
   `from`/`to` not read, a switch with no path) is refused, naming the fix.
 - **`url(param, initial)`** in a binding: a path kept in the URL's search parameter, so a refresh,
   Back and a shared link keep it.
+- **`BarChart` in the A2UI catalog** (catalog 0.11.0): a few numbers per label as bars, from a lookup's list
+  (money by month, won against lost), drawn by `@chakra-ui/charts` in the theme's colors, its value axis in round
+  steps, exact amounts on hover and in a table a screen reader reads. The picture loads on first use, so a page with
+  no chart never downloads Recharts. `@chakra-ui/charts` and `recharts` are new peer dependencies.
 - **A detail page's record and commands.** `DataList` (catalog 0.10.0) shows one record's fields as
   labelled values, a dash for a missing one; a Button's or Dialog's `when` shows it only while a
   yes-or-no value (the record's `canSend`) is true; a Card's `actions` (an add Dialog) sit at the right

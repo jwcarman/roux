@@ -32,6 +32,10 @@ func (s Service) Estimate(ctx context.Context, db page.Querier, _ *authn.Princip
 	return s.Get(ctx, db, args.ID)
 }
 
+func (s Service) EstimateSummary(ctx context.Context, db page.Querier, _ *authn.Principal) (EstimateSummary, error) {
+	return s.Summary(ctx, db)
+}
+
 // Validate is createEstimate's own rules, after the contract's: none.
 func (a CreateEstimate) Validate() (CreateEstimate, error) { return a, nil }
 

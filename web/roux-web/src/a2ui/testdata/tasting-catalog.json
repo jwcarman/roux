@@ -286,6 +286,57 @@
       },
       "required": ["component", "record", "items"]
     },
+    "BarChart": {
+      "type": "object",
+      "properties": {
+        "component": {
+          "const": "BarChart"
+        },
+        "rows": {
+          "$ref": "common_types.json#/$defs/DynamicValue",
+          "description": "A value that can be a literal, a path, or a function call returning any type."
+        },
+        "x": {
+          "type": "string"
+        },
+        "xFormat": {
+          "type": "string",
+          "enum": ["text", "month", "date"]
+        },
+        "series": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "label": {
+                "type": "string"
+              },
+              "field": {
+                "type": "string"
+              },
+              "tone": {
+                "type": "string",
+                "enum": ["accent", "neutral", "info", "success", "warning", "danger"]
+              }
+            },
+            "required": ["label", "field"],
+            "additionalProperties": false
+          }
+        },
+        "format": {
+          "type": "string",
+          "enum": ["number", "money"]
+        },
+        "stacked": {
+          "type": "boolean"
+        },
+        "emptyText": {
+          "$ref": "common_types.json#/$defs/DynamicString",
+          "description": "Represents a string"
+        }
+      },
+      "required": ["component", "rows", "x", "series", "format"]
+    },
     "Column": {
       "type": "object",
       "properties": {
@@ -881,6 +932,9 @@
         },
         {
           "$ref": "#/components/DataList"
+        },
+        {
+          "$ref": "#/components/BarChart"
         },
         {
           "$ref": "#/components/Column"

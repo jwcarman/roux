@@ -8,7 +8,7 @@ test("the owner sees their name and sorts the directory by role name", async ({
   await page.goto("/");
   await signInByLink(page, request, ownerEmail);
   await expect(
-    page.getByRole("heading", { name: `Welcome, ${ownerName}`, level: 2 }),
+    page.getByRole("heading", { name: "Dashboard", level: 2 }),
   ).toBeVisible();
   await expect(
     page

@@ -25,7 +25,7 @@ import {
 import { toA2ui } from "./translate";
 
 export const CATALOG_ID = "https://jwcarman.github.io/roux/a2ui/catalog-v1.json";
-export const CATALOG_VERSION = "0.10.0";
+export const CATALOG_VERSION = "0.11.0";
 
 const tone = oneOf(["neutral", "info", "success", "warning", "danger"]);
 const justify = optional(
@@ -229,6 +229,38 @@ const DataList = component("DataList")
   )
   .build();
 
+const ChartRow = param("T");
+const BarChart = component("BarChart")
+  .generic(ChartRow)
+  .prop("rows", bindable(array(ChartRow)))
+  .prop("x", literal(fieldOf(ChartRow)))
+  .prop("xFormat", optional(literal(oneOf(["text", "month", "date"]))))
+  .prop(
+    "series",
+    literal(
+      array(
+        record({
+          label: text,
+          field: fieldOf(ChartRow),
+          tone: optional(oneOf(["accent", "neutral", "info", "success", "warning", "danger"])),
+        }),
+      ),
+    ),
+  )
+  .prop("format", literal(oneOf(["number", "money"])))
+  .prop("stacked", optional(literal(boolean)))
+  .prop("emptyText", optional(bindable(text)))
+  .rule("every series field is money when format is money, otherwise a number")
+  .describe(
+    "Bars for a few numbers per label, from a lookup's list of rows (not a page): money by month, estimates won " +
+      "against lost. x names the field each bar group is labelled by; xFormat month writes a first-of-month date " +
+      "as its month, date as a date. Each series is one bar per row, its field a number (format number) or money " +
+      "(format money); tone colors it (accent, the app's color, for the first by default; success and danger for " +
+      "good and bad). stacked piles a row's series into one bar. Put it in a Card titled with what it shows; " +
+      "rows with nothing to show give emptyText.",
+  )
+  .build();
+
 const Form = component("Form")
   .prop("children", children())
   .describe(
@@ -374,6 +406,7 @@ export const PRIMITIVES = [
   FilterChips,
   CardList,
   DataList,
+  BarChart,
   Column,
   Row,
   Heading,

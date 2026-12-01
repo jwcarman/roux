@@ -21,8 +21,8 @@ them.
   pass it to `createComponentImplementation`), `.componentApis` (in order), `.catalog()` (a new web_core `Catalog`
   with v1.0's checks), `.document` (the A2UI catalog JSON; typing under `metadata.extensions.roux`),
   `.promptEntries` (a `PromptEntry` each: `name`, `description`, `schema`).
-- `CATALOG_ID` (`https://jwcarman.github.io/roux/a2ui/catalog-v1.json`), `CATALOG_VERSION` (`0.10.0`), `PRIMITIVES`: Column,
-  Row, Heading, Text, Card, Dialog, Stat, Button, DataTable, CardList, DataList, Form, InputField, SelectField, MultiSelectField, NumberField, CheckboxField, MoneyField,
+- `CATALOG_ID` (`https://jwcarman.github.io/roux/a2ui/catalog-v1.json`), `CATALOG_VERSION` (`0.11.0`), `PRIMITIVES`: Column,
+  Row, Heading, Text, Card, Dialog, Stat, Button, DataTable, CardList, DataList, BarChart, Form, InputField, SelectField, MultiSelectField, NumberField, CheckboxField, MoneyField,
   DateTimeField, FilterChips, Calendar. Row and Column take
   `gap`, `justify` (start, center, end, spaceBetween, spaceAround, spaceEvenly, stretch), `align` (start, center,
   end, stretch); their children take `weight`. A Row's children share its width unless `justify` is set: then each
@@ -36,7 +36,9 @@ them.
   route, so link the record's page on its first column. A DataList (`record` bound to one record, `items: [{label,
   field, format?, emptyText?, tones?}]`) shows a detail page's fields, a dash for a missing one. A Button's or
   Dialog's `when` (bound to a yes-or-no value, `{"@path": "/estimate/canSend"}`) shows it only while true. A Card's
-  `actions` (ids: an add Dialog) sit at the right of its title.
+  `actions` (ids: an add Dialog) sit at the right of its title. A BarChart (`rows` bound to a list, not a page; `x`
+  a field, `xFormat` text/month/date; `format` number or money, required; `series: [{label, field, tone?}]`, tone
+  accent/neutral/info/success/warning/danger; `stacked?`; `emptyText?`) draws money by month and the like.
 - `component(name)` → `.generic(T)`, `.prop(name, prop)`, `.childProp(name, prop)`, `.rule(text)`,
   `.describe(text)`, `.build()` → `ComponentDef`. `PropsOf<typeof def>` is the renderer's props type.
 - Types: `text`, `email`, `url`, `phone`, `date`, `time`, `number`, `integer`, `money`, `id`, `boolean`,

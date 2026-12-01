@@ -116,8 +116,9 @@ function fieldsOf(param: string, def: ComponentDef, component: SurfaceComponent)
         return;
       case "record":
         if (isObject(value)) {
-          // String() so an absent format reads as no format at all: a text cell.
-          const own = FORMAT[String(value.format)] ?? TEXT_CELL;
+          // A record with no format of its own takes its component's (a BarChart's series, its chart's); String() so
+          // neither reads as no format at all: a text cell.
+          const own = FORMAT[String(value.format ?? component.format)] ?? TEXT_CELL;
           for (const [name, field] of Object.entries(type.fields)) walk(field, value[name], own);
         }
     }

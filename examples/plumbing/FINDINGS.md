@@ -106,3 +106,28 @@ made overnight without James are marked *call*, for his review.
   uploads (a stored file, served by roux, checked for type and size), then a logo on the Appearance
   page that the shell, emails and public pages use, falling back to Logo.tsx. James asked
   (2026-12-01); planned with round five, where customers first see the business's brand.
+
+## Round 2: the dashboard and charts
+
+- **No chart in the catalog.** *Fixed in roux:* `BarChart` (catalog 0.11.0) on `@chakra-ui/charts`: bars per
+  label from a lookup's list, `format` money or number, `series` with tones (accent, then a badge's), `stacked`.
+  The dashboard is a surface and one Go lookup; no React.
+- **Recharts' own axis read $950, $1.9K, $2.85K.** It keeps five ticks and steps by whatever divides the range.
+  *Fixed in roux:* the chart computes its axis, a step of 1, 2, 2.5 or 5 of a power of ten from zero to just above
+  the tallest bar, in whole currency units, written short ($1.25K, three digits).
+- **Recharts' legend sorts alphabetically** ("Lost, Won"). *Fixed in roux:* series order.
+- **A chart is a picture a screen reader can't read.** *Fixed in roux:* each chart holds its numbers in a table
+  only a screen reader sees; the drawing is `aria-hidden` and takes no focus.
+- **Recharts made every surface page 430 kB heavier.** *Fixed in roux:* the drawing loads on first use; a page
+  with no chart never downloads it (Roux The Day pays nothing).
+- *call:* the Dashboard is the start page for whoever may read estimates (nav allows one start place, and Home
+  can't sit beside it); others still open on Home.
+- *call:* a month on the chart is a first-of-month date (`xFormat: "month"`), and the lookup makes every month in
+  range a row, at zero when nothing happened, so a quiet month shows as a gap, not a missing bar.
+- *call:* won and lost count in the month the customer decided; sent in the month it was sent; "open" is sent
+  and not yet expired.
+- **Testing a chart in jsdom draws nothing** (no layout). The chart tests stub `clientWidth` and `clientHeight`,
+  and Recharts draws a real SVG to assert on.
+- *roux could:* a `percent` Stat format (a win rate); a LineChart for trends; a chart's click opening a filtered
+  list.
+

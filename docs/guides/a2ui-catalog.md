@@ -29,8 +29,8 @@ const prompt = rouxCatalog.promptEntries;        // each component's description
   `schema`). A renderer passes it to `createComponentImplementation`; the schema's type is the props it receives.
 - `rouxCatalog.componentApis` — the same APIs, in order.
 - `rouxCatalog.catalog()` — a new web_core `Catalog` of the components and A2UI v1.0's check functions, under
-  `CATALOG_ID` (`https://jwcarman.github.io/roux/a2ui/catalog-v1.json`). `CATALOG_VERSION` (`0.10.0`) is the catalog's
-  version (0.10.0: `DataList` is new, a Button and a Dialog take `when`, and a click on a DataTable's row opens its first
+  `CATALOG_ID` (`https://jwcarman.github.io/roux/a2ui/catalog-v1.json`). `CATALOG_VERSION` (`0.11.0`) is the catalog's
+  version (0.11.0: `BarChart` is new; 0.10.0: `DataList` is new, a Button and a Dialog take `when`, and a click on a DataTable's row opens its first
   link column's route; 0.9.0: `Dialog` is new, a DataTable takes `actions` and a `number` column, an InputField `search` and
   `url`; 0.8.0: `MoneyField` and `DateTimeField` are new; 0.7.0: `NumberField` and `CheckboxField` are new; 0.6.0: `MultiSelectField` is new; 0.5.0: `InputField` and `SelectField` lost `required`,
   `serverError` and `@checks`; a field's rules come from its command's input).
@@ -40,7 +40,7 @@ const prompt = rouxCatalog.promptEntries;        // each component's description
   agent reads about each one.
 
 `PRIMITIVES` is the list of definitions behind it: Column, Row, Heading, Text, Card, Dialog, Stat, Button, DataTable,
-CardList, DataList, Form, InputField, SelectField, MultiSelectField, NumberField, CheckboxField, MoneyField, DateTimeField, FilterChips and Calendar. Row and Column lay out like flexbox: `gap`, `justify` (start, center,
+CardList, DataList, BarChart, Form, InputField, SelectField, MultiSelectField, NumberField, CheckboxField, MoneyField, DateTimeField, FilterChips and Calendar. Row and Column lay out like flexbox: `gap`, `justify` (start, center,
 end, spaceBetween, spaceAround, spaceEvenly, stretch), `align` (start, center, end, stretch), and a child's
 `weight` (its share of the spare space). A Row's children share its width equally; once the Row sets `justify`,
 each takes its own width and `justify` places them, while a weighted child still grows.
@@ -101,6 +101,22 @@ DataTable column's `format`, `tones` and `emptyText`. A missing value shows `emp
 ```json
 { "id": "contact", "component": "DataList", "record": { "@path": "/customer" },
   "items": [{ "label": "Phone", "field": "phone" }, { "label": "Email", "field": "email" }] }
+```
+
+`BarChart` draws a few numbers per label as bars, from a lookup's list of rows (an array, not a page): money by
+month, estimates won against lost. `x` names the field each bar group is labelled by, and `xFormat` `month` writes a
+first-of-month date as its month (`Nov 2026`), `date` as a date. Each of its `series` is one bar per row, its `field` a
+number (`format` `number`) or money (`format` `money`); `tone` colors it: `accent` (the organization's color, the
+first series' by default), or a badge's `neutral`, `info`, `success`, `warning`, `danger`. `stacked` piles a row's
+series into one bar. The value axis steps in round amounts from zero ($500, $1K), a hover shows a group's exact
+amounts, and a table only a screen reader reads holds every number. Rows with nothing give `emptyText`. Put it in a
+Card titled with what it shows. The picture loads on first use, so an app that shows no chart never downloads
+Recharts; `@chakra-ui/charts` and `recharts` are roux-web's peer dependencies:
+
+```json
+{ "id": "decided", "component": "BarChart", "rows": { "@path": "/summary/months" }, "x": "month", "xFormat": "month",
+  "format": "money", "series": [{ "label": "Won", "field": "won", "tone": "success" },
+                                { "label": "Lost", "field": "lost", "tone": "danger" }] }
 ```
 
 `Dialog` is a button (`label`, after a plus icon) that opens a dialog (`title`) over the page holding its `children`: a list page's add

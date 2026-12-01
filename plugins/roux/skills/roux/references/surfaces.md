@@ -74,7 +74,9 @@ Components (`a2ui-catalog.md` has their definitions): `Column`, `Row` (`children
 `tone`, `children`, `actions`: ids at the right of its title), `Stat` (`label`, `value`, `format` `number`/`money`), `Button` (`label`,
 `action`, `variant`, `disabled`), `DataTable` (`rows`, `columns`, and always `pageIndex`, `sortBy`,
 `sortDirection`, `emptyText`: `lists.md`), `CardList` (`rows`, `title`, `lines`, `badge`,
-`emptyText`), `Form` (`children`), `InputField` (`label`, `value`, `type` text/email/tel/date/time,
+`emptyText`), `BarChart` (`rows` bound to a lookup's list, `x` a field, `xFormat`
+text/month/date, `format` number/money, `series` `[{label, field, tone?}]`, `stacked`, `emptyText`; in a titled
+Card), `Form` (`children`), `InputField` (`label`, `value`, `type` text/email/tel/date/time,
 `helperText`), `SelectField` (`label`, `value`, `options` `[{value, label}]`, `placeholder`,
 `helperText`), `MultiSelectField` (`label`, `value` a path holding a list, `options` `[{value, label}]`
 literal or bound, `placeholder`, `helperText`; fills a list input), `NumberField` (`label`, `value` a path
@@ -142,6 +144,14 @@ export const newCustomerBinding = bind<NewCustomerSurfaceData, NewCustomerSurfac
   }),
 );
 ```
+
+## A dashboard
+
+- A dashboard is one lookup answering a record of numbers and lists (`openCount`, `months: Month[]`): `Stat`s
+  in Cards in a Row, then `BarChart`s, each in a Card titled with what it shows. The lookup makes every month in
+  range a row, a month with nothing at zero: a chart never skips one. A month is a first-of-month `date` with
+  `xFormat: "month"`.
+- `series` `tone`: the first series takes the app's color; `success` and `danger` for good and bad (won, lost).
 
 ## Adding in a dialog, acting on a row
 

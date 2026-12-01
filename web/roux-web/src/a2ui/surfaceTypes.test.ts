@@ -98,6 +98,21 @@ describe("surfaceTypes", () => {
     expect(out).toContain("  addLine: {\n    name: string;\n  };\n");
   });
 
+  it("aBarChartsSeriesTakeItsFormat", () => {
+    const chart = (format: string): SurfaceComponent => ({
+      id: "chart",
+      component: "BarChart",
+      rows: at("/months"),
+      x: "month",
+      format,
+      series: [{ label: "Won", field: "won" }],
+    });
+    expect(types(column("root", ["chart"]), chart("money"))).toContain(
+      "  months: {\n    month: string;\n    won: Money | null;\n  }[];\n",
+    );
+    expect(types(column("root", ["chart"]), chart("number"))).toContain("    won: number | null;\n");
+  });
+
   it("aCalendarTypesItsRowsAndPaths", () => {
     const out = types(
       column("root", ["c"]),

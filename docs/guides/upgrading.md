@@ -161,6 +161,11 @@ catalog is 0.8.0. What changes:
 - A moment read from Postgres is in UTC (`2026-11-24T15:30:00Z`), not the machine's zone. A test that
   matched an offset (`-05:00`) names itself.
 
+**Charts.** The catalog is 0.11.0: `BarChart` is new. roux-web takes `@chakra-ui/charts` and `recharts` as peer
+dependencies: add `"@chakra-ui/charts": "^3.38.0"` and `"recharts": "^3.11.3"` to `frontend/package.json`'s
+`dependencies` and run `npm install`, or the build fails naming the missing package. A page with no chart never
+downloads them.
+
 **Detail pages, dialogs, row actions, email and phone.** The catalog is 0.10.0. Nothing to change:
 each is new.
 

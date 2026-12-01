@@ -1,5 +1,6 @@
 -- Northside Plumbing's sample data, for a dev database the server has just migrated (sign in once first, or
--- start it with OWNER_EMAIL set, so an owner exists): five customers with a property each, and a price book.
+-- start it with OWNER_EMAIL set, so an owner exists): five customers with a property each, a price book, and
+-- six months of estimates.
 -- psql "$DATABASE_URL" -f scripts/seed.sql
 with o as (select id from roux_identity limit 1),
 c as (
@@ -28,3 +29,49 @@ select n, d, p, 'USD', t, now(), o.id, now(), o.id from (select id from roux_ide
   ('Garbage disposal install','1/2 HP disposal, parts and labor',38500,true),
   ('Sump pump replacement','1/3 HP pump, parts and labor',64500,true)) v(n,d,p,t);
 update price_item set retired_at = now() where name = 'Water heater flush';
+
+-- Six months of estimates for the dashboard: three to five sent in each of the five months before this
+-- one, about two in three accepted four days later and the rest declined, and three sent this month
+-- still open. Each customer's property and lines from the price book, in a fixed pattern (no random).
+with o as (select id from roux_identity limit 1),
+picks as (
+  select m, k, (m + k) % 5 as who, (m * k) % 6 as what, (m + k) % 3 = 0 as declined
+    from generate_series(1, 5) m, generate_series(1, 5) k
+   where k <= 3 + m % 3
+),
+customers as (select id, row_number() over (order by name) - 1 as n from customer),
+e as (
+  insert into estimate (customer_id, property_id, state, currency, tax_rate, sent_at, expires_on, decided_at,
+                        created_at, created_by, modified_at, modified_by)
+  select c.id, p.id, case when declined then 'declined' else 'accepted' end, 'USD', 7.25, sent, sent::date + 30,
+         sent + interval '4 days', sent, o.id, sent + interval '4 days', o.id
+    from picks
+    cross join o
+    join customers c on c.n = picks.who
+    join property p on p.customer_id = c.id
+    cross join lateral (select date_trunc('month', now()) - make_interval(months => m) + make_interval(days => k * 5, hours => 10) as sent) s
+  returning id, (extract(day from sent_at)::int / 5 + extract(month from sent_at)::int) % 6 as what)
+insert into estimate_line (estimate_id, position, price_item_id, name, description, unit_price_minor_units, quantity, taxable)
+select e.id, l.position, i.id, i.name, i.description, i.price_minor_units, l.quantity, i.taxable
+  from e
+  cross join lateral (values (1, e.what, 1), (2, (e.what + 2) % 6, 1 + e.what % 2)) l(position, item, quantity)
+  join (select id, name, description, price_minor_units, taxable, row_number() over (order by name) - 1 as n
+          from price_item where retired_at is null) i on i.n = l.item;
+
+with o as (select id from roux_identity limit 1),
+customers as (select id, row_number() over (order by name) - 1 as n from customer),
+e as (
+  insert into estimate (customer_id, property_id, state, currency, tax_rate, sent_at, expires_on,
+                        created_at, created_by, modified_at, modified_by)
+  select c.id, p.id, 'sent', 'USD', 7.25, now() - make_interval(days => k), (now() - make_interval(days => k))::date + 30,
+         now() - make_interval(days => k), o.id, now() - make_interval(days => k), o.id
+    from generate_series(0, 2) k
+    cross join o
+    join customers c on c.n = k + 1
+    join property p on p.customer_id = c.id
+  returning id, number % 6 as what)
+insert into estimate_line (estimate_id, position, price_item_id, name, description, unit_price_minor_units, quantity, taxable)
+select e.id, 1, i.id, i.name, i.description, i.price_minor_units, 1, i.taxable
+  from e
+  join (select id, name, description, price_minor_units, taxable, row_number() over (order by name) - 1 as n
+          from price_item where retired_at is null) i on i.n = e.what;

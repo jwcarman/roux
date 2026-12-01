@@ -12,6 +12,7 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as SignedInRouteImport } from './routes/_signedIn'
 import { Route as SignedInIndexRouteImport } from './routes/_signedIn/index'
 import { Route as SignedInAppearanceRouteImport } from './routes/_signedIn/appearance'
+import { Route as SignedInDashboardRouteImport } from './routes/_signedIn/dashboard'
 import { Route as SignedInPriceBookRouteImport } from './routes/_signedIn/price-book'
 import { Route as SignedInSettingsRouteImport } from './routes/_signedIn/settings'
 import { Route as SigninIndexRouteImport } from './routes/signin/index'
@@ -35,6 +36,11 @@ const SignedInIndexRoute = SignedInIndexRouteImport.update({
 const SignedInAppearanceRoute = SignedInAppearanceRouteImport.update({
   id: '/appearance',
   path: '/appearance',
+  getParentRoute: () => SignedInRoute,
+} as any)
+const SignedInDashboardRoute = SignedInDashboardRouteImport.update({
+  id: '/dashboard',
+  path: '/dashboard',
   getParentRoute: () => SignedInRoute,
 } as any)
 const SignedInPriceBookRoute = SignedInPriceBookRouteImport.update({
@@ -93,6 +99,7 @@ const SignedInUsersUserIdRoute = SignedInUsersUserIdRouteImport.update({
 export interface FileRoutesByFullPath {
   '/': typeof SignedInIndexRoute
   '/appearance': typeof SignedInAppearanceRoute
+  '/dashboard': typeof SignedInDashboardRoute
   '/price-book': typeof SignedInPriceBookRoute
   '/settings': typeof SignedInSettingsRoute
   '/signin/link': typeof SigninLinkRoute
@@ -106,6 +113,7 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/appearance': typeof SignedInAppearanceRoute
+  '/dashboard': typeof SignedInDashboardRoute
   '/price-book': typeof SignedInPriceBookRoute
   '/settings': typeof SignedInSettingsRoute
   '/signin/link': typeof SigninLinkRoute
@@ -122,6 +130,7 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/_signedIn': typeof SignedInRouteWithChildren
   '/_signedIn/appearance': typeof SignedInAppearanceRoute
+  '/_signedIn/dashboard': typeof SignedInDashboardRoute
   '/_signedIn/price-book': typeof SignedInPriceBookRoute
   '/_signedIn/settings': typeof SignedInSettingsRoute
   '/signin/link': typeof SigninLinkRoute
@@ -139,6 +148,7 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/appearance'
+    | '/dashboard'
     | '/price-book'
     | '/settings'
     | '/signin/link'
@@ -152,6 +162,7 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/appearance'
+    | '/dashboard'
     | '/price-book'
     | '/settings'
     | '/signin/link'
@@ -167,6 +178,7 @@ export interface FileRouteTypes {
     | '__root__'
     | '/_signedIn'
     | '/_signedIn/appearance'
+    | '/_signedIn/dashboard'
     | '/_signedIn/price-book'
     | '/_signedIn/settings'
     | '/signin/link'
@@ -207,6 +219,13 @@ declare module '@tanstack/react-router' {
       path: '/appearance'
       fullPath: '/appearance'
       preLoaderRoute: typeof SignedInAppearanceRouteImport
+      parentRoute: typeof SignedInRoute
+    }
+    '/_signedIn/dashboard': {
+      id: '/_signedIn/dashboard'
+      path: '/dashboard'
+      fullPath: '/dashboard'
+      preLoaderRoute: typeof SignedInDashboardRouteImport
       parentRoute: typeof SignedInRoute
     }
     '/_signedIn/price-book': {
@@ -284,6 +303,7 @@ declare module '@tanstack/react-router' {
 
 interface SignedInRouteChildren {
   SignedInAppearanceRoute: typeof SignedInAppearanceRoute
+  SignedInDashboardRoute: typeof SignedInDashboardRoute
   SignedInPriceBookRoute: typeof SignedInPriceBookRoute
   SignedInSettingsRoute: typeof SignedInSettingsRoute
   SignedInIndexRoute: typeof SignedInIndexRoute
@@ -297,6 +317,7 @@ interface SignedInRouteChildren {
 
 const SignedInRouteChildren: SignedInRouteChildren = {
   SignedInAppearanceRoute: SignedInAppearanceRoute,
+  SignedInDashboardRoute: SignedInDashboardRoute,
   SignedInPriceBookRoute: SignedInPriceBookRoute,
   SignedInSettingsRoute: SignedInSettingsRoute,
   SignedInIndexRoute: SignedInIndexRoute,

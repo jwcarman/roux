@@ -54,7 +54,7 @@ test("a passkey is added in Settings, signs the person in, and can be removed", 
 
   await page.getByRole("button", { name: "Use a passkey" }).click();
   await expect(
-    page.getByRole("heading", { name: /^Welcome/, level: 2 }),
+    page.getByRole("heading", { name: "Dashboard", level: 2 }),
   ).toBeVisible();
 
   // Remove it. This session signed in with that very passkey, so removing it ends the session

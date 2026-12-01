@@ -131,6 +131,13 @@ export interface EstimateLinesArgs {
   estimateId: string;
 }
 
+export interface EstimateMonth {
+  month: string;
+  sent: Money;
+  won: Money;
+  lost: Money;
+}
+
 export interface EstimateRow {
   id: string;
   number: number;
@@ -141,6 +148,13 @@ export interface EstimateRow {
   total: Money;
   expiresOn: string | null;
   version: number;
+}
+
+export interface EstimateSummary {
+  months: EstimateMonth[];
+  openCount: number;
+  openValue: Money;
+  wonValue: Money;
 }
 
 export interface EstimatesArgs {
@@ -233,6 +247,7 @@ export interface Queries {
   customers: { kind: "query"; args: NoArgs; row: CustomerRow; dependsOn: ["customersChanged"] };
   estimate: { kind: "lookup"; args: EstimateArgs; row: Estimate; dependsOn: ["estimatesChanged"] };
   estimateLines: { kind: "query"; args: EstimateLinesArgs; row: EstimateLineRow; dependsOn: ["estimatesChanged"] };
+  estimateSummary: { kind: "lookup"; args: NoArgs; row: EstimateSummary; dependsOn: ["estimatesChanged"] };
   estimates: { kind: "query"; args: EstimatesArgs; row: EstimateRow; dependsOn: ["estimatesChanged"] };
   priceChoices: { kind: "lookup"; args: NoArgs; row: PriceChoices; dependsOn: ["priceBookChanged"] };
   priceItems: { kind: "query"; args: PriceItemsArgs; row: PriceItemRow; dependsOn: ["priceBookChanged"] };
@@ -323,6 +338,7 @@ export const contract = {
     customers: { kind: "query", dependsOn: ["customersChanged"] },
     estimate: { kind: "lookup", dependsOn: ["estimatesChanged"] },
     estimateLines: { kind: "query", dependsOn: ["estimatesChanged"] },
+    estimateSummary: { kind: "lookup", dependsOn: ["estimatesChanged"] },
     estimates: { kind: "query", dependsOn: ["estimatesChanged"] },
     priceChoices: { kind: "lookup", dependsOn: ["priceBookChanged"] },
     priceItems: { kind: "query", dependsOn: ["priceBookChanged"] },
