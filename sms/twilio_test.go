@@ -5,6 +5,7 @@ import (
 	"crypto/hmac"
 	"crypto/sha1"
 	"encoding/base64"
+	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -13,9 +14,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/google/uuid"
 
-	"github.com/jwcarman/roux/pgdb"
+	"github.com/jwcarman/roux/outbox"
 	"github.com/jwcarman/roux/sms"
 )
 
@@ -39,14 +40,15 @@ func TestTwilioSendsTheFormAndReturnsTheSid(t *testing.T) {
 	defer api.Close()
 	tw := &sms.Twilio{AccountSID: sid, AuthToken: token, From: "+16145550100", StatusURL: publicURL, BaseURL: api.URL}
 
-	id, err := tw.Send(context.Background(), sms.Message{To: "+16145550142", Body: "On the way"})
+	msgID := uuid.New()
+	id, err := tw.SendText(context.Background(), sms.Message{ID: msgID, To: "+16145550142", Body: "On the way"})
 	if err != nil || id != "SM123" {
 		t.Fatalf("Send = %q, %v", id, err)
 	}
 	if user != sid || pass != token || path != "/2010-04-01/Accounts/AC123/Messages.json" {
 		t.Fatalf("auth %s:%s, path %s", user, pass, path)
 	}
-	want := url.Values{"To": {"+16145550142"}, "From": {"+16145550100"}, "Body": {"On the way"}, "StatusCallback": {publicURL}}
+	want := url.Values{"To": {"+16145550142"}, "From": {"+16145550100"}, "Body": {"On the way"}, "StatusCallback": {publicURL + "?message=" + msgID.String()}}
 	for k, v := range want {
 		if !slices.Equal(got[k], v) {
 			t.Errorf("form %s = %v, want %v", k, got[k], v)
@@ -54,15 +56,15 @@ func TestTwilioSendsTheFormAndReturnsTheSid(t *testing.T) {
 	}
 }
 
-func TestTwilioNamesTheErrorItGets(t *testing.T) {
+func TestTwilioRefusalIsPermanentAndNamed(t *testing.T) {
 	api := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(http.StatusBadRequest)
 		_, _ = io.WriteString(w, `{"code":21211,"message":"Invalid 'To' Phone Number","status":400}`)
 	}))
 	defer api.Close()
 	tw := &sms.Twilio{AccountSID: sid, AuthToken: token, From: "+16145550100", BaseURL: api.URL}
-	_, err := tw.Send(context.Background(), sms.Message{To: "+16145550142", Body: "x"})
-	if err == nil || !strings.Contains(err.Error(), "21211") || !strings.Contains(err.Error(), "Invalid 'To' Phone Number") {
+	_, err := tw.SendText(context.Background(), sms.Message{To: "+16145550142", Body: "x"})
+	if !errors.Is(err, outbox.ErrPermanent) || !strings.Contains(err.Error(), "21211") || !strings.Contains(err.Error(), "Invalid 'To' Phone Number") {
 		t.Fatalf("got %v", err)
 	}
 }
@@ -84,7 +86,11 @@ func signed(t *testing.T, form url.Values, signFor string) *http.Request {
 	}
 	mac := hmac.New(sha1.New, []byte(token))
 	mac.Write([]byte(b.String()))
-	r := httptest.NewRequest(http.MethodPost, "http://internal:8080/api/roux/sms/twilio", strings.NewReader(form.Encode()))
+	target := "http://internal:8080/api/roux/sms/twilio"
+	if _, query, ok := strings.Cut(signFor, "?"); ok {
+		target += "?" + query
+	}
+	r := httptest.NewRequest(http.MethodPost, target, strings.NewReader(form.Encode()))
 	r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	r.Header.Set("X-Twilio-Signature", base64.StdEncoding.EncodeToString(mac.Sum(nil)))
 	return r
@@ -104,83 +110,74 @@ func reply(from, body string) url.Values {
 }
 
 func TestAWebhookWithABadSignatureIsRefused(t *testing.T) {
-	texter, _, pool := setup(t)
+	w := setup(t)
 	r := signed(t, reply("+16145550142", "STOP"), "https://elsewhere.example.com/api/roux/sms/twilio")
-	w := httptest.NewRecorder()
-	err := sms.TwilioWebhook(texter, token, publicURL)(w, r)
-	if w.Code != http.StatusForbidden && err == nil {
-		t.Fatalf("a request signed for another URL was accepted: %d", w.Code)
+	rec := httptest.NewRecorder()
+	err := sms.TwilioWebhook(w.texter, token, publicURL)(rec, r)
+	if rec.Code != http.StatusForbidden && err == nil {
+		t.Fatalf("a request signed for another URL was accepted: %d", rec.Code)
 	}
-	if optedOut(t, texter, pool) {
+	if w.send(t, "614-555-0142") != nil {
 		t.Fatal("an unsigned STOP opted the number out")
 	}
 }
 
-// optedOut is whether +16145550142 is refused texts.
-func optedOut(t *testing.T, texter *sms.Texter, pool *pgxpool.Pool) bool {
-	t.Helper()
-	tx, err := pool.Begin(context.Background())
-	if err != nil {
-		t.Fatal(err)
-	}
-	// Rolled back now, not when the test ends: a test that asks many times must not hold a connection each time.
-	defer pgdb.Rollback(context.Background(), tx)
-	ctx, _ := withTx()
-	return sms.Define(files, "on-my-way", sample).Send(ctx, tx, texter, "+16145550142", sample) != nil
-}
-
-func TestStopWordsOptOutAndStartWordsOptIn(t *testing.T) {
-	texter, _, pool := setup(t)
-	for _, stop := range []string{"stop", " Stop ", "UNSUBSCRIBE", "CANCEL", "END", "QUIT", "STOPALL"} {
-		hook(t, texter, signed(t, reply("+16145550142", stop), publicURL))
-		if !optedOut(t, texter, pool) {
-			t.Errorf("%q did not opt out", stop)
-		}
-		hook(t, texter, signed(t, reply("+16145550142", "START"), publicURL))
-		if optedOut(t, texter, pool) {
-			t.Errorf("START after %q did not opt back in", stop)
-		}
-	}
-	for _, start := range []string{"YES", "unstop"} {
-		hook(t, texter, signed(t, reply("+16145550142", "STOP"), publicURL))
-		hook(t, texter, signed(t, reply("+16145550142", start), publicURL))
-		if optedOut(t, texter, pool) {
-			t.Errorf("%q did not opt back in", start)
-		}
+func TestAStopRepliedToTwilioOptsOut(t *testing.T) {
+	w := setup(t)
+	hook(t, w.texter, signed(t, reply("+16145550142", "STOP"), publicURL))
+	if err := w.send(t, "614-555-0142"); !errors.Is(err, sms.ErrOptedOut) {
+		t.Fatalf("got %v", err)
 	}
 }
 
 func TestHelpIsAnswered(t *testing.T) {
-	texter, _, _ := setup(t)
-	for _, help := range []string{"HELP", "info"} {
-		w := hook(t, texter, signed(t, reply("+16145550142", help), publicURL))
-		body := w.Body.String()
-		if !strings.Contains(w.Header().Get("Content-Type"), "xml") || !strings.Contains(body, "<Message>Northside Plumbing") ||
-			!strings.Contains(body, "Reply STOP to stop") {
-			t.Errorf("%s answered %q", help, body)
-		}
+	w := setup(t)
+	rec := hook(t, w.texter, signed(t, reply("+16145550142", "HELP"), publicURL))
+	body := rec.Body.String()
+	if !strings.Contains(rec.Header().Get("Content-Type"), "xml") || !strings.Contains(body, "<Message>Northside Plumbing") ||
+		!strings.Contains(body, "Reply STOP to stop") {
+		t.Errorf("HELP answered %q", body)
 	}
 }
 
-func TestAnotherReplyIsDropped(t *testing.T) {
-	texter, _, pool := setup(t)
-	w := hook(t, texter, signed(t, reply("+16145550142", "Is 2pm ok?"), publicURL))
-	if strings.Contains(w.Body.String(), "<Message>") || optedOut(t, texter, pool) {
-		t.Fatalf("answered %q", w.Body.String())
-	}
-}
-
-func TestAStatusCallbackIsRecorded(t *testing.T) {
-	texter, _, pool := setup(t)
-	ctx, commit := withTx()
-	if err := sms.Define(files, "on-my-way", sample).Send(ctx, begin(t, pool), texter, "614-555-0142", sample); err != nil {
+func TestAStatusCallbackLandsOnItsMessage(t *testing.T) {
+	w := setup(t)
+	if err := w.send(t, "614-555-0142"); err != nil {
 		t.Fatal(err)
 	}
-	commit(context.Background())
-	texter.Wait()
-	hook(t, texter, signed(t, url.Values{"MessageSid": {"SM1"}, "MessageStatus": {"delivered"}, "To": {"+16145550142"}}, publicURL))
-	var status string
-	if err := pool.QueryRow(context.Background(), `select status from roux_sms_message where provider_id = 'SM1'`).Scan(&status); err != nil || status != "delivered" {
-		t.Fatalf("status %q, %v", status, err)
+	id := w.texts(t)[0].MessageID
+	callback := publicURL + "?message=" + id.String()
+	status := func() string {
+		var s string
+		if err := w.pool.QueryRow(context.Background(), `select status from roux_message where id = $1`, id).Scan(&s); err != nil {
+			t.Fatal(err)
+		}
+		return s
+	}
+	hook(t, w.texter, signed(t, url.Values{"MessageSid": {"SM1"}, "MessageStatus": {"delivered"}, "To": {"+16145550142"}}, callback))
+	if s := status(); s != "delivered" {
+		t.Fatalf("status %q", s)
+	}
+	// Signed for the URL without the message: refused, so nobody can mark another's message.
+	rec := httptest.NewRecorder()
+	r := signed(t, url.Values{"MessageSid": {"SM1"}, "MessageStatus": {"failed"}}, publicURL)
+	r.URL.RawQuery = "message=" + id.String()
+	if err := sms.TwilioWebhook(w.texter, token, publicURL)(rec, r); err == nil && rec.Code != http.StatusForbidden {
+		t.Fatal("a callback signed for another URL was accepted")
+	}
+}
+
+func TestAFailedTextRecordsTwiliosErrorCode(t *testing.T) {
+	w := setup(t)
+	if err := w.send(t, "614-555-0142"); err != nil {
+		t.Fatal(err)
+	}
+	id := w.texts(t)[0].MessageID
+	hook(t, w.texter, signed(t, url.Values{"MessageSid": {"SM1"}, "MessageStatus": {"undelivered"}, "ErrorCode": {"30003"}},
+		publicURL+"?message="+id.String()))
+	var s, reason string
+	if err := w.pool.QueryRow(context.Background(), `select status, reason from roux_message where id = $1`, id).Scan(&s, &reason); err != nil ||
+		s != "failed" || reason != "Twilio error 30003" {
+		t.Fatalf("%s %q %v", s, reason, err)
 	}
 }

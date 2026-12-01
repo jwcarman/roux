@@ -1,7 +1,8 @@
 // Package sms is an app's texts. A text is a file in the feature's texts folder, defined once
-// (sms.Define) and sent in the command's transaction (Text.Send with Kit.SMS); it goes out once the
-// transaction commits, through the provider the environment names (Twilio), or to Mailpit in
-// development. A number that replied STOP gets no more texts until it replies START.
+// (sms.Define) and sent in the command's transaction (Text.Send with Kit.SMS): it is queued in the
+// outbox there and goes out once the transaction commits, through the provider the environment names
+// (Twilio, or the inbox in development and test). A number that replied STOP gets no more texts until
+// it replies START.
 package sms
 
 import (
@@ -12,38 +13,31 @@ import (
 	"fmt"
 	"io/fs"
 	"log/slog"
+	"slices"
 	"strings"
-	"sync"
 	"sync/atomic"
 	texttemplate "text/template"
-	"time"
 
 	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/jwcarman/roux/outbox"
 	"github.com/jwcarman/roux/pgdb"
 )
 
 //go:embed migrations/*.sql
 var migrations embed.FS
 
-// Migration is the texts sent (roux_sms_message) and the numbers that opted out (roux_sms_opt_out).
+// Migration is the numbers that opted out (roux_sms_opt_out).
 var Migration = pgdb.Migration{Name: "roux-sms", FS: migrations, Dir: "migrations"}
 
 // MaxLength is the most a text's sample may render to: two SMS segments, so what a text costs is known.
 const MaxLength = 320
 
-// Message is one text to send: To in E.164 (+16145550142).
-type Message struct {
-	To   string
-	Body string
-}
+// Message is one text as a provider receives it: ID (its roux_message's), To in E.164 (+16145550142), Body.
+type Message = outbox.Text
 
-// Sender delivers texts: a provider (Twilio), Mailpit in development, a capture in tests. It returns
-// the provider's id for the message, which its delivery reports name.
-type Sender interface {
-	Send(ctx context.Context, m Message) (providerID string, err error)
-}
+// Provider delivers texts on the far side of the outbox: Twilio, or the inbox in development and test.
+type Provider = outbox.TextProvider
 
 // ErrOptedOut is what Send returns for a number that replied STOP: tell the person another way.
 var ErrOptedOut = errors.New("sms: the number has asked for no texts")
@@ -63,46 +57,25 @@ type Config struct {
 	App string
 	// Region is the organization's country ("US"): a number written without + is read in it.
 	Region string
-	// Sender delivers the texts. Required.
-	Sender Sender
-	// Pool keeps the texts sent and the opt-outs. Required.
-	Pool *pgxpool.Pool
-	// Clock is now (time.Now when nil).
-	Clock func() time.Time
-	// SendTimeout is how long one delivery may take before it is given up and logged (30 seconds when zero), so a
-	// provider that never answers cannot hold shutdown up.
-	SendTimeout time.Duration
+	// Outbox queues the texts for delivery, opened on the database that keeps the opt-outs. Required.
+	Outbox *outbox.Outbox
 }
 
 // Texter sends an app's texts: Kit.SMS.
 type Texter struct {
-	cfg      Config
-	inFlight sync.WaitGroup
+	cfg Config
 }
 
 // New makes a Texter.
 func New(cfg Config) (*Texter, error) {
-	switch {
-	case cfg.Sender == nil:
-		return nil, errors.New("sms: a Sender is required: there must be a way to deliver the texts")
-	case cfg.Pool == nil:
-		return nil, errors.New("sms: a Pool is required: the texts sent and the opt-outs are kept in the database")
+	if cfg.Outbox == nil {
+		return nil, errors.New("sms: an Outbox is required: texts are queued in it for delivery")
 	}
 	if cfg.Region == "" {
 		cfg.Region = "US"
 	}
-	if cfg.Clock == nil {
-		cfg.Clock = time.Now
-	}
-	if cfg.SendTimeout == 0 {
-		cfg.SendTimeout = 30 * time.Second
-	}
 	return &Texter{cfg: cfg}, nil
 }
-
-// Wait waits for the texts handed to the provider a moment ago to go out (or fail, which is logged).
-// The SMS module's Drain calls it as the app stops; a test calls it before it reads what was sent.
-func (t *Texter) Wait() { t.inFlight.Wait() }
 
 // defined counts the texts Define has made, so the SMS module knows the app sends any.
 var defined atomic.Int64
@@ -162,15 +135,18 @@ func (t Text[Values]) render(app string, values Values) (string, error) {
 	return strings.TrimSpace(b.String()), nil
 }
 
-// Send renders the text to the number now and hands it to the provider once the transaction in ctx
-// commits (a command's Run's): a command that fails or is refused sends nothing. Outside such a
-// transaction it is pgdb.ErrNoTransaction. tx is that transaction, the command's: the opt-outs are read in it.
-// The number is read in the organization's country (ErrNotAPhoneNumber when it isn't one); one that replied
-// STOP is ErrOptedOut. A failed delivery is logged, not returned: the change stands.
-func (t Text[Values]) Send(ctx context.Context, tx pgx.Tx, texter *Texter, to string, values Values) error {
+// Send renders the text to the number now and queues it in tx, the command's transaction, as a message
+// about the record: it goes out once tx commits, and a refused or failed command sends nothing. No tx is
+// pgdb.ErrNoTransaction. The number is read in the organization's country (ErrNotAPhoneNumber when it
+// isn't one); one that replied STOP is ErrOptedOut, read in tx, nothing queued. How delivery went is the
+// message's status (roux_message, roux_delivery), not Send's error.
+func (t Text[Values]) Send(ctx context.Context, tx pgx.Tx, texter *Texter, to string, about outbox.About, values Values) error {
 	if texter == nil {
 		return fmt.Errorf("sms: no texter to send the %s text: Kit.SMS is set by the SMS module (app.SMSFromEnv), "+
 			"which mounts first; take it from the kit in Mount", t.name)
+	}
+	if tx == nil {
+		return fmt.Errorf("sms: the %s text: %w: send it from a command's Run, with its transaction", t.name, pgdb.ErrNoTransaction)
 	}
 	number, err := Number(to, texter.cfg.Region)
 	if err != nil {
@@ -191,25 +167,8 @@ func (t Text[Values]) Send(ctx context.Context, tx pgx.Tx, texter *Texter, to st
 	if n := len([]rune(body)); n > MaxLength {
 		slog.WarnContext(ctx, "a text is longer than two segments: it costs more to send", "text", t.name, "characters", n)
 	}
-	msg := Message{To: number, Body: body}
-	return pgdb.AfterCommit(ctx, func(ctx context.Context) {
-		ctx = context.WithoutCancel(ctx)
-		texter.inFlight.Go(func() { texter.deliver(ctx, t.name, msg) })
-	})
-}
-
-func (t *Texter) deliver(ctx context.Context, name string, msg Message) {
-	sending, cancel := context.WithTimeout(ctx, t.cfg.SendTimeout)
-	defer cancel()
-	id, err := t.cfg.Sender.Send(sending, msg)
-	if err != nil {
-		slog.ErrorContext(ctx, "a text did not go out", "text", name, "err", err)
-		return
-	}
-	if _, err := t.cfg.Pool.Exec(ctx, `insert into roux_sms_message (provider_id, to_number, body, sent_at) values ($1, $2, $3, $4)`,
-		id, msg.To, msg.Body, t.cfg.Clock()); err != nil {
-		slog.ErrorContext(ctx, "a text went out but was not recorded", "text", name, "err", err)
-	}
+	_, err = texter.cfg.Outbox.EnqueueText(ctx, tx, about, t.name, Message{To: number, Body: body})
+	return err
 }
 
 // OptOut stops texts to the number, which replied word (STOP): a provider's webhook calls it.
@@ -218,9 +177,9 @@ func (t *Texter) OptOut(ctx context.Context, number, word string) error {
 	if err != nil {
 		return err
 	}
-	_, err = t.cfg.Pool.Exec(ctx, `
+	_, err = t.cfg.Outbox.Pool().Exec(ctx, `
 		insert into roux_sms_opt_out (number, at, word) values ($1, $2, $3)
-		on conflict (number) do update set at = excluded.at, word = excluded.word`, n, t.cfg.Clock(), word)
+		on conflict (number) do update set at = excluded.at, word = excluded.word`, n, t.cfg.Outbox.Now(), word)
 	return err
 }
 
@@ -230,13 +189,21 @@ func (t *Texter) OptIn(ctx context.Context, number string) error {
 	if err != nil {
 		return err
 	}
-	_, err = t.cfg.Pool.Exec(ctx, `delete from roux_sms_opt_out where number = $1`, n)
+	_, err = t.cfg.Outbox.Pool().Exec(ctx, `delete from roux_sms_opt_out where number = $1`, n)
 	return err
 }
 
-// Status records what the provider last said of a text it sent (delivered, failed): a provider's
-// webhook calls it.
-func (t *Texter) Status(ctx context.Context, providerID, status string) error {
-	_, err := t.cfg.Pool.Exec(ctx, `update roux_sms_message set status = $2 where provider_id = $1`, providerID, status)
-	return err
+// Reply handles a text from the number to the business: a stop word opts the number out, a start word
+// back in, a help word is answered (the answer to text back); anything else is dropped. Twilio's webhook
+// and the inbox's Reply call it.
+func (t *Texter) Reply(ctx context.Context, from, body string) (string, error) {
+	switch word := strings.ToUpper(strings.TrimSpace(body)); {
+	case slices.Contains(stopWords, word):
+		return "", t.OptOut(ctx, from, word)
+	case slices.Contains(startWords, word):
+		return "", t.OptIn(ctx, from)
+	case slices.Contains(helpWords, word):
+		return t.cfg.App + ": texts about your work with us. Reply STOP to stop.", nil
+	}
+	return "", nil
 }

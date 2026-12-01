@@ -14,7 +14,10 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/google/uuid"
+
 	"github.com/jwcarman/roux/api"
+	"github.com/jwcarman/roux/outbox"
 	"github.com/jwcarman/roux/problem"
 )
 
@@ -33,11 +36,16 @@ type Twilio struct {
 	Client *http.Client
 }
 
-// Send posts the text to Twilio's Messages resource and returns its sid.
-func (tw *Twilio) Send(ctx context.Context, m Message) (string, error) {
+// Name is the provider's name in roux_message.
+func (*Twilio) Name() string { return "twilio" }
+
+// SendText posts the text to Twilio's Messages resource and returns its sid. Its status reports come to
+// StatusURL?message=<the message's id>, so each finds its message even before the sid is recorded. A
+// refusal (4xx: a number Twilio will not text) is permanent; an outage is retried.
+func (tw *Twilio) SendText(ctx context.Context, m Message) (string, error) {
 	form := url.Values{"To": {m.To}, "From": {tw.From}, "Body": {m.Body}}
 	if tw.StatusURL != "" {
-		form.Set("StatusCallback", tw.StatusURL)
+		form.Set("StatusCallback", tw.StatusURL+"?message="+m.ID.String())
 	}
 	endpoint := cmp.Or(tw.BaseURL, "https://api.twilio.com") + "/2010-04-01/Accounts/" + url.PathEscape(tw.AccountSID) + "/Messages.json"
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, endpoint, strings.NewReader(form.Encode()))
@@ -60,7 +68,11 @@ func (tw *Twilio) Send(ctx context.Context, m Message) (string, error) {
 		return "", fmt.Errorf("sms: Twilio answered %s with no message: %w", res.Status, err)
 	}
 	if res.StatusCode >= 300 {
-		return "", fmt.Errorf("sms: Twilio refused the text to %s: %d %s (https://www.twilio.com/docs/errors/%d)", m.To, body.Code, body.Message, body.Code)
+		err := fmt.Errorf("sms: Twilio refused the text to %s: %d %s (https://www.twilio.com/docs/errors/%d)", m.To, body.Code, body.Message, body.Code)
+		if res.StatusCode >= 400 && res.StatusCode < 500 && res.StatusCode != http.StatusTooManyRequests {
+			return "", outbox.Permanent(err)
+		}
+		return "", err
 	}
 	return body.SID, nil
 }
@@ -81,30 +93,44 @@ func TwilioWebhook(t *Texter, authToken, publicURL string) api.HandlerFunc {
 		if err := r.ParseForm(); err != nil {
 			return problem.BadRequest("The request is not a form")
 		}
-		if !twilioSigned(authToken, publicURL, r.PostForm, r.Header.Get("X-Twilio-Signature")) {
+		// Twilio signs the whole URL it was given: a status callback's carries ?message=<id>.
+		signedFor := publicURL
+		if r.URL.RawQuery != "" {
+			signedFor += "?" + r.URL.RawQuery
+		}
+		if !twilioSigned(authToken, signedFor, r.PostForm, r.Header.Get("X-Twilio-Signature")) {
 			return problem.Forbidden()
 		}
 		f := r.PostForm
-		ctx := r.Context()
-		answer := ""
-		switch word := strings.ToUpper(strings.TrimSpace(f.Get("Body"))); {
-		case f.Has("MessageStatus") && !f.Has("Body"):
-			if err := t.Status(ctx, f.Get("MessageSid"), f.Get("MessageStatus")); err != nil {
+		if f.Has("MessageStatus") && !f.Has("Body") {
+			if err := status(r, t, f); err != nil {
 				return err
 			}
-		case slices.Contains(stopWords, word):
-			if err := t.OptOut(ctx, f.Get("From"), word); err != nil {
-				return err
-			}
-		case slices.Contains(startWords, word):
-			if err := t.OptIn(ctx, f.Get("From")); err != nil {
-				return err
-			}
-		case slices.Contains(helpWords, word):
-			answer = t.cfg.App + ": texts about your work with us. Reply STOP to stop."
+			return twiml(w, "")
+		}
+		answer, err := t.Reply(r.Context(), f.Get("From"), f.Get("Body"))
+		if err != nil {
+			return err
 		}
 		return twiml(w, answer)
 	}
+}
+
+// status records a status callback on the message its URL names. Twilio's queued, sending and sent
+// are all "sent" to roux; undelivered and failed are "failed", the reason Twilio's error code.
+func status(r *http.Request, t *Texter, f url.Values) error {
+	id, err := uuid.Parse(r.URL.Query().Get("message"))
+	if err != nil {
+		return nil // a callback for a text sent before messages had ids: nothing to record it on
+	}
+	s, reason := outbox.Sent, ""
+	switch f.Get("MessageStatus") {
+	case "delivered":
+		s = outbox.Delivered
+	case "undelivered", "failed":
+		s, reason = outbox.Failed, "Twilio error "+f.Get("ErrorCode")
+	}
+	return outbox.Update(r.Context(), t.cfg.Outbox.Pool(), id, s, reason, t.cfg.Outbox.Now())
 }
 
 // twiml answers Twilio: a reply to text back, or none.

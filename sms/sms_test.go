@@ -4,14 +4,15 @@ import (
 	"context"
 	"errors"
 	"strings"
-	"sync"
 	"testing"
 	"testing/fstest"
 	"time"
 
+	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/jwcarman/roux/outbox"
 	"github.com/jwcarman/roux/pgdb"
 	"github.com/jwcarman/roux/pgtest"
 	"github.com/jwcarman/roux/sms"
@@ -28,39 +29,46 @@ var files = fstest.MapFS{
 
 var sample = onMyWay{Plumber: "Rosa Diaz", At: "2:15 PM"}
 
-type phone struct {
-	mu   sync.Mutex
-	sent []sms.Message
-	fail error
-}
-
-func (p *phone) Send(_ context.Context, m sms.Message) (string, error) {
-	p.mu.Lock()
-	defer p.mu.Unlock()
-	if p.fail != nil {
-		return "", p.fail
-	}
-	p.sent = append(p.sent, m)
-	return "SM" + string(rune('0'+len(p.sent))), nil
-}
-
-func (p *phone) all() []sms.Message {
-	p.mu.Lock()
-	defer p.mu.Unlock()
-	return append([]sms.Message(nil), p.sent...)
-}
-
 var noon = time.Date(2026, 12, 1, 12, 0, 0, 0, time.UTC)
 
-// withTx is a transaction's context that runs work after it commits, and its commit.
-func withTx() (context.Context, func(context.Context)) {
-	return pgdb.WithAfterCommit(context.Background())
+var job = outbox.About{Kind: "job", ID: uuid.MustParse("0b8f7c2e-5d4a-4f3b-9c1e-7a6d5e4f3a21")}
+
+// world is a texter on a started outbox whose provider is the inbox.
+type world struct {
+	texter *sms.Texter
+	outbox *outbox.Outbox
+	inbox  *outbox.Inbox
+	pool   *pgxpool.Pool
 }
 
-// begin is a transaction for a test's Send, rolled back when the test ends.
-func begin(t *testing.T, pool *pgxpool.Pool) pgx.Tx {
+func setup(t *testing.T) world {
 	t.Helper()
-	tx, err := pool.Begin(context.Background())
+	pool := pgtest.Pool(t, "sms")
+	if err := pgdb.Migrate(context.Background(), pool, outbox.Migration, sms.Migration); err != nil {
+		t.Fatal(err)
+	}
+	clock := func() time.Time { return noon }
+	inbox := &outbox.Inbox{Pool: pool, Clock: clock}
+	o := outbox.New(outbox.Config{Clock: clock, PollOnly: true, Workers: 2})
+	o.UseText(inbox)
+	if err := o.Open(context.Background(), pool); err != nil {
+		t.Fatal(err)
+	}
+	if err := o.Start(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = o.Stop(context.Background()) })
+	texter, err := sms.New(sms.Config{App: "Northside Plumbing", Region: "US", Outbox: o})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return world{texter: texter, outbox: o, inbox: inbox, pool: pool}
+}
+
+// begin is a transaction for a test's Send, rolled back when the test ends unless committed.
+func (w world) begin(t *testing.T) pgx.Tx {
+	t.Helper()
+	tx, err := w.pool.Begin(context.Background())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -68,130 +76,115 @@ func begin(t *testing.T, pool *pgxpool.Pool) pgx.Tx {
 	return tx
 }
 
-func setup(t *testing.T) (*sms.Texter, *phone, *pgxpool.Pool) {
+// send sends the on-my-way text to the number in a transaction of its own and commits it.
+func (w world) send(t *testing.T, to string) error {
 	t.Helper()
-	pool := pgtest.Pool(t, "sms")
-	if err := pgdb.Migrate(context.Background(), pool, sms.Migration); err != nil {
+	tx := w.begin(t)
+	if err := sms.Define(files, "on-my-way", sample).Send(context.Background(), tx, w.texter, to, job, sample); err != nil {
+		return err
+	}
+	return tx.Commit(context.Background())
+}
+
+// texts waits for the outbox and returns what the inbox received, newest first.
+func (w world) texts(t *testing.T) []outbox.InboxMessage {
+	t.Helper()
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	if err := w.outbox.Wait(ctx); err != nil {
 		t.Fatal(err)
 	}
-	p := &phone{}
-	tx, err := sms.New(sms.Config{App: "Northside Plumbing", Region: "US", Sender: p, Pool: pool, Clock: func() time.Time { return noon }})
+	got, err := w.inbox.Messages(ctx, "")
 	if err != nil {
 		t.Fatal(err)
 	}
-	return tx, p, pool
+	return got
 }
 
 func TestATextGoesOutOnceItsTransactionCommits(t *testing.T) {
-	texter, p, pool := setup(t)
-	onMyWayText := sms.Define(files, "on-my-way", sample)
-
-	ctx, commit := pgdb.WithAfterCommit(context.Background())
-	if err := onMyWayText.Send(ctx, begin(t, pool), texter, "614-555-0142", sample); err != nil {
+	w := setup(t)
+	tx := w.begin(t)
+	if err := sms.Define(files, "on-my-way", sample).Send(context.Background(), tx, w.texter, "614-555-0142", job, sample); err != nil {
 		t.Fatal(err)
 	}
-	texter.Wait()
-	if len(p.all()) != 0 {
+	if len(w.texts(t)) != 0 {
 		t.Fatal("a text went out before its transaction committed")
 	}
-	commit(context.Background())
-	texter.Wait()
-	want := sms.Message{To: "+16145550142", Body: "Rosa Diaz from Northside Plumbing is on the way, arriving about 2:15 PM"}
-	if got := p.all(); len(got) != 1 || got[0] != want {
-		t.Fatalf("sent %+v, want %+v", got, want)
-	}
-	var to, providerID, body string
-	var at time.Time
-	if err := pool.QueryRow(context.Background(), `select to_number, provider_id, body, sent_at from roux_sms_message`).
-		Scan(&to, &providerID, &body, &at); err != nil {
+	if err := tx.Commit(context.Background()); err != nil {
 		t.Fatal(err)
 	}
-	if to != want.To || providerID != "SM1" || body != want.Body || !at.Equal(noon) {
-		t.Fatalf("recorded %s %s %q %v", to, providerID, body, at)
+	got := w.texts(t)
+	if len(got) != 1 || got[0].To != "+16145550142" || got[0].Text != "Rosa Diaz from Northside Plumbing is on the way, arriving about 2:15 PM" {
+		t.Fatalf("sent %+v", got)
+	}
+	var kind, channel, status string
+	if err := w.pool.QueryRow(context.Background(), `select about_kind, channel, status from roux_message where id = $1`, got[0].MessageID).
+		Scan(&kind, &channel, &status); err != nil || kind != "job" || channel != "text" || status != "sent" {
+		t.Fatalf("message %s %s %s, %v", kind, channel, status, err)
 	}
 }
 
 func TestARolledBackSendSendsNothing(t *testing.T) {
-	texter, p, pool := setup(t)
-	onMyWayText := sms.Define(files, "on-my-way", sample)
-	ctx, _ := pgdb.WithAfterCommit(context.Background())
-	if err := onMyWayText.Send(ctx, begin(t, pool), texter, "614-555-0142", sample); err != nil {
+	w := setup(t)
+	if err := sms.Define(files, "on-my-way", sample).Send(context.Background(), w.begin(t), w.texter, "614-555-0142", job, sample); err != nil {
 		t.Fatal(err)
 	}
-	texter.Wait()
-	if len(p.all()) != 0 {
-		t.Fatal("a rolled back text went out")
+	if len(w.texts(t)) != 0 {
+		t.Fatal("an uncommitted text went out")
 	}
 }
 
 func TestSendOutsideATransactionIsRefused(t *testing.T) {
-	texter, _, pool := setup(t)
-	err := sms.Define(files, "on-my-way", sample).Send(context.Background(), begin(t, pool), texter, "614-555-0142", sample)
+	w := setup(t)
+	err := sms.Define(files, "on-my-way", sample).Send(context.Background(), nil, w.texter, "614-555-0142", job, sample)
 	if !errors.Is(err, pgdb.ErrNoTransaction) {
 		t.Fatalf("got %v", err)
 	}
 }
 
 func TestANumberThatOptedOutIsNotTexted(t *testing.T) {
-	texter, p, pool := setup(t)
-	onMyWayText := sms.Define(files, "on-my-way", sample)
-	if err := texter.OptOut(context.Background(), "+16145550142", "STOP"); err != nil {
+	w := setup(t)
+	if err := w.texter.OptOut(context.Background(), "+16145550142", "STOP"); err != nil {
 		t.Fatal(err)
 	}
-	ctx, commit := pgdb.WithAfterCommit(context.Background())
-	err := onMyWayText.Send(ctx, begin(t, pool), texter, "(614) 555-0142", sample)
+	err := w.send(t, "(614) 555-0142")
 	if !errors.Is(err, sms.ErrOptedOut) || !strings.Contains(err.Error(), "+16145550142") {
 		t.Fatalf("got %v, want ErrOptedOut naming the number", err)
 	}
-	commit(context.Background())
-	texter.Wait()
-	if len(p.all()) != 0 {
+	if len(w.texts(t)) != 0 {
 		t.Fatal("an opted-out number was texted")
 	}
-
-	if err := texter.OptIn(context.Background(), "+16145550142"); err != nil {
+	if err := w.texter.OptIn(context.Background(), "+16145550142"); err != nil {
 		t.Fatal(err)
 	}
-	ctx, commit = pgdb.WithAfterCommit(context.Background())
-	if err := onMyWayText.Send(ctx, begin(t, pool), texter, "614-555-0142", sample); err != nil {
+	if err := w.send(t, "614-555-0142"); err != nil {
 		t.Fatal(err)
 	}
-	commit(context.Background())
-	texter.Wait()
-	if len(p.all()) != 1 {
+	if len(w.texts(t)) != 1 {
 		t.Fatal("a number that opted back in was not texted")
 	}
 }
 
-func TestADeliveryStatusIsRecorded(t *testing.T) {
-	texter, _, pool := setup(t)
-	ctx, commit := pgdb.WithAfterCommit(context.Background())
-	if err := sms.Define(files, "on-my-way", sample).Send(ctx, begin(t, pool), texter, "614-555-0142", sample); err != nil {
+func TestReplyAnswersHelpAndHandlesStopAndStart(t *testing.T) {
+	w := setup(t)
+	answer, err := w.texter.Reply(context.Background(), "+16145550142", " help ")
+	if err != nil || !strings.HasPrefix(answer, "Northside Plumbing") || !strings.Contains(answer, "Reply STOP to stop") {
+		t.Fatalf("HELP: %q, %v", answer, err)
+	}
+	if answer, err := w.texter.Reply(context.Background(), "+16145550142", "stop"); answer != "" || err != nil {
+		t.Fatalf("STOP: %q, %v", answer, err)
+	}
+	if err := w.send(t, "614-555-0142"); !errors.Is(err, sms.ErrOptedOut) {
+		t.Fatalf("after STOP: %v", err)
+	}
+	if _, err := w.texter.Reply(context.Background(), "+16145550142", "START"); err != nil {
 		t.Fatal(err)
 	}
-	commit(context.Background())
-	texter.Wait()
-	if err := texter.Status(context.Background(), "SM1", "delivered"); err != nil {
-		t.Fatal(err)
+	if err := w.send(t, "614-555-0142"); err != nil {
+		t.Fatalf("after START: %v", err)
 	}
-	var status string
-	if err := pool.QueryRow(context.Background(), `select status from roux_sms_message where provider_id = 'SM1'`).Scan(&status); err != nil || status != "delivered" {
-		t.Fatalf("status %q, %v", status, err)
-	}
-}
-
-func TestAFailedDeliveryIsNotTheCommandsError(t *testing.T) {
-	texter, p, pool := setup(t)
-	p.fail = errors.New("carrier unreachable")
-	ctx, commit := pgdb.WithAfterCommit(context.Background())
-	if err := sms.Define(files, "on-my-way", sample).Send(ctx, begin(t, pool), texter, "614-555-0142", sample); err != nil {
-		t.Fatal(err)
-	}
-	commit(context.Background())
-	texter.Wait()
-	var n int
-	if err := pool.QueryRow(context.Background(), `select count(*) from roux_sms_message`).Scan(&n); err != nil || n != 0 {
-		t.Fatalf("recorded %d, %v", n, err)
+	if answer, err := w.texter.Reply(context.Background(), "+16145550142", "Is 2pm ok?"); answer != "" || err != nil {
+		t.Fatalf("another reply: %q, %v", answer, err)
 	}
 }
 
@@ -223,25 +216,23 @@ func TestDefinePanicsNamingTheFix(t *testing.T) {
 }
 
 func TestSendWithNoTexterNamesTheFix(t *testing.T) {
-	ctx, _ := pgdb.WithAfterCommit(context.Background())
-	err := sms.Define(files, "on-my-way", sample).Send(ctx, nil, nil, "614-555-0142", sample)
+	err := sms.Define(files, "on-my-way", sample).Send(context.Background(), nil, nil, "614-555-0142", job, sample)
 	if err == nil || !strings.Contains(err.Error(), "Kit.SMS") {
 		t.Fatalf("got %v", err)
 	}
 }
 
 func TestSendToWhatIsNotANumberIsAnError(t *testing.T) {
-	texter, _, pool := setup(t)
-	ctx, _ := pgdb.WithAfterCommit(context.Background())
-	err := sms.Define(files, "on-my-way", sample).Send(ctx, begin(t, pool), texter, "call me", sample)
+	w := setup(t)
+	err := sms.Define(files, "on-my-way", sample).Send(context.Background(), w.begin(t), w.texter, "call me", job, sample)
 	if err == nil || !strings.Contains(err.Error(), "+16145550142") {
 		t.Fatalf("got %v", err)
 	}
 }
 
 func TestTheOptOutIsReadInTheCommandsTransaction(t *testing.T) {
-	texter, p, pool := setup(t)
-	tx, err := pool.Begin(context.Background())
+	w := setup(t)
+	tx, err := w.pool.Begin(context.Background())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -250,37 +241,8 @@ func TestTheOptOutIsReadInTheCommandsTransaction(t *testing.T) {
 	if _, err := tx.Exec(context.Background(), `insert into roux_sms_opt_out (number, at, word) values ('+16145550142', now(), 'STOP')`); err != nil {
 		t.Fatal(err)
 	}
-	ctx, _ := withTx()
-	if err := sms.Define(files, "on-my-way", sample).Send(ctx, tx, texter, "614-555-0142", sample); !errors.Is(err, sms.ErrOptedOut) {
+	if err := sms.Define(files, "on-my-way", sample).Send(context.Background(), tx, w.texter, "614-555-0142", job, sample); !errors.Is(err, sms.ErrOptedOut) {
 		t.Fatalf("Send = %v, want ErrOptedOut", err)
 	}
-	if len(p.all()) != 0 {
-		t.Fatalf("sent %+v", p.all())
-	}
-}
 
-// stalled is a provider that never answers: it waits until it is given up on.
-type stalled struct{ gaveUp chan struct{} }
-
-func (s stalled) Send(ctx context.Context, _ sms.Message) (string, error) {
-	<-ctx.Done()
-	close(s.gaveUp)
-	return "", ctx.Err()
-}
-
-func TestADeliveryThatNeverAnswersIsGivenUp(t *testing.T) {
-	_, _, pool := setup(t)
-	s := stalled{gaveUp: make(chan struct{})}
-	texter, err := sms.New(sms.Config{App: "Northside Plumbing", Region: "US", Sender: s, Pool: pool, Clock: func() time.Time { return noon },
-		SendTimeout: time.Millisecond})
-	if err != nil {
-		t.Fatal(err)
-	}
-	ctx, commit := withTx()
-	if err := sms.Define(files, "on-my-way", sample).Send(ctx, begin(t, pool), texter, "614-555-0142", sample); err != nil {
-		t.Fatal(err)
-	}
-	commit(context.Background())
-	texter.Wait()
-	<-s.gaveUp
 }
