@@ -126,8 +126,8 @@ misspelled prop passes A2UI's validation and draws nothing, so copy props from t
 
 Three props shape how a screen looks: a `Stat`'s `tone` (`accent` or `danger`) colors its number unless
 it is zero or empty; a DataTable column's `emptyText` is what a cell shows, muted, when its value is
-missing (`null`, `""` or an empty list); and a Button in a Row takes its own width and lines up with
-the bottom of the fields beside it.
+missing (`null`, `""` or an empty list); and a Button or a CheckboxField in a Row takes its own width
+and lines up with the bottom of the fields beside it.
 
 ## Forms
 

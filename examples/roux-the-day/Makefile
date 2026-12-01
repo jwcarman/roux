@@ -97,7 +97,10 @@ build: frontend/dist/index.html ## one self-contained binary (bin/roux-the-day):
 # never serves a stale one; its dependencies are installed again when the lock changes.
 # Tests and the generated route tree are not inputs (the router plugin rewrites the tree as it builds).
 FRONTEND_INPUTS := $(shell find frontend/src frontend/public -type f ! -name '*.test.ts' ! -name '*.test.tsx' ! -name routeTree.gen.ts 2>/dev/null) \
-	frontend/index.html frontend/vite.config.ts frontend/tsconfig.json frontend/node_modules/.package-lock.json
+	frontend/index.html frontend/vite.config.ts frontend/tsconfig.json frontend/node_modules/.package-lock.json \
+	$(shell find -L frontend/node_modules/@jwcarman/roux-web/dist -type f 2>/dev/null)
+# roux-web is linked from this repository (file:../../../web/roux-web), so its build is an input too: a rebuilt
+# roux-web rebuilds the front end, and make e2e never tests a stale one.
 
 frontend/node_modules/.package-lock.json: frontend/package-lock.json
 	cd frontend && npm ci

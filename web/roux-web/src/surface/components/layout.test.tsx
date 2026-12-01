@@ -4,7 +4,7 @@ import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
-import { text } from "../../form/rules";
+import { boolean, text } from "../../form/rules";
 import { formatValue, useComponentId } from "./layout";
 import { pageOf } from "../../testing";
 import { rulesFor } from "../../testing/css";
@@ -399,6 +399,31 @@ describe("content", () => {
       expect(await screen.findByText("Must not be blank")).toBeTruthy();
       expect(line("last")).toBeTruthy();
       expect(rulesFor(line("last"))).toMatch(/min-height:\s*var\(--chakra-sizes-4\)/);
+    });
+
+    it("lines up a CheckboxField the same way, its box as tall as the inputs beside it", () => {
+      renderSurface(
+        [
+          { id: "root", component: "Form", children: ["row"] },
+          { id: "row", component: "Row", children: ["first", "done", "go"] },
+          { id: "first", component: "InputField", label: "First", value: { "@path": "/draft/first" } },
+          { id: "done", component: "CheckboxField", label: "Done", value: { "@path": "/draft/done" } },
+          { id: "go", component: "Button", label: "Add", action: { event: { name: "add" } } },
+        ],
+        { draft: { first: "", done: false } },
+        undefined,
+        { first: text(), done: boolean() },
+      );
+      const checkbox = screen.getByRole("checkbox", { name: "Done" });
+      const slot = getComputedStyle(checkbox.closest("[data-row-slot]") as HTMLElement);
+      expect(slot.flexGrow).toBe("0");
+      expect(slot.flexShrink).toBe("0");
+      expect(slot.flexBasis).toBe("auto");
+      expect(slot.alignSelf).toBe("flex-end");
+      // It keeps its own message line, like the inputs, so it is not lifted over theirs as a Button is.
+      expect(checkbox.closest("[data-row-slot]")).not.toHaveAttribute("data-row-button");
+      expect(rulesFor(checkbox.closest("label") as HTMLElement)).toMatch(/min-height:\s*var\(--chakra-sizes-10\)/);
+      expect(getComputedStyle(slotOf("first")).alignSelf).not.toBe("flex-end");
     });
 
     it("is right in the first committed render, before anything can paint", () => {

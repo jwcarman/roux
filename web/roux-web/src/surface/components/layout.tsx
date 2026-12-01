@@ -88,17 +88,17 @@ type Render<Api extends ComponentApi> = Parameters<typeof createComponentImpleme
 /** A Row slot's setter for its child's weight; only the slot's own child sees it. */
 const SlotWeight = createContext<((weight: number | undefined) => void) | undefined>(undefined);
 
-/** A Row slot's setter for whether its child is a Button; only the slot's own child sees it. */
-const SlotButton = createContext<((isButton: boolean) => void) | undefined>(undefined);
+/** A Row slot's setter for its child's component type (a Button, a CheckboxField...); only the slot's own child sees it. */
+const SlotType = createContext<((type: string) => void) | undefined>(undefined);
 
 /** Tells (before the first paint, so the slot never jumps) the slot holding this component its weight (a prop every catalog component may carry) and whether it is a Button. */
 function ReportToSlot({ node }: { node: NodeViewProps["node"] }) {
   const { weight } = useSignalValue(node.props) as { weight?: number };
   const setWeight = useContext(SlotWeight);
-  const setButton = useContext(SlotButton);
+  const setType = useContext(SlotType);
   useLayoutEffect(() => setWeight?.(weight), [setWeight, weight]);
   // Setting the state it already has costs nothing, so this runs after every render rather than tracking when it changes.
-  useLayoutEffect(() => setButton?.(node.type === "Button"));
+  useLayoutEffect(() => setType?.(node.type));
   return null;
 }
 
@@ -111,9 +111,9 @@ export function defineComponent<Api extends ComponentApi>(api: Api, render: Rend
     <ComponentId.Provider value={node.componentId}>
       <ReportToSlot node={node} />
       <SlotWeight.Provider value={undefined}>
-        <SlotButton.Provider value={undefined}>
+        <SlotType.Provider value={undefined}>
           <View node={node} buildChild={buildChild} />
-        </SlotButton.Provider>
+        </SlotType.Provider>
       </SlotWeight.Provider>
     </ComponentId.Provider>
   );
@@ -195,23 +195,26 @@ const RowJustified = createContext<boolean | undefined>(undefined);
 function RowSlot({ children }: { children: ReactNode }) {
   const justified = useContext(RowJustified);
   const [weight, setWeight] = useState<number | undefined>(undefined);
-  const [isButton, setButton] = useState<boolean>();
+  const [type, setType] = useState<string>();
   // A justified Row's child takes its own width, unless it has a weight: then it shares the width like the rest.
-  // A Button always takes its own width and lines up with the bottom of the fields beside it.
-  const sharing = (!justified || weight !== undefined) && !isButton;
+  // A Button or a CheckboxField always takes its own width and lines up with the bottom of the fields beside it. A
+  // CheckboxField keeps a message line of its own, as they do; only a Button is lifted over theirs.
+  const isButton = type === "Button";
+  const atBottom = isButton || type === "CheckboxField";
+  const sharing = (!justified || weight !== undefined) && !atBottom;
   return (
     <Box
       data-row-slot=""
       display="flex"
       flexDirection="column"
       {...ROW_SLOT}
-      flex={sharing ? "1 1 0" : isButton ? "0 0 auto" : undefined}
-      flexGrow={isButton ? undefined : weight}
-      alignSelf={isButton ? "flex-end" : undefined}
+      flex={sharing ? "1 1 0" : atBottom ? "0 0 auto" : undefined}
+      flexGrow={atBottom ? undefined : weight}
+      alignSelf={atBottom ? "flex-end" : undefined}
       data-row-button={isButton ? "" : undefined}
     >
       <SlotWeight.Provider value={setWeight}>
-        <SlotButton.Provider value={setButton}>{children}</SlotButton.Provider>
+        <SlotType.Provider value={setType}>{children}</SlotType.Provider>
       </SlotWeight.Provider>
     </Box>
   );

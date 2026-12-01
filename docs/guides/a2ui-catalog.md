@@ -44,7 +44,8 @@ end, spaceBetween, spaceAround, spaceEvenly, stretch), `align` (start, center, e
 each takes its own width and `justify` places them, while a weighted child still grows.
 A Button in a Row always takes its own width and lines up with the bottom of the inputs beside it (not of
 the space each field keeps under its input for a message), so an "Add" button sits level with its input whatever the
-Row's `justify` or the fields' weights, and while a field shows an error. A DataTable alone in a Card fills it edge to
+Row's `justify` or the fields' weights, and while a field shows an error. A CheckboxField in a Row does the same: it
+takes its own width and its box sits level with the inputs beside it. A DataTable alone in a Card fills it edge to
 edge. A Form submits as roux's other forms do (`form.Form`): its one solid Button is its submit, and a click on it
 or Enter in a field checks every field, shows each failing check, and runs the Button's action only if all pass. So an
 add bar works from the keyboard. An outline or ghost Button (a Cancel) runs its

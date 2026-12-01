@@ -10,7 +10,9 @@ export function CheckboxField({ label, helperText, required }: Readonly<Checkbox
   const field = useFieldContext<boolean>();
   return (
     <FormField label={label} helperText={helperText} required={required} controlLabelled>
+      {/* As tall as an input, so the box sits level with the inputs beside it in a row. */}
       <Checkbox.Root
+        minH="10"
         name={field.name}
         checked={field.state.value}
         onCheckedChange={({ checked }) => field.handleChange(checked === true)}
