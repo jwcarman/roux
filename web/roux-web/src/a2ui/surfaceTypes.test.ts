@@ -163,6 +163,7 @@ describe("surfaceTypes", () => {
       { header: "B", field: "b", format: "badge" },
       { header: "X", field: "x", format: "text" },
       { header: "N", field: "n", format: "number" },
+      { header: "Y", field: "y", format: "boolean" },
     ]);
     for (const line of [
       "d: IsoDate | null;",
@@ -172,6 +173,7 @@ describe("surfaceTypes", () => {
       "b: string | null;",
       "x: string | null;",
       "n: number | null;",
+      "y: boolean | null;",
     ]) {
       expect(out).toContain(`      ${line}\n`);
     }

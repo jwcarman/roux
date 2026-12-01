@@ -528,6 +528,18 @@ describe("DataList", () => {
     expect(within(valueOf("Name")).getByText("Dana Diaz")).toBeInTheDocument();
   });
 
+  it("shows a yes or no as Yes or No", () => {
+    renderSurface(
+      list([
+        { label: "Texts", field: "texts" },
+        { label: "Paid", field: "paid" },
+      ]),
+      { customer: { ...customer, texts: true, paid: false } },
+    );
+    expect(within(valueOf("Texts")).getByText("Yes")).toBeInTheDocument();
+    expect(within(valueOf("Paid")).getByText("No")).toBeInTheDocument();
+  });
+
   it("shows a dash for a missing value, or the item's emptyText", () => {
     renderSurface(
       list([

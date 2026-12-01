@@ -282,7 +282,7 @@
               },
               "format": {
                 "type": "string",
-                "enum": ["text", "number", "money", "date", "time", "moment", "badge", "list"]
+                "enum": ["text", "number", "money", "date", "time", "moment", "badge", "list", "boolean"]
               },
               "emptyText": {
                 "type": "string"
@@ -577,7 +577,7 @@
               },
               "format": {
                 "type": "string",
-                "enum": ["text", "number", "money", "date", "time", "moment", "badge", "list"]
+                "enum": ["text", "number", "money", "date", "time", "moment", "badge", "list", "boolean"]
               },
               "tones": {
                 "type": "object",

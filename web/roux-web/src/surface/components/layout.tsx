@@ -155,7 +155,7 @@ function Slot({ children }: { children: ReactNode }) {
   return <>{children}</>;
 }
 
-export type Format = "text" | "number" | "money" | "date" | "time" | "moment" | "badge" | "list";
+export type Format = "text" | "number" | "money" | "date" | "time" | "moment" | "badge" | "list" | "boolean";
 
 /** A value as the owner reads it: money and dates follow the organization's locale and currency. */
 export function formatValue(value: unknown, format?: Format): string {
@@ -166,7 +166,8 @@ export function formatValue(value: unknown, format?: Format): string {
   if (format === "moment" && typeof value === "string") return formatDateTime(value);
   if (format === "list" && Array.isArray(value)) return value.map((item) => formatValue(item)).join(", ");
   if (typeof value === "string") return value;
-  return typeof value === "number" || typeof value === "boolean" ? String(value) : "";
+  if (typeof value === "boolean") return value ? "Yes" : "No";
+  return typeof value === "number" ? String(value) : "";
 }
 
 export const TONES = { neutral: "gray", info: "blue", success: "green", warning: "orange", danger: "red" } as const;

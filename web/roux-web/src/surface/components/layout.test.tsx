@@ -614,7 +614,8 @@ describe("formatValue", () => {
   it("writes a value its format does not fit as plain text", () => {
     expect(formatValue("hello")).toBe("hello");
     expect(formatValue(7)).toBe("7");
-    expect(formatValue(false)).toBe("false");
+    expect(formatValue(false)).toBe("No");
+    expect(formatValue(true)).toBe("Yes");
     expect(formatValue({ not: "text" })).toBe("");
     expect(formatValue("x", "money")).toBe("x");
     expect(formatValue("2026-12-01")).toBe("2026-12-01");

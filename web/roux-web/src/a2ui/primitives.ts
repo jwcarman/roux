@@ -141,7 +141,7 @@ const DataTable = component("DataTable")
           field: fieldOf(TableRow),
           sort: optional(text),
           emptyText: optional(text),
-          format: optional(oneOf(["text", "number", "money", "date", "time", "moment", "badge", "list"])),
+          format: optional(oneOf(["text", "number", "money", "date", "time", "moment", "badge", "list", "boolean"])),
           tones: optional(map(tone)),
           link: optional(record({ to: text, params: map(fieldOf(TableRow)) })),
         }),
@@ -227,7 +227,7 @@ const DataList = component("DataList")
         record({
           label: text,
           field: fieldOf(ListedRecord),
-          format: optional(oneOf(["text", "number", "money", "date", "time", "moment", "badge", "list"])),
+          format: optional(oneOf(["text", "number", "money", "date", "time", "moment", "badge", "list", "boolean"])),
           emptyText: optional(text),
           hideWhenEmpty: optional(boolean),
           tones: optional(map(tone)),
@@ -239,7 +239,8 @@ const DataList = component("DataList")
   .describe(
     "One record's fields as labelled values, a label beside each: how a detail page shows its record " +
       '(record bound to a lookup\'s answer, {"@path": "/customer"}). Each item shows one field under its label, ' +
-      "formatted as a DataTable column's format says (money, date, time, moment, badge with tones, list, number). " +
+      "formatted as a DataTable column's format says (money, date, time, moment, badge with tones, list, number, " +
+      "boolean: Yes or No). " +
       'A missing value (null, "" or an empty list) shows emptyText, or a muted dash without one; ' +
       "an item with hideWhenEmpty: true is left out, label and all, until its field has a value " +
       '(an estimate\'s "Accepted by" before anyone has accepted it).',

@@ -156,7 +156,7 @@ export const newCustomerBinding = bind<NewCustomerSurfaceData, NewCustomerSurfac
 ## Adding in a dialog, acting on a row
 
 - A detail page shows its record in a `DataList` (`record: {"@path": "/customer"}`, `items` of
-  `{label, field}`) inside a Card; its child records in a DataTable in another Card. The list's
+  `{label, field}`; a yes-or-no field takes `format: "boolean"`, shown `Yes`/`No`) inside a Card; its child records in a DataTable in another Card. The list's
   first column `link`s to it: then a click anywhere on a row opens it. The Dialog that adds a child
   goes in that Card's `actions`, beside its title, not in the page's header.
 - A record's commands on its page are Buttons (a Dialog when they need a Form) with `when` bound

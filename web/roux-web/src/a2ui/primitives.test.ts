@@ -180,7 +180,7 @@ describe("roux's primitives", () => {
       optional: false,
     });
     const columns = JSON.stringify(props?.columns);
-    expect(columns).toContain('"values":["text","number","money","date","time","moment","badge","list"]');
+    expect(columns).toContain('"values":["text","number","money","date","time","moment","badge","list","boolean"]');
     expect(columns).toContain('"sort"');
     expect(columns).toContain('"link"');
     expect(columns).toContain('"kind":"map","of":{"kind":"fieldOf","param":"T"}');

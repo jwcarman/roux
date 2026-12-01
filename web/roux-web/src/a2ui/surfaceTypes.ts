@@ -29,6 +29,7 @@ const FORMAT: Record<string, Leaf> = {
   number: leaf("number", true),
   money: leaf("Money", true),
   list: leaf("string[]"),
+  boolean: leaf("boolean", true),
 };
 
 const SCALAR: Record<string, string> = {

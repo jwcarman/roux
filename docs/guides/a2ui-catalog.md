@@ -71,7 +71,7 @@ or an empty list, in any format:
 ```
 
 A column's `format` is `text`, `number` (a count, `1,204`), `money`, `date`, `time`, `moment` (an instant, written
-in the organization's time zone: `Dec 1, 2026, 9:30 AM`), `badge` or `list`; `money` and
+in the organization's time zone: `Dec 1, 2026, 9:30 AM`), `badge`, `list` or `boolean` (a yes or no, `Yes` or `No`); `money` and
 `number` columns line up at the end of their cells, heading and all, as a ledger's do. A DataTable's `actions` are
 buttons at the end of each row: each sends its `event` carrying the row's fields its `context` names (`{key: field}`),
 and `when`, a yes-or-no field of the row, shows it only where that field is true. `npm run surfaces` types the event's
@@ -97,8 +97,8 @@ so the page never offers what the server would refuse; a hidden Button takes no 
 
 `DataList` shows one record's fields as labelled values, a label beside each: how a detail page shows its record.
 `record` binds to the record (a lookup's answer), and each of its `items` names a field under a `label`, with a
-DataTable column's `format`, `tones` and `emptyText`. A missing value shows `emptyText`, or a muted dash without one;
-an item with `hideWhenEmpty: true` is left out, label and all, until its field has a value (an estimate's "Accepted
+DataTable column's `format`, `tones` and `emptyText`. A missing value shows `emptyText`, or a muted dash without one,
+and a yes or no shows `Yes` or `No` (`format: "boolean"`, a customer's "Send texts"); an item with `hideWhenEmpty: true` is left out, label and all, until its field has a value (an estimate's "Accepted
 by" before anyone has accepted it). The labels share one column, as wide as the longest, so the values line up; `money` and `number` values sit flush
 right in even-width digits, so a Totals card reads like a receipt:
 
