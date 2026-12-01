@@ -1,0 +1,147 @@
+{
+  "id": "label",
+  "components": [
+    {
+      "id": "root",
+      "component": "Column",
+      "children": [
+        "title",
+        "details"
+      ]
+    },
+    {
+      "id": "title",
+      "component": "Heading",
+      "text": {
+        "@path": "/label/name"
+      },
+      "size": "xl"
+    },
+    {
+      "id": "details",
+      "component": "Card",
+      "title": "Details",
+      "children": [
+        "record"
+      ],
+      "actions": [
+        "editing"
+      ]
+    },
+    {
+      "id": "record",
+      "component": "DataList",
+      "record": {
+        "@path": "/label"
+      },
+      "items": [
+        {
+          "label": "Colour",
+          "field": "colour",
+          "format": "badge"
+        },
+        {
+          "label": "Note",
+          "field": "note"
+        },
+        {
+          "label": "Created at",
+          "field": "createdAt",
+          "format": "moment"
+        }
+      ]
+    },
+    {
+      "id": "editing",
+      "component": "Dialog",
+      "label": "Edit",
+      "title": "Edit label",
+      "adds": false,
+      "variant": "outline",
+      "children": [
+        "editForm"
+      ]
+    },
+    {
+      "id": "editForm",
+      "component": "Form",
+      "children": [
+        "editName",
+        "editColour",
+        "editNote",
+        "save"
+      ]
+    },
+    {
+      "id": "editName",
+      "component": "InputField",
+      "label": "Name",
+      "value": {
+        "@path": "/labelDraft/name"
+      }
+    },
+    {
+      "id": "editColour",
+      "component": "SelectField",
+      "label": "Colour",
+      "placeholder": "Choose a colour",
+      "value": {
+        "@path": "/labelDraft/colour"
+      },
+      "options": [
+        {
+          "value": "gray",
+          "label": "Gray"
+        },
+        {
+          "value": "red",
+          "label": "Red"
+        },
+        {
+          "value": "yellow",
+          "label": "Yellow"
+        },
+        {
+          "value": "green",
+          "label": "Green"
+        },
+        {
+          "value": "blue",
+          "label": "Blue"
+        }
+      ]
+    },
+    {
+      "id": "editNote",
+      "component": "InputField",
+      "label": "Note",
+      "value": {
+        "@path": "/labelDraft/note"
+      }
+    },
+    {
+      "id": "save",
+      "component": "Button",
+      "label": "Save",
+      "action": {
+        "event": {
+          "name": "editLabel",
+          "context": {
+            "name": {
+              "@path": "/labelDraft/name"
+            },
+            "colour": {
+              "@path": "/labelDraft/colour"
+            },
+            "note": {
+              "@path": "/labelDraft/note"
+            },
+            "version": {
+              "@path": "/labelDraft/version"
+            }
+          }
+        }
+      }
+    }
+  ]
+}
