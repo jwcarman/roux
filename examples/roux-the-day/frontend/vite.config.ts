@@ -1,3 +1,4 @@
+import { realpathSync } from "node:fs";
 import { defineConfig, type Plugin } from "vitest/config";
 import { tanstackRouter } from "@tanstack/router-plugin/vite";
 import react from "@vitejs/plugin-react";
@@ -30,15 +31,35 @@ function serverShell(): Plugin {
   };
 }
 
-// Vite marks every import carrying its ?v= version as immutable for a year, and roux-web's files
-// carry one, so a browser would keep serving a rebuilt roux-web's old files until a hard reload.
-// roux-web's files are sent with no-cache instead: the browser asks each time and is told
-// "unchanged" or gets the new file. Only `make dev` is affected; a build's files are hashed.
+// A rebuilt roux-web reaches the open page without a restart, in two parts.
+// - Vite marks every import carrying its ?v= version as immutable for a year, and roux-web's files
+//   carry one, so a browser would keep serving a rebuilt roux-web's old files until a hard reload.
+//   roux-web's files are sent with no-cache instead: the browser asks each time and is told
+//   "unchanged" or gets the new file.
+// - Vite keeps each file it has transformed in memory and does not watch node_modules, so it would
+//   go on serving the old transform. roux-web's dist (its real path, where `npm run build` writes) is
+//   watched; on a change Vite forgets every roux-web file and reloads the page, once the build has
+//   settled.
+// Only `make dev` is affected; a build's files are hashed.
 function freshRouxWeb(): Plugin {
   return {
     name: "fresh-roux-web",
     apply: "serve",
     configureServer(server) {
+      const dist = `${realpathSync("node_modules/@jwcarman/roux-web")}/dist`;
+      server.watcher.add(dist);
+      let settling: ReturnType<typeof setTimeout> | undefined;
+      server.watcher.on("all", (_event, file) => {
+        if (!file.startsWith(dist)) return;
+        clearTimeout(settling);
+        settling = setTimeout(() => {
+          const graph = server.environments.client.moduleGraph;
+          for (const module of graph.idToModuleMap.values()) {
+            if (module.id?.includes("/node_modules/@jwcarman/roux-web/")) graph.invalidateModule(module);
+          }
+          server.ws.send({ type: "full-reload" });
+        }, 300);
+      });
       server.middlewares.use((req, res, next) => {
         if (req.url?.includes("/node_modules/@jwcarman/roux-web/")) {
           const setHeader = res.setHeader.bind(res);
