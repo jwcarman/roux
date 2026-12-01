@@ -17,6 +17,9 @@ export interface InvoiceSurfaceData {
     sentOn: IsoDate | null;
     dueOn: IsoDate | null;
     viewedAt: string | null;
+    delivery: string | null;
+    deliveryFailure: string | null;
+    deliveryWarning: string | null;
     subtotal: Money | null;
     tax: Money | null;
     total: Money | null;
