@@ -53,7 +53,7 @@
   "lookups": {
     "itemCounts": { "permission": "items.read", "dependsOn": ["itemsChanged"], "result": "ItemCounts" },
     "item": { "permission": "items.read", "dependsOn": ["itemsChanged"], "args": { "id": "id" }, "result": "Detail" },
-    "assignable": { "permission": "items.write", "dependsOn": [], "result": "Assignable" }
+    "assignable": { "permission": "items.read", "dependsOn": [], "result": "Assignable" }
   },
   "commands": {
     "addItem": {

@@ -536,7 +536,7 @@ func Endpoints(h Handlers) []cqrs.Endpoint {
 			},
 		},
 		cqrs.Lookup[cqrs.NoArgs, Assignable]{
-			Name: "assignable", Permission: "items.write", DependsOn: []string{},
+			Name: "assignable", Permission: "items.read", DependsOn: []string{},
 			Run: func(ctx context.Context, db page.Querier, caller *authn.Principal, _ cqrs.NoArgs) (Assignable, error) {
 				return h.Assignable(ctx, db, caller)
 			},

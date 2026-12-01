@@ -143,6 +143,13 @@ func TestAssignableIsTheActiveTeamByName(t *testing.T) {
 	}
 }
 
+func TestAReaderMayLoadAssignableSoTheItemsPageLoads(t *testing.T) {
+	f := setup(t)
+	f.Role("READER", "items.read")
+	reader := f.SignedIn(f.Person("Rita Reader", "READER"))
+	reader.Get("/api/queries/assignable").Want(t, 200, "GET assignable as a reader")
+}
+
 func TestAddItemWithoutADayIsForTheTeamsToday(t *testing.T) {
 	f := setup(t)
 	f.zone = "Pacific/Auckland" // the clock's 2026-11-24 12:00 UTC is already Wednesday the 25th there
