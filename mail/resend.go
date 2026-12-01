@@ -45,7 +45,8 @@ type resendEmail struct {
 }
 
 // SendEmail sends m and returns Resend's id for it. A refusal (4xx: a bad address, an unverified sender)
-// is permanent; an outage is retried.
+// is permanent; an outage, a rate limit (429) and a retry while Resend still works on the first try (409)
+// are retried.
 func (r *Resend) SendEmail(ctx context.Context, m Message) (string, error) {
 	body, err := json.Marshal(resendEmail{From: r.From, To: []string{m.To}, Subject: m.Subject, Text: m.Text, HTML: m.HTML,
 		Tags: []resendTag{{Name: resendTagName, Value: m.ID.String()}}})
@@ -76,7 +77,8 @@ func (r *Resend) SendEmail(ctx context.Context, m Message) (string, error) {
 	switch {
 	case res.StatusCode >= 200 && res.StatusCode < 300:
 		return answer.ID, nil
-	case res.StatusCode >= 400 && res.StatusCode < 500 && res.StatusCode != http.StatusTooManyRequests:
+	case res.StatusCode >= 400 && res.StatusCode < 500 && res.StatusCode != http.StatusTooManyRequests &&
+		res.StatusCode != http.StatusConflict:
 		return "", outbox.Permanent(fmt.Errorf("resend refused the email (%d %s): %s", res.StatusCode, answer.Name, answer.Message))
 	default:
 		return "", fmt.Errorf("resend answered %s: %s", res.Status, answer.Message)

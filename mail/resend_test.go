@@ -183,3 +183,16 @@ func TestResendWebhook(t *testing.T) {
 		t.Fatalf("a complaint: %v, %s, suppressed %v", err, statusOf(complained), suppressed())
 	}
 }
+
+func TestResendConcurrentIdempotentRequestIsRetried(t *testing.T) {
+	// A retry while Resend still works on the first try (it timed out here): the first may yet arrive.
+	api := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusConflict)
+		_, _ = io.WriteString(w, `{"statusCode":409,"name":"concurrent_idempotent_requests","message":"still processing"}`)
+	}))
+	defer api.Close()
+	_, err := (&mail.Resend{APIKey: "k", From: "a@b.test", BaseURL: api.URL}).SendEmail(context.Background(), mail.Message{ID: uuid.New(), To: "x"})
+	if err == nil || errors.Is(err, outbox.ErrPermanent) {
+		t.Fatalf("got %v", err)
+	}
+}

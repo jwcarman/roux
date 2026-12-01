@@ -181,3 +181,17 @@ func TestAFailedTextRecordsTwiliosErrorCode(t *testing.T) {
 		t.Fatalf("%s %q %v", s, reason, err)
 	}
 }
+
+func TestACanceledTextIsFailed(t *testing.T) {
+	w := setup(t)
+	if err := w.send(t, "614-555-0142"); err != nil {
+		t.Fatal(err)
+	}
+	id := w.texts(t)[0].MessageID
+	hook(t, w.texter, signed(t, url.Values{"MessageSid": {"SM1"}, "MessageStatus": {"canceled"}}, publicURL+"?message="+id.String()))
+	var s, reason string
+	if err := w.pool.QueryRow(context.Background(), `select status, reason from roux_message where id = $1`, id).Scan(&s, &reason); err != nil ||
+		s != "failed" || reason != "Twilio canceled the text" {
+		t.Fatalf("%s %q %v", s, reason, err)
+	}
+}

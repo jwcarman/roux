@@ -182,13 +182,16 @@ func TestATransientErrorIsRetried(t *testing.T) {
 	id := committed(t, pool, o)
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
-	// The retry is due after River's backoff: make it due now rather than wait.
+	// The retry is due after River's backoff: make it due now rather than wait, looking again at the
+	// outbox's own poll rate rather than hammering the pool.
 	for len(m.calls()) < 2 {
 		if _, err := pool.Exec(ctx, `update river_job set state = 'available', scheduled_at = now() where state = 'retryable'`); err != nil {
 			t.Fatal(err)
 		}
-		if ctx.Err() != nil {
+		select {
+		case <-ctx.Done():
 			t.Fatal("never retried")
+		case <-time.After(25 * time.Millisecond):
 		}
 	}
 	wait(t, o)

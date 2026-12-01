@@ -52,7 +52,8 @@ names (Resend, SMTP, or the inbox in development), its status joinable per recor
   colour.
 - Statuses (`outbox.Status`): `outbox.Queued`, `outbox.Sent`, `outbox.Delivered`, `outbox.Bounced`
   (the address is suppressed), `outbox.Failed` (refused, or every try failed over about an hour).
-  They only move forward; the provider's webhook moves them from `sent`. `roux_message` keeps the
+  They only move forward; the provider's webhook moves them from `sent`. Delivery is at least once:
+  a try cut off after the provider took it is tried again (Resend dedupes; SMTP and Twilio may not). `roux_message` keeps the
   status, never the content.
 - `roux_delivery` (by `about_kind`, `about_id`): `state` `delivered`, `sent`, `sending` or
   `not_delivered` (the best of the record's latest email and text), `warning` (a channel failed

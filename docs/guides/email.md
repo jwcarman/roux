@@ -174,6 +174,11 @@ content, in `roux_message`:
 
 A status only moves forward. The provider's reports (webhooks) move it from `sent` on.
 
+Delivery is at least once: a message whose try was cut off after the provider took it (the server
+stopped, the database dropped the update) is tried again. Resend sees the same idempotency key and
+sends nothing twice; an SMTP server or Twilio may deliver it twice. That is rare, and safer than a
+message lost.
+
 **Showing delivery on a record.** The view `roux_delivery` rolls up every message about a record,
 by `about_kind` and `about_id` (the `outbox.About` it was sent with), to one row: `state` is
 `delivered`, `sent`, `sending` or `not_delivered` (the best of the record's latest email and latest

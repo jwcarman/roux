@@ -96,7 +96,7 @@ func (a *App) Kit() *app.Kit {
 func (a *App) received(channel string) []outbox.InboxMessage {
 	a.T.Helper()
 	ctx := context.Background()
-	if err := a.box.Wait(ctx); err != nil {
+	if err := a.settled(settleLimit); err != nil {
 		a.T.Fatal(err)
 	}
 	all, err := a.inbox.Messages(ctx, "")
@@ -186,7 +186,7 @@ func (a *App) latest(channel, to string) uuid.UUID {
 
 func latestMessage(a *App, channel, to string) (uuid.UUID, error) {
 	ctx := context.Background()
-	if err := a.box.Wait(ctx); err != nil {
+	if err := a.settled(settleLimit); err != nil {
 		return uuid.Nil, err
 	}
 	var id uuid.UUID
@@ -196,6 +196,24 @@ func latestMessage(a *App, channel, to string) (uuid.UUID, error) {
 		return uuid.Nil, fmt.Errorf("rouxtest: the app sent no %s to %s", channel, to)
 	}
 	return id, err
+}
+
+// settleLimit is how long a test waits for the outbox to deliver what is queued: far longer than a
+// delivery to the inbox takes, so reaching it means something is stuck, not slow.
+const settleLimit = 10 * time.Second
+
+// settled waits until the outbox has delivered everything committed, or fails naming what is stuck.
+func (a *App) settled(limit time.Duration) error {
+	ctx, cancel := context.WithTimeout(context.Background(), limit)
+	defer cancel()
+	if err := a.box.Wait(ctx); err != nil {
+		if errors.Is(err, context.DeadlineExceeded) {
+			return fmt.Errorf("rouxtest: the outbox was still delivering after %v: a provider is stuck, or a test "+
+				"stopped the outbox (Kit.Drain) before reading what was sent", limit)
+		}
+		return err
+	}
+	return nil
 }
 
 // testAppName is the name of the app the test kit sends mail and texts as.

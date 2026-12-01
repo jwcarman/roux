@@ -117,7 +117,8 @@ func TwilioWebhook(t *Texter, authToken, publicURL string) api.HandlerFunc {
 }
 
 // status records a status callback on the message its URL names. Twilio's queued, sending and sent
-// are all "sent" to roux; undelivered and failed are "failed", the reason Twilio's error code.
+// are all "sent" to roux; undelivered and failed are "failed", the reason Twilio's error code, and so is
+// canceled.
 func status(r *http.Request, t *Texter, f url.Values) error {
 	id, err := uuid.Parse(r.URL.Query().Get("message"))
 	if err != nil {
@@ -129,6 +130,8 @@ func status(r *http.Request, t *Texter, f url.Values) error {
 		s = outbox.Delivered
 	case "undelivered", "failed":
 		s, reason = outbox.Failed, "Twilio error "+f.Get("ErrorCode")
+	case "canceled":
+		s, reason = outbox.Failed, "Twilio canceled the text"
 	}
 	return outbox.Update(r.Context(), t.cfg.Outbox.Pool(), id, s, reason, t.cfg.Outbox.Now())
 }
