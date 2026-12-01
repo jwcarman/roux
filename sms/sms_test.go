@@ -52,7 +52,9 @@ func (p *phone) all() []sms.Message {
 var noon = time.Date(2026, 12, 1, 12, 0, 0, 0, time.UTC)
 
 // withTx is a transaction's context that runs work after it commits, and its commit.
-func withTx() (context.Context, func(context.Context)) { return pgdb.WithAfterCommit(context.Background()) }
+func withTx() (context.Context, func(context.Context)) {
+	return pgdb.WithAfterCommit(context.Background())
+}
 
 func setup(t *testing.T) (*sms.Texter, *phone, *pgxpool.Pool) {
 	t.Helper()

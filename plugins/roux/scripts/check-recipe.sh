@@ -85,7 +85,7 @@ for kind, target, indent, body in blocks:
         # Each line beside the file's other imports; gofmt sorts them.
         insert_after(modules, "import (\n", "".join("\t" + line.strip() + "\n" for line in body.strip().split("\n")))
     elif target == "modules-append":
-        replace_once(modules, "mods = append(mods, email, members, cqrs.Module{})", body.strip())
+        replace_once(modules, "mods = append(mods, email, texts, members, cqrs.Module{})", body.strip())
     elif target == "permissions":
         replace_once(modules, "return slices.Concat(app.RouxPermissions())", body.strip())
     elif target == "nav":

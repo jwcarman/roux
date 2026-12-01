@@ -459,7 +459,7 @@ The module, at the end of the line that adds `email`, `members` and `cqrs.Module
 
 <!-- fragment: modules-append -->
 ```go
-mods = append(mods, email, members, cqrs.Module{}, labels.Module{})
+mods = append(mods, email, texts, members, cqrs.Module{}, labels.Module{})
 ```
 
 Its generated permissions, in `permissions()` (the roles test checks every grant against them):

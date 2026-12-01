@@ -24,6 +24,10 @@ func modules(k *app.Kit) ([]app.Module, error) {
 	if err != nil {
 		return nil, err
 	}
+	texts, err := app.SMSFromEnv(email)
+	if err != nil {
+		return nil, err
+	}
 	members := app.UsersFromEnv(email)
 	passkeys, err := app.PasskeysFromEnv(k.AppName, email)
 	if err != nil {
@@ -41,7 +45,7 @@ func modules(k *app.Kit) ([]app.Module, error) {
 	if err != nil {
 		return nil, err
 	}
-	mods = append(mods, email, members, cqrs.Module{})
+	mods = append(mods, email, texts, members, cqrs.Module{})
 	if passkeys != nil {
 		mods = append(mods, passkeys)
 	}

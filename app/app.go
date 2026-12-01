@@ -36,6 +36,7 @@ import (
 	"github.com/jwcarman/roux/mail"
 	"github.com/jwcarman/roux/organization"
 	"github.com/jwcarman/roux/pgdb"
+	"github.com/jwcarman/roux/sms"
 	"github.com/jwcarman/roux/spa"
 )
 
@@ -95,6 +96,9 @@ type Kit struct {
 	// Mail sends the app's own emails (mail.Email's Send). The email module sets it before any other
 	// module mounts; nil without one.
 	Mail *mail.Mailer
+	// SMS sends the app's own texts (sms.Text's Send). The SMS module sets it before any other module
+	// mounts; nil without one.
+	SMS *sms.Texter
 
 	// MeterProvider counts roux.operations (HandleOperation); nil is OpenTelemetry's global
 	// provider, which telemetry.Setup sets.

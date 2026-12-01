@@ -322,7 +322,7 @@ In `cmd/server/modules.go`, the module joins the list after the command log (`cq
 must come first), and its generated permissions join `permissions()`:
 
 ```go
-mods = append(mods, email, members, cqrs.Module{}, labels.Module{})
+mods = append(mods, email, texts, members, cqrs.Module{}, labels.Module{})
 ```
 
 ```go

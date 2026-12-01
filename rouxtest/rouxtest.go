@@ -13,7 +13,16 @@ package rouxtest
 
 import (
 	"context"
+	"crypto/hmac"
+	"crypto/sha1"
+	"encoding/base64"
+	"fmt"
+	"maps"
+	"net/http"
+	"net/http/httptest"
+	neturl "net/url"
 	"slices"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -30,6 +39,7 @@ import (
 	"github.com/jwcarman/roux/mail"
 	"github.com/jwcarman/roux/organization"
 	"github.com/jwcarman/roux/pgdb"
+	"github.com/jwcarman/roux/sms"
 	"github.com/jwcarman/roux/users"
 )
 
@@ -38,6 +48,8 @@ type App struct {
 	*authntest.Env
 	mailer *mail.Mailer
 	outbox *outbox
+	texter *sms.Texter
+	phone  *phone
 }
 
 // outbox keeps the emails the app sends, for Emails.
@@ -53,31 +65,50 @@ func (o *outbox) Send(_ context.Context, m mail.Message) error {
 	return nil
 }
 
+// phone keeps the texts the app sends, for Texts.
+type phone struct {
+	mu   sync.Mutex
+	sent []sms.Message
+}
+
+func (p *phone) Send(_ context.Context, m sms.Message) (string, error) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	p.sent = append(p.sent, m)
+	return fmt.Sprintf("SMtest%d", len(p.sent)), nil
+}
+
 // New migrates roux's tables (identities, roles, sign-in by email, users, the activity log, links) and the
 // application's migrations into a fresh schema named schema. Add roles, register the routes on
 // Kit(), then call Serve.
 func New(t *testing.T, schema string, migrations ...pgdb.Migration) *App {
 	t.Helper()
 	// A module may bring one of roux's own (cqrs.Module brings links'): pgdb migrates it once.
-	all := append([]pgdb.Migration{activity.Migration, emaillink.Migration, users.Migration, links.Migration}, migrations...)
+	all := append([]pgdb.Migration{activity.Migration, emaillink.Migration, users.Migration, links.Migration, sms.Migration}, migrations...)
 	o := &outbox{}
 	mailer, err := mail.New(mail.Config{App: "Test App", Sender: o})
 	if err != nil {
 		t.Fatal(err)
 	}
-	return &App{Env: authntest.New(t, schema, all...), mailer: mailer, outbox: o}
+	env := authntest.New(t, schema, all...)
+	p := &phone{}
+	texter, err := sms.New(sms.Config{App: "Test App", Region: "US", Sender: p, Pool: env.Pool, Clock: env.Clock.Now})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return &App{Env: env, mailer: mailer, outbox: o, texter: texter, phone: p}
 }
 
 // Kit is what an application's modules mount their routes on (Kit.Handle and the rest). Its organization
 // is a test one: UTC, en-US, dealing in USD (so a contract that takes money mounts), today the clock's.
-// Its Mail keeps what the app sends for Emails, delivering nothing.
+// Its Mail and SMS keep what the app sends for Emails and Texts, delivering nothing.
 func (a *App) Kit() *app.Kit {
 	calendar, err := organization.NewCalendar("UTC", "en-US", a.Clock.Now)
 	if err != nil {
 		a.T.Fatal(err)
 	}
 	return &app.Kit{Mux: a.Mux, Host: a.Host, Pool: a.Pool, AppName: "Test App",
-		Organization: calendar.WithCurrency("USD").Context, Mail: a.mailer}
+		Organization: calendar.WithCurrency("USD").Context, Mail: a.mailer, SMS: a.texter}
 }
 
 // Emails is every email the app has sent (mail.Email's Send, once its command committed), oldest
@@ -87,6 +118,38 @@ func (a *App) Emails() []mail.Message {
 	a.outbox.mu.Lock()
 	defer a.outbox.mu.Unlock()
 	return slices.Clone(a.outbox.sent)
+}
+
+// Texts is every text the app has sent (sms.Text's Send, once its command committed), oldest first:
+// To, in E.164, and Body.
+func (a *App) Texts() []sms.Message {
+	a.texter.Wait()
+	a.phone.mu.Lock()
+	defer a.phone.mu.Unlock()
+	return slices.Clone(a.phone.sent)
+}
+
+// textInToken signs TextIn's replies, as Twilio signs with the account's auth token.
+const textInToken = "rouxtest-twilio-token"
+
+// TextIn is a text from the number to the business, as Twilio delivers it: "STOP" opts the number
+// out, so the app's next text to it is sms.ErrOptedOut; "START" opts it back in.
+func (a *App) TextIn(from, body string) {
+	a.T.Helper()
+	const url = "https://app.test/api/roux/sms/twilio"
+	form := neturl.Values{"From": {from}, "To": {"+16145550100"}, "Body": {body}, "MessageSid": {"SMin"}}
+	keys := slices.Sorted(maps.Keys(form))
+	mac := hmac.New(sha1.New, []byte(textInToken))
+	mac.Write([]byte(url))
+	for _, k := range keys {
+		mac.Write([]byte(k + form.Get(k)))
+	}
+	r := httptest.NewRequest(http.MethodPost, url, strings.NewReader(form.Encode()))
+	r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	r.Header.Set("X-Twilio-Signature", base64.StdEncoding.EncodeToString(mac.Sum(nil)))
+	if err := sms.TwilioWebhook(a.texter, textInToken, url)(httptest.NewRecorder(), r); err != nil {
+		a.T.Fatalf("rouxtest: the text in from %s: %v", from, err)
+	}
 }
 
 // Role makes a role, if there is none of that name, and grants it the permissions. OWNER exists
