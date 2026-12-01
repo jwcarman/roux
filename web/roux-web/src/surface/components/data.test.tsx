@@ -554,6 +554,24 @@ describe("DataList", () => {
     expect(getComputedStyle(screen.getByText("Name").parentElement as HTMLElement).display).toBe("contents");
   });
 
+  it("sets money and numbers flush right in even-width digits, so amounts line up like a receipt's", () => {
+    renderSurface(
+      list([
+        { label: "Name", field: "name" },
+        { label: "Owed", field: "owed", format: "money" },
+        { label: "Visits", field: "visits", format: "number" },
+      ]),
+      { customer: { ...customer, visits: 12 } },
+    );
+    const amounts = [valueOf("Owed"), valueOf("Visits")];
+    for (const amount of amounts) {
+      expect(getComputedStyle(amount).justifySelf).toBe("end");
+      expect(getComputedStyle(amount).fontVariantNumeric).toBe("tabular-nums");
+    }
+    expect(getComputedStyle(valueOf("Name")).justifySelf).not.toBe("end");
+    expect(getComputedStyle(valueOf("Name")).fontVariantNumeric).not.toBe("tabular-nums");
+  });
+
   it("leaves out an item marked hideWhenEmpty while its value is missing, and shows it once there is one", () => {
     renderSurface(
       list([

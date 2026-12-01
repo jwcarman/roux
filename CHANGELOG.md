@@ -79,7 +79,8 @@ All notable changes to this project are documented in this file. The format foll
 
 - **The template needs Go 1.27.4** (`go 1.27.4` in its `go.mod`): Go 1.27.0's `net/http` and `crypto/x509` have
   known vulnerabilities (GO-2026-6859, GO-2026-6809, GO-2026-6617).
-- **A DataList's values line up**: its labels share one column, as wide as the longest.
+- **A DataList's values line up**: its labels share one column, as wide as the longest, and its `money` and
+  `number` values sit flush right in even-width digits, as on a receipt.
 - **`cqrs.Module` brings the emailed links' table** (`roux-links`) beside the command log, and the
   email module mounts before every other module, so `k.Mail` is set for a feature's `Mount`.
 - **`contract.gen.ts` is stricter.** A command input's required member is required, and a row's or

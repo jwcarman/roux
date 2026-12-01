@@ -99,7 +99,8 @@ so the page never offers what the server would refuse; a hidden Button takes no 
 `record` binds to the record (a lookup's answer), and each of its `items` names a field under a `label`, with a
 DataTable column's `format`, `tones` and `emptyText`. A missing value shows `emptyText`, or a muted dash without one;
 an item with `hideWhenEmpty: true` is left out, label and all, until its field has a value (an estimate's "Accepted
-by" before anyone has accepted it). The labels share one column, as wide as the longest, so the values line up:
+by" before anyone has accepted it). The labels share one column, as wide as the longest, so the values line up; `money` and `number` values sit flush
+right in even-width digits, so a Totals card reads like a receipt:
 
 ```json
 { "id": "contact", "component": "DataList", "record": { "@path": "/customer" },

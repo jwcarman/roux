@@ -36,7 +36,8 @@ them.
   (`{label, event, context: {key: field}, when?: booleanField}`); a click on a row opens its first `link` column's
   route, so link the record's page on its first column. A DataList (`record` bound to one record, `items: [{label,
   field, format?, emptyText?, hideWhenEmpty?, tones?}]`) shows a detail page's fields, a dash for a missing one;
-  `hideWhenEmpty: true` leaves an item out until it has a value (an "Accepted by" not yet accepted). A Button's or
+  `hideWhenEmpty: true` leaves an item out until it has a value (an "Accepted by" not yet accepted).
+  Its `money` and `number` values sit flush right, so a Totals DataList reads like a receipt. A Button's or
   Dialog's `when` (bound to a yes-or-no value, `{"@path": "/estimate/canSend"}`) shows it only while true. A Card's
   `actions` (ids: an add Dialog) sit at the right of its title. A BarChart (`rows` bound to a list, not a page; `x`
   a field, `xFormat` text/month/date; `format` number or money, required; `series: [{label, field, tone?}]`, tone

@@ -266,7 +266,11 @@ const DataListC = defineComponent(DataListApi, ({ props }) => {
         .map((item) => (
           <DataList.Item key={item.field} display="contents">
             <DataList.ItemLabel>{item.label}</DataList.ItemLabel>
-            <DataList.ItemValue>
+            <DataList.ItemValue
+              {...(item.format === "money" || item.format === "number"
+                ? { justifySelf: "end", fontVariantNumeric: "tabular-nums" }
+                : {})}
+            >
               <Cell
                 column={{ ...item, header: item.label, emptyText: item.emptyText ?? NO_VALUE }}
                 value={shown[item.field]}
