@@ -15,8 +15,9 @@ cd "$(dirname "$0")/.."
 # default gives name a value for this machine, unless the environment or .env (which the server
 # reads itself, app.LoadEnv) already sets it.
 default() {
-  if [[ -z "${!1:-}" ]] && ! grep -Eqs "^[[:space:]]*(export[[:space:]]+)?$1[[:space:]]*=" .env; then
-    export "$1=$2"
+  local name="$1" value="$2"
+  if [[ -z "${!name:-}" ]] && ! grep -Eqs "^[[:space:]]*(export[[:space:]]+)?${name}[[:space:]]*=" .env; then
+    export "${name}=${value}"
   fi
 }
 default OWNER_EMAIL owner@example.com
