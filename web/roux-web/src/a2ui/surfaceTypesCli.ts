@@ -33,7 +33,7 @@ export function runSurfaceTypes(args: readonly string[], io: SurfaceTypesIo): nu
       : io
           .list(SOURCES)
           .filter((path) => path.endsWith(SURFACE_SUFFIX))
-          .sort();
+          .sort((a, b) => a.localeCompare(b, "en"));
   if (files.length === 0) {
     io.log(`no surfaces under ${SOURCES}/ yet: nothing to type`);
     return 0;

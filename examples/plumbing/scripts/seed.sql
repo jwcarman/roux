@@ -150,7 +150,7 @@ insert into invoice_line (invoice_id, position, price_item_id, name, description
 select i.id, l.position, l.price_item_id, l.name, l.description, l.unit_price_minor_units, l.quantity, l.taxable
   from invoice i join job j on j.id = i.job_id join estimate_line l on l.estimate_id = j.estimate_id;
 
-update invoice_counter set last = (select coalesce(max(number), 0) from invoice);
+update invoice_counter set last = (select coalesce(max(number), 0) from invoice) where only_row;
 
 with o as (select id from roux_identity order by created_at limit 1)
 insert into payment (invoice_id, amount_minor_units, paid_on, method, created_at, created_by)
