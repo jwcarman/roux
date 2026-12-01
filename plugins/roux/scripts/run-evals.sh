@@ -34,6 +34,14 @@ if [ "$#" -lt 2 ]; then
   exit 2
 fi
 OUT="$1"; shift
+# The runs are billed to an API key, never the Claude plan: the plan's sign-in expires mid-run, and an
+# API bill is what roux's users pay (Haiku's long-prompt price included). The key is the login
+# keychain's anthropic-api-key, read here for this process only and never printed.
+if ! ANTHROPIC_API_KEY="$(security find-generic-password -s anthropic-api-key -w 2>/dev/null)" || [ -z "$ANTHROPIC_API_KEY" ]; then
+  echo "run-evals: no anthropic-api-key in the login keychain; add it: security add-generic-password -a \"\$USER\" -s anthropic-api-key -w" >&2
+  exit 2
+fi
+export ANTHROPIC_API_KEY
 PLUGIN="$(cd "$(dirname "$0")/.." && pwd -P)"
 ROOT="$(cd "$PLUGIN/../.." && pwd -P)"
 FIXTURE="$(head -n 1 "$PLUGIN/evals/fixture-app.local")"

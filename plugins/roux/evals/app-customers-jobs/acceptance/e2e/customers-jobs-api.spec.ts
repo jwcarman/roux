@@ -202,9 +202,10 @@ test("a job needs a title and a price that isn't negative", async ({ page, reque
 });
 
 test("a member reads customers and jobs but cannot change them", async ({ browser, page, request }) => {
-  const owner = await asOwner(page, request);
-  const customerId = await addCustomer(owner, `Seen ${unique()}`);
+  // asMember signs the owner in on this page to invite them, so the owner's requests come after it.
   const member = await asMember(browser, page, request);
+  const owner = api(page.context());
+  const customerId = await addCustomer(owner, `Seen ${unique()}`);
   expect((await customers(member)).some((c) => c.id === customerId)).toBe(true);
   await jobs(member, customerId);
   const added = await member.post("/api/commands/addCustomer", { name: `Nope ${unique()}` });
