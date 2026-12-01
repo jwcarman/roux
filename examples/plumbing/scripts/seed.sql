@@ -46,7 +46,7 @@ e as (
   select c.id, p.id, case when declined then 'declined' else 'accepted' end, 'USD', 7.25, sent, sent::date + 30,
          sent + interval '4 days', sent, o.id, sent + interval '4 days', o.id
     from picks
-    cross join o
+    join o on true
     join customers c on c.n = picks.who
     join property p on p.customer_id = c.id
     cross join lateral (select date_trunc('month', now()) - make_interval(months => m) + make_interval(days => k * 5, hours => 10) as sent) s
@@ -66,7 +66,7 @@ e as (
   select c.id, p.id, 'sent', 'USD', 7.25, now() - make_interval(days => k), (now() - make_interval(days => k))::date + 30,
          now() - make_interval(days => k), o.id, now() - make_interval(days => k), o.id
     from generate_series(0, 2) k
-    cross join o
+    join o on true
     join customers c on c.n = k + 1
     join property p on p.customer_id = c.id
   returning id, number % 6 as what)
@@ -125,7 +125,7 @@ insert into job (estimate_id, state, day, at, minutes, plumber_id, arrived_at, a
 select t.id, t.state, t.day, t.at, t.minutes, case when t.state <> 'to_schedule' then t.plumber end,
        t.arrived, t.arrived + case when t.rn % 4 = 0 then interval '40 minutes' else interval '1 minute' end,
        t.finished, t.finished + interval '2 minutes', t.decided_at, o.id, t.decided_at, o.id
-  from times t cross join o;
+  from times t join o on true;
 
 -- Invoices for the done jobs, oldest first: the two done most recently wait to be invoiced, the next is a draft, and
 -- the rest were sent the day after the job, numbered in that order. In each three, one is paid in full and one paid
@@ -144,7 +144,7 @@ select b.n, b.id, case when b.draft then 'draft' else 'sent' end, e.currency, e.
        case when not b.draft then least(b.day + 1, current_date) end,
        case when not b.draft then least(b.day + 1, current_date) + 30 end,
        b.day + time '18:00', o.id, b.day + time '18:00', o.id
-  from billed b join estimate e on e.id = b.estimate_id cross join o;
+  from billed b join estimate e on e.id = b.estimate_id join o on true;
 
 insert into invoice_line (invoice_id, position, price_item_id, name, description, unit_price_minor_units, quantity, taxable)
 select i.id, l.position, l.price_item_id, l.name, l.description, l.unit_price_minor_units, l.quantity, l.taxable
@@ -159,5 +159,5 @@ select i.id,
        least(i.sent_on + 12 + i.number % 7, current_date),
        (array['Check', 'Card', 'Cash'])[i.number % 3 + 1],
        now(), o.id
-  from invoice i join invoice_amounts a on a.id = i.id cross join o
+  from invoice i join invoice_amounts a on a.id = i.id join o on true
  where i.state = 'sent' and i.number % 3 <> 0;

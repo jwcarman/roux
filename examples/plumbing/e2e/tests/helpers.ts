@@ -114,7 +114,7 @@ export async function nextCustomerLink(
     request,
     address,
     seen,
-    new RegExp(`https?://[^\\s"'<>]+/customer/${document}/[A-Za-z0-9_-]+`),
+    new RegExp(String.raw`https?://[^\s"'<>]+/customer/${document}/[A-Za-z0-9_-]+`),
     `a link to the ${document}`,
     timeout,
   );
