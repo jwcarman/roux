@@ -13,7 +13,11 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/google/uuid"
+
 	"github.com/jwcarman/roux/mail"
+	"github.com/jwcarman/roux/outbox"
+	"github.com/jwcarman/roux/pgdb"
 )
 
 // expiresIn writes a duration for a person: "5 minutes", "1 minute", "30 seconds".
@@ -198,13 +202,27 @@ func (m *Method) mail(name, to string, d mailData) (mail.Message, error) {
 	return m.templates[name].render(to, d)
 }
 
-// notify renders and sends a notice; a failure is returned for the caller to log.
-func (m *Method) notify(ctx context.Context, name, to string, d mailData) error {
+// notify renders a notice to the identity's address and queues it; a failure is returned for the caller to log.
+func (m *Method) notify(ctx context.Context, identityID uuid.UUID, name, to string, d mailData) error {
 	msg, err := m.mail(name, to, d)
 	if err != nil {
 		return err
 	}
-	return m.cfg.Sender.Send(ctx, msg)
+	return m.enqueue(ctx, identityID, name, msg)
+}
+
+// enqueue queues one of sign-in's emails in a transaction of its own, as a message about the identity's
+// account: it is delivered by the outbox, and what became of it is the message's status.
+func (m *Method) enqueue(ctx context.Context, identityID uuid.UUID, name string, msg mail.Message) error {
+	tx, err := m.store.pool.Begin(ctx)
+	if err != nil {
+		return err
+	}
+	defer pgdb.Rollback(ctx, tx)
+	if _, err := m.cfg.Outbox.EnqueueEmail(ctx, tx, outbox.About{Kind: "account", ID: identityID}, name, msg); err != nil {
+		return err
+	}
+	return tx.Commit(ctx)
 }
 
 // maskAddress hides all but the first character of an address's local part, so the old

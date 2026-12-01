@@ -1,7 +1,6 @@
 package emaillink
 
 import (
-	"context"
 	"fmt"
 	"io/fs"
 	"strings"
@@ -12,6 +11,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/jwcarman/roux/mail"
+	"github.com/jwcarman/roux/outbox"
 )
 
 func TestNormalizeCode(t *testing.T) {
@@ -130,12 +130,8 @@ func TestLooksLikeAnAddress(t *testing.T) {
 	}
 }
 
-func okSender() mail.Sender {
-	return mail.SenderFunc(func(context.Context, mail.Message) error { return nil })
-}
-
 func TestConfigValidation(t *testing.T) {
-	good := Config{LinkBaseURL: "http://localhost:8080/signin/link", CodeSecret: strings.Repeat("x", 32), Sender: okSender()}
+	good := Config{LinkBaseURL: "http://localhost:8080/signin/link", CodeSecret: strings.Repeat("x", 32), Outbox: outbox.New(outbox.Config{Clock: time.Now})}
 	if _, err := New(good); err != nil {
 		t.Fatalf("a minimal config must be accepted: %v", err)
 	}
@@ -153,7 +149,7 @@ func TestConfigValidation(t *testing.T) {
 		{"short secret", func(c *Config) { c.CodeSecret = "short" }, "at least 32 characters"},
 		{"unresolved placeholder", func(c *Config) { c.CodeSecret = "${CODE_SECRET}" }, "unresolved placeholder"},
 		{"resend longer than ttl", func(c *Config) { c.ResendInterval = 10 * time.Minute }, "must not be longer than TokenTTL"},
-		{"no sender", func(c *Config) { c.Sender = nil }, "Sender is required"},
+		{"no outbox", func(c *Config) { c.Outbox = nil }, "Outbox is required"},
 	}
 	for _, c := range cases {
 		cfg := good
@@ -287,7 +283,7 @@ func TestATemplateThatFailsOnSomeDataIsAnErrorNotAMessage(t *testing.T) {
 			t.Errorf("%v rendered", own)
 		}
 		m := &Method{templates: ts}
-		if err := m.notify(t.Context(), emailAddressConfirmation, "a@b.co", mailData{Change: true}); err == nil {
+		if err := m.notify(t.Context(), uuid.New(), emailAddressConfirmation, "a@b.co", mailData{Change: true}); err == nil {
 			t.Errorf("%v was sent", own)
 		}
 	}

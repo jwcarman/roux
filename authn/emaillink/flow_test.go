@@ -26,6 +26,7 @@ import (
 	"github.com/jwcarman/roux/authn/emaillink"
 	"github.com/jwcarman/roux/authz"
 	"github.com/jwcarman/roux/mail"
+	"github.com/jwcarman/roux/outbox"
 	"github.com/jwcarman/roux/pgdb"
 	"github.com/jwcarman/roux/pgtest"
 )
@@ -49,24 +50,27 @@ func (c *clock) advance(d time.Duration) {
 	c.t = c.t.Add(d)
 }
 
-// outbox is the Sender: it keeps what would have been emailed.
-type outbox struct {
+// mailbox is the email provider behind the outbox: it keeps what would have been emailed, or refuses
+// every email when fail is set.
+type mailbox struct {
 	mu   sync.Mutex
 	msgs []mail.Message
 	fail bool
 }
 
-func (o *outbox) Send(_ context.Context, m mail.Message) error {
+func (*mailbox) Name() string { return "mailbox" }
+
+func (o *mailbox) SendEmail(_ context.Context, m mail.Message) (string, error) {
 	o.mu.Lock()
 	defer o.mu.Unlock()
 	if o.fail {
-		return errors.New("smtp is down")
+		return "", outbox.Permanent(errors.New("the mail server refused it"))
 	}
 	o.msgs = append(o.msgs, m)
-	return nil
+	return "MB-" + m.ID.String(), nil
 }
 
-func (o *outbox) all() []mail.Message {
+func (o *mailbox) all() []mail.Message {
 	o.mu.Lock()
 	defer o.mu.Unlock()
 	return append([]mail.Message(nil), o.msgs...)
@@ -100,7 +104,8 @@ type env struct {
 	pool    *pgxpool.Pool
 	srv     *httptest.Server
 	clock   *clock
-	out     *outbox
+	out     *mailbox
+	outbox  *outbox.Outbox
 	method  *emaillink.Method
 	ownerID uuid.UUID
 	host    *authn.Host
@@ -111,17 +116,26 @@ func setup(t *testing.T, mutate ...func(*emaillink.Config)) *env {
 	t.Helper()
 	ctx := context.Background()
 	pool := pgtest.Pool(t, "emaillink") // an empty schema of this package's own
-	if err := pgdb.Migrate(ctx, pool, authn.Migration, authz.Migration, emaillink.Migration); err != nil {
+	if err := pgdb.Migrate(ctx, pool, authn.Migration, authz.Migration, emaillink.Migration, outbox.Migration); err != nil {
 		t.Fatal(err)
 	}
 
 	clk := &clock{t: time.Date(2026, 11, 24, 12, 0, 0, 0, time.UTC)}
-	out := &outbox{}
+	out := &mailbox{}
+	box := outbox.New(outbox.Config{Clock: clk.Now, PollOnly: true, Workers: 2})
+	box.UseEmail(out)
+	if err := box.Open(ctx, pool); err != nil {
+		t.Fatal(err)
+	}
+	if err := box.Start(ctx); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = box.Stop(context.Background()) })
 	cfg := emaillink.Config{
 		LinkBaseURL: "http://app.test/signin/link",
 		CodeSecret:  "test-secret-test-secret-test-secret-0123",
 		AppName:     "Acme Gym",
-		Sender:      out,
+		Outbox:      box,
 		Clock:       clk.Now,
 	}
 	for _, m := range mutate {
@@ -162,27 +176,28 @@ func setup(t *testing.T, mutate ...func(*emaillink.Config)) *env {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return &env{t: t, pool: pool, srv: srv, clock: clk, out: out, method: method, ownerID: id, host: host, mux: mux}
+	return &env{t: t, pool: pool, srv: srv, clock: clk, out: out, outbox: box, method: method, ownerID: id, host: host, mux: mux}
 }
 
-// waitForMail waits until n emails have been "sent", then lets any send still
-// in flight finish, so a test that expects no more can say so.
+// waitForMail lets every send in flight finish and the outbox deliver, then wants at least n emails.
 func (e *env) waitForMail(n int) []mail.Message {
 	e.t.Helper()
-	deadline := time.Now().Add(5 * time.Second)
-	for len(e.out.all()) < n {
-		if time.Now().After(deadline) {
-			e.t.Fatalf("waited for %d emails, have %d", n, len(e.out.all()))
-		}
-		time.Sleep(5 * time.Millisecond)
+	e.settle()
+	if got := e.out.all(); len(got) < n {
+		e.t.Fatalf("waited for %d emails, have %d", n, len(got))
 	}
-	e.method.Wait()
 	return e.out.all()
 }
 
-// settle waits for in-flight sends and returns how many emails went out.
+// settle waits for in-flight sends and the outbox's deliveries, and returns how many emails went out.
 func (e *env) settle() int {
+	e.t.Helper()
 	e.method.Wait()
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	if err := e.outbox.Wait(ctx); err != nil {
+		e.t.Fatal(err)
+	}
 	return len(e.out.all())
 }
 
@@ -573,24 +588,43 @@ func TestInactiveIdentitiesGetNoEmail(t *testing.T) {
 	}
 }
 
-func TestAFailedSendLeavesNothingBehind(t *testing.T) {
+func TestAFailedDeliveryIsOnTheMessage(t *testing.T) {
 	e := setup(t)
 	e.out.mu.Lock()
 	e.out.fail = true
 	e.out.mu.Unlock()
+	if got := e.method.Issue(context.Background(), owner); got != emaillink.Sent {
+		t.Fatalf("outcome = %s: the email was queued", got)
+	}
+	e.settle()
+	var status, reason string
+	if err := e.pool.QueryRow(context.Background(), `select status, reason from roux_message where about_id = $1 and name = 'sign-in'`, e.ownerID).
+		Scan(&status, &reason); err != nil || status != "failed" || !strings.Contains(reason, "refused") {
+		t.Fatalf("message %s %q, %v", status, reason, err)
+	}
+}
+
+func TestASignInEmailIsAMessageAboutTheAccount(t *testing.T) {
+	e := setup(t)
+	if got := e.method.Issue(context.Background(), owner); got != emaillink.Sent {
+		t.Fatalf("outcome = %s", got)
+	}
+	e.settle()
+	var kind, channel, status string
+	if err := e.pool.QueryRow(context.Background(), `select about_kind, channel, status from roux_message where about_id = $1 and name = 'sign-in'`, e.ownerID).
+		Scan(&kind, &channel, &status); err != nil || kind != "account" || channel != "email" || status != "sent" {
+		t.Fatalf("message %s %s %s, %v", kind, channel, status, err)
+	}
+}
+
+func TestAnEmailThatCannotBeQueuedLeavesNothingBehind(t *testing.T) {
+	e := setup(t, func(c *emaillink.Config) { c.Outbox = outbox.New(outbox.Config{Clock: time.Now}) }) // never opened
 	if got := e.method.Issue(context.Background(), owner); got != emaillink.SendFailed {
 		t.Fatalf("outcome = %s", got)
 	}
 	var n int
 	if err := e.pool.QueryRow(context.Background(), `select count(*) from roux_email_link_token`).Scan(&n); err != nil || n != 0 {
-		t.Fatalf("an unsent link must be removed: %d rows, %v", n, err)
-	}
-	// And it must not count as "sent" for the resend interval: a retry goes straight out.
-	e.out.mu.Lock()
-	e.out.fail = false
-	e.out.mu.Unlock()
-	if got := e.method.Issue(context.Background(), owner); got != emaillink.Sent {
-		t.Fatalf("retry outcome = %s", got)
+		t.Fatalf("an unqueued link must be removed: %d rows, %v", n, err)
 	}
 }
 
@@ -846,7 +880,7 @@ func TestRegisteringAddresses(t *testing.T) {
 
 func TestAMethodNeedsAPool(t *testing.T) {
 	m, err := emaillink.New(emaillink.Config{
-		LinkBaseURL: "http://x/y", CodeSecret: strings.Repeat("s", 32), Sender: mail.SenderFunc(func(context.Context, mail.Message) error { return nil }),
+		LinkBaseURL: "http://x/y", CodeSecret: strings.Repeat("s", 32), Outbox: outbox.New(outbox.Config{Clock: time.Now}),
 	})
 	if err != nil {
 		t.Fatal(err)

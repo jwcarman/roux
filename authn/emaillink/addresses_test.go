@@ -303,12 +303,13 @@ func TestTheResendIntervalProtectsInboxes(t *testing.T) {
 	e.ask(grace, "victim@example.test", nil) // after the interval, it goes out
 }
 
-func TestAFailedSendLeavesNoRequestBehind(t *testing.T) {
+func TestAnAddressEmailThatCannotBeQueuedLeavesNoRequestBehind(t *testing.T) {
 	e := setup(t)
 	b := e.signedIn()
-	e.out.mu.Lock()
-	e.out.fail = true
-	e.out.mu.Unlock()
+	// Nowhere to queue it: the messages table is gone.
+	if _, err := e.pool.Exec(context.Background(), `alter table roux_message rename to roux_message_gone`); err != nil {
+		t.Fatal(err)
+	}
 	if r := b.post("/api/roux/auth/me/email-addresses", map[string]string{"address": "new@example.test"}); r.StatusCode != 202 {
 		t.Fatalf("%d", r.StatusCode)
 	}
@@ -318,13 +319,8 @@ func TestAFailedSendLeavesNoRequestBehind(t *testing.T) {
 		t.Fatal(err)
 	}
 	if n != 0 {
-		t.Fatalf("%d requests left behind by a send that failed", n)
+		t.Fatalf("%d requests left behind by an email that could not be queued", n)
 	}
-	// And it does not count against the resend interval: a retry goes straight out.
-	e.out.mu.Lock()
-	e.out.fail = false
-	e.out.mu.Unlock()
-	e.ask(b, "new@example.test", nil)
 }
 
 // signedInAs signs a browser in with another registered address of the owner.

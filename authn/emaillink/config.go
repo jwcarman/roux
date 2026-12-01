@@ -8,7 +8,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/jwcarman/roux/mail"
+	"github.com/jwcarman/roux/outbox"
 )
 
 const (
@@ -58,8 +58,8 @@ type Config struct {
 	// address-changed .Address (masked). Each is rendered once at New: one that cannot render
 	// stops startup naming its file. Copy roux's from authn/emaillink/templates to start.
 	Templates fs.FS
-	// Sender delivers the emails. Required.
-	Sender mail.Sender
+	// Outbox queues the emails for delivery (each a message about the account). Required.
+	Outbox *outbox.Outbox
 	// Clock is the time source; default time.Now.
 	Clock func() time.Time
 }
@@ -112,8 +112,8 @@ func (c Config) problems() []error {
 	if c.ResendInterval > c.TokenTTL {
 		errs = append(errs, fmt.Errorf("ResendInterval (%s) must not be longer than TokenTTL (%s)", c.ResendInterval, c.TokenTTL))
 	}
-	if c.Sender == nil {
-		errs = append(errs, errors.New("a Sender is required: there must be a way to deliver the emails"))
+	if c.Outbox == nil {
+		errs = append(errs, errors.New("an Outbox is required: the emails are queued in it for delivery"))
 	}
 	return errs
 }

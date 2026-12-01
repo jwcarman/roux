@@ -224,7 +224,7 @@ func (m *Method) PasskeyAdded(ctx context.Context, identityID uuid.UUID, label s
 	if err != nil || address == "" {
 		return err
 	}
-	return m.notify(ctx, emailPasskeyAdded, address, mailData{Passkey: label})
+	return m.notify(ctx, identityID, emailPasskeyAdded, address, mailData{Passkey: label})
 }
 
 // AccountLinked emails the identity's oldest address that a provider account was linked
@@ -235,7 +235,7 @@ func (m *Method) AccountLinked(ctx context.Context, identityID uuid.UUID, provid
 	if err != nil || address == "" {
 		return err
 	}
-	return m.notify(ctx, emailAccountLinked, address, mailData{Provider: provider})
+	return m.notify(ctx, identityID, emailAccountLinked, address, mailData{Provider: provider})
 }
 
 // APIKeyMade emails the identity's oldest address that a secret for the named API key was made
@@ -246,7 +246,7 @@ func (m *Method) APIKeyMade(ctx context.Context, identityID uuid.UUID, name stri
 	if err != nil || address == "" {
 		return err
 	}
-	return m.notify(ctx, emailAPIKeyMade, address, mailData{APIKey: name})
+	return m.notify(ctx, identityID, emailAPIKeyMade, address, mailData{APIKey: name})
 }
 
 // IsAddress reports whether the text is a plain email address (no display name, no
@@ -266,7 +266,7 @@ func (m *Method) issue(ctx context.Context, address, email string) Outcome {
 	if !found {
 		return UnknownAddress
 	}
-	res, _, err := authn.Resolve(ctx, m.store.pool, credentialID)
+	res, identityID, err := authn.Resolve(ctx, m.store.pool, credentialID)
 	if err != nil {
 		slog.WarnContext(ctx, "sign-in link: identity lookup failed", "err", err)
 		return SendFailed
@@ -291,7 +291,7 @@ func (m *Method) issue(ctx context.Context, address, email string) Outcome {
 	link := m.cfg.LinkBaseURL + "#token=" + token
 	msg, err := m.mail(email, address, mailData{Link: link, Code: formatCode(code), ExpiresIn: expiresIn(m.cfg.TokenTTL)})
 	if err == nil {
-		err = m.cfg.Sender.Send(ctx, msg)
+		err = m.enqueue(ctx, identityID, email, msg)
 	}
 	if err != nil {
 		// Never log the message: it carries the link and the code.

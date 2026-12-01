@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/jwcarman/roux/authn"
 	"github.com/jwcarman/roux/authn/authntest"
@@ -16,6 +17,7 @@ import (
 	"github.com/jwcarman/roux/authn/passkey"
 	"github.com/jwcarman/roux/authn/passkey/passkeytest"
 	"github.com/jwcarman/roux/mail"
+	"github.com/jwcarman/roux/outbox"
 )
 
 const (
@@ -23,35 +25,59 @@ const (
 	rpID   = "localhost"
 )
 
-type outbox struct {
+// mailbox is the email provider behind the outbox: it keeps what would have been emailed, or refuses
+// every email while failing.
+type mailbox struct {
 	mu   sync.Mutex
 	msgs []mail.Message
 	fail bool
+	box  *outbox.Outbox
 }
 
-func (o *outbox) Send(_ context.Context, m mail.Message) error {
+func (*mailbox) Name() string { return "mailbox" }
+
+func (o *mailbox) SendEmail(_ context.Context, m mail.Message) (string, error) {
 	o.mu.Lock()
 	defer o.mu.Unlock()
 	if o.fail {
-		return errors.New("smtp is down")
+		return "", outbox.Permanent(errors.New("the mail server refused it"))
 	}
 	o.msgs = append(o.msgs, m)
-	return nil
+	return "MB-" + m.ID.String(), nil
 }
 
-func (o *outbox) all() []mail.Message {
+// all waits for the outbox to deliver what it holds, then is every email delivered, oldest first.
+func (o *mailbox) all() []mail.Message {
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	if err := o.box.Wait(ctx); err != nil {
+		panic(err)
+	}
 	o.mu.Lock()
 	defer o.mu.Unlock()
 	return append([]mail.Message(nil), o.msgs...)
 }
 
-func (o *outbox) failing(v bool) { o.mu.Lock(); o.fail = v; o.mu.Unlock() }
+func (o *mailbox) failing(v bool) { o.mu.Lock(); o.fail = v; o.mu.Unlock() }
+
+// opened opens the mailbox's outbox on the test's database and starts it until the test ends.
+func (o *mailbox) opened(t *testing.T, pool *pgxpool.Pool) {
+	t.Helper()
+	o.box.UseEmail(o)
+	if err := o.box.Open(context.Background(), pool); err != nil {
+		t.Fatal(err)
+	}
+	if err := o.box.Start(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = o.box.Stop(context.Background()) })
+}
 
 type fx struct {
 	*authntest.Env
 	pk    *passkey.Method
 	email *emaillink.Method
-	out   *outbox
+	out   *mailbox
 	auth  *passkeytest.Authenticator
 }
 
@@ -61,10 +87,10 @@ func setup(t *testing.T) *fx { return build(t, false) }
 func build(t *testing.T, secure bool) *fx {
 	t.Helper()
 	clk := authntest.NewClock()
-	out := &outbox{}
+	out := &mailbox{box: outbox.New(outbox.Config{Clock: clk.Now, PollOnly: true, Workers: 2})}
 	email, err := emaillink.New(emaillink.Config{
 		LinkBaseURL: "http://app.test/signin/link", CodeSecret: strings.Repeat("s", 40),
-		AppName: "Acme Gym", Sender: out, Clock: clk.Now,
+		AppName: "Acme Gym", Outbox: out.box, Clock: clk.Now,
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -76,7 +102,8 @@ func build(t *testing.T, secure bool) *fx {
 	if err != nil {
 		t.Fatal(err)
 	}
-	env := authntest.NewWithConfig(t, "passkey", clk, func(c *authn.Config) { c.SecureCookies = secure }, []authn.Method{email, pk}, emaillink.Migration, passkey.Migration)
+	env := authntest.NewWithConfig(t, "passkey", clk, func(c *authn.Config) { c.SecureCookies = secure }, []authn.Method{email, pk}, emaillink.Migration, passkey.Migration, outbox.Migration)
+	out.opened(t, env.Pool)
 	env.Serve()
 	t.Cleanup(func() { pk.Wait(); email.Wait() })
 	return &fx{Env: env, pk: pk, email: email, out: out, auth: passkeytest.New(t, origin, rpID)}
