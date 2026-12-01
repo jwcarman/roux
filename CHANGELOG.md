@@ -14,6 +14,13 @@ All notable changes to this project are documented in this file. The format foll
   record as the command left it; a refetch leaves what is typed alone. Each field holds the record's
   value as its input does (a missing text as `""`, money as its text, a time as `HH:mm`). The record must
   hold every field of the draft, or the binding doesn't compile.
+- **`roux new surface`** starts a page from the contract: `go tool roux new surface /labels --query
+  labels --command addLabel` writes a list (a DataTable over the query, a search, a New dialog with the
+  add form), `go tool roux new surface '/labels/$labelId' --lookup label --command editLabel` one record
+  (a Details card and an Edit dialog over a `draft` of the lookup). Each writes the surface's JSON, its
+  binding, the route and its route test, formatted by the app's Prettier, and prints what is left (`npm
+  run surfaces`, the nav entry). It refuses what it can't draw, naming the fix, and never overwrites a
+  file. The recipe's labels pages are now written by it.
 - `npm run surfaces` lets a context send `version` beside the fields it edits (`/xDraft/version`), typed
   a `number`.
 

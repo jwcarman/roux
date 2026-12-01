@@ -1,6 +1,6 @@
 # Tests beyond the recipe
 
-The feature's Go test and its form and route tests are `feature.md` steps 7 and 13. This card covers
+The feature's Go test and its form and route tests are `feature.md` steps 5 and 7. This card covers
 the kits: the database, people and browsers, time, route tests, paged answers and Playwright.
 
 ## Rules
@@ -147,7 +147,7 @@ for one file). The skill's check script does not run it.
 ## Check
 
 - Go: `go test ./...` with `TEST_DATABASE_URL` or Docker. Without either the check script skips
-  them and says so: read each test against `feature.md` step 7.
+  them and says so: read each test against `feature.md` step 5.
 - Frontend: `cd frontend && npm run coverage`; coverage must be 100%.
 
 ## Pitfalls

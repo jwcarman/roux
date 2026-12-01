@@ -166,7 +166,8 @@ They matter when adding a primitive (`surfaces.md`).
 
 Go test: an unknown `sortBy` is 400 on `sortBy`, an unknown arg value 400 on its parameter, an
 unknown parameter 400; search, filter and sort each return the right rows; `list.Check` passes.
-Vitest: the query string the surface sends after a filter changes (`feature.md` step 10).
+Vitest: the query string the surface sends after a filter changes (added to the list's route test,
+`-index.test.tsx`).
 
 ## Pitfalls
 

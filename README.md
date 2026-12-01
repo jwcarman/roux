@@ -112,6 +112,11 @@ export const customersBinding = bind<CustomersSurfaceData, CustomersSurfaceEvent
 A record's page edits it with `draft(query("customer", ...))`, a copy of the record whose version
 goes back with the save, so a change made meanwhile is refused, never overwritten.
 
+Neither page is drawn by hand to start: `go tool roux new surface /customers --query customers
+--command addCustomer` writes the list's surface, binding, route and route test from the contract,
+and `go tool roux new surface '/customers/$customerId' --lookup customer --command editCustomer` the
+record's.
+
 ## Packages
 
 Go, the module `github.com/jwcarman/roux` (this repository's root). An app imports what it uses:

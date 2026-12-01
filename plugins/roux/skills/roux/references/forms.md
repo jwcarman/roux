@@ -133,7 +133,7 @@ it matters when adding a primitive (`surfaces.md`).
 Go: a test per limit you added (`400` naming the field), per rule of `Validate`, and per service
 rule. Vitest, through the route: the command's body (`added`: trimmed, `null` for a blank optional),
 a server field error under its field (`invalidFields`), the draft cleared and the toast after a
-success (`feature.md` step 10).
+success (extend the route test `roux new surface` wrote, `feature.md` step 7).
 
 ## Pitfalls
 

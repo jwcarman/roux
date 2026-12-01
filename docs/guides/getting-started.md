@@ -45,8 +45,8 @@ Either way, features use roux by importing from it; no plumbing is written in th
    where each piece goes, and the app's `.claude/settings.json` names it, so Claude Code offers to
    install it when you trust the folder: accept. By hand, a feature is a Go package in
    `internal/<feature>/` listed in `cmd/server/modules.go` ([A feature](features.md)),
-   and a page is a feature folder in `frontend/src/<feature>/`, a route file in
-   `frontend/src/routes/_signedIn/`, and an entry in `frontend/src/shell/nav.ts`
+   and its list and record pages are written from its contract by `go tool roux new surface`
+   ([Surfaces](surfaces.md#starting-a-page)), with an entry in `frontend/src/shell/nav.ts`
    ([The shell](shell.md)).
 
 `make verify` runs every check, fastest first, stopping at the first failure: the static checks

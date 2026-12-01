@@ -337,3 +337,9 @@ made overnight without James are marked *call*, for his review.
   overwrite.
 - **A command with no `result` said "there is no type named : add it".** *roux did:* "command editCustomer has
   no result: name the type it answers", with the `XChanged` convention as the example.
+- **Every list and record page began as a copy of its neighbour.** Customers, the price book, estimates, jobs,
+  invoices: each list was the same heading, search, DataTable and New dialog, retyped from the nearest one, with
+  its own small drift (a missing `emptyText`, a column format guessed). *roux did:* `roux new surface` writes a
+  list or a record page, its binding, route and route test from the contract; it refuses a fixed-order query, a
+  list that needs a parent's id (a Card on the parent's page) and an edit without a version, naming the fix. The
+  recipe's labels pages are written by it.

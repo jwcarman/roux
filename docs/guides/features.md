@@ -17,18 +17,14 @@ code here compiles and passes.
 | File | What it is |
 | --- | --- |
 | `internal/labels/migrations/001_label.sql` | The table, the list's view, and the grants of the feature's permissions |
-| `internal/labels/labels.contract.json` | The contract: the permissions, the types, the query and the command |
+| `internal/labels/labels.contract.json` | The contract: the permissions, the types, the query, the lookup and the commands |
 | `internal/labels/contract.gen.go` | Generated from the contract by `make generate`: the types, `Handlers`, `Endpoints` |
 | `internal/labels/labels.go` | The module, its migrations |
 | `internal/labels/service.go` | The domain service: the rules, the SQL, the list |
 | `internal/labels/handlers.go` | The handlers the contract asks for, and the command's own rule |
 | `internal/labels/labels_test.go` | The endpoints over a real database, one test per rule ([Testing](testing.md)) |
 | `cmd/server/modules.go` | The module in the list, its permissions in `permissions()` |
-| `frontend/src/labels/labels.surface.json` | The screen, drawn from roux's catalog |
-| `frontend/src/labels/labels.surface.gen.ts` | Generated: what the screen needs from outside |
-| `frontend/src/labels/labels.binding.ts` | The screen's paths and events bound to the query and the command |
-| `frontend/src/routes/_signedIn/labels.tsx` | The route: a guard and `<Surface>` |
-| `frontend/src/labels/labels.binding.test.tsx` | The screen through its route, against MSW answers |
+| `frontend/src/labels/`, `frontend/src/routes/_signedIn/labels/` | The list and record pages, their bindings, routes and tests, written by `roux new surface` |
 
 The template ships the surfaces' setup (the A2UI SDK, two scripts, Vite's chunks, `make generate`
 and the app's binder), so the first feature adds only these files ([Surfaces](surfaces.md#setting-up-an-app)).
@@ -57,7 +53,7 @@ select l.id, l.name, l.colour, l.version,
   from label l
   join roux_user u on u.id = l.created_by;
 
--- Every member may see the labels; only an owner may add them.
+-- Every member may see the labels; only an owner may add and change them.
 insert into roux_role_permission (role_id, permission)
 select r.id, 'labels.read' from roux_role r where r.name in ('USER', 'OWNER')
 on conflict do nothing;
@@ -96,7 +92,7 @@ on conflict do nothing;
 {
   "permissions": {
     "labels.read": "See the team's labels",
-    "labels.manage": "Add labels"
+    "labels.manage": "Add and change labels"
   },
   "types": {
     "LabelRow": {
@@ -106,7 +102,14 @@ on conflict do nothing;
       "createdByName": "text",
       "version": "integer"
     },
-    "Added": { "id": "id" }
+    "Label": {
+      "id": "id",
+      "name": "text",
+      "colour": { "choice": ["gray", "red", "yellow", "green", "blue"] },
+      "version": "integer"
+    },
+    "Added": { "id": "id" },
+    "LabelChanged": { "id": "id" }
   },
   "queries": {
     "labels": {
@@ -120,6 +123,9 @@ on conflict do nothing;
       "pageSize": 25
     }
   },
+  "lookups": {
+    "label": { "permission": "labels.read", "dependsOn": ["labelsChanged"], "args": { "id": "id" }, "result": "Label" }
+  },
   "commands": {
     "addLabel": {
       "permission": "labels.manage",
@@ -129,6 +135,17 @@ on conflict do nothing;
         "colour": { "choice": ["gray", "red", "yellow", "green", "blue"] }
       },
       "result": "Added"
+    },
+    "editLabel": {
+      "permission": "labels.manage",
+      "emits": ["labelsChanged"],
+      "input": {
+        "id": "id",
+        "name": { "type": "text", "max": 40 },
+        "colour": { "choice": ["gray", "red", "yellow", "green", "blue"] },
+        "version": "integer"
+      },
+      "result": "LabelChanged"
     }
   }
 }
@@ -138,17 +155,21 @@ The contract is what the feature serves, as data ([Queries and commands](cqrs.md
 the permissions it checks, with what each means; the row and result types; the `labels` query,
 with the arg that filters it, its sorts, its search and its page size; and the `addLabel` command,
 with its input (a name of at most 40 characters, written as an object to give it its limit) and the
-event it emits. `make generate` writes it into
+event it emits; the `label` lookup, one label by id; and the `editLabel` command, which changes one
+from the version it was loaded at. A record's edit takes its `id` and `version`, and every other
+input is a field of the record by name, so the page can copy the record into its form (`Label`'s
+colour is the command's choice for the same reason; the list's row reports what is stored, `text`). `make generate` writes it into
 `internal/labels/contract.gen.go`, and into the front end's `contract.gen.ts` and
 `permissions.gen.ts`:
 
 - `LabelsRead`, `LabelsManage` and `Permissions`; `LabelsChanged`;
-- `LabelRow` and `Added`, with a `json` tag and a `db` tag (snake_case: `created_by_name`) on each
+- `LabelRow`, `Label`, `Added` and `LabelChanged`, with a `json` tag and a `db` tag (snake_case: `created_by_name`) on each
   field; `LabelsArgs` (`Colour *LabelsArgsColour`, `nil` when not sent); `LabelsSort` and its
   words (`LabelsSortName`...); `AddLabel` (`Name string`, `Colour AddLabelColour`), the command's
-  input with its shape and limits already checked (the name trimmed, 1 to 40 characters);
+  input with its shape and limits already checked (the name trimmed, 1 to 40 characters); `LabelArgs`
+  and `EditLabel` likewise;
 - `Handlers`, one method per endpoint, and `Endpoints(h Handlers)`;
-- in `contract.gen.ts`, `commandSchemas.addLabel`: the same rules, in the same words, for the
+- in `contract.gen.ts`, `commandSchemas.addLabel` and `commandSchemas.editLabel`: the same rules, in the same words, for the
   browser, which the screen's form fields take.
 
 ## The module
@@ -208,6 +229,7 @@ package labels
 
 import (
 	"context"
+	"errors"
 	"time"
 
 	"github.com/google/uuid"
@@ -220,6 +242,9 @@ import (
 
 // NameTaken is what a clash of names says, under the name field.
 const NameTaken = "Another label has this name"
+
+// NotFound is what a label that isn't there says.
+const NotFound = "No such label"
 
 // Service is the labels' operations; it implements the contract's Handlers (handlers.go). It
 // takes the database it works in, so a command's transaction (and the command log in it) is the
@@ -258,6 +283,49 @@ func (s Service) Add(ctx context.Context, tx pgx.Tx, caller *authn.Principal, na
 		name, colour, s.Clock(), caller.IdentityID).Scan(&id)
 	return id, err
 }
+
+// Get is one label; an unknown one is a 404.
+func Get(ctx context.Context, db page.Querier, id uuid.UUID) (Label, error) {
+	rows, err := db.Query(ctx, `select id, name, colour, version from label where id = $1`, id)
+	if err != nil {
+		return Label{}, err
+	}
+	l, err := pgx.CollectExactlyOneRow(rows, pgx.RowToStructByPos[Label])
+	if errors.Is(err, pgx.ErrNoRows) {
+		return Label{}, problem.NotFound(NotFound)
+	}
+	return l, err
+}
+
+// Edit changes a label's name and colour, from the version the caller loaded: an unknown label is
+// a 404, one changed since is a 409 (problem.StaleVersion), and a name another label has is
+// refused under the name.
+func (s Service) Edit(ctx context.Context, tx pgx.Tx, caller *authn.Principal, id uuid.UUID, version int64, name, colour string) error {
+	var current int64
+	err := tx.QueryRow(ctx, `select version from label where id = $1 for update`, id).Scan(&current)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return problem.NotFound(NotFound)
+	}
+	if err != nil {
+		return err
+	}
+	if current != version {
+		return problem.StaleVersion()
+	}
+	var taken bool
+	if err := tx.QueryRow(ctx, `select exists (select 1 from label where lower(name) = lower($1) and id <> $2)`, name, id).
+		Scan(&taken); err != nil {
+		return err
+	}
+	if taken {
+		return problem.InvalidField("name", NameTaken)
+	}
+	_, err = tx.Exec(ctx, `
+		update label set name = $2, colour = $3, version = version + 1, modified_at = $4, modified_by = $5
+		 where id = $1`,
+		id, name, colour, s.Clock(), caller.IdentityID)
+	return err
+}
 ```
 
 The service is where the feature's rules live, whatever drives it: the queries and commands today,
@@ -276,6 +344,9 @@ an agent's tool or a scheduled job later ([Queries and commands](cqrs.md#ports-a
   contract's `LabelRow`, whose `db` tags are the view's columns.
 - **Time comes from the service's clock**, today from the organization's zone
   ([Dates and time](dates-and-time.md)).
+- **An edit is from the version the screen loaded.** `for update` holds the row while the edit
+  checks it; a version that moved on is `problem.StaleVersion()`, a `409` the screen shows before
+  reloading the record; the change bumps the version. An unknown id is `problem.NotFound`, a `404`.
 
 ## The handlers
 
@@ -304,6 +375,20 @@ func (a AddLabel) Validate() (AddLabel, error) { return a, nil }
 func (s Service) AddLabel(ctx context.Context, tx pgx.Tx, caller *authn.Principal, in AddLabel) (Added, error) {
 	id, err := s.Add(ctx, tx, caller, in.Name, string(in.Colour))
 	return Added{ID: id}, err
+}
+
+// Label is the label lookup: one label, by id.
+func (Service) Label(ctx context.Context, db page.Querier, _ *authn.Principal, args LabelArgs) (Label, error) {
+	return Get(ctx, db, args.ID)
+}
+
+// Validate is editLabel's own rules, after the contract's: none.
+func (e EditLabel) Validate() (EditLabel, error) { return e, nil }
+
+// EditLabel is the editLabel command: the service changes it.
+func (s Service) EditLabel(ctx context.Context, tx pgx.Tx, caller *authn.Principal, in EditLabel) (LabelChanged, error) {
+	err := s.Edit(ctx, tx, caller, in.ID, in.Version, in.Name, string(in.Colour))
+	return LabelChanged{ID: in.ID}, err
 }
 ```
 
@@ -443,6 +528,25 @@ func TestTheListSearchesFiltersSortsAndRefusesWhatItDoesNotKnow(t *testing.T) {
 	user.Get("/api/queries/labels?sortBy=NOPE").Want(t, 400, "an unknown sort")
 	user.Get("/api/queries/labels?shade=dark").Want(t, 400, "an unknown parameter")
 }
+
+func TestAnOwnerEditsALabelFromTheVersionTheyLoaded(t *testing.T) {
+	owner, user := setup(t)
+	id := owner.Post("/api/commands/addLabel", add("Urgent", "red")).Want(t, 200, "add").JSON(t)["result"].(map[string]any)["id"].(string)
+	var got labels.Label
+	user.Get("/api/queries/label?id="+id).Want(t, 200, "the label").Decode(t, &got)
+	if got.Name != "Urgent" || got.Version != 0 {
+		t.Fatalf("label %+v", got)
+	}
+	edit := map[string]any{"id": id, "name": "Soon", "colour": "yellow", "version": 0}
+	user.Post("/api/commands/editLabel", edit).Want(t, 403, "a USER")
+	owner.Post("/api/commands/editLabel", edit).Want(t, 200, "edit")
+	owner.Post("/api/commands/editLabel", edit).Want(t, 409, "an edit from a stale version")
+	user.Get("/api/queries/label?id="+id).Want(t, 200, "after").Decode(t, &got)
+	if got.Name != "Soon" || got.Colour != "yellow" || got.Version != 1 {
+		t.Fatalf("after %+v", got)
+	}
+	user.Get("/api/queries/label?id=00000000-0000-0000-0000-000000000000").Want(t, 404, "an unknown label")
+}
 ```
 
 `rouxtest.New` is the feature over a fresh schema with roux's tables; `a.Role("USER")` makes the
@@ -451,116 +555,54 @@ and `SignedIn` a browser signed in as them, with the CSRF token. One test per be
 the permission, the input's rules, the service's rules, and the list's filters, sorts and refusals.
 [Testing](testing.md) says more.
 
-## The screen
+## The screens
 
-The surface, drawn only from roux's catalog ([The A2UI catalog](a2ui-catalog.md)):
+A list page and a record page are written by roux from the contract, never drawn by hand:
 
-```json
-{
-  "id": "labels",
-  "components": [
-    { "id": "root", "component": "Column", "children": ["title", "filters", "table", "addCard"] },
-    { "id": "title", "component": "Heading", "text": "Labels", "size": "xl" },
-    { "id": "filters", "component": "Card", "children": ["filterForm"] },
-    { "id": "filterForm", "component": "Form", "children": ["search", "shown"] },
-    { "id": "search", "component": "InputField", "label": "Search", "value": { "@path": "/labelsArgs/search" } },
-    {
-      "id": "shown",
-      "component": "SelectField",
-      "label": "Show",
-      "value": { "@path": "/labelsArgs/colour" },
-      "options": [
-        { "value": "", "label": "Every colour" },
-        { "value": "gray", "label": "Gray" },
-        { "value": "red", "label": "Red" },
-        { "value": "yellow", "label": "Yellow" },
-        { "value": "green", "label": "Green" },
-        { "value": "blue", "label": "Blue" }
-      ]
-    },
-    {
-      "id": "table",
-      "component": "DataTable",
-      "rows": { "@path": "/labels" },
-      "pageIndex": { "@path": "/labelsArgs/pageIndex" },
-      "sortBy": { "@path": "/labelsArgs/sortBy" },
-      "sortDirection": { "@path": "/labelsArgs/sortDirection" },
-      "emptyText": "No labels yet",
-      "columns": [
-        { "header": "Name", "field": "name", "sort": "NAME" },
-        { "header": "Colour", "field": "colour", "format": "badge", "sort": "COLOUR" },
-        { "header": "Added by", "field": "createdByName", "sort": "CREATED_BY" }
-      ]
-    },
-    { "id": "addCard", "component": "Card", "title": "Add a label", "children": ["addForm"] },
-    { "id": "addForm", "component": "Form", "children": ["draftName", "draftColour", "add"] },
-    { "id": "draftName", "component": "InputField", "label": "Name", "value": { "@path": "/draft/name" } },
-    {
-      "id": "draftColour",
-      "component": "SelectField",
-      "label": "Colour",
-      "placeholder": "Choose a colour",
-      "value": { "@path": "/draft/colour" },
-      "options": [
-        { "value": "gray", "label": "Gray" },
-        { "value": "red", "label": "Red" },
-        { "value": "yellow", "label": "Yellow" },
-        { "value": "green", "label": "Green" },
-        { "value": "blue", "label": "Blue" }
-      ]
-    },
-    {
-      "id": "add",
-      "component": "Button",
-      "label": "Add label",
-      "action": {
-        "event": {
-          "name": "addLabel",
-          "context": { "name": { "@path": "/draft/name" }, "colour": { "@path": "/draft/colour" } }
-        }
-      }
-    }
-  ]
-}
+```bash
+go tool roux new surface /labels --query labels --command addLabel
+go tool roux new surface '/labels/$labelId' --lookup label --command editLabel
+cd frontend && npm run surfaces
 ```
 
-Its top-level paths are its data: `/labels` (the query's page), `/labelsArgs` (the list's search,
-colour, page and sort), `/draft` (the add form). A column's `sort` is one of the contract query's
-`sorts`; an option's `value` is spelled as the contract's colour choice spells it.
+The route says which page it is: `/labels` is a list (`--query`, with its add command if it has
+one), `/labels/$labelId` one record (`--lookup`, with its edit command if it has one; quote a route
+with a `$`). Each writes four files and formats them with the app's Prettier:
 
-The form's fields carry no rules of their own. The `add` Button's `context` sends each field's path
-as one of `addLabel`'s inputs, and each field takes that input's rule from the contract: Name shows
-as required, takes at most 40 characters and says `Must not be blank` when left empty, in the
-server's words, on blur and before a submit, which waits until every field passes. A message the
-server answers for `name` shows under Name. `<Surface>` refuses a form that doesn't line up with
-its command (a field its submit doesn't send, an input the command doesn't take), naming the fix.
+| File | What it is |
+| --- | --- |
+| `frontend/src/labels/labels.surface.json` | The list: a heading with a New label Dialog (the add form), a search, and a DataTable of the query's rows, a column per field, sortable where the query sorts |
+| `frontend/src/labels/labels.binding.ts` | The query's page and its args, the add form's draft, and `addLabel` |
+| `frontend/src/routes/_signedIn/labels/index.tsx` | The route: the query's permission and `<Surface>` |
+| `frontend/src/routes/_signedIn/labels/-index.test.tsx` | The page through its route, against MSW: the list, and an add with what it sends |
+| `frontend/src/labels/label.surface.json` | One label: its name as the heading, a Details card of its fields, and an Edit Dialog (the edit form) |
+| `frontend/src/labels/label.binding.ts` | The lookup, a draft of it for the form, and `editLabel` |
+| `frontend/src/routes/_signedIn/labels/$labelId.tsx` | The route: the lookup's permission and `<Surface>` |
+| `frontend/src/routes/_signedIn/labels/-$labelId.test.tsx` | The page through its route: the record, and a save with what it sends |
 
-`npm run surfaces` writes `labels.surface.gen.ts` from it: `LabelsSurfaceData` (what each path
-holds) and `LabelsSurfaceEvents` (what `addLabel` carries). Run it after every change to the JSON;
-CI's `npm run surfaces:check` fails on a stale one.
-
-The binding fills each path and runs each event:
+The list's binding, as written:
 
 ```ts
 // The labels surface (labels.surface.json) bound to the labels query and the addLabel command.
 import { bind } from "../surfaces";
 import type { LabelsSurfaceData, LabelsSurfaceEvents } from "./labels.surface.gen";
 
-/** The list's search, colour, page and sort to start with: every label, by name. */
-const FIRST_ARGS = { search: "", colour: "", pageIndex: 0, sortBy: "NAME", sortDirection: "ASC" };
+/** The list's first page, in its default order. */
+const FIRST_ARGS = { search: "", pageIndex: 0, sortBy: "NAME", sortDirection: "ASC" };
+/** The add form before anything is typed. */
+const EMPTY = { name: "", colour: "" };
 
-/** The list from the server; its filters and the add form kept on screen. */
+/** The labels, a page at a time; a label is added in a dialog. */
 export const labelsBinding = bind<LabelsSurfaceData, LabelsSurfaceEvents>(({ d, query, local, command }) => ({
   data: {
     labels: query("labels", {
       search: d.labelsArgs.search,
-      colour: d.labelsArgs.colour,
       pageIndex: d.labelsArgs.pageIndex,
       sortBy: d.labelsArgs.sortBy,
       sortDirection: d.labelsArgs.sortDirection,
     }),
     labelsArgs: local(FIRST_ARGS),
-    draft: local({ name: "", colour: "" }),
+    draft: local(EMPTY),
   },
   events: {
     addLabel: command("addLabel", (label) => label, {
@@ -570,126 +612,38 @@ export const labelsBinding = bind<LabelsSurfaceData, LabelsSurfaceEvents>(({ d, 
 }));
 ```
 
-It is checked by the compiler against the generated types and the contract: a path or an event left
-out, a field the query doesn't answer, an input member missing, each fails the build at its line. It
-is a module-level constant: a `bind()` in a component would restart the surface on every render.
+The record's: the form is a `draft` of the lookup, so it opens filled with the record and saves with
+the version it was loaded at; the id comes from the route ([Editing a record](surfaces.md#editing-a-record)):
 
-The route guards it and renders it:
+```ts
+// The label surface (label.surface.json) bound to the label lookup and the editLabel command.
+import { bind } from "../surfaces";
+import type { LabelSurfaceData, LabelSurfaceEvents } from "./label.surface.gen";
 
-```tsx
-import { createFileRoute } from "@tanstack/react-router";
-import { requirePermission } from "@jwcarman/roux-web/session";
-import { Surface } from "@jwcarman/roux-web/surface";
-import { labelsBinding } from "../../labels/labels.binding";
-import labelsSurface from "../../labels/labels.surface.json";
-import { LABELS_READ } from "../../permissions.gen";
-
-export const Route = createFileRoute("/_signedIn/labels")({
-  beforeLoad: ({ context }) => requirePermission(context.me, LABELS_READ),
-  component: () => <Surface surface={labelsSurface} binding={labelsBinding} />,
-});
+/** One label, from the route's $labelId; it is edited in a dialog, a draft of the label. */
+export const labelBinding = bind<LabelSurfaceData, LabelSurfaceEvents>(({ query, draft, param, command }) => ({
+  data: {
+    label: query("label", { id: param("labelId") }),
+    labelDraft: draft(query("label", { id: param("labelId") })),
+  },
+  events: {
+    editLabel: command("editLabel", (label, route) => ({ ...label, id: route.labelId }), {
+      onSuccess: [{ toast: "Label saved" }],
+    }),
+  },
+}));
 ```
 
-and one more entry in `frontend/src/shell/nav.ts` puts it in the sidebar
-([The shell](shell.md)).
+`roux new surface` refuses what it can't draw, naming the fix, and writes nothing: a list's query in
+a fixed order (a DataTable sorts), a query arg the route doesn't have (that list belongs in a Card
+on its parent's page), an edit without `version` or with an input the record lacks, an id input it
+can't offer without a choices lookup, a file that exists. It never overwrites: from then on the files
+are the app's, edited like any other ([Surfaces](surfaces.md)): a column's `format`, a filter
+field, the heading. Run `npm run surfaces` after every change to a surface's JSON, and add a test
+for each event an edit adds; the front end's coverage gate is 100%.
 
-## The screen's test
-
-```tsx
-// @vitest-environment jsdom
-import { act, screen, waitFor, within } from "@testing-library/react";
-import userEvent from "@testing-library/user-event";
-import { http, HttpResponse } from "msw";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { toaster } from "@jwcarman/roux-web/feedback";
-import { invalidFields, pageOf, server } from "@jwcarman/roux-web/testing";
-import type { LabelRow } from "../contract.gen";
-import { LABELS_MANAGE, LABELS_READ } from "../permissions.gen";
-import { renderRoute } from "../testing/route";
-
-const URGENT: LabelRow = { id: "l-1", name: "Urgent", colour: "red", createdByName: "Olive Owner", version: 0 };
-
-/** The labels on the server; each labels request's query string and each addLabel body, in order. */
-let rows: LabelRow[];
-let asked: URLSearchParams[];
-let added: unknown[];
-
-beforeEach(() => {
-  rows = [URGENT];
-  asked = [];
-  added = [];
-  document.cookie = "XSRF-TOKEN=token";
-  server.use(
-    http.get("/api/queries/labels", ({ request }) => {
-      asked.push(new URL(request.url).searchParams);
-      return HttpResponse.json(pageOf(rows, { pageIndex: 0, pageSize: 25 }));
-    }),
-    http.post("/api/commands/addLabel", async ({ request }) => {
-      const body = (await request.json()) as { name: string; colour: string };
-      added.push(body);
-      if (body.name === "Taken") return invalidFields({ name: "Another label has this name" });
-      rows = [...rows, { ...URGENT, id: "l-2", name: body.name, colour: body.colour }];
-      return HttpResponse.json({ result: { id: "l-2" }, events: ["labelsChanged"] });
-    }),
-  );
-});
-afterEach(() => {
-  act(() => toaster.remove());
-});
-
-const open = () => renderRoute("/labels", { permissions: [LABELS_READ, LABELS_MANAGE] });
-const latest = () => Object.fromEntries(asked[asked.length - 1]);
-
-describe("the labels surface", () => {
-  it("lists the labels: name, colour and who added it", async () => {
-    open();
-    const table = await screen.findByRole("table", {}, { timeout: 5000 });
-    expect(within(table).getByText("Urgent")).toBeInTheDocument();
-    expect(within(table).getByText("Olive Owner")).toBeInTheDocument();
-    expect(latest()).toEqual({ search: "", colour: "", pageIndex: "0", sortBy: "NAME", sortDirection: "ASC" });
-  });
-
-  it("asks for one colour's labels when it is chosen", async () => {
-    open();
-    await screen.findByRole("table", {}, { timeout: 5000 });
-    await userEvent.selectOptions(screen.getByLabelText("Show"), "Yellow");
-    await waitFor(() => expect(latest()).toMatchObject({ colour: "yellow", pageIndex: "0" }));
-  });
-
-  it("adds a label, then the list refreshes and the draft clears", async () => {
-    open();
-    await screen.findByRole("table", {}, { timeout: 5000 });
-    await userEvent.type(screen.getByLabelText(/^Name/), "Waiting");
-    await userEvent.selectOptions(screen.getByLabelText(/^Colour/), "Yellow");
-    await userEvent.click(screen.getByRole("button", { name: "Add label" }));
-
-    expect(await screen.findByText("Waiting")).toBeInTheDocument();
-    expect(added).toEqual([{ name: "Waiting", colour: "yellow" }]);
-    expect(await screen.findByText("Label added")).toBeInTheDocument();
-    expect(screen.getByLabelText<HTMLInputElement>(/^Name/).value).toBe("");
-  });
-
-  it("shows the server's word on a field under that field", async () => {
-    open();
-    await screen.findByRole("table", {}, { timeout: 5000 });
-    await userEvent.type(screen.getByLabelText(/^Name/), "Taken");
-    await userEvent.selectOptions(screen.getByLabelText(/^Colour/), "Red");
-    await userEvent.click(screen.getByRole("button", { name: "Add label" }));
-    expect(await screen.findByText("Another label has this name")).toBeInTheDocument();
-  });
-
-  it("sends someone without the permission home", async () => {
-    const { router } = renderRoute("/labels", { permissions: [] });
-    await screen.findByRole("heading", { name: /^Welcome/ });
-    expect(router.state.location.pathname).toBe("/");
-  });
-});
-```
-
-The screen is tested through its route, with MSW answering in the server's shapes: the list and
-what each filter asks for, an add (the command's body, the refreshed list, the toast, the cleared
-draft), a server field error under its field, and the guard. The front end's coverage gate is 100%,
-and the binding's `build` runs only when a test clicks the button.
+One more entry in `frontend/src/shell/nav.ts` puts the list in the sidebar ([The shell](shell.md));
+the command prints it.
 
 ## Endpoints that are not queries or commands
 

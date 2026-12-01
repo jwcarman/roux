@@ -4,11 +4,17 @@ An app's feature screens are **surfaces**: A2UI JSON drawn only from roux's cata
 (`<id>.surface.json`), its types generated from it (`<id>.surface.gen.ts`), and a binding written
 in TypeScript (`<id>.binding.ts`) that fills each path from a `cqrs` query or a local value and, for
 each event, runs a `cqrs` command or goes to another page. `<Surface>` renders it. React is written
-only for catalog primitives and roux's built-in pages. The recipe (`feature.md` steps 7 to 10) builds
-one.
+only for catalog primitives and roux's built-in pages. The recipe (`feature.md` step 7) starts
+a list and a record page.
 
 ## Rules
 
+- Start every list or record page with `go tool roux new surface` (app root); never write its
+  surface, binding, route or route test by hand. `<route> --query <query> [--command <add>]` for a
+  list (`/labels`), `'<route>' --lookup <lookup> [--command <edit>]` for one record
+  (`'/labels/$labelId'`, quoted). It writes the four files, refuses what it can't draw (naming the
+  fix) and never overwrites; then `npm run surfaces`, the nav entry it prints, and edit the files
+  as the app's own. A list that needs a parent's id is a Card on the parent's page, drawn by hand.
 - The JSON is the screen; TypeScript only binds it. Never write a feature screen, form or list in
   React; never compile the JSON to React.
 - Draw only with the catalog's components and props (below). When a screen needs something the

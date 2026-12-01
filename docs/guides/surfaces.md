@@ -21,6 +21,43 @@ Every step from the drawing to the running screen is deterministic: the types ar
 binding is compiled, and the JSON that was drawn is the JSON that runs. A change to a screen is a
 JSON diff.
 
+## Starting a page
+
+A list page or a record page starts from the contract, with one command run in the app's root:
+
+```bash
+go tool roux new surface /labels --query labels --command addLabel
+go tool roux new surface '/labels/$labelId' --lookup label --command editLabel
+```
+
+The route names the page. `/labels`, with no `$`, is a list: `--query` names the query whose rows it
+shows, and `--command` the command its New dialog runs, if it adds. `/labels/$labelId` is one record:
+`--lookup` names the lookup that answers it, with one arg read from the route, and `--command` the
+command its Edit dialog runs, if it edits. A route with a `$` is quoted so the shell leaves it
+alone.
+
+Each writes four files and formats them with the app's Prettier: the surface's JSON and its binding
+in `frontend/src/<feature>/`, the route in `frontend/src/routes/_signedIn/<feature>/`
+(`index.tsx` or `$labelId.tsx`, guarded by the query's or lookup's permission), and the route's
+test beside it (`-index.test.tsx`, `-$labelId.test.tsx`), which answers with MSW and checks what
+the page sends. Then it prints what is left: `npm run surfaces`, and, for a list, the entry for
+`src/shell/nav.ts`.
+
+- **A list** is a heading with a New dialog holding the add form (a field per command input, each
+  the field its kind needs: an `InputField`, a `SelectField` for a choice, a `MoneyField`...), a
+  search when the query searches, and a `DataTable` with a column per field of the row, formatted by
+  its kind and sortable where the query sorts.
+- **A record** is its name as the heading, a Details card listing its fields, and an Edit dialog
+  whose form is a `draft` of the lookup ([Editing a record](#editing-a-record)): it opens filled
+  with the record and saves with the version it was loaded at.
+
+It refuses, writing nothing, what it can't draw, and says what to do instead: a query in a fixed
+order (a `DataTable` sorts; give the query sorts, or show it another way), a query arg the route
+doesn't have (that list is a Card on its parent's page), a lookup of more than one arg, an edit
+without `version` or with an input the record lacks, an id input (a `SelectField` needs a choices
+lookup: draw it after), and a file that already exists. It never overwrites: what it writes is the
+app's from then on, edited like any other surface (below).
+
 ## Setting up an app
 
 `create-roux-app` ships the surfaces' setup, so an app's first surface adds only its own files:
