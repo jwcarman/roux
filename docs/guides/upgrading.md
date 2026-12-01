@@ -140,6 +140,11 @@ surface's Form can send a number or a boolean input; the catalog's builder has `
 The catalog is 0.7.0. Nothing to change: a surface that sent a number or a yes or no from its data
 keeps working.
 
+**A member of the wrong type is a field's problem.** `"estimate": 1.5` for an integer input was a
+400 whose `detail` said `Request body is not valid JSON: estimate has the wrong type.`; it is now
+`The request has invalid fields`, with `errors` on `estimate` (`Must be a whole number`), so it
+shows under the field that sent it. A test that matched the old `detail` names itself.
+
 **The template's files.**
 
 | File | What to do |

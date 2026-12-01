@@ -35,8 +35,9 @@ Messages: `problem.MustNotBeBlank`, `MustNotBeEmpty`, `InvalidValue`, `ValidEmai
 1 and 80 characters"), `MustBeAtLeast(n)`, `MustBeAtMost(n)`, `MustBeAfter("starts at")`,
 `MustBeOneOf(values...)` ("Must be one of A, B") (functions).
 
-Answered for you, no code: a body that is not JSON, the wrong type, or a member the endpoint does
-not take (`api.Decode`; 400); a body over 1 MB (413); a bad `pageIndex`, `pageSize`, `sortBy` or
+Answered for you, no code: a body that is not JSON, or a member the endpoint does not take
+(`api.Decode`; 400); a member of the wrong type (400 on that field: `Must be a whole number` for
+`1.5` sent as an integer, `Must be text`...); a body over 1 MB (413); a bad `pageIndex`, `pageSize`, `sortBy` or
 `sortDirection` (`api.PageRequest`; 400 on that parameter); signed out (401 `Sign in to continue`);
 without the route's permission (403 `You do not have permission`); no CSRF token on a write (403
 `Invalid CSRF token`); no route under `/api/` (404) or the wrong method (405); `pgx.ErrNoRows`

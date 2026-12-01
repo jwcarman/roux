@@ -90,6 +90,8 @@ Template files:
   surface's list input. A checkbox-per-person field can become one. The catalog (0.7.0) also has
   `NumberField` and `CheckboxField` for a surface's number and boolean inputs, and its builder
   `nullable(scalar)`.
+- A member of the wrong type (`1.5` for an integer) is a 400 with `errors` on that field (`Must be a
+  whole number`), no longer a `detail` saying `has the wrong type`; a test matching the old words fails.
 - Replace `.claude/skills/roux/` with the fresh app's copy.
 
 ## 0.11.0 to 0.12.0

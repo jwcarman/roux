@@ -215,7 +215,7 @@ statement aborts the transaction, and everything after it fails.
 | Cause | Status | `detail` |
 | --- | --- | --- |
 | A body that is not one JSON object, or has trailing data (`api.Decode`) | 400 | `Request body is not valid JSON.`, or what is wrong with it |
-| A member of the wrong type (`"name": 3`) | 400 | `Request body is not valid JSON: name has the wrong type.` |
+| A member of the wrong type (`"name": 3`, `"estimate": 1.5` for an integer) | 400 | `The request has invalid fields`, with `errors` on that member: `Must be text`, `Must be a whole number`, `Must be a number`, `Must be true or false`, `Must be a list` or `Must be an object` |
 | A member the endpoint does not take (`api.Decode`; `api.DecodeLenient` ignores it) | 400 | `Request body has a member this endpoint does not take: colour.` |
 | A body over 1 MB | 413 | `Request body is too large.` |
 | A bad `pageIndex`, `pageSize`, `sortBy` or `sortDirection` (`api.PageRequest`) | 400 | `The request has invalid fields`, with `errors` on the parameter (`Must be one of DAY, TITLE`) |

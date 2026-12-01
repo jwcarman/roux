@@ -226,6 +226,7 @@ func TestAddItemValidates(t *testing.T) {
 		"51 people":   {item{"title": "X", "assigneeIds": fiftyOne()}, "assigneeIds"},
 		"a day long":  {item{"title": "X", "estimate": 1441}, "estimate"},
 		"negative":    {item{"title": "X", "estimate": -1}, "estimate"},
+		"a fraction":  {item{"title": "X", "estimate": 1.5}, "estimate"},
 	} {
 		r := f.asAda.Post("/api/commands/addItem", c.body).Want(t, 400, name)
 		if !strings.Contains(string(r.Body), `"field":"`+c.field+`"`) {

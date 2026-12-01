@@ -11,6 +11,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"reflect"
 	"slices"
 	"strconv"
 	"strings"
@@ -160,7 +161,8 @@ func decodeProblem(err error) *problem.Problem {
 	case errors.As(err, &wrongType) && wrongType.Field == "":
 		return problem.BadRequest("Request body is not valid JSON: it must be an object.")
 	case errors.As(err, &wrongType):
-		return problem.BadRequest("Request body is not valid JSON: " + wrongType.Field + " has the wrong type.")
+		// A member of the wrong type is that field's problem, as a broken rule is: it shows under the field.
+		return problem.InvalidField(wrongType.Field, mustBe(wrongType.Type))
 	}
 	if quoted, ok := strings.CutPrefix(err.Error(), "json: unknown field "); ok {
 		if member, uerr := strconv.Unquote(quoted); uerr == nil {
@@ -168,6 +170,25 @@ func decodeProblem(err error) *problem.Problem {
 		}
 	}
 	return problem.BadRequest("Request body is not valid JSON.")
+}
+
+// mustBe says what a member must be, in the words of the type it is read into.
+func mustBe(t reflect.Type) string {
+	switch t.Kind() {
+	case reflect.Int, reflect.Int8, reflect.Int16, reflect.Int32, reflect.Int64,
+		reflect.Uint, reflect.Uint8, reflect.Uint16, reflect.Uint32, reflect.Uint64:
+		return "Must be a whole number"
+	case reflect.Float32, reflect.Float64:
+		return "Must be a number"
+	case reflect.Bool:
+		return "Must be true or false"
+	case reflect.Slice, reflect.Array:
+		return "Must be a list"
+	case reflect.Map, reflect.Struct:
+		return "Must be an object"
+	default:
+		return "Must be text"
+	}
 }
 
 // Recoverer converts panics into 500 problem responses.
