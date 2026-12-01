@@ -10,6 +10,9 @@ create table item (
     at_time     time,       -- null: all day. A wall-clock time in the team's zone, never converted.
     done        boolean     not null default false,
     estimate_minutes integer check (estimate_minutes between 0 and 1440), -- null: no estimate
+    cost_minor_units bigint check (cost_minor_units >= 0),                -- null: no cost
+    cost_currency    text check ((cost_currency is null) = (cost_minor_units is null)),
+    finished_at      timestamptz,                                          -- null: not logged as finished
     version     bigint      not null default 0,
     created_at  timestamptz not null,
     created_by  uuid        not null references roux_identity (id),
@@ -41,6 +44,8 @@ select i.id,
        i.notes,
        i.done,
        i.estimate_minutes                           as estimate,
+       to_money(i.cost_minor_units, i.cost_currency) as cost,
+       i.finished_at,
        i.created_by,
        i.day                                        as day_date,
        i.at_time,

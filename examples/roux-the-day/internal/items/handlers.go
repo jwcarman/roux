@@ -69,7 +69,7 @@ func (s Service) AddItem(ctx context.Context, tx pgx.Tx, caller *authn.Principal
 		assignees = []uuid.UUID{caller.IdentityID}
 	}
 	d, err := s.create(ctx, tx, caller, Input{Title: in.Title, Day: day, At: timeOfDay(in.At), Assignees: assignees,
-		Estimate: in.Estimate, Done: in.Done != nil && *in.Done})
+		Estimate: in.Estimate, Cost: in.Cost, FinishedAt: in.FinishedAt, Done: in.Done != nil && *in.Done})
 	return Added{ID: d.ID}, err
 }
 

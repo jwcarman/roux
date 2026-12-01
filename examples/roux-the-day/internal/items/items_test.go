@@ -3,6 +3,7 @@ package items_test
 import (
 	"context"
 	"maps"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -75,6 +76,47 @@ func TestAnEstimateIsKeptChangedAndCleared(t *testing.T) {
 		"assigneeIds": []string{f.ada.String()}, "estimate": nil}).Want(t, 200, "no estimate"))
 	if cleared["estimate"] != nil {
 		t.Errorf("estimate %v", cleared["estimate"])
+	}
+}
+
+func TestACostAndAFinishTimeAreKeptChangedAndCleared(t *testing.T) {
+	f := setup(t)
+	usd := func(minorUnits int) map[string]any {
+		return map[string]any{"minorUnits": minorUnits, "currency": "USD"}
+	}
+	got := f.add(f.asAda, item{"cost": usd(45000), "finishedAt": "2026-11-24T15:30:00Z"})
+	if !reflect.DeepEqual(got["cost"], map[string]any{"minorUnits": float64(45000), "currency": "USD"}) ||
+		got["finishedAt"] != "2026-11-24T15:30:00Z" {
+		t.Fatalf("cost %v, finishedAt %v", got["cost"], got["finishedAt"])
+	}
+	id := got["id"].(string)
+	changed := result(t, f.edit(f.asAda, item{"id": id, "version": 1, "title": "X", "day": "2026-11-24",
+		"assigneeIds": []string{f.ada.String()}, "cost": usd(0), "finishedAt": "2026-11-24T16:00:00-05:00"}).Want(t, 200, "a new cost"))
+	if !reflect.DeepEqual(changed["cost"], map[string]any{"minorUnits": float64(0), "currency": "USD"}) ||
+		changed["finishedAt"] != "2026-11-24T21:00:00Z" {
+		t.Errorf("cost %v, finishedAt %v", changed["cost"], changed["finishedAt"])
+	}
+	cleared := result(t, f.edit(f.asAda, item{"id": id, "version": 2, "title": "X", "day": "2026-11-24",
+		"assigneeIds": []string{f.ada.String()}, "cost": nil, "finishedAt": nil}).Want(t, 200, "no cost"))
+	if cleared["cost"] != nil || cleared["finishedAt"] != nil {
+		t.Errorf("cost %v, finishedAt %v", cleared["cost"], cleared["finishedAt"])
+	}
+}
+
+func TestACostIsInTheOrganizationsCurrencyAndNotNegative(t *testing.T) {
+	f := setup(t)
+	for name, c := range map[string]struct {
+		cost    any
+		message string
+	}{
+		"another currency": {map[string]any{"minorUnits": 100, "currency": "EUR"}, "Must be in USD"},
+		"negative":         {map[string]any{"minorUnits": -1, "currency": "USD"}, "Must not be negative"},
+		"not an amount":    {"450", "Must be an amount"},
+	} {
+		r := f.asAda.Post("/api/commands/addItem", item{"title": "X", "cost": c.cost}).Want(t, 400, name)
+		if !strings.Contains(string(r.Body), `"field":"cost","message":"`+c.message+`"`) {
+			t.Errorf("%s: %s", name, r.Body)
+		}
 	}
 }
 

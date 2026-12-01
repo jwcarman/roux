@@ -172,12 +172,17 @@
     {
       "id": "addForm",
       "component": "Form",
-      "children": ["addRow", "addHint"]
+      "children": ["addRow", "addDetails", "draftAssignees", "add", "addHint"]
     },
     {
       "id": "addRow",
       "component": "Row",
-      "children": ["draftTitle", "draftDay", "draftAt", "draftEstimate", "draftDone", "draftAssignees", "add"]
+      "children": ["draftTitle", "draftDay", "draftAt"]
+    },
+    {
+      "id": "addDetails",
+      "component": "Row",
+      "children": ["draftEstimate", "draftCost", "draftFinishedAt", "draftDone"]
     },
     {
       "id": "draftTitle",
@@ -215,6 +220,22 @@
       }
     },
     {
+      "id": "draftCost",
+      "component": "MoneyField",
+      "label": "Cost",
+      "value": {
+        "@path": "/draft/cost"
+      }
+    },
+    {
+      "id": "draftFinishedAt",
+      "component": "DateTimeField",
+      "label": "Finished at",
+      "value": {
+        "@path": "/draft/finishedAt"
+      }
+    },
+    {
       "id": "draftDone",
       "component": "CheckboxField",
       "label": "Done",
@@ -226,7 +247,6 @@
       "id": "draftAssignees",
       "component": "MultiSelectField",
       "label": "Assigned to",
-      "weight": 2,
       "value": {
         "@path": "/draft/assigneeIds"
       },
@@ -260,6 +280,12 @@
             },
             "done": {
               "@path": "/draft/done"
+            },
+            "cost": {
+              "@path": "/draft/cost"
+            },
+            "finishedAt": {
+              "@path": "/draft/finishedAt"
             }
           }
         }

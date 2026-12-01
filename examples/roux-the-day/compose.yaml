@@ -41,6 +41,7 @@ services:
       PUBLIC_URL: http://localhost:8080
       OWNER_EMAIL: ${OWNER_EMAIL:-owner@example.com}
       OWNER_NAME: ${OWNER_NAME:-Owner}
+      ORG_CURRENCY: USD # items have a cost
       # Telemetry goes to an OpenTelemetry Collector when one is named: unset, the app exports
       # nothing. With `--profile otel` it is http://otel-collector:4318; a solution's own collector
       # tags everything it forwards (solution.id), or set OTEL_RESOURCE_ATTRIBUTES=solution.id=...

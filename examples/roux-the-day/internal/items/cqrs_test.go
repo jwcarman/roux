@@ -1,6 +1,7 @@
 package items_test
 
 import (
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -134,15 +135,17 @@ func TestAddItemKeepsItsEstimateAndMayBeDone(t *testing.T) {
 			ID uuid.UUID `json:"id"`
 		} `json:"result"`
 	}
-	f.asG.Post("/api/commands/addItem", item{"title": "Logged", "estimate": 30, "done": true}).
+	f.asG.Post("/api/commands/addItem", item{"title": "Logged", "estimate": 30, "done": true,
+		"cost": map[string]any{"minorUnits": 1250, "currency": "USD"}, "finishedAt": "2026-11-24T15:30:00Z"}).
 		Want(t, 200, "POST addItem").Decode(t, &out)
 	got := f.detail(f.asG, out.Result.ID.String()).Want(t, 200, "the item lookup").JSON(t)
-	if got["estimate"] != float64(30) || got["done"] != true {
+	if got["estimate"] != float64(30) || got["done"] != true || got["finishedAt"] != "2026-11-24T15:30:00Z" ||
+		!reflect.DeepEqual(got["cost"], map[string]any{"minorUnits": float64(1250), "currency": "USD"}) {
 		t.Errorf("item %v", got)
 	}
 	f.asG.Post("/api/commands/addItem", item{"title": "Plain"}).Want(t, 200, "POST addItem").Decode(t, &out)
 	got = f.detail(f.asG, out.Result.ID.String()).Want(t, 200, "the item lookup").JSON(t)
-	if got["estimate"] != nil || got["done"] != false {
+	if got["estimate"] != nil || got["done"] != false || got["cost"] != nil || got["finishedAt"] != nil {
 		t.Errorf("item %v", got)
 	}
 }

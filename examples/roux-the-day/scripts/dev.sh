@@ -24,6 +24,8 @@ default OWNER_NAME Owner
 default CODE_SECRET development-only-code-secret-do-not-deploy
 default DATABASE_URL postgres://app:app@localhost:5432/app
 default PUBLIC_URL http://localhost:5173
+# Items have a cost, and the contract's money is in the organization's currency.
+default ORG_CURRENCY USD
 # The server fills in the source index.html; Vite asks it for the page (vite.config.ts, serverShell).
 # It listens on this machine only: people use Vite's address, and the source is not for the network.
 export FRONTEND_DIR=frontend

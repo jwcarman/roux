@@ -15,6 +15,7 @@ import (
 
 	"github.com/jwcarman/roux/authn"
 	"github.com/jwcarman/roux/cqrs"
+	"github.com/jwcarman/roux/money"
 	"github.com/jwcarman/roux/page"
 	"github.com/jwcarman/roux/problem"
 	"github.com/jwcarman/roux/users"
@@ -73,6 +74,8 @@ type Detail struct {
 	At            *string        `json:"at" db:"at"`
 	Done          bool           `json:"done" db:"done"`
 	Estimate      *int64         `json:"estimate" db:"estimate"`
+	Cost          *money.Money   `json:"cost" db:"cost"`
+	FinishedAt    *time.Time     `json:"finishedAt" db:"finished_at"`
 	AssigneeNames []string       `json:"assigneeNames" db:"assignee_names"`
 	Version       int64          `json:"version" db:"version"`
 	Notes         string         `json:"notes" db:"notes"`
@@ -266,18 +269,23 @@ type AddItem struct {
 	At          *string
 	AssigneeIDs []uuid.UUID
 	Estimate    *int64
+	Cost        *money.Money
+	FinishedAt  *time.Time
 	Done        *bool
 }
 
 // addItemWire is the addItem command's input as JSON brings it.
 type addItemWire struct {
-	Title       *string  `json:"title"`
-	Day         *string  `json:"day"`
-	At          *string  `json:"at"`
-	AssigneeIDs []string `json:"assigneeIds"`
-	Estimate    *int64   `json:"estimate"`
-	Done        *bool    `json:"done"`
+	Title       *string         `json:"title"`
+	Day         *string         `json:"day"`
+	At          *string         `json:"at"`
+	AssigneeIDs []string        `json:"assigneeIds"`
+	Estimate    *int64          `json:"estimate"`
+	Cost        json.RawMessage `json:"cost"`
+	FinishedAt  *string         `json:"finishedAt"`
+	Done        *bool           `json:"done"`
 	clean       AddItem
+	currency    money.Currency
 }
 
 // Validate checks the input's shape, every field at once, then AddItem's own rules.
@@ -339,6 +347,18 @@ func (w addItemWire) Validate() (addItemWire, error) {
 			bad = append(bad, problem.Violation{Field: "estimate", Message: m})
 		}
 	}
+	if m, present, msg := contractMoney(w.Cost, w.currency); msg != "" {
+		bad = append(bad, problem.Violation{Field: "cost", Message: msg})
+	} else if present {
+		in.Cost = &m
+	}
+	if s := strings.TrimSpace(contractString(w.FinishedAt)); s != "" {
+		if v, err := time.Parse(time.RFC3339Nano, s); err != nil {
+			bad = append(bad, problem.Violation{Field: "finishedAt", Message: problem.InvalidValue})
+		} else {
+			in.FinishedAt = &v
+		}
+	}
 	in.Done = w.Done
 	if len(bad) > 0 {
 		return w, problem.Validation(bad...)
@@ -351,6 +371,12 @@ func (w addItemWire) Validate() (addItemWire, error) {
 	return w, nil
 }
 
+// Amounts names addItem's inputs that are amounts of money (cqrs.Priced).
+func (*addItemWire) Amounts() []string { return []string{"cost"} }
+
+// UseCurrency is the organization's currency, which every amount must be in (cqrs.Priced).
+func (w *addItemWire) UseCurrency(c money.Currency) { w.currency = c }
+
 // UpdateItem is the updateItem command's input, its shape checked. Its Validate, written beside the
 // handlers, checks the rest (a length, a range) and answers the clean input Run is given.
 type UpdateItem struct {
@@ -361,22 +387,27 @@ type UpdateItem struct {
 	At          *string
 	AssigneeIDs []uuid.UUID
 	Estimate    *int64
+	Cost        *money.Money
+	FinishedAt  *time.Time
 	Done        *bool
 	Version     int64
 }
 
 // updateItemWire is the updateItem command's input as JSON brings it.
 type updateItemWire struct {
-	ID          *string  `json:"id"`
-	Title       *string  `json:"title"`
-	Notes       *string  `json:"notes"`
-	Day         *string  `json:"day"`
-	At          *string  `json:"at"`
-	AssigneeIDs []string `json:"assigneeIds"`
-	Estimate    *int64   `json:"estimate"`
-	Done        *bool    `json:"done"`
-	Version     *int64   `json:"version"`
+	ID          *string         `json:"id"`
+	Title       *string         `json:"title"`
+	Notes       *string         `json:"notes"`
+	Day         *string         `json:"day"`
+	At          *string         `json:"at"`
+	AssigneeIDs []string        `json:"assigneeIds"`
+	Estimate    *int64          `json:"estimate"`
+	Cost        json.RawMessage `json:"cost"`
+	FinishedAt  *string         `json:"finishedAt"`
+	Done        *bool           `json:"done"`
+	Version     *int64          `json:"version"`
 	clean       UpdateItem
+	currency    money.Currency
 }
 
 // Validate checks the input's shape, every field at once, then UpdateItem's own rules.
@@ -459,6 +490,18 @@ func (w updateItemWire) Validate() (updateItemWire, error) {
 			bad = append(bad, problem.Violation{Field: "estimate", Message: m})
 		}
 	}
+	if m, present, msg := contractMoney(w.Cost, w.currency); msg != "" {
+		bad = append(bad, problem.Violation{Field: "cost", Message: msg})
+	} else if present {
+		in.Cost = &m
+	}
+	if s := strings.TrimSpace(contractString(w.FinishedAt)); s != "" {
+		if v, err := time.Parse(time.RFC3339Nano, s); err != nil {
+			bad = append(bad, problem.Violation{Field: "finishedAt", Message: problem.InvalidValue})
+		} else {
+			in.FinishedAt = &v
+		}
+	}
 	in.Done = w.Done
 	if w.Version == nil {
 		bad = append(bad, problem.Violation{Field: "version", Message: problem.MustNotBeEmpty})
@@ -475,6 +518,12 @@ func (w updateItemWire) Validate() (updateItemWire, error) {
 	w.clean = clean
 	return w, nil
 }
+
+// Amounts names updateItem's inputs that are amounts of money (cqrs.Priced).
+func (*updateItemWire) Amounts() []string { return []string{"cost"} }
+
+// UseCurrency is the organization's currency, which every amount must be in (cqrs.Priced).
+func (w *updateItemWire) UseCurrency(c money.Currency) { w.currency = c }
 
 // DeleteItem is the deleteItem command's input, its shape checked. Its Validate, written beside the
 // handlers, checks the rest (a length, a range) and answers the clean input Run is given.
@@ -591,3 +640,18 @@ func contractString(s *string) string {
 }
 
 var contractTimeOfDay = regexp.MustCompile("^([01][0-9]|2[0-3]):[0-5][0-9]$")
+
+// contractMoney reads an amount: absent or null is not present; one that is not roux's shape, is negative or is
+// in another currency than the organization's answers its message, in the browser's words (contracts/money.json).
+func contractMoney(raw json.RawMessage, currency money.Currency) (m money.Money, present bool, message string) {
+	if len(raw) == 0 || string(raw) == "null" {
+		return m, false, ""
+	}
+	if err := json.Unmarshal(raw, &m); err != nil {
+		return m, true, money.MustBeAnAmount
+	}
+	if v := money.Check("", m, money.PositiveOrZero, money.In(currency)); len(v) > 0 {
+		return m, true, v[0].Message
+	}
+	return m, true, ""
+}

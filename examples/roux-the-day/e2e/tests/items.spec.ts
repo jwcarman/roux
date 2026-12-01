@@ -219,3 +219,27 @@ test("an item added already done keeps its estimate, and its page shows both", a
   );
   await expect(page.getByRole("checkbox", { name: "Done" })).toBeChecked();
 });
+
+test("an item added with a cost and when it was finished shows both on its page, as the organization's time", async ({
+  page,
+  request,
+}) => {
+  const title = `Order the venue ${Date.now()}`;
+  await openItems(page, request);
+  await page.getByRole("textbox", { name: "New item" }).fill(title);
+  await page.getByLabel("Cost").fill("450.50");
+  await page.getByLabel("Finished at").fill("2026-11-25T09:30");
+  await page.getByRole("button", { name: "Add item" }).click();
+  await expect(
+    page.getByRole("status").filter({ hasText: "Item added" }),
+  ).toBeVisible();
+  await expect(page.getByLabel("Cost")).toHaveValue("");
+
+  await page.getByRole("textbox", { name: "Search" }).fill(title);
+  await dataRows(page)
+    .filter({ hasText: title })
+    .getByRole("link", { name: title })
+    .click();
+  await expect(page.getByLabel("Cost")).toHaveValue("450.50");
+  await expect(page.getByLabel("Finished at")).toHaveValue("2026-11-25T09:30");
+});

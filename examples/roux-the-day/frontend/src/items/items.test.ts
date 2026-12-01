@@ -32,6 +32,8 @@ const VALUES: ItemValues = {
   at: "10:30",
   assigneeIds: ["u-1"],
   estimate: 45,
+  cost: "450.50",
+  finishedAt: "2026-11-25T15:30:00.000Z",
   done: false,
 };
 
@@ -83,6 +85,8 @@ describe("what a save sends", () => {
       at: "10:30",
       assigneeIds: ["u-1"],
       estimate: 45,
+      cost: { minorUnits: 45050, currency: "USD" },
+      finishedAt: "2026-11-25T15:30:00.000Z",
       done: false,
       version: 3,
     });
@@ -92,6 +96,10 @@ describe("what a save sends", () => {
     const parsed = itemSchema.parse({ ...VALUES, at: "", notes: "  " });
     expect(bodyOf(parsed)).toMatchObject({ at: null, notes: null });
     expect(bodyOf(itemSchema.parse({ ...VALUES, estimate: undefined })).estimate).toBeNull();
+    expect(bodyOf(itemSchema.parse({ ...VALUES, cost: "", finishedAt: "" }))).toMatchObject({
+      cost: null,
+      finishedAt: null,
+    });
     expect(bodyOf(parsed).version).toBeUndefined();
   });
 });
@@ -106,6 +114,8 @@ describe("an item's values", () => {
       at: null,
       done: true,
       estimate: null,
+      cost: null,
+      finishedAt: null,
       assigneeNames: ["Grace"],
       version: 2,
       assignees: [{ id: "u-2", name: "Grace", active: true }],
@@ -119,8 +129,13 @@ describe("an item's values", () => {
       at: "",
       assigneeIds: ["u-2"],
       estimate: undefined,
+      cost: "",
+      finishedAt: "",
       done: true,
     });
+    expect(
+      valuesOf({ ...item, cost: { minorUnits: 45050, currency: "USD" }, finishedAt: "2026-11-25T15:30:00Z" }),
+    ).toMatchObject({ cost: "450.50", finishedAt: "2026-11-25T15:30:00Z" });
     expect(valuesOf({ ...item, at: "09:15" })).toMatchObject({ at: "09:15" });
     expect(valuesOf({ ...item, estimate: 30 })).toMatchObject({ estimate: 30 });
   });

@@ -3,7 +3,8 @@ import { getJson, sendJson } from "@jwcarman/roux-web/api";
 import type { z } from "zod";
 import type { ItemDetail } from "../api";
 import { commandSchemas } from "../contract.gen";
-import type { MultiSelectOption } from "@jwcarman/roux-web/form";
+import { moneyInputOf, type MultiSelectOption } from "@jwcarman/roux-web/form";
+import type { Money } from "@jwcarman/roux-web/money";
 import type { PageDto } from "@jwcarman/roux-web/paging";
 import type { User } from "@jwcarman/roux-web/users";
 import { queryKeys } from "../queryKeys";
@@ -17,6 +18,10 @@ export interface ItemBody {
   assigneeIds: string[];
   /** Minutes; null: no estimate. */
   estimate: number | null;
+  /** In the organization's currency; null: no cost. */
+  cost: Money | null;
+  /** When it was finished (ISO); null: not logged. */
+  finishedAt: string | null;
   done: boolean | null;
   version?: number;
 }
@@ -69,6 +74,8 @@ export function valuesOf(item: ItemDetail): ItemValues {
     at: item.at ?? "",
     assigneeIds: item.assignees.map((person) => person.id),
     estimate: item.estimate ?? undefined,
+    cost: moneyInputOf(item.cost),
+    finishedAt: item.finishedAt ?? "",
     done: item.done,
   };
 }
@@ -82,6 +89,8 @@ export function bodyOf(values: ItemOutput, version?: number): ItemBody {
     at: values.at?.slice(0, 5) ?? null,
     assigneeIds: values.assigneeIds,
     estimate: values.estimate,
+    cost: values.cost,
+    finishedAt: values.finishedAt,
     done: values.done,
     version,
   };

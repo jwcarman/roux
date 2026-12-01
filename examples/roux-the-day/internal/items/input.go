@@ -6,15 +6,19 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgtype"
+
+	"github.com/jwcarman/roux/money"
 )
 
 // Input is a valid write, as the service stores it.
 type Input struct {
 	Title, Notes string
-	Day          time.Time   // a date, at midnight UTC
-	At           pgtype.Time // not Valid: all day
-	Assignees    []uuid.UUID // distinct; the contract checked there are 1 to 50
-	Estimate     *int64      // minutes, 0 to 1440 as the contract checked; nil: no estimate
+	Day          time.Time    // a date, at midnight UTC
+	At           pgtype.Time  // not Valid: all day
+	Assignees    []uuid.UUID  // distinct; the contract checked there are 1 to 50
+	Estimate     *int64       // minutes, 0 to 1440 as the contract checked; nil: no estimate
+	Cost         *money.Money // in the organization's currency, not negative, as the contract checked; nil: none
+	FinishedAt   *time.Time   // when it was finished, logged by hand; nil: not logged
 	Done         bool
 }
 
@@ -42,7 +46,7 @@ func distinct(ids []uuid.UUID) []uuid.UUID {
 }
 
 func (u UpdateItem) input() Input {
-	in := Input{Title: u.Title, Day: u.Day, Assignees: u.AssigneeIDs, Estimate: u.Estimate, Done: u.Done != nil && *u.Done}
+	in := Input{Title: u.Title, Day: u.Day, Assignees: u.AssigneeIDs, Estimate: u.Estimate, Cost: u.Cost, FinishedAt: u.FinishedAt, Done: u.Done != nil && *u.Done}
 	if u.Notes != nil {
 		in.Notes = *u.Notes
 	}

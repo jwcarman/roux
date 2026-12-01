@@ -13,6 +13,8 @@ export interface ItemsSurfaceData {
     day: string;
     at: string;
     estimate: number | null;
+    cost: string;
+    finishedAt: string;
     done: boolean;
     assigneeIds: string[];
   };
@@ -53,5 +55,7 @@ export interface ItemsSurfaceEvents {
     assigneeIds: string[];
     estimate: number | null;
     done: boolean;
+    cost: string;
+    finishedAt: string;
   };
 }

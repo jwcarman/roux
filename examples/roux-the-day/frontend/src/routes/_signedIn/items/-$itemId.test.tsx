@@ -16,6 +16,8 @@ const ITEM: ItemDetail = {
   at: "10:30",
   done: false,
   estimate: 45,
+  cost: { minorUnits: 45000, currency: "USD" },
+  finishedAt: "2026-11-25T15:30:00Z",
   assigneeNames: ["Grace Hopper", "Kay Antonelli"],
   version: 4,
   assignees: [
@@ -88,6 +90,8 @@ describe("/items/$itemId", () => {
     expect(screen.getByLabelText(/^Time/)).toHaveValue("10:30");
     expect(screen.getByLabelText(/^Notes/)).toHaveValue("two pages");
     expect(screen.getByRole("spinbutton", { name: /^Estimate/ })).toHaveValue("45");
+    expect(screen.getByLabelText(/^Cost/)).toHaveValue("450.00");
+    expect(screen.getByLabelText(/^Finished at/)).toHaveValue("2026-11-25T10:30");
     expect(screen.getByRole("button", { name: "Remove Grace Hopper" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Remove Kay Antonelli (deactivated)" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Remove Test User" })).toBeNull();
@@ -103,6 +107,9 @@ describe("/items/$itemId", () => {
     const estimate = screen.getByRole("spinbutton", { name: /^Estimate/ });
     await user.clear(estimate);
     await user.type(estimate, "90");
+    const cost = screen.getByLabelText(/^Cost/);
+    await user.clear(cost);
+    await user.type(cost, "12.5");
     await user.click(screen.getByText("Done"));
     await user.click(screen.getByRole("button", { name: "Save item" }));
     await waitFor(() => expect(saved).toHaveLength(1));
@@ -114,6 +121,8 @@ describe("/items/$itemId", () => {
       at: "10:30",
       assigneeIds: ["u-2", "id-1"],
       estimate: 90,
+      cost: { minorUnits: 1250, currency: "USD" },
+      finishedAt: "2026-11-25T15:30:00Z",
       done: true,
       version: 4,
     });

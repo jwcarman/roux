@@ -29,7 +29,7 @@ fi
 CODE_SECRET=e2e-only-code-secret-not-for-anything-else \
   DATABASE_URL="$E2E_DATABASE_URL" SMTP_ALLOW_PLAINTEXT=true \
   OWNER_EMAIL="$OWNER_EMAIL" OWNER_NAME="$OWNER_NAME" \
-  ADDR=":$PORT" PUBLIC_URL="$URL" EMAIL_RESEND_INTERVAL=1s ORG_TIME_ZONE=America/New_York \
+  ADDR=":$PORT" PUBLIC_URL="$URL" EMAIL_RESEND_INTERVAL=1s ORG_TIME_ZONE=America/New_York ORG_CURRENCY=USD \
   FRONTEND_DIR=frontend/dist LOG_FORMAT=text \
   bin/e2e-server >bin/e2e-server.log 2>&1 &
 server=$!

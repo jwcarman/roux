@@ -9,6 +9,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/jwcarman/roux/authn"
+	"github.com/jwcarman/roux/money"
 	"github.com/jwcarman/roux/page"
 	"github.com/jwcarman/roux/problem"
 	"github.com/jwcarman/roux/users"
@@ -80,17 +81,19 @@ func (s Service) list(ctx context.Context, db page.Querier, req page.Request, f 
 // detailRow is an item as item_list has it, for its Detail.
 type detailRow struct {
 	ItemRow
-	Done      bool      `db:"done"`
-	Estimate  *int64    `db:"estimate"`
-	Notes     string    `db:"notes"`
-	CreatedBy uuid.UUID `db:"created_by"`
+	Done       bool         `db:"done"`
+	Estimate   *int64       `db:"estimate"`
+	Cost       *money.Money `db:"cost"`
+	FinishedAt *time.Time   `db:"finished_at"`
+	Notes      string       `db:"notes"`
+	CreatedBy  uuid.UUID    `db:"created_by"`
 }
 
 func notFound() error { return problem.NotFound("") }
 
 func get(ctx context.Context, db page.Querier, caller *authn.Principal, id uuid.UUID) (Detail, error) {
 	rows, err := db.Query(ctx, `
-		select id, title, day, at, assignee_names, status, version, done, estimate, notes, created_by
+		select id, title, day, at, assignee_names, status, version, done, estimate, cost, finished_at, notes, created_by
 		  from item_list where id = $1`, id)
 	if err != nil {
 		return Detail{}, err
@@ -110,7 +113,7 @@ func get(ctx context.Context, db page.Querier, caller *authn.Principal, id uuid.
 	if err != nil {
 		return Detail{}, err
 	}
-	d := Detail{ID: r.ID, Title: r.Title, Day: r.Day, At: r.At, Done: r.Done, Estimate: r.Estimate, AssigneeNames: r.AssigneeNames,
+	d := Detail{ID: r.ID, Title: r.Title, Day: r.Day, At: r.At, Done: r.Done, Estimate: r.Estimate, Cost: r.Cost, FinishedAt: r.FinishedAt, AssigneeNames: r.AssigneeNames,
 		Version: r.Version, Notes: r.Notes, CreatedBy: r.CreatedBy, CanDelete: mayDelete(caller, r.CreatedBy)}
 	// A deactivated assignee is shown, and must be replaced to save the item.
 	if d.Assignees, err = users.Members(ctx, db, assignees); err != nil {
@@ -131,9 +134,11 @@ func (s Service) create(ctx context.Context, tx pgx.Tx, caller *authn.Principal,
 	now := s.Clock()
 	var id uuid.UUID
 	if err := tx.QueryRow(ctx, `
-		insert into item (title, notes, day, at_time, done, estimate_minutes, created_at, created_by, modified_at, modified_by)
-		values ($1, $2, $3, $4, $5, $6, $7, $8, $7, $8) returning id`,
-		in.Title, in.Notes, in.Day, in.At, in.Done, in.Estimate, now, caller.IdentityID).Scan(&id); err != nil {
+		insert into item (title, notes, day, at_time, done, estimate_minutes, cost_minor_units, cost_currency, finished_at,
+		                  created_at, created_by, modified_at, modified_by)
+		values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $10, $11) returning id`,
+		in.Title, in.Notes, in.Day, in.At, in.Done, in.Estimate, costMinorUnits(in.Cost), costCurrency(in.Cost), in.FinishedAt,
+		now, caller.IdentityID).Scan(&id); err != nil {
 		return Detail{}, err
 	}
 	if err := assign(ctx, tx, id, in.Assignees); err != nil {
@@ -189,9 +194,11 @@ func (s Service) update(ctx context.Context, tx pgx.Tx, caller *authn.Principal,
 	}
 	if _, err := tx.Exec(ctx, `
 		update item set title = $2, notes = $3, day = $4, at_time = $5, done = $6, estimate_minutes = $7,
-		       version = version + 1, modified_at = $8, modified_by = $9
+		       cost_minor_units = $8, cost_currency = $9, finished_at = $10,
+		       version = version + 1, modified_at = $11, modified_by = $12
 		 where id = $1`,
-		id, in.Title, in.Notes, in.Day, in.At, in.Done, in.Estimate, s.Clock(), caller.IdentityID); err != nil {
+		id, in.Title, in.Notes, in.Day, in.At, in.Done, in.Estimate, costMinorUnits(in.Cost), costCurrency(in.Cost), in.FinishedAt,
+		s.Clock(), caller.IdentityID); err != nil {
 		return Detail{}, err
 	}
 	if _, err := tx.Exec(ctx, `delete from item_assignee where item_id = $1`, id); err != nil {
@@ -224,4 +231,19 @@ func remove(ctx context.Context, tx pgx.Tx, caller *authn.Principal, id uuid.UUI
 func assign(ctx context.Context, tx pgx.Tx, id uuid.UUID, people []uuid.UUID) error {
 	_, err := tx.Exec(ctx, `insert into item_assignee (item_id, user_id) select $1, unnest($2::uuid[])`, id, people)
 	return err
+}
+
+// costMinorUnits and costCurrency are an item's cost as its two columns; nil is no cost.
+func costMinorUnits(cost *money.Money) *int64 {
+	if cost == nil {
+		return nil
+	}
+	return &cost.MinorUnits
+}
+
+func costCurrency(cost *money.Money) *money.Currency {
+	if cost == nil {
+		return nil
+	}
+	return &cost.Currency
 }

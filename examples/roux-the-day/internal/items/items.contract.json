@@ -21,6 +21,8 @@
       "at": "time?",
       "done": "boolean",
       "estimate": "integer?",
+      "cost": "money?",
+      "finishedAt": "moment?",
       "assigneeNames": "text[]",
       "version": "integer",
       "notes": "text",
@@ -66,6 +68,8 @@
         "at": "time?",
         "assigneeIds": { "type": "id[]", "max": 50 },
         "estimate": { "type": "integer", "min": 0, "max": 1440, "optional": true },
+        "cost": "money?",
+        "finishedAt": "moment?",
         "done": "boolean?"
       },
       "result": "Added"
@@ -81,6 +85,8 @@
         "at": "time?",
         "assigneeIds": { "type": "id[]", "min": 1, "max": 50 },
         "estimate": { "type": "integer", "min": 0, "max": 1440, "optional": true },
+        "cost": "money?",
+        "finishedAt": "moment?",
         "done": "boolean?",
         "version": "integer"
       },

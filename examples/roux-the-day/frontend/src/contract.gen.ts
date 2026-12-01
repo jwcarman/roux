@@ -1,7 +1,8 @@
 // Generated from the contract files by roux generate. Do not edit.
 
 import { z } from "zod";
-import { boolean, date, id, integer, list, text, time } from "@jwcarman/roux-web/form";
+import { boolean, date, id, integer, list, moment, money, text, time } from "@jwcarman/roux-web/form";
+import type { Money } from "@jwcarman/roux-web/money";
 
 export interface AddItem {
   title: string;
@@ -9,6 +10,8 @@ export interface AddItem {
   at?: string | null;
   assigneeIds?: string[];
   estimate?: number | null;
+  cost?: Money | null;
+  finishedAt?: string | null;
   done?: boolean | null;
 }
 
@@ -40,6 +43,8 @@ export interface Detail {
   at: string | null;
   done: boolean;
   estimate: number | null;
+  cost: Money | null;
+  finishedAt: string | null;
   assigneeNames: string[];
   version: number;
   notes: string;
@@ -92,6 +97,8 @@ export interface UpdateItem {
   at?: string | null;
   assigneeIds?: string[];
   estimate?: number | null;
+  cost?: Money | null;
+  finishedAt?: string | null;
   done?: boolean | null;
   version: number;
 }
@@ -117,6 +124,8 @@ export const commandSchemas = {
     at: time().optional(),
     assigneeIds: list(id()).max(50),
     estimate: integer().min(0).max(1440).optional(),
+    cost: money().optional(),
+    finishedAt: moment().optional(),
     done: boolean().optional(),
   }),
   deleteItem: z.object({
@@ -130,6 +139,8 @@ export const commandSchemas = {
     at: time().optional(),
     assigneeIds: list(id()).min(1).max(50),
     estimate: integer().min(0).max(1440).optional(),
+    cost: money().optional(),
+    finishedAt: moment().optional(),
     done: boolean().optional(),
     version: integer(),
   }),

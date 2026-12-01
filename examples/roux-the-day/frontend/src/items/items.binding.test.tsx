@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { beforeEach, describe, expect, it } from "vitest";
@@ -102,7 +102,16 @@ describe("the items surface", () => {
 
     expect(await screen.findByRole("link", { name: "Order the venue" })).toBeInTheDocument();
     expect(added).toEqual([
-      { title: "Order the venue", day: null, at: null, assigneeIds: [], estimate: null, done: false },
+      {
+        title: "Order the venue",
+        day: null,
+        at: null,
+        assigneeIds: [],
+        estimate: null,
+        cost: null,
+        finishedAt: null,
+        done: false,
+      },
     ]);
     expect(openCount()).toBe("2");
     expect(await screen.findByText("Item added")).toBeInTheDocument();
@@ -117,7 +126,18 @@ describe("the items surface", () => {
     await userEvent.click(screen.getByRole("button", { name: "Add item" }));
 
     expect(await screen.findByText("Item added")).toBeInTheDocument();
-    expect(added).toEqual([{ title: "Standup", day: null, at: "09:30", assigneeIds: [], estimate: null, done: false }]);
+    expect(added).toEqual([
+      {
+        title: "Standup",
+        day: null,
+        at: "09:30",
+        assigneeIds: [],
+        estimate: null,
+        cost: null,
+        finishedAt: null,
+        done: false,
+      },
+    ]);
     expect(screen.getByLabelText<HTMLInputElement>(/^Time/).value).toBe("");
   });
 
@@ -134,7 +154,16 @@ describe("the items surface", () => {
 
     expect(await screen.findByText("Item added")).toBeInTheDocument();
     expect(added).toEqual([
-      { title: "Plan", day: null, at: null, assigneeIds: ["u-2", "u-1"], estimate: null, done: false },
+      {
+        title: "Plan",
+        day: null,
+        at: null,
+        assigneeIds: ["u-2", "u-1"],
+        estimate: null,
+        cost: null,
+        finishedAt: null,
+        done: false,
+      },
     ]);
     expect(screen.queryByRole("button", { name: /^Remove/ })).toBeNull();
   });
@@ -149,10 +178,44 @@ describe("the items surface", () => {
 
     expect(await screen.findByText("Item added")).toBeInTheDocument();
     expect(added).toEqual([
-      { title: "Fixed the sink", day: null, at: null, assigneeIds: [], estimate: 30, done: true },
+      {
+        title: "Fixed the sink",
+        day: null,
+        at: null,
+        assigneeIds: [],
+        estimate: 30,
+        cost: null,
+        finishedAt: null,
+        done: true,
+      },
     ]);
     await waitFor(() => expect(screen.getByRole("spinbutton", { name: /^Estimate/ })).toHaveValue(""));
     expect(screen.getByRole("checkbox", { name: "Done" })).not.toBeChecked();
+  });
+
+  it("adds an item with its cost and when it was finished, as the organization's time, and both clear", async () => {
+    open();
+    await screen.findByRole("table", {}, { timeout: 5000 });
+    await userEvent.type(screen.getByLabelText(/^New item/), "Order the venue");
+    await userEvent.type(screen.getByLabelText(/^Cost/), "450.50");
+    fireEvent.change(screen.getByLabelText(/^Finished at/), { target: { value: "2026-11-25T09:30" } });
+    await userEvent.click(screen.getByRole("button", { name: "Add item" }));
+
+    expect(await screen.findByText("Item added")).toBeInTheDocument();
+    expect(added).toEqual([
+      {
+        title: "Order the venue",
+        day: null,
+        at: null,
+        assigneeIds: [],
+        estimate: null,
+        cost: { minorUnits: 45050, currency: "USD" },
+        finishedAt: "2026-11-25T14:30:00.000Z",
+        done: false,
+      },
+    ]);
+    await waitFor(() => expect(screen.getByLabelText(/^Cost/)).toHaveValue(""));
+    expect(screen.getByLabelText(/^Finished at/)).toHaveValue("");
   });
 
   it("shows the server's word on a field under that field", async () => {
@@ -161,7 +224,18 @@ describe("the items surface", () => {
     await userEvent.type(screen.getByLabelText(/New item/), "Taken");
     await userEvent.click(screen.getByRole("button", { name: "Add item" }));
     expect(await screen.findByText("Another item has that title")).toBeInTheDocument();
-    expect(added).toEqual([{ title: "Taken", day: null, at: null, assigneeIds: [], estimate: null, done: false }]);
+    expect(added).toEqual([
+      {
+        title: "Taken",
+        day: null,
+        at: null,
+        assigneeIds: [],
+        estimate: null,
+        cost: null,
+        finishedAt: null,
+        done: false,
+      },
+    ]);
     expect(screen.queryByText("Could not save")).not.toBeInTheDocument();
   });
 
