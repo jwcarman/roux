@@ -173,10 +173,23 @@ texts](email.md#texts)), and `app.SMSFromEnv(email)` is its module. In `cmd/serv
 the email module: `texts, err := app.SMSFromEnv(email)` (return the error), and list it after `email`:
 `mods = append(mods, email, texts, members, cqrs.Module{})`. It migrates `roux-sms` on the next start.
 An app that defines no text needs no settings; one that does needs `SMS_PROVIDER=twilio`,
-`TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN` and `SMS_FROM` once deployed. Mail's delivery moved out of
-sign-in: `emaillink.Message`, `Sender`, `SenderFunc` and `SMTPSender` are `mail.Message`, `mail.Sender`,
-`mail.SenderFunc` and `mail.SMTP`, and `emaillink.Config.Sender` is a `mail.Sender`. An app never names
-them (`app.EmailLinkFromEnv` wires them); code that did is named by the compiler.
+`TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN` and `SMS_FROM` once deployed.
+
+**The outbox, and naming the mail provider.** Every email and text now goes through the outbox
+([Email and texts](email.md#delivery)): queued in the command's transaction, delivered after it
+commits, its status kept. It migrates `roux-outbox`, `roux-mail` and River's tables on the next start.
+
+- **A deployed app sets `MAIL_PROVIDER`.** Behind an `https://` `PUBLIC_URL`, startup stops without
+  it. For the SMTP server the app used: `MAIL_PROVIDER=smtp` and its `SMTP_ADDR` (which has no
+  default now). For delivery reports and bounces: `MAIL_PROVIDER=resend` with `RESEND_API_KEY`,
+  `RESEND_WEBHOOK_SECRET` and `MAIL_FROM` ([Sending with Resend](email.md#sending-with-resend)).
+- `emaillink.Message` and `emaillink.SMTPSender` are `mail.Message` and `mail.SMTP`;
+  `emaillink.Sender`, `SenderFunc` and `Config.Sender` are gone. An app never names them
+  (`app.EmailLinkFromEnv` wires delivery); code that did is named by the compiler.
+- An invitation's `linkSent` is true once its email is queued; whether it arrived is the message's
+  status.
+- The `mailpit` service binding and `E2E_MAILPIT_URL` are gone: the dev server and the end-to-end
+  suite read the inbox (`/api/roux/inbox`).
 
 **Start places, moments, card links.** The catalog is 0.12.0. Nothing to change: a `moment` column format, a
 CardList's `link`, a Dialog's `adds` and `variant`, several `start` places in the navigation (one per role; the
@@ -226,6 +239,12 @@ shows under the field that sent it. A test that matched the old `detail` names i
 | `cmd/server/permissions_test.go` | Delete `TestTheFrontEndListsEveryPermission`; keep the grants test. |
 | `cmd/server/modules.go` | Delete `endpoints()`; `permissions()` lists each feature's generated `Permissions`; add `app.SMSFromEnv(email)` after the email module (above). |
 | `frontend/package.json` | `"surfaces": "roux-surface-types"`, `"surfaces:check": "roux-surface-types --check"`. |
+| `compose.yaml` | Take the template's: Mailpit is gone, and the app service sets `MAIL_PROVIDER: inbox` and `SMS_PROVIDER: inbox`. |
+| `Makefile` | `services` starts Postgres alone (take the template's). |
+| `scripts/dev.sh` | Take the template's: it names the inbox in place of Mailpit. |
+| `cmd/e2eservices/main.go`, `main_test.go` | Take the template's: they find the database only. |
+| `e2e/run.sh`, `e2e/playwright.config.ts` | Take the template's: the server runs with `MAIL_PROVIDER=inbox SMS_PROVIDER=inbox`, and no `E2E_MAILPIT_URL`. |
+| `e2e/tests/helpers.ts` | Take the template's: it reads the inbox's API, and adds `bounce`. Merge any helpers the app added. |
 
 Replace `.claude/skills/roux/` with the fresh app's copy.
 

@@ -287,3 +287,25 @@ made overnight without James are marked *call*, for his review.
 - **A DataList item has no tone for plain text.** "Why not delivered: Email to dana@example.com bounced" reads
   plain; only the Delivery badge beside it is red. *roux could:* `tone` on a DataList item (danger, warning), as a
   Card and a Stat have.
+- **Delivery was missing, and now isn't.** Before this round an estimate said "Sent" when roux had handed the
+  email to SMTP, and a bounce was invisible: the owner learned of a typo when the customer called. Now each
+  message carries the record it is about (`outbox.About`), its status lands in `roux_message`, and the estimate
+  and invoice views left join `roux_delivery`: three columns and a badge, no Go. A bounced address is refused
+  on the next send (`mail.ErrSuppressed`), and Northside's `Contact.Send` falls back to a text.
+- **The roll-up belongs in roux, the words in the app.** `roux_delivery` says `delivered`, `sent`, `sending` or
+  `not_delivered`; Northside's view turns them into "Delivered" and "Not delivered". A second app will write the
+  same `case`. *roux could:* a `delivery` kind in the contract whose badge and words are roux's.
+- **The catalog has no "status with a reason".** Delivery is three DataList items (the badge, "Why not
+  delivered", "Delivery note"), each `hideWhenEmpty`. One item that shows a badge with its reason beneath would
+  read better and cost one line. *roux could:* a DataList item `detail` path shown under its value.
+- **River costs tests something.** `Assemble` starts River, so every test that assembles modules must drain the
+  kit (`t.Cleanup(k.Drain)`) or River outlives the test database and logs "pool is closed". rouxtest polls
+  every 25ms without LISTEN, and `a.Emails()` waits for the queue to settle; the suite got no slower that we
+  could measure, but a test that forgets to drain fails noisily, not loudly. *roux could:* have
+  `rouxtest`/`app` tests register the drain themselves.
+- **Ties on a frozen clock.** Tests freeze time, so two messages queued in one test share `queued_at`, and
+  "latest" was a coin toss: resend-then-decline flaked. `roux_message.seq` breaks the tie; any roux table read
+  as "latest" under a frozen clock needs one.
+- **Mailpit was one more container and one more API.** The inbox replaces it for dev and e2e: the same page
+  for a person and JSON for Playwright, and its buttons play the provider (bounce, deliver, reply STOP), which
+  Mailpit could not.

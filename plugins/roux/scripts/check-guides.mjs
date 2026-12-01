@@ -25,7 +25,7 @@ const webEntries = Object.keys(JSON.parse(readFileSync(join(root, "web/roux-web/
 // with. Their exported top-level names are the Go API the docs must cover.
 const goPackages = [
   "app", "problem", "api", "page", "users", "authz", "activity", "money", "organization", "pgdb",
-  "rouxtest", "authn/authntest", "cqrs", "links", "mail", "sms",
+  "rouxtest", "authn/authntest", "cqrs", "links", "mail", "sms", "outbox",
 ];
 // Exported but not for apps: wiring app.Main does, and helpers roux's own packages share.
 const excludedGo = new Set([
@@ -34,8 +34,13 @@ const excludedGo = new Set([
   "api.ErrorRenderer", "api.HandlerFunc", "api.Prefix", "api.Recoverer", "api.RouxPrefix", "api.NewMux",
   "authz.Service", "page.DefaultTiebreak", "organization.NewCalendar", "organization.NewContext",
   "pgdb.RegisterErrors", "pgdb.Order", "authntest.NewClock", "authntest.NewWith", "authntest.NewWithConfig",
-  "links.Migration", "mail.Config", "mail.New", "mail.SMTP", "mail.SenderFunc", "mail.Layout",
-  "app.SMS", "sms.Config", "sms.New", "sms.Twilio", "sms.TwilioWebhook", "sms.ToMail", "sms.Defined",
+  "links.Migration", "mail.Config", "mail.New", "mail.SMTP", "mail.Layout", "mail.Resend", "mail.ResendWebhook",
+  "mail.ResendWebhookPath", "mail.Suppress", "mail.Migration",
+  "app.SMS", "sms.Config", "sms.New", "sms.Twilio", "sms.TwilioWebhook", "sms.Defined", "sms.Migration",
+  // The outbox's machinery: the email module opens it and wires the providers; apps name About.
+  "outbox.Config", "outbox.New", "outbox.DB", "outbox.Email", "outbox.Text", "outbox.EmailProvider",
+  "outbox.TextProvider", "outbox.Permanent", "outbox.ErrPermanent", "outbox.Migration", "outbox.Update",
+  "outbox.Inbox", "outbox.InboxActions", "outbox.InboxMessage", "outbox.InboxRoutes", "outbox.InboxPath",
 ]);
 
 const problems = [];

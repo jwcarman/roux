@@ -9,9 +9,9 @@ All notable changes to this project are documented in this file. The format foll
 ### Added
 
 - **Texts** (package `sms`): an app's text is a file in the feature's `texts/` folder, `sms.Define` and
-  `Send(ctx, tx, k.SMS, to, values)` from a command, delivered after the commit, as an app's own emails are. Twilio delivers them
-  (`SMS_PROVIDER=twilio`, `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `SMS_FROM`); in development they
-  go to Mailpit as emails. A number is read in the organization's country. STOP opts a number out
+  `Send(ctx, tx, k.SMS, to, about, values)` from a command, queued in its transaction, as an app's own emails are. Twilio delivers them
+  (`SMS_PROVIDER=twilio`, `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `SMS_FROM`), and reports each
+  one's delivery; in development they go to the inbox. A number is read in the organization's country. STOP opts a number out
   (`sms.ErrOptedOut`), START back in, HELP is answered, through a signed Twilio webhook at
   `/api/roux/sms/twilio`. `app.SMSFromEnv(email)` is the module, `Kit.SMS` the texter, and
   `rouxtest`'s `a.Texts()` and `a.TextIn(from, body)` test them.
@@ -73,10 +73,28 @@ All notable changes to this project are documented in this file. The format foll
   which a surface shows as "This link no longer works", with no Retry.
 - **The app's own emails** (`mail`): `mail.Define(emails, "estimate-sent", sample)` reads
   `emails/estimate-sent.txt` and `.html` (`.App`, `.BrandColor`, `.Values`) and renders the sample at
-  start-up, panicking with the fix; `Send(ctx, k.Mail, to, values)` renders at once and delivers once
-  the command commits. `Kit.Mail` is the app's mailer, and `rouxtest`'s `a.Emails()` the emails sent.
-- **`pgdb.AfterCommit`**: work that runs once a command's transaction commits, never on rollback;
-  `pgdb.ErrNoTransaction` outside a command. cqrs gives every command's `Run` the context for it.
+  start-up, panicking with the fix; `Send(ctx, tx, k.Mail, to, about, values)` renders at once and
+  queues it in the command's transaction. `Kit.Mail` is the app's mailer, and `rouxtest`'s
+  `a.Emails()` the emails sent.
+- **The outbox** (package `outbox`): every email and text, sign-in's included, is queued in the
+  command's transaction and delivered by River after it commits, tried again over about an hour.
+  `roux_message` keeps each message's status (`outbox.Queued`, `Sent`, `Delivered`, `Bounced`,
+  `Failed`), never its content, about the record it was sent for (`outbox.About{Kind, ID}`); the
+  view `roux_delivery` rolls them up per record (`delivered`, `sent`, `sending`, `not_delivered`,
+  with a warning and a failure), for a record's view to join. `Kit.Outbox` is the app's outbox.
+- **`MAIL_PROVIDER`**: `resend` (Resend's API, `RESEND_API_KEY`, `RESEND_WEBHOOK_SECRET`; its signed
+  webhook at `/api/roux/mail/resend` moves statuses to delivered and bounced), `smtp` (`SMTP_ADDR`),
+  or `inbox`. A hard bounce or a spam complaint suppresses the address: the next `Send` to it is
+  `mail.ErrSuppressed`.
+- **The inbox**, for development and test servers (`MAIL_PROVIDER=inbox`, `SMS_PROVIDER=inbox`, the
+  default on an `http://` `PUBLIC_URL`): nothing is sent; every email and text is kept and shown at
+  `/api/roux/inbox`, a list that opens each message whole, with buttons that mark it delivered,
+  bounced or failed and reply to a text. `/api/roux/inbox/messages?to=` is the same as JSON, for the
+  end-to-end tests. The startup log names it in a WARN.
+- **`rouxtest`**: `a.EmailBounced(address)`, `a.EmailDelivered(address)`, `a.TextDelivered(number)`
+  and `a.TextFailed(number)` play the provider's reports.
+- **`pgdb.AfterCommit`**: work that runs once a command's transaction commits, never on rollback.
+  cqrs gives every command's `Run` the context for it.
 - **`app.PublicURL()`**, where browsers reach the app, for an email's links.
 - **`PublicFrame`** (`@jwcarman/roux-web/navigation`): a customer's page, in the app's name, with a
   Print button, as a sheet that prints alone.
@@ -84,8 +102,14 @@ All notable changes to this project are documented in this file. The format foll
 
 ### Changed
 
-- **Mail's delivery moved out of sign-in**: `emaillink.Message`, `Sender`, `SenderFunc` and
-  `SMTPSender` are `mail.Message`, `mail.Sender`, `mail.SenderFunc` and `mail.SMTP`.
+- **Mail's delivery moved out of sign-in, into the outbox**: `emaillink.Message` is `mail.Message`
+  and `emaillink.SMTPSender` is `mail.SMTP`, a provider the outbox hands each email to.
+- **A deployed app names its mail provider.** Behind an `https://` `PUBLIC_URL`, `MAIL_PROVIDER`
+  unset stops startup, listing `resend, smtp, inbox`; `SMTP_ADDR` has no default
+  (`localhost:1025` was Mailpit's). An invitation's `linkSent` says the email was queued.
+- **Mailpit is gone from the template**: `compose.yaml` runs Postgres alone, the dev server and the
+  end-to-end suite use the inbox, and `e2e/tests/helpers.ts` reads it (`bounce(request, address)`
+  reports a bounce).
 - **The template needs Go 1.27.4** (`go 1.27.4` in its `go.mod`): Go 1.27.0's `net/http` and `crypto/x509` have
   known vulnerabilities (GO-2026-6859, GO-2026-6809, GO-2026-6617).
 - **A DataList's values line up**: its labels share one column, as wide as the longest, and its `money` and
@@ -112,6 +136,8 @@ All notable changes to this project are documented in this file. The format foll
 
 ### Removed
 
+- **`emaillink.Sender`, `emaillink.SenderFunc` and `emaillink.Config.Sender`**: the outbox delivers.
+- **The `mailpit` service binding** and `E2E_MAILPIT_URL`.
 - **`rouxtest.ContractFile`, `rouxtest.PermissionsFile` and `cqrs.TypeScript`.** The contract files
   are the source; see the upgrading guide's 0.12.0 to 0.13.0.
 

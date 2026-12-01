@@ -97,6 +97,28 @@ with `a.At(moment)` or `a.Clock.Advance(d)`. Sessions expire on the same clock: 
 weeks ahead signs everyone out, and the next request is `401`. Sign the person in again after
 moving it.
 
+### Emails and texts
+
+`a.Kit()` delivers through the outbox to the inbox, as a development server does, so a test reads
+what the app sent:
+
+- `a.Emails()` is every email sent so far, oldest first (`To`, `Subject`, `Text`, `HTML`), once its
+  command committed; `a.Texts()` every text (`To`, in E.164, and `Body`). Each waits for the outbox to
+  deliver what is queued first.
+- `a.EmailBounced(address)` is a hard bounce of the latest email to the address, as Resend reports
+  one: the message is `bounced` and the address suppressed, so the app's next email to it is
+  `mail.ErrSuppressed`. `a.EmailDelivered(address)` is the report that it arrived.
+- `a.TextDelivered(number)` and `a.TextFailed(number)` are Twilio's reports on the latest text to the
+  number; `a.TextIn(number, body)` is a reply from it (`"STOP"`).
+
+A test of what the owner sees reads the record's view afterwards: an estimate whose email bounced
+shows `Not delivered`, with why.
+
+```go
+a.EmailBounced("dana@example.com")
+// the estimate's delivery is now "Not delivered": "Email to dana@example.com bounced"
+```
+
 ### What to test
 
 One test per behaviour, named for it, and one per refusal, asserting its status and its words:
@@ -469,33 +491,29 @@ string the endpoint received.
 
 ## Playwright
 
-The end-to-end suite (`e2e/`) drives the app in Chromium against a real database and a real mail
-catcher. `make e2e` runs it: `e2e/run.sh` makes the database `app_e2e` afresh (`cmd/e2eservices`,
+The end-to-end suite (`e2e/`) drives the app in Chromium against a real database, its emails and
+texts kept in the inbox (`MAIL_PROVIDER=inbox`, `SMS_PROVIDER=inbox`). `make e2e` runs it: `e2e/run.sh` makes the database `app_e2e` afresh (`cmd/e2eservices`,
 which needs no Postgres tools), builds the server and starts it on <http://localhost:8099>, and runs the
 suite there, so `make dev`'s server and data are left alone. Pass Playwright arguments with
 `make e2e ARGS="tests/user.spec.ts"`.
 
-It starts no services. On your machine, `make services` starts PostgreSQL and Mailpit in Docker
-(`make dev` does too). Anywhere else, such as a build container without Docker, give it theirs:
-
-| Variable | What it is | Default |
-| --- | --- | --- |
-| `DATABASE_URL` | A database on the Postgres server to use; `app_e2e` is made beside it | `postgres://app:app@localhost:5432/app` |
-| `SMTP_ADDR` | Mailpit's SMTP `host:port`, where the server sends sign-in mail | `localhost:1025` |
-| `E2E_MAILPIT_URL` | Mailpit's web address, where the suite reads that mail | `http://localhost:8025` |
-
-Each also comes as the app's settings do: from a service binding (`postgresql`, `smtp`, `mailpit`), or
-from `.env` ([Settings](getting-started.md#where-settings-come-from)). `cmd/e2eservices` finds them,
-makes the database and checks Mailpit for run.sh. When Postgres or Mailpit does not answer, run.sh
-stops, naming the address it tried. The Go tests
-take `TEST_DATABASE_URL` the same way (otherwise each package starts a Postgres container). With
-all four set, `make verify` runs every check without Docker.
+It starts no services. On your machine, `make services` starts PostgreSQL in Docker (`make dev`
+does too). Anywhere else, such as a build container without Docker, give it one: `DATABASE_URL`, a
+database on the Postgres server to use (default `postgres://app:app@localhost:5432/app`), beside
+which `app_e2e` is made. It also comes as the app's settings do: from a service binding
+(`postgresql`), or from `.env` ([Settings](getting-started.md#where-settings-come-from)).
+`cmd/e2eservices` finds it and makes the database for run.sh; when Postgres does not answer, run.sh
+stops, naming the address it tried. The Go tests take `TEST_DATABASE_URL` the same way (otherwise
+each package starts a Postgres container). With both set, `make verify` runs every check without
+Docker.
 
 The suite also takes the address of the app (`E2E_BASE_URL`) and the owner run.sh makes
 (`E2E_OWNER_EMAIL`, `E2E_OWNER_NAME`).
 
 The suite signs in as a user does: it asks for a link on the sign-in page, reads the link from
-Mailpit's API, and opens it. Passkeys use Chrome's virtual authenticator (the DevTools `WebAuthn`
+the inbox's API (`/api/roux/inbox/messages?to=`, in `e2e/tests/helpers.ts`), and opens it. A test
+that needs a bounce calls `bounce(request, address)`, which reports the latest email to the address
+bounced, as the provider's webhook would. Passkeys use Chrome's virtual authenticator (the DevTools `WebAuthn`
 domain). Requests a test intercepts are sign-in's, under `/api/roux/auth`.
 
 ### The Content-Security-Policy test

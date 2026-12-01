@@ -132,15 +132,17 @@ it("asks for the done items, from the first page, when Done is chosen", async ()
 
 ## Playwright
 
-`e2e/` holds the template's Playwright suite; it signs in by the email link read from Mailpit.
+`e2e/` holds the template's Playwright suite; it signs in by the email link read from the inbox's
+API (`/api/roux/inbox/messages?to=`; the server runs with `MAIL_PROVIDER=inbox SMS_PROVIDER=inbox`).
+`bounce(request, address)` in `e2e/tests/helpers.ts` bounces the latest email to an address.
 `make e2e` runs it against a fresh copy of the app on port 8099 (`make e2e ARGS="tests/x.spec.ts"`
 for one file). The skill's check script does not run it.
 
-- It starts nothing: `make services` first (Postgres and Mailpit in Docker), or give `DATABASE_URL`
-  (a database on the server; `app_e2e` is made beside it), `SMTP_ADDR` and `E2E_MAILPIT_URL` as
-  variables, service bindings or `.env` lines (app-setup.md). `cmd/e2eservices` finds them for run.sh.
+- It starts nothing: `make services` first (Postgres in Docker), or give `DATABASE_URL` (a database
+  on the server; `app_e2e` is made beside it) as a variable, service binding or `.env` line
+  (app-setup.md). `cmd/e2eservices` finds it for run.sh.
 - `make verify`, fastest first: static checks (Go's and the front end's, `npm run typecheck`
-  included), the tests (Go, Vitest), `make build`, then the suite. With those three and `TEST_DATABASE_URL` set it needs no Docker.
+  included), the tests (Go, Vitest), `make build`, then the suite. With `DATABASE_URL` and `TEST_DATABASE_URL` set it needs no Docker.
 
 ## Check
 

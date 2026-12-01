@@ -92,7 +92,7 @@ name anything wrong. The TypeScript language server may not start (TypeScript 7 
 | Money | `references/money.md` (~1,100 tokens) |
 | Today, the organization's zone and week, dates and times in columns, a date in the URL, formatting | `references/dates.md` (~1,500 tokens) |
 | A record's history, an activity feed | `references/activity-log.md` (~2,000 tokens) |
-| The emails roux sends, rewording one, the app's own emails (`mail`), texts to customers and opt-outs (`sms`, Twilio), an emailed link to a customer's page (`links`), SMTP and SMS settings | `references/email.md` (~2,800 tokens) |
+| The emails roux sends, rewording one, the app's own emails (`mail`), texts to customers and opt-outs (`sms`, Twilio), whether they arrived (`outbox`, `roux_delivery`), bounces, an emailed link to a customer's page (`links`), the mail and SMS providers, the inbox | `references/email.md` (~3,400 tokens) |
 | roux's A2UI catalog: defining a component, its types and props, translating for the A2UI SDK, `surfaceComponents` | `references/a2ui-catalog.md` (~1,400 tokens) |
 | Upgrading the app to a new roux release | `references/upgrading.md` (~3,000 tokens) |
 

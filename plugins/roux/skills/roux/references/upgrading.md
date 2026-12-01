@@ -103,9 +103,16 @@ Template files:
   `go 1.27.4` (1.27.0's standard library has known vulnerabilities).
 - Texts (`sms`, `email.md`): in `cmd/server/modules.go` add `texts, err := app.SMSFromEnv(email)` and
   `mods = append(mods, email, texts, members, cqrs.Module{})`; it migrates `roux-sms`. Deployed apps that
-  define a text need `SMS_PROVIDER=twilio`, `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `SMS_FROM`. Mail's
-  delivery moved: `emaillink.Message`/`Sender`/`SenderFunc`/`SMTPSender` are `mail.Message`/`Sender`/
-  `SenderFunc`/`SMTP` (apps never name them; the compiler names any use).
+  define a text need `SMS_PROVIDER=twilio`, `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `SMS_FROM`.
+- The outbox (`email.md`): every email and text is queued in the command's transaction; River's
+  tables, `roux-outbox` and `roux-mail` migrate on the next start. A deployed app must set
+  `MAIL_PROVIDER` (`smtp` with `SMTP_ADDR`, which has no default now, or `resend` with
+  `RESEND_API_KEY`, `RESEND_WEBHOOK_SECRET`, `MAIL_FROM`). `emaillink.Message`/`SMTPSender` are
+  `mail.Message`/`mail.SMTP`; `emaillink.Sender`, `SenderFunc`, `Config.Sender` are gone (apps never
+  name them; the compiler names any use). `linkSent` means queued. Mailpit is gone: template files
+  `compose.yaml`, `Makefile`, `scripts/dev.sh`, `cmd/e2eservices/`, `e2e/run.sh`,
+  `e2e/playwright.config.ts`, `e2e/tests/helpers.ts` (take the template's; merge the app's own
+  helpers). The `mailpit` binding and `E2E_MAILPIT_URL` are gone.
 - New, nothing to change (catalog 0.12.0): `moment` format, CardList `link`, Dialog `adds`/`variant`, a
   `start` place per role, `users.ActiveMembersWith`/`MustBeActiveWith`.
 - Charts (catalog 0.11.0, `BarChart`): add `"@chakra-ui/charts": "^3.38.0"` and `"recharts": "^3.11.3"` to

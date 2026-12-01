@@ -3,9 +3,11 @@
 roux sends the emails that sign-in needs, finished: each names the app, wears its brand colour,
 and comes as plain text and as HTML. The app writes none of them, and may reword any of them. The
 app's own emails (an estimate sent to a customer) are two template files and one `Send`, in the same
-card; a link in one can open a record to its customer with no sign-in. Delivery is SMTP, configured
-from the environment. The app's texts are written and sent the same way, one file and one `Send`,
-through a provider (Twilio) that the environment names ([Texts](#texts)).
+card; a link in one can open a record to its customer with no sign-in. Each is queued in the
+command's transaction and delivered after it commits, by the provider the environment names (Resend,
+SMTP, or the inbox in development), and the app can show whether it arrived ([Delivery](#delivery)).
+The app's texts are written and sent the same way, one file and one `Send`, through Twilio
+([Texts](#texts)).
 
 ## The emails
 
@@ -97,26 +99,35 @@ never reaches a customer. The HTML sits in the same card as roux's emails (the a
 `Send` sends it, from a command's `Run`:
 
 ```go
-err := estimateSent.Send(ctx, s.Mail, customerEmail, SentEmail{...})
+about := outbox.About{Kind: "estimate", ID: estimateID}
+err := estimateSent.Send(ctx, tx, s.Mail, customerEmail, about, SentEmail{...})
 ```
 
-`s.Mail` is the app's `*mail.Mailer`, `k.Mail` on the Kit, handed to the feature's service when it
-mounts, as `k.Pool` is. `Send` renders the email at once (so one that cannot render fails the
-command) and delivers it after the command's transaction commits: a refused or failed command sends
-nothing, and a slow mail server never holds a command up. An address that is not one is refused; a
-failed delivery is logged as an ERROR, and the change stands. Called outside a command it is
-`pgdb.ErrNoTransaction`: there is no commit to wait for.
+`tx` is the command's transaction, which `Run` is given. `s.Mail` is the app's `*mail.Mailer`,
+`k.Mail` on the Kit, handed to the feature's service when it mounts, as `k.Pool` is. `about` is the
+record the email is about (`outbox.About`, from package `github.com/jwcarman/roux/outbox`): its kind
+and id, which is how the app later shows whether the email arrived ([Delivery](#delivery)). An
+`About` without a kind or an id is refused.
 
-That wait is `pgdb.AfterCommit(ctx, fn)`, which `Send` uses and an app may too, for any work that
-must not happen unless the change is kept: `fn` runs once the transaction commits and never if it
-rolls back. cqrs gives every command's `Run` the context for it (`pgdb.WithAfterCommit`, which an
-app never calls).
+`Send` renders the email at once (so one that cannot render fails the command) and queues it in the
+command's transaction: it goes out once the transaction commits, and a refused or failed command
+sends nothing. A slow or down mail service never holds a command up: the outbox delivers in the
+background and tries again (eight tries over about an hour). An address that is not one is refused.
+An address that bounced before, or whose owner marked an email as spam, is `mail.ErrSuppressed`, and
+nothing is queued: test for it with `errors.Is` and tell the user what to do ("Dana Diaz's email
+address bounced: correct it on their page"). Called without a transaction it is
+`pgdb.ErrNoTransaction`.
+
+`pgdb.AfterCommit(ctx, fn)` is the same wait for an app's own work that must not happen unless the
+change is kept: `fn` runs once the transaction commits and never if it rolls back. cqrs gives every
+command's `Run` the context for it (`pgdb.WithAfterCommit`, which an app never calls).
 
 Dates and money in an email are the app's to write, as text in `Values`: `money.Money.Format` with
 the organization's locale, and a `time.Time`'s `Format("January 2, 2006")`.
 
-In tests, `rouxtest.App`'s Kit sends to an outbox in memory, and `a.Emails()` returns every email
-sent so far, oldest first (`To`, `Subject`, `Text`, `HTML`), once its command committed.
+In tests, `rouxtest.App`'s Kit delivers to the inbox, and `a.Emails()` returns every email sent so
+far, oldest first (`To`, `Subject`, `Text`, `HTML`), once its command committed
+([Testing](testing.md#emails-and-texts)).
 
 ## Emailed links
 
@@ -147,53 +158,123 @@ name and logo, a Print button, and the record as a sheet that prints without the
 
 ## Delivery
 
-Every email, sign-in's and the app's own, is a `mail.Message` (`To`, `Subject`, `Text`, `HTML`) handed to
-a `mail.Sender`: SMTP in an app, set up from the variables below, and a capture in `rouxtest`. An app
-never builds one.
+Every email and text, sign-in's and the app's own, goes through the outbox: `Send` queues it in the
+command's transaction, and once that commits a background worker (River, on the app's database)
+hands it to the provider. The outbox is `k.Outbox` on the Kit (an `*outbox.Outbox`, which the email
+module builds and starts; an app never builds one). roux keeps each message's status, never its
+content, in `roux_message`:
+
+| Status | What it means |
+| --- | --- |
+| `outbox.Queued` | Waiting to go out, or being tried again. |
+| `outbox.Sent` | The provider took it. |
+| `outbox.Delivered` | The provider reports it arrived. |
+| `outbox.Bounced` | The address does not exist (a hard bounce): it is suppressed, and the next `Send` to it is `mail.ErrSuppressed`. |
+| `outbox.Failed` | The provider refused it, or every try failed; the reason is kept. |
+
+A status only moves forward. The provider's reports (webhooks) move it from `sent` on.
+
+**Showing delivery on a record.** The view `roux_delivery` rolls up every message about a record,
+by `about_kind` and `about_id` (the `outbox.About` it was sent with), to one row: `state` is
+`delivered`, `sent`, `sending` or `not_delivered` (the best of the record's latest email and latest
+text), `warning` names a channel that failed while another arrived ("Email to dana@example.com
+bounced"), and `failure` names why nothing arrived. Left join it in the record's view, and list the
+outbox's migration before the feature's (`After: []string{"roux-outbox"}`):
+
+```sql
+select e.id, ...,
+       case d.state when 'delivered' then 'Delivered' when 'sent' then 'Sent' when 'sending' then 'Sending'
+                    when 'not_delivered' then 'Not delivered' end as delivery,
+       d.warning as delivery_warning, d.failure as delivery_failure
+  from estimate e
+  left join roux_delivery d on d.about_kind = 'estimate' and d.about_id = e.id;
+```
+
+The record has no row there until it is sent, so `delivery` is null: in the contract an optional
+choice, shown as a badge that hides when empty.
+
+### The provider
+
+`MAIL_PROVIDER` names who delivers the emails:
+
+| `MAIL_PROVIDER` | What it is |
+| --- | --- |
+| `resend` | Resend's API. Statuses come back by webhook: delivered, bounced, marked as spam. The one to use in production. |
+| `smtp` | Any SMTP server. Statuses stop at `sent`: SMTP reports nothing back. |
+| `inbox` | Nothing is sent: each email and text is kept for [the inbox](#the-inbox), for development and test servers. |
+| unset | The inbox, on an `http://` `PUBLIC_URL`; refused behind `https://`, so a real customer's email never goes to the inbox. |
 
 | Variable | What it is |
 | --- | --- |
-| `SMTP_ADDR` | The mail server, `host:port` (default `localhost:1025`: Mailpit, from `compose.yaml`). On port `465` the connection is TLS from the first byte; on any other port (`587`, the usual one) it is upgraded with STARTTLS. |
-| `MAIL_FROM` | The address every email is sent from (default `no-reply@localhost`). |
-| `SMTP_USERNAME`, `SMTP_PASSWORD` | The mail server's login (SendGrid, SES, Postmark and the like give one), both or neither. It is sent only over TLS, or to this machine. |
-| `SMTP_ALLOW_PLAINTEXT` | `true` to send without STARTTLS to a server off this machine, on a network you trust. Without it, such a server must offer STARTTLS. |
-| `EMAIL_RESEND_INTERVAL` | The least time between two emails to one address (default `60s`). |
-| `EMAIL_TOKEN_TTL` | How long a link and code stay valid (default `5m`). |
-| `PUBLIC_URL` | Where links point: `PUBLIC_URL/signin/link#token=...`; `app.PublicURL()` gives it to the app's own links. |
+| `MAIL_FROM` | The address every email is sent from (default `no-reply@localhost`; required with `resend`, on a domain verified there). |
+| `RESEND_API_KEY` | With `resend`: the API key (a secret). |
+| `RESEND_WEBHOOK_SECRET` | With `resend`: the webhook's signing secret (`whsec_...`, a secret). |
+| `SMTP_ADDR` | With `smtp`: the mail server, `host:port` (required). On port `465` the connection is TLS from the first byte; on any other port (`587`, the usual one) it is upgraded with STARTTLS. |
+| `SMTP_USERNAME`, `SMTP_PASSWORD` | With `smtp`: the server's login, both or neither. It is sent only over TLS, or to this machine. |
+| `SMTP_ALLOW_PLAINTEXT` | With `smtp`: `true` to send without STARTTLS to a server off this machine, on a network you trust. |
+| `EMAIL_RESEND_INTERVAL` | The least time between two sign-in emails to one address (default `60s`). |
+| `EMAIL_TOKEN_TTL` | How long a sign-in link and code stay valid (default `5m`). |
+| `PUBLIC_URL` | Where links point: `PUBLIC_URL/signin/link#token=...`; `app.PublicURL()` gives it to the app's own links. Resend's webhook is `PUBLIC_URL/api/roux/mail/resend`. |
 
-An email is sent after the change that causes it commits (an invitation stands even if its email
-fails, and the answer says whether it went: `linkSent`). Emails accepted a moment before the server
-stops still go out: the modules drain them during shutdown.
+A missing setting stops startup, naming it and the fix. The startup log says who delivers:
+`delivery email=resend texts=twilio` at INFO.
 
-In development, Mailpit catches every email; read them, and open their links, at
-<http://localhost:8025>. The end-to-end tests read the sign-in link from Mailpit's API
-([Testing](testing.md#playwright)).
+An invitation stands even if its email fails: the answer says it was queued (`linkSent`), and the
+message's status says whether it arrived. Messages queued a moment before the server stops are
+delivered when it starts again.
 
-### Sending for real
+### Sending with Resend
 
-An email service (Postmark, SendGrid, Mailgun, Amazon SES, Resend and the like) is an SMTP server
-too: every one of them offers SMTP beside its own API, and roux speaks SMTP, so a service is four
-settings and no code:
+1. **Verify the domain.** In Resend, add the sending domain and the DNS records it asks for (SPF,
+   DKIM, and a DMARC policy). Mail from an unverified domain is refused.
+2. Set `MAIL_PROVIDER=resend`, `RESEND_API_KEY`, and `MAIL_FROM` on that domain
+   (`"Northside Plumbing <hello@northside.example>"`).
+3. **Add the webhook.** In Resend, add the endpoint `PUBLIC_URL/api/roux/mail/resend` for the events
+   `email.sent`, `email.delivered`, `email.bounced` and `email.complained`, and set its signing
+   secret as `RESEND_WEBHOOK_SECRET`. roux refuses a request Resend didn't sign, or signed more than
+   five minutes ago.
+
+Each email carries its message's id to Resend, as the idempotency key (a retried try is never sent
+twice) and as a tag, which the webhook brings back. A permanent bounce marks the message `bounced`
+and suppresses the address; a complaint (marked as spam) suppresses the address. A temporary bounce
+changes nothing: Resend tries again.
+
+### Sending through SMTP
+
+Any other email service (Postmark, SendGrid, Mailgun, Amazon SES and the like) is an SMTP server too,
+so it is four settings and no code; its statuses stop at `sent`.
 
 ```sh
+MAIL_PROVIDER=smtp
 SMTP_ADDR=smtp.postmarkapp.com:587       # the service's SMTP host; 587 (STARTTLS) or 465 (TLS)
 SMTP_USERNAME=<the service's SMTP user>   # often an API key or token, per the service's SMTP page
 SMTP_PASSWORD=<its SMTP password>         # a secret: from the deployment's secret store
 MAIL_FROM=no-reply@yourdomain.com         # an address or domain the service has verified
 ```
 
-- **Verify the sender first.** A service sends only from an address or domain you have verified
-  with it (the DNS records it asks for: SPF, DKIM, and a DMARC policy), and mail from an
-  unverified one is refused or lands in spam.
+- **Verify the sender first**, as for Resend.
 - **Read the startup log.** An `SMTP_ADDR` that is not `host:port`, or a `MAIL_FROM` that is not
   an address, stops startup. Then, without holding startup up, roux connects to the mail server,
   secures the connection and signs in, sending nothing: `mail server ready` at INFO, or an ERROR
   naming what is wrong (`smtp: connect to ...`, `smtp: auth: the server refused SMTP_USERNAME and
   SMTP_PASSWORD`, an untrusted certificate, no STARTTLS). A mail server that is down does not stop
-  the app, and the readiness probe does not watch it; an email that fails to send later is logged
-  as an ERROR too, while the person is told only to check their email, as for any address.
+  the app; the outbox tries each email again until it goes or its tries run out.
 - A server that offers neither TLS nor STARTTLS is refused, so a link never crosses the network in
   the clear: on a relay inside a network you trust, `SMTP_ALLOW_PLAINTEXT=true`.
+
+### The inbox
+
+With `MAIL_PROVIDER=inbox` (or unset, in development) nothing is sent: every email and text is kept
+whole for the inbox page, `PUBLIC_URL/api/roux/inbox`, which the startup log names in a WARN. It
+lists the newest first, each with who it went to, its subject and its first words; click one to read
+it whole, links and all, and sign in from it. Its buttons play the provider's part: **Delivered**,
+**Bounced** (which suppresses the address, as a real bounce does), **Failed**, and, for a text,
+**Reply** (STOP, START, HELP) as from the customer's phone.
+
+`GET /api/roux/inbox/messages?to=<address or number>` is the same as JSON, newest first: what the
+end-to-end tests read a sign-in link from ([Testing](testing.md#playwright)).
+
+The inbox shows sign-in links to anyone who can reach the server: use it only with test data.
 
 ## Texts
 
@@ -233,19 +314,19 @@ the fix. A text sent with longer values than the sample's still goes, and the lo
 `Send` sends it, from a command's `Run`:
 
 ```go
-err := estimateTexted.Send(ctx, tx, s.SMS, customerPhone, SentText{...})
+err := estimateTexted.Send(ctx, tx, s.SMS, customerPhone, about, SentText{...})
 ```
 
-`tx` is the command's transaction, which `Run` is given: unlike an email, a text reads the opt-outs
-first, in it. `s.SMS` is the app's `*sms.Texter`, `k.SMS` on the Kit, handed to the feature's
-service when it mounts, as `k.Mail` is. As for an email, `Send` renders the text now and delivers it after the
-command commits, so a refused command sends nothing; a failed delivery is logged as an ERROR, and
-the change stands. The number may be written as people write it (`614-555-0142`) or with its
+`tx` is the command's transaction, which `Run` is given; the text reads the opt-outs in it.
+`s.SMS` is the app's `*sms.Texter`, `k.SMS` on the Kit, handed to the feature's service when it
+mounts, as `k.Mail` is. As for an email, `Send` takes the record it is about (`outbox.About`),
+renders the text now and queues it in the transaction, so a refused command sends nothing, and its
+status shows in `roux_delivery` beside the email's. The number may be written as people write it (`614-555-0142`) or with its
 country (`+16145550142`): it is read in the organization's country (`ORG_LOCALE`'s, `en-US` reads
 US numbers). One no text can go to (not a number, or `555-0142`, with no area code) is
 `sms.ErrNotAPhoneNumber`: refuse naming the person and the fix, so the owner hears of it now.
 `sms.Number(raw, region)` is that reading, and returns the number in E.164 (`+16145550142`). A
-provider that doesn't answer within 30 seconds is given up on, and the text logged as not sent.
+provider that doesn't answer within 30 seconds is tried again later.
 
 **Opt-outs.** A person who replies STOP (or STOPALL, UNSUBSCRIBE, CANCEL, END, QUIT) gets no more
 texts, as the carriers require: `Send` to their number returns `sms.ErrOptedOut`, and nothing is
@@ -263,8 +344,7 @@ is set.
 ### The SMS module
 
 `app.SMSFromEnv(email)` is the module: it sets `k.SMS` before the other modules mount, from the
-variables below. The template lists it after the email module, whose mail server it uses in
-development:
+variables below. The template lists it after the email module, whose outbox it queues in:
 
 ```go
 texts, err := app.SMSFromEnv(email)
@@ -274,7 +354,7 @@ mods = append(mods, email, texts, members, cqrs.Module{})
 
 | Variable | What it is |
 | --- | --- |
-| `SMS_PROVIDER` | `twilio`, or unset: in development each text goes to Mailpit, as an email. |
+| `SMS_PROVIDER` | `twilio`, or `inbox` (nothing is sent: each text is kept for [the inbox](#the-inbox)). Unset is the inbox on an `http://` `PUBLIC_URL`. |
 | `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN` | The Twilio account's, from the Twilio console. |
 | `SMS_FROM` | The business's Twilio number, in E.164 (`+16145550100`). |
 | `ORG_LOCALE` | Its country is where a number written without `+` is read. |
@@ -282,12 +362,11 @@ mods = append(mods, email, texts, members, cqrs.Module{})
 
 With `SMS_PROVIDER=twilio`, each of the other three is required and stops startup, naming it. An
 app deployed behind an `https://` `PUBLIC_URL` that defines any text stops at startup without
-`SMS_PROVIDER`, so a real customer's text never goes to Mailpit. An app with no texts needs none of
+`SMS_PROVIDER`, so a real customer's text never goes to the inbox. An app with no texts needs none of
 this.
 
-In development, Mailpit (<http://localhost:8025>) shows each text as an email to
-`<number>@sms.localhost` (`16145550142@sms.localhost`), its subject `Text: ` and the text's start;
-the end-to-end tests read a texted link from Mailpit's API as they read an email's.
+Twilio reports each text's delivery to the same webhook: delivered moves it to `delivered`;
+undelivered or failed moves it to `failed`, with Twilio's error code as the reason.
 
 ### Sending for real
 
@@ -302,13 +381,11 @@ the end-to-end tests read a texted link from Mailpit's API as they read an email
 
 ### In tests
 
-`rouxtest.App`'s Kit texts into memory: `a.Texts()` returns every text sent so far, oldest first
+`rouxtest.App`'s Kit texts into the inbox: `a.Texts()` returns every text sent so far, oldest first
 (`To`, in E.164, and `Body`), once its command committed. `a.TextIn(from, body)` is a reply from a
 number, as Twilio delivers it: `a.TextIn("+16145550142", "STOP")`, after which the app's next text
-to that number is `sms.ErrOptedOut`. rouxtest reads numbers as US ones.
-
-Below the Kit, a text is an `sms.Message` (`To`, `Body`) handed to an `sms.Sender`, the provider; a
-`Texter` holds the provider and the database. An app never builds either.
+to that number is `sms.ErrOptedOut`. rouxtest reads numbers as US ones. `a.TextDelivered(number)` and
+`a.TextFailed(number)` are Twilio's reports ([Testing](testing.md#emails-and-texts)).
 
 ## Don't
 
@@ -316,7 +393,7 @@ Below the Kit, a text is an `sms.Message` (`To`, `Body`) handed to an `sms.Sende
   invitation through `users.Service.Invite`).
 - Don't put a password or a sign-in token in an email of the app's own. The one token an app's email
   carries is a record's link, from `links.Issue`.
-- Don't send an app's email from outside a command, or straight through SMTP: `mail.Email.Send`
-  waits for the commit.
+- Don't send an app's email from outside a command, or straight to a provider: `mail.Email.Send`
+  queues it in the command's transaction.
 - Don't text a number that hasn't agreed to texts, and don't send a text outside a command:
-  `sms.Text.Send` waits for the commit, as for an email.
+  `sms.Text.Send` queues it in the transaction, as for an email.

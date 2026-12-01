@@ -27,10 +27,12 @@ Either way, features use roux by importing from it; no plumbing is written in th
    make dev
    ```
 
-   That starts PostgreSQL (`localhost:5432`, user, password and database `app`) and Mailpit, which
-   catches every email the app sends and shows it at <http://localhost:8025>; then runs the server
+   That starts PostgreSQL (`localhost:5432`, user, password and database `app`) in Docker; then runs the server
    under [air](https://github.com/air-verse/air) and Vite together, with development settings: a
-   development `CODE_SECRET`, the compose database, and `owner@example.com` as the first owner.
+   development `CODE_SECRET`, the compose database, `owner@example.com` as the first owner, and the
+   inbox in place of a mail service: every email and text the app sends is kept, not sent, and shown
+   at <http://localhost:5173/api/roux/inbox> ([Email and texts](email.md#the-inbox)), which the
+   server's log names at startup.
    Open <http://localhost:5173>, the one address for everything: Vite serves the pages and passes
    `/api` to the server, and sign-in links, passkeys and cookies all name that address. Edit a page
    and it reloads; edit Go (or a migration or an email template) and air rebuilds and restarts the
@@ -38,7 +40,7 @@ Either way, features use roux by importing from it; no plumbing is written in th
    environment: `OWNER_EMAIL=you@example.com make dev` makes you the owner instead. One Ctrl-C stops
    both; if either stops on its own, the other is stopped and `make dev` fails.
 3. **Sign in as the owner.** On the sign-in page, ask for a link for the owner's address and open
-   it from Mailpit. roux made that address the `OWNER` on the first start.
+   it from the inbox. roux made that address the `OWNER` on the first start.
 4. **Add a first page.** Ask your agent for it: roux's Claude Code plugin (the `roux` skill) says
    where each piece goes, and the app's `.claude/settings.json` names it, so Claude Code offers to
    install it when you trust the folder: accept. By hand, a feature is a Go package in
@@ -50,8 +52,8 @@ Either way, features use roux by importing from it; no plumbing is written in th
 `make verify` runs every check, fastest first, stopping at the first failure: the static checks
 (gofmt, `go vet`, golangci-lint, Prettier, ESLint, `npm run typecheck`), then the tests (Go and
 Vitest), then the release build (`make build`), then the Playwright suite (`make e2e`). It starts nothing: run
-`make services` (Postgres and Mailpit in Docker) first, or give it the addresses of ones already
-running, `DATABASE_URL`, `SMTP_ADDR`, `E2E_MAILPIT_URL` and `TEST_DATABASE_URL` ([Testing](testing.md#playwright)).
+`make services` (Postgres in Docker) first, or give it the address of one already running,
+`DATABASE_URL` and `TEST_DATABASE_URL` ([Testing](testing.md#playwright)).
 
 `make verify` does no work twice: the front end installs only when its lock changed and builds only
 when a source did, and the Playwright suite's packages install only when theirs did.
@@ -64,7 +66,8 @@ live in `frontend/lint-tools/`, with an install of their own, which `npm run lin
 `format:check` make when it is missing: typescript-eslint does not yet support TypeScript 7, the
 app's compiler. `make build` makes the release binary, one file with the front end inside, and
 `make image` the container image. `make up` runs that image as a deployment does, beside Postgres
-and Mailpit (`docker compose --profile app`), at <http://localhost:8080>; `make down` stops it. Stop
+(`docker compose --profile app`), its emails and texts in the inbox, at <http://localhost:8080>;
+`make down` stops it. Stop
 `make dev` first: its server uses port 8080 too. `make db-reset` starts the dev database (`app`) over,
 its data gone: the fix, on your own machine, when an edited migration stops startup.
 
@@ -148,7 +151,7 @@ dependency does not compile. roux's stock modules:
 | Constructor | The feature |
 | --- | --- |
 | `app.EmailLinkFromEnv(appName, emails)` | Sign-in by an emailed link or typed code; `emails` is the app's wording for any of roux's emails ([Email](email.md)). Needs `CODE_SECRET`. |
-| `app.SMSFromEnv(email)` | The app's texts to customers, through Twilio, or Mailpit in development ([Email and texts](email.md#texts)). Needs `SMS_PROVIDER` once deployed, if the app defines a text. |
+| `app.SMSFromEnv(email)` | The app's texts to customers, through Twilio, or the inbox in development ([Email and texts](email.md#texts)). Needs `SMS_PROVIDER` once deployed, if the app defines a text. |
 | `app.UsersFromEnv(email)` | The users directory, roles and invitations, the owner's theme, the organization, and the first owner ([Users](users.md), [Roles and permissions](roles.md)). |
 | `app.PasskeysFromEnv(appName, email)` | Passkeys, for the address in `PUBLIC_URL`. On unless `PASSKEYS=false`. |
 | `app.APIKeysFromEnv(email)` | API keys, made by a signed-in person. On unless `API_KEYS=false`. |
@@ -184,7 +187,7 @@ has a unit (`30s`).
 | `COOKIE_SECURE` | `true` or `false`, overriding what `PUBLIC_URL` says. A `PUBLIC_URL` of `http://` for a host other than this machine is refused unless this is `false`. |
 | `APP_NAME` | The app's name, instead of `DisplayName`. |
 | `CODE_SECRET` | At least 32 random characters (`openssl rand -base64 32`), the same on every instance: keys the typed sign-in codes. Required. A secret weaker than about 128 bits (its length times log2 of the character kinds it uses: lower case, upper case, numerals, others; one repeated character counts once) logs a warning at startup. `make dev`'s secret is not warned about, but is refused when `PUBLIC_URL` starts with `https://`. |
-| `SMTP_ADDR`, `MAIL_FROM` | The mail server, `host:port` (default `localhost:1025`, Mailpit), and the sender (default `no-reply@localhost`). `SMTP_USERNAME` and `SMTP_PASSWORD` are the server's login, both or neither. Mail to a server off this machine goes over STARTTLS unless `SMTP_ALLOW_PLAINTEXT=true`. |
+| `MAIL_PROVIDER`, `MAIL_FROM` | Who delivers the email, `resend`, `smtp` or `inbox` (unset is the inbox on an `http://` `PUBLIC_URL`, and refused behind `https://`), and the sender (default `no-reply@localhost`). Resend takes `RESEND_API_KEY` and `RESEND_WEBHOOK_SECRET`; SMTP takes `SMTP_ADDR`, and `SMTP_USERNAME` and `SMTP_PASSWORD` both or neither ([Email and texts](email.md#the-provider)). |
 | `EMAIL_RESEND_INTERVAL`, `EMAIL_TOKEN_TTL` | How soon another sign-in email may be asked for, and how long a link or code lasts (defaults `60s` and `5m`). |
 | `OWNER_EMAIL`, `OWNER_NAME` | The first owner: while no active user holds `OWNER`, roux creates one at startup, who signs in with that address. Both or neither; once an active owner exists they change nothing, and an address that belongs to someone else stops startup. With neither and nobody able to manage the team, startup stops. |
 | `INVITABLE_ROLES` | The roles an invitation may give, comma separated, in the order an invite form offers them (default `USER`). Each must be a role a migration creates; `OWNER` is refused. See [Roles and permissions](roles.md). |
@@ -223,7 +226,6 @@ three types; others are ignored, as are names starting with a dot.
 | --- | --- | --- |
 | `postgresql` | `uri`, or `host`, `port`, `database`, `username`, `password` (and `sslmode`) | `DATABASE_URL`, `TEST_DATABASE_URL` |
 | `smtp` | `host`, `port`; `username` with `password`, and `from`, if the server needs them | `SMTP_ADDR`, `SMTP_USERNAME`, `SMTP_PASSWORD`, `MAIL_FROM` |
-| `mailpit` | `uri`, Mailpit's web address (for the Playwright suite only) | `E2E_MAILPIT_URL` |
 
 `smtp` is roux's own type (servicebinding.io has none for mail). A binding that cannot be read, lacks
 an entry, or shares its type with another stops startup, naming it. Package `bindings` does the
