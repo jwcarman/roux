@@ -28,6 +28,38 @@ func (m Module) Mount(_ context.Context, k *app.Kit) error {
 }
 ```
 
+## An amount in a contract
+
+A feature's amount is the contract's `money` kind ([CQRS](cqrs.md)): `"cost": "money?"` on a type the
+feature answers and on a command's input (`"money"` when it is required). The generated code does the rest:
+
+- The input arrives as `{ "minorUnits": 45000, "currency": "USD" }`. The generated checks refuse, under
+  its field, one that is not an amount (`Must be an amount`, `money.MustBeAnAmount`), a negative one
+  (`Must not be negative`) and one in another currency (`Must be in USD`). The handler gets a
+  `money.Money` (`*money.Money` when it is optional).
+- A command that takes money needs the organization's currency. An app whose contract takes money and
+  has no `ORG_CURRENCY` stops at startup, naming the command, its amounts and the setting:
+  `cqrs: addItem takes an amount of money ("cost"), and the organization deals in no currency; set
+  ORG_CURRENCY (USD)`. Its generated input is a `cqrs.Priced` (`Amounts()`, `UseCurrency(cur)`): the
+  runtime hands it the currency before checking it.
+- `make generate` refuses a list of amounts (`money[]`), an amount as a path placeholder, and an input
+  field named `amounts` or `useCurrency` on an input that takes money, naming the fix.
+
+The table keeps two columns, and the feature's view returns them as one with `to_money(minor_units,
+currency)`, which roux-users' migrations give every app (no minor units is no amount, `null`):
+
+```sql
+-- the table
+cost_minor_units bigint check (cost_minor_units >= 0),
+cost_currency    text check ((cost_currency is null) = (cost_minor_units is null)),
+-- the view
+to_money(i.cost_minor_units, i.cost_currency) as cost,
+```
+
+pgx reads that column into the generated row's `money.Money` (or `*money.Money`). The service writes
+the two columns from the input, `cost.MinorUnits` and `cost.Currency` (both `nil` when there is no
+cost). On a surface a `MoneyField` fills it ([Surfaces](surfaces.md)).
+
 ## The value: `money.Money`
 
 `money.Money{MinorUnits: 15000, Currency: "USD"}` is an amount (package
@@ -92,16 +124,21 @@ A body member that is an amount is a `money.Money` (or a `*money.Money` when it 
 - `formatMoney(money)`: `"$150.00"` in the organization's locale, right-aligned in a table cell; the
   app's own currency, with the digits the server sent in the organization's context;
 - `timesMoney(money, n)`: `n` periods' price, in minor units, for a total shown before saving;
-- `currencySymbol(currency)`: `"$"`.
+- `currencyPlacement(currency)`: the currency's symbol and the side the organization's locale writes it
+  on, `{ symbol: "$", side: "before" }` in en-US, `{ symbol: "€", side: "after" }` in de-DE.
 
 `@jwcarman/roux-web/form` has the input:
 
-- `money()`: the rule (a `MoneyRule`), in the context's currency and digits. The user types `150`, `150.5`, `150.50`, `1,500` or
-  `$150`; the output is `Money` in the app's currency. Too many decimals, a negative or text is a field
-  error in the server's words. `.positive()` matches `money.Positive`; `.optional()` makes an empty
-  field `null`.
-- `f.MoneyField` (`MoneyFieldProps`: `label`): a text input with the currency's symbol before it.
-- `moneyInputOf(money)`: an amount as the field's text (`"150.00"`), for an edit form's defaults.
+- `money()`: the rule (a `MoneyRule`), in the context's currency and digits. The user types the amount
+  as the organization's locale writes it: `150`, `150.50`, `1,500` or `$150` in en-US; `150,50`,
+  `1.500` or `150 €` in de-DE; `1 234,50` in fr-FR; `1'234.50` in de-CH. The output is `Money` in the
+  app's currency. A thousands separator counts only where the locale writes one, so `450.50` in de-DE
+  is `Must be an amount`, never 45,050. Too many decimals, a negative or text is a field error in the
+  server's words. `.positive()` matches `money.Positive`; `.optional()` makes an empty field `null`.
+- `f.MoneyField` (`MoneyFieldProps`: `label`): a text input with the currency's symbol as a panel joined
+  to it, on the side the organization's locale writes it.
+- `moneyInputOf(money)`: an amount as the field's text, with the locale's decimal mark and no thousands
+  separator (`"1234.50"`; `"1234,50"` in de-DE), for an edit form's defaults.
 
 The currency is in the page before any code runs, so a money schema is an ordinary module constant:
 

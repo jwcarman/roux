@@ -90,6 +90,13 @@ Template files:
   surface's list input. A checkbox-per-person field can become one. The catalog (0.7.0) also has
   `NumberField` and `CheckboxField` for a surface's number and boolean inputs, and its builder
   `nullable(scalar)`.
+- Money and moments: the contract's `money` kind (`money.md`) and the catalog's (0.8.0) `MoneyField` and
+  `DateTimeField`. An app whose contract takes money doesn't start without `ORG_CURRENCY`: set it in
+  `scripts/dev.sh`, `compose.yaml`, `e2e/run.sh`. `Money` is a reserved type name; an input taking money
+  may not name a field `amounts` or `useCurrency`. `currencySymbol` is `currencyPlacement(cur).symbol`.
+  `money()` reads the locale's format (`450.50` in de-DE is `Must be an amount`); `moneyInputOf` writes
+  the locale's decimal mark. A moment reads back from Postgres in UTC (`...Z`): a test matching an offset
+  fails. `rouxtest`'s Kit has an organization (UTC, en-US, USD).
 - A member of the wrong type (`1.5` for an integer) is a 400 with `errors` on that field (`Must be a
   whole number`), no longer a `detail` saying `has the wrong type`; a test matching the old words fails.
 - Replace `.claude/skills/roux/` with the fresh app's copy.

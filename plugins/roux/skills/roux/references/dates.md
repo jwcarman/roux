@@ -36,7 +36,9 @@ module's `organization.Calendar`.
 
 Columns and wire: a date is a `date` column, a `time.Time` at midnight UTC, answered `"2026-11-17"`
 (`d.Format(time.DateOnly)`); a time of day is a `time` column, `pgtype.Time`, answered `"18:30"`, a
-wall-clock time in the organization's zone; a moment is `timestamptz` and `time.Time`, an ISO string.
+wall-clock time in the organization's zone; a moment is `timestamptz` and `time.Time`, an ISO string,
+read back in UTC (`pgdb.Connect`: `...Z` on every machine), typed in a `DateTimeField` (the organization's
+zone; its path holds the ISO instant).
 A paged list's row reads strings its view formats: `to_char(day, 'YYYY-MM-DD')`,
 `to_char(at_time, 'HH24:MI')` (`lists.md`).
 

@@ -71,7 +71,8 @@ builds a query and a command.
 ```
 
 - Field types: `text`, `integer`, `number`, `boolean`, `id`, `date` (`2026-11-24`), `time`
-  (`14:30`), `moment` (a timestamp), a type the file names, `users.Member`. `?` optional, `[]` a
+  (`14:30`), `moment` (a timestamp), `money` (`money.md`: checked in the organization's currency, which
+  `ORG_CURRENCY` must set; no `money[]`), a type the file names, `users.Member`. `?` optional, `[]` a
   list. A choice: `{ "choice": [...] }`, `"optional": true` for an optional one.
 - Args are single values (query parameters). Input fields are single values or lists of them, never
   a named type. A lookup with no `args` takes none.

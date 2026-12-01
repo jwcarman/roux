@@ -147,7 +147,8 @@ make generate
   `frontend/src/contract.gen.ts` and `frontend/src/permissions.gen.ts`. Never edit them; commit
   them. `cmd/server`'s `rouxtest.Generated` test fails, naming the file, when one is stale.
 - Field types are `text`, `integer`, `number`, `boolean`, `id`, `date` (`2026-11-24`), `time`
-  (`14:30`), `moment` (a timestamp), a type the file names (`LabelRow`), or `users.Member`; `?` is
+  (`14:30`), `moment` (a timestamp), `money` (`money.md`), a type the file names (`LabelRow`), or
+  `users.Member`; `?` is
   optional, `[]` a list. A choice is `{ "choice": [...] }` (`"optional": true` for an optional one),
   and its Go type is per owner (`LabelsArgsColour`, `AddLabelColour`, with a constant per word:
   `AddLabelColourRed`). In TypeScript a command input's choice is `string`, as a form sends it.

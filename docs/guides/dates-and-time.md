@@ -79,6 +79,9 @@ Register(k, Service{
 - **A time of day is a `time` column**, read into a `pgtype.Time` and answered as `"18:30"`. It is
   a wall-clock time in the organization's zone, never converted.
 - **A moment is a `timestamptz` column** and a `time.Time`, answered as an ISO string (Go's JSON).
+  Postgres keeps it in UTC, and `pgdb.Connect` reads it back in UTC whatever the machine's zone, so it
+  is answered as `2026-11-24T15:30:00Z` on a laptop and in a container alike. A person types one in a
+  `DateTimeField`, in the organization's zone ([Forms](forms.md)).
 - `k.Organization()` is the whole context below (`TimeZone`, `Locale`, `Today`, `TodayEndsAt`,
   `Currency`, `FractionDigits`), for text the server writes (an amount's `Format(locale)`).
 - **A test sets the clock**: `rouxtest.App`'s `Clock` (`a.Clock.Now`, moved with `a.At(moment)`),

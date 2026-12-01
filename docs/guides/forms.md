@@ -77,6 +77,7 @@ server caught the mistake ([Errors](errors.md#refuse-one-field-the-client-sent))
 | `date()` | a `type="date"` input's `YYYY-MM-DD` | `string` (unchanged) | `Must not be empty`, `Is not in the expected format` | `time.Parse(time.DateOnly, s)`, else `problem.BadFormat` |
 | `time()` | a `type="time"` input's `HH:mm` (or `HH:mm:ss`) | `string` (unchanged) | `Must not be empty`, `Is not in the expected format` | `time.Parse("15:04", s)`, else `problem.BadFormat` |
 | `moment()` | an instant, ISO 8601 with its offset (`2026-11-30T09:00:00Z`) | `string` (unchanged) | `Must not be empty`, `Invalid value` | `time.Parse(time.RFC3339, s)`, else `problem.InvalidValue` |
+| `money()` | a `MoneyField`'s text, as the organization's locale writes amounts (`1,234.50`; `1.234,50` in de-DE), the symbol allowed on either side | `Money` (`{ minorUnits, currency }`, the organization's currency) | `Must not be empty`, `Must be an amount`, `Must not be negative`, `Must have at most 2 decimal places` (the currency's digits) | a `money.Money` read from `{ minorUnits, currency }`, else `money.MustBeAnAmount`; `money.PositiveOrZero`, `money.In` the organization's currency ([Money](money.md)) |
 | `boolean()` | a `CheckboxField`'s `boolean` | `boolean` | `Must not be empty` (unset), `Invalid value` | a `*bool` that is not nil |
 | `number()` | a `NumberField`'s `number \| undefined` | `number` | `Must not be empty` | a `*float64` that is not nil |
 | `integer()` | a `NumberField`'s `number \| undefined` | `number` | `Must not be empty`, `Must be a whole number` (browser only) | a `*int64` that is not nil (a fraction fails to decode) |
@@ -225,8 +226,8 @@ looked up by the schema object a field's name leads to in the form's schema. `ma
 `.max(n)`, the most a `MultiSelectField` lets be chosen. `kind` is what the rule
 reads (`text`, `date`, `time`, `choice`, `number`, `list`, `boolean`, `moment`, `money`); every helper
 sets it. A surface's `InputField` or `SelectField`, which holds text, fills only a text, date, time or
-choice input; its `MultiSelectField` only a list, `NumberField` only a number and `CheckboxField`
-only a yes or no. Fields read it; an app only adds to
+choice input; its `MultiSelectField` only a list, `NumberField` only a number, `CheckboxField`
+only a yes or no, `MoneyField` only money and `DateTimeField` only a moment. Fields read it; an app only adds to
 it as above.
 
 ## A form in a dialog
@@ -337,7 +338,9 @@ on submit when the mutation names `meta.refreshes` and the app's client is not `
 `defaultValues` holds what the inputs hold, not what the record holds. A record's `null` must become
 the input's empty value; the schema's parse turns it back into `null` on the way out. Use `inputOf`
 for text, `numberInputOf` for a `NumberField`, `timeInputOf` for a time of day in a `type="time"`
-input, and `dateTimeInputOf` for an ISO instant shown in a `type="datetime-local"` input:
+input, `moneyInputOf` for a `MoneyField` ([Money](money.md)), and `dateTimeInputOf` for an ISO instant
+shown in an `InputField` of `type="datetime-local"`. A `DateTimeField` holds the instant itself, so its
+default is the record's (`item.finishedAt ?? ""`):
 
 ```ts
 function inputOf(value: string | null): string; // null as ""
@@ -519,7 +522,7 @@ rendered inside `form.AppForm` they behave the same. Use the `form.` ones.
 
 Each field is rendered through `form.AppField`, whose child function gets the field (`f` above) with
 the components as properties: `f.InputField`, `f.TextAreaField`, `f.NumberField`, `f.SelectField`,
-`f.MultiSelectField`, `f.RadioGroupField`, `f.CheckboxField`. Every one takes the `FormFieldProps` it frames:
+`f.MultiSelectField`, `f.RadioGroupField`, `f.CheckboxField`, `f.MoneyField`, `f.DateTimeField`. Every one takes the `FormFieldProps` it frames:
 
 | Prop | Meaning |
 | --- | --- |
@@ -540,6 +543,8 @@ reserved, so an error appearing does not move the buttons.
 | `MultiSelectField` | `string[]`, the chosen values in the order chosen | `options: readonly MultiSelectOption[]`, `placeholder`, `maxItems` (`MultiSelectFieldProps`) |
 | `RadioGroupField` | `string` | `options: readonly Option[]` (`{ value, label }` with string values only), `orientation` (`"vertical"` default, or `"horizontal"`) (`RadioGroupFieldProps`) |
 | `CheckboxField` | `boolean` | none; its `label` sits beside the box. (`CheckboxFieldProps`) |
+| `MoneyField` | `string`, the amount as typed | none; the currency's symbol is a panel on the side the organization's locale writes it. (`MoneyFieldProps`) |
+| `DateTimeField` | `string`, the ISO instant (`2026-11-30T14:30:00.000Z`) or `""` | none; typed and shown in the organization's time zone, whatever the browser's. (`DateTimeFieldProps`) |
 
 `SelectField` (the browser's native select):
 

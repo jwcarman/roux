@@ -24,8 +24,8 @@ one.
 - A form's fields carry no rules: the Form's solid Button's `context` sends each field's path as one
   of the command's inputs, and the field takes that input's rule from the contract (`forms.md`).
   `<Surface>` refuses `required`, `@checks` or `serverError` on a field, a field its submit
-  doesn't send, and a field sent as an input that isn't text, a date, a time or a choice (a surface
-  has no number, list or yes-or-no field yet), naming the fix.
+  doesn't send, and a field sent as an input of another kind than its own (draw the field the
+  refusal names), naming the fix.
 - Moving between screens is in the binding, never in React: an event that only goes somewhere is
   `navigate("/route")`; a command that ends somewhere ends `onSuccess` with `{ navigate: "/route" }`.
   Each screen of a drawing is its own surface on its own route.
@@ -74,11 +74,16 @@ Components (`a2ui-catalog.md` has their definitions): `Column`, `Row` (`children
 `helperText`), `MultiSelectField` (`label`, `value` a path holding a list, `options` `[{value, label}]`
 literal or bound, `placeholder`, `helperText`; fills a list input), `NumberField` (`label`, `value` a path
 holding a number, `helperText`; fills an integer or number input; the draft starts it `null`), `CheckboxField`
-(`label`, `value` a path holding a boolean, `helperText`; fills a boolean input; the draft starts it `false`), `FilterChips` (`label`, `value`, `options`; no
+(`label`, `value` a path holding a boolean, `helperText`; fills a boolean input; the draft starts it `false`),
+`MoneyField` (`label`, `value` a path holding the text typed, `helperText`; fills a money input; the draft starts it
+`""`; the symbol is a panel on the side the organization's locale writes it, the amount typed as that locale writes
+it), `DateTimeField` (`label`, `value` a path holding the ISO instant, `helperText`; fills a moment input, typed in the
+organization's time zone; the draft starts it `""`), `FilterChips` (`label`, `value`, `options`; no
 `Form`), `Calendar` (`rows`, `views` of `day`/`workWeek`/`week`/`month`/`agenda`, `layouts` of
 `stacked`/`timeGrid`, `date`, `view`, `layout`, `from`, `to`, `fields` `{day, time?, title}`,
 `badge` `{field, tones}`, `link` `{to, params}`, `navigation`, `emptyText`). Every `InputField`,
-`SelectField`, `MultiSelectField`, `NumberField` and `CheckboxField` is inside a `Form`.
+`SelectField`, `MultiSelectField`, `NumberField`, `CheckboxField`, `MoneyField` and `DateTimeField` is inside a
+`Form`.
 
 A Calendar writes the first and last day it shows to `from` and `to` (always paths); its query takes
 `from`/`to` as `date?` args and the binding reads them: `query("items", { from: d.itemsArgs.from,

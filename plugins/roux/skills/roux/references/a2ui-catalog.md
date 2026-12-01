@@ -21,8 +21,9 @@ them.
   pass it to `createComponentImplementation`), `.componentApis` (in order), `.catalog()` (a new web_core `Catalog`
   with v1.0's checks), `.document` (the A2UI catalog JSON; typing under `metadata.extensions.roux`),
   `.promptEntries` (a `PromptEntry` each: `name`, `description`, `schema`).
-- `CATALOG_ID` (`https://jwcarman.github.io/roux/a2ui/catalog-v1.json`), `CATALOG_VERSION` (`0.7.0`), `PRIMITIVES`: Column,
-  Row, Heading, Text, Card, Stat, Button, DataTable, CardList, Form, InputField, SelectField, MultiSelectField, NumberField, CheckboxField, FilterChips, Calendar. Row and Column take
+- `CATALOG_ID` (`https://jwcarman.github.io/roux/a2ui/catalog-v1.json`), `CATALOG_VERSION` (`0.8.0`), `PRIMITIVES`: Column,
+  Row, Heading, Text, Card, Stat, Button, DataTable, CardList, Form, InputField, SelectField, MultiSelectField, NumberField, CheckboxField, MoneyField,
+  DateTimeField, FilterChips, Calendar. Row and Column take
   `gap`, `justify` (start, center, end, spaceBetween, spaceAround, spaceEvenly, stretch), `align` (start, center,
   end, stretch); their children take `weight`. A Row's children share its width unless `justify` is set: then each
   takes its own width (a weighted child still grows). A Form has one solid Button, its submit: a click or Enter in a

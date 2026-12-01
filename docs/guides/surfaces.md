@@ -181,6 +181,20 @@ The binding starts them `draft: local({ ..., estimate: null, done: false })`. An
 absent from the data model (A2UI drops a `null`), and an optional number left empty is sent as
 `null`. A reset after the save empties the number and unticks the box, without a message.
 
+A `MoneyField` fills an amount of money (`"cost": "money?"`) and a `DateTimeField` a moment
+(`"finishedAt": "moment?"`). Roux The Day's Add form has both, on its second line:
+
+```json
+{ "id": "draftCost", "component": "MoneyField", "label": "Cost", "value": { "@path": "/draft/cost" } },
+{ "id": "draftFinishedAt", "component": "DateTimeField", "label": "Finished at", "value": { "@path": "/draft/finishedAt" } }
+```
+
+The binding starts both `""`: `draft: local({ ..., cost: "", finishedAt: "" })`. The MoneyField's path holds
+the text typed, in the organization's locale (`1,234.50`; `1.234,50` in de-DE), and the submit sends
+`{ "minorUnits": 123450, "currency": "USD" }` in the organization's currency ([Money](money.md)). The
+DateTimeField's path holds the instant (`2026-11-25T14:30:00.000Z`), typed and shown in the organization's
+time zone. Left empty, an optional one is sent as `null`.
+
 A Form with no solid Button (a filter) has no submit, and its fields no rules. `<Surface>` checks
 every Form against its command when it starts, and refuses, naming the fix:
 
@@ -195,15 +209,12 @@ every Form against its command when it starts, and refuses, naming the fix:
 - `Form "addForm": its submit sends "colour", which addItem does not take`;
 - `InputField "draftWho": addItem's "assigneeIds" is a list, which a field's text can't fill; draw a
   MultiSelectField for it` (for a number, `draw a NumberField`; for a yes or no, `draw a
-  CheckboxField`);
+  CheckboxField`; for money, `draw a MoneyField`; for a moment, `draw a DateTimeField`);
 - `MultiSelectField "draftWho": addItem's "title" is text, which a MultiSelectField can't fill; it
   sends a list (id[] in the contract)`, and the same for a `NumberField` (`it sends a number (integer
-  or number in the contract)`) or a `CheckboxField` (`it sends a yes or no (boolean in the
-  contract)`) sent as anything else;
-- `InputField "draftWhen": addItem's "when" is a moment, which a field's text can't fill; make it
-  text, a date, a time, a choice, a number or a yes or no in the contract (a surface has no field for
-  the rest yet)`: no field fills a moment or an amount of money yet (one sent from the data, not a
-  field, is fine);
+  or number in the contract)`), a `CheckboxField` (`it sends a yes or no (boolean in the
+  contract)`), a `MoneyField` (`it sends an amount of money (money in the contract)`) or a
+  `DateTimeField` (`it sends a moment (moment in the contract)`) sent as anything else;
 - `Form "addForm": addItem needs "day"; add it to the submit's context`: a required input that
   neither the context nor the binding's `build` gives. A `build` that adds one (an id from the
   page) satisfies it.
@@ -399,8 +410,5 @@ This round, a surface can't do everything a hand-written page could:
 - **No detail surfaces, modals, tabs or composites.** A surface has no route parameters yet, so a
   screen about one record (Roux The Day's item page) stays React for now. A table's column can link
   to such a page.
-- **No field for a moment or money yet.** `InputField` and `SelectField` fill a text, date, time or
-  choice input, `MultiSelectField` a list, `NumberField` a number and `CheckboxField` a yes or no; a
-  moment or money input has no field yet, and `<Surface>` refuses a field sent as one.
 - **A MultiSelectField's options are loaded whole.** It filters them in the browser; a list of
   thousands (customers, products) needs a server-searched field, which roux does not have yet.

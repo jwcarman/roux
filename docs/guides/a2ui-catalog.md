@@ -29,8 +29,8 @@ const prompt = rouxCatalog.promptEntries;        // each component's description
   `schema`). A renderer passes it to `createComponentImplementation`; the schema's type is the props it receives.
 - `rouxCatalog.componentApis` — the same APIs, in order.
 - `rouxCatalog.catalog()` — a new web_core `Catalog` of the components and A2UI v1.0's check functions, under
-  `CATALOG_ID` (`https://jwcarman.github.io/roux/a2ui/catalog-v1.json`). `CATALOG_VERSION` (`0.7.0`) is the catalog's
-  version (0.7.0: `NumberField` and `CheckboxField` are new; 0.6.0: `MultiSelectField` is new; 0.5.0: `InputField` and `SelectField` lost `required`,
+  `CATALOG_ID` (`https://jwcarman.github.io/roux/a2ui/catalog-v1.json`). `CATALOG_VERSION` (`0.8.0`) is the catalog's
+  version (0.8.0: `MoneyField` and `DateTimeField` are new; 0.7.0: `NumberField` and `CheckboxField` are new; 0.6.0: `MultiSelectField` is new; 0.5.0: `InputField` and `SelectField` lost `required`,
   `serverError` and `@checks`; a field's rules come from its command's input).
 - `rouxCatalog.document` — the A2UI catalog document (JSON), with the typed definitions under
   `metadata.extensions.roux`.
@@ -38,7 +38,7 @@ const prompt = rouxCatalog.promptEntries;        // each component's description
   agent reads about each one.
 
 `PRIMITIVES` is the list of definitions behind it: Column, Row, Heading, Text, Card, Stat, Button, DataTable,
-CardList, Form, InputField, SelectField, MultiSelectField, NumberField, CheckboxField, FilterChips and Calendar. Row and Column lay out like flexbox: `gap`, `justify` (start, center,
+CardList, Form, InputField, SelectField, MultiSelectField, NumberField, CheckboxField, MoneyField, DateTimeField, FilterChips and Calendar. Row and Column lay out like flexbox: `gap`, `justify` (start, center,
 end, spaceBetween, spaceAround, spaceEvenly, stretch), `align` (start, center, end, stretch), and a child's
 `weight` (its share of the spare space). A Row's children share its width equally; once the Row sets `justify`,
 each takes its own width and `justify` places them, while a weighted child still grows.
@@ -86,6 +86,13 @@ belongs in a `Form`, sent as a list input (`id[]` in the contract), whose rule i
 `number | null` in the generated types), and an optional `helperText`. `CheckboxField` is a checkbox: `label`,
 `value` bound to a path holding `true` or `false`, and an optional `helperText`. Both belong in a `Form`, sent as
 a number input (`integer` or `number`) or a yes-or-no one (`boolean`), whose rule they take.
+
+`MoneyField` is an amount in the organization's currency: `label`, `value` bound to a path holding the text typed
+(`""` while empty), and an optional `helperText`. The currency's symbol is a panel joined to the input, on the side
+the organization's locale writes it (`$` before in en-US, `€` after in de-DE), and the amount is typed as that locale
+writes it (`1,234.50`, `1.234,50`). `DateTimeField` is a date and time typed and shown in the organization's time
+zone: `label`, `value` bound to a path holding the instant (ISO, `2026-11-30T14:30:00.000Z`, or `""` while empty),
+and an optional `helperText`. Both belong in a `Form`, sent as a `money` or a `moment` input, whose rule they take.
 
 `FilterChips` is one filter as a row of chips, one chosen at a time: `label` names the group and shows above the chips, like a field's label, `value` is bound to a
 data-model path, and `options` is a literal list of `{value, label}`. Choosing a chip writes its `value` to the

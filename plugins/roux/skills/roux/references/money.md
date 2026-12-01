@@ -28,51 +28,54 @@ database, the wire and the browser. An app has one currency, `ORG_CURRENCY`.
   when it passes); the messages are `money.MustBeMoreThanZero` and the others, and
   `money.MustBeIn(cur)`.
 - Browser, `/money`: `Money`, `formatMoney(money)` (`"$150.00"`, organization's locale; a negative
-  amount too), `timesMoney(money, n)`, `currencySymbol(currency)`.
+  amount too), `timesMoney(money, n)`, `currencyPlacement(currency)` (`{ symbol: "$", side: "before" }`;
+  `"€"`, `"after"` in de-DE: the organization's locale).
 - The browser's currency: `organization().currency` (`"USD"`, or `null` without `ORG_CURRENCY`) and
   `organization().fractionDigits` (`2`), from `@jwcarman/roux-web/organization`. A zero to show
   before there are amounts is `{ minorUnits: 0, currency: organization().currency }`.
-- Browser, `/form`: `money()` (a `MoneyRule`; `.positive()` ↔ `money.Positive`, `.optional()`),
-  `f.MoneyField` (`MoneyField`, `MoneyFieldProps`: `label`), `moneyInputOf(money)` for defaults.
+- Browser, `/form`: `money()` (a `MoneyRule`; `.positive()` ↔ `money.Positive`, `.optional()`; reads the
+  amount as the organization's locale writes it: `1,234.50`, `1.234,50` in de-DE, a separator only where
+  the locale puts one), `f.MoneyField` (`MoneyField`, `MoneyFieldProps`: `label`; the symbol a panel on
+  the locale's side), `moneyInputOf(money)` for defaults (the locale's decimal mark, no separator).
+- Contract: the `money` kind (`"price": "money"`, `"money?"`). The generated checks say `Must be an amount`
+  (`money.MustBeAnAmount`), `Must not be negative`, `Must be in USD`; its input is a `cqrs.Priced`
+  (`Amounts()`, `UseCurrency(cur)`), handed the organization's currency before the checks. SQL:
+  `to_money(minor_units, currency)` (roux-users' migration) returns the two columns as one jsonb amount,
+  `null` without minor units.
 
 ## Steps: an amount on a record
 
-1. Migration: two columns per amount.
+1. Migration: two columns per amount; the view returns them as one with `to_money`.
 
    ```sql
-   price_minor_units bigint not null,
+   price_minor_units bigint not null check (price_minor_units >= 0),
    price_currency    text   not null check (char_length(price_currency) = 3),
+   -- the view
+   to_money(p.price_minor_units, p.price_currency) as price,
    ```
-2. The module reads the currency at `Mount`:
-
-   ```go
-   func (m Module) Mount(_ context.Context, k *app.Kit) error {
-   	cur := k.Organization().Currency // *string: nil when ORG_CURRENCY is not set
-   	if cur == nil {
-   		return errors.New("plans: set ORG_CURRENCY, the currency plans are priced in")
-   	}
-   	Register(k, Service{Pool: k.Pool, Currency: money.Currency(*cur)})
-   	return nil
-   }
-   ```
-3. Input: the body member is `Price *money.Money`; in `validate`, a missing one is
-   `problem.MustNotBeEmpty`, else
-   `v = append(v, money.Check("price", *b.Price, money.Positive, money.In(s.Currency))...)`.
-4. Service: write `price.MinorUnits, price.Currency`; read back with
-   `row.Scan(..., &p.Price.MinorUnits, &p.Price.Currency)`. The answer's field is `money.Money`.
-5. Module (browser): `price: money().positive()` in the schema; `price: Money` on the interface.
-6. Dialog: `defaultValues: plan ? { price: moneyInputOf(plan.price) } : { price: "" }` and
-   `<form.AppField name="price">{(f) => <f.MoneyField label="Price" />}</form.AppField>`.
-7. Table cell: `formatMoney(row.original.price)`, right-aligned.
+   Optional: both columns nullable, `check ((price_currency is null) = (price_minor_units is null))`.
+2. Contract: `"price": "money"` on the row type and the command's input (`"money?"` when optional), then
+   `make generate`. The checks (an amount, not negative, the organization's currency) are generated.
+3. `ORG_CURRENCY` set wherever the app runs: `scripts/dev.sh` (`default ORG_CURRENCY USD`),
+   `compose.yaml`'s app, `e2e/run.sh`. Without it the app stops at startup, naming the setting.
+4. Service: write `in.Price.MinorUnits, in.Price.Currency` (for an optional one, `nil` for both when it
+   is `nil`); the view's `price` column scans into the row's `money.Money`.
+5. Surface: a `MoneyField` sent as the input, its draft `""` (`surfaces.md`). A React form: `money()` in
+   its schema, `moneyInputOf(record.price)` for its default, `f.MoneyField`.
+6. Table column: `format: "money"` (`lists.md`); elsewhere `formatMoney(price)`.
 
 ## Check
 
-Go test: a price in another currency is a field error `Must be in USD`; zero is `Must be more than
-0`. Form test: typing `150.50` sends `{ "minorUnits": 15050, "currency": "USD" }`.
+Go test: a price in another currency is a field error `Must be in USD`, a negative one `Must not be
+negative`, text `Must be an amount`; one saved reads back as `{ "minorUnits": 15050, "currency": "USD" }`.
+Vitest: typing `150.50` sends `{ "minorUnits": 15050, "currency": "USD" }`. rouxtest's organization deals
+in USD.
 
 ## Pitfalls
 
 - `numeric` or `real` columns for an amount: store `bigint` minor units.
-- Without `ORG_CURRENCY`, `k.Organization().Currency` is nil and the browser has no currency: stop
-  at `Mount` with a message naming the setting.
+- Without `ORG_CURRENCY` an app whose contract takes money doesn't start; set it in dev, compose and
+  e2e (step 3).
+- An amount column read without `to_money` (two columns into one field): the scan fails; return it from
+  the view as `to_money(...) as price`.
 - `Plus` of two currencies and `Times` past `int64` return errors: return them, don't ignore them.

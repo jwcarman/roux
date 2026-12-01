@@ -46,15 +46,18 @@ of the React form layer the catalog is built on.
   a list input (`{ "type": "id[]", "max": 50 }`): `value` a path holding a list (`local` starts it
   `[]`), `options` `[{ value, label }]` literal or bound to a lookup (`{ "@path": "/assignable/people" }`),
   `placeholder`. `NumberField` fills an `integer` or `number` input (`local` starts it `null`; empty is
-  sent as `null`); `CheckboxField` fills a `boolean` input (`local` starts it `false`). All: `label`,
+  sent as `null`); `CheckboxField` fills a `boolean` input (`local` starts it `false`); `MoneyField` fills a
+  `money` input (`local` starts it `""`; typed as the organization's locale writes amounts, `1,234.50` or
+  `1.234,50`; sent as `{ minorUnits, currency }`); `DateTimeField` fills a `moment` input (`local` starts it
+  `""`; holds the ISO instant, typed in the organization's time zone). All: `label`,
   `value`, `helperText`.
 - Every field is inside a `Form`, and the Form's solid Button's `context` sends its path. `<Surface>`
   refuses, naming the fix: `required`, `@checks` or `serverError` on a field; a field its submit
   doesn't send; two fields on one path; a context entry the command doesn't take; a required input
   neither the context nor the binding's `build` gives; a submit bound to a page instead of a command;
   an `InputField` or `SelectField` sent as a list, a number or a yes or no (`draw a MultiSelectField`,
-  `a NumberField`, `a CheckboxField for it`); a `MultiSelectField`, `NumberField` or `CheckboxField`
-  sent as anything but its own kind; any field sent as a moment or money.
+  `a NumberField`, `a CheckboxField`, `a MoneyField`, `a DateTimeField for it`); a `MultiSelectField`,
+  `NumberField`, `CheckboxField`, `MoneyField` or `DateTimeField` sent as anything but its own kind.
 - A Form with no solid Button (a filter) has no submit: its fields have no rules.
 
 ## The rules on both sides
@@ -66,6 +69,7 @@ of the React form layer the catalog is built on.
 | any other kind missing (`date`, `id`, `integer`, a choice...) | `Must not be empty` |
 | `date`, `time` that isn't one | `Is not in the expected format` |
 | `id`, `moment` that isn't one | `Invalid value` |
+| `money` | `Must be an amount` (not one; in Go `money.MustBeAnAmount`), `Must not be negative`, `Must be in USD` (another currency); the browser also `Must have at most 2 decimal places` |
 | `{ "choice": [...] }` outside its words | `Must be one of a, b` |
 | `integer`, `number` with `min`, `max` | `Must be at least n`, `Must be at most n` |
 | `{ "type": "id[]", "min": 1, "max": n }` | `Must not be empty`, `Must be at least n`, `Must be at most n` |
@@ -111,7 +115,8 @@ it matters when adding a primitive (`surfaces.md`).
 - Fields: `InputField`, `TextAreaField`, `NumberField`, `SelectField` (values are `SelectValue`,
   options `Option`), `MultiSelectField` (a `list(...)` field's `string[]`; options
   `MultiSelectOption` `{ value, label, inactive? }`, an inactive one shown when chosen, never offered;
-  `maxItems` from the rule), `RadioGroupField`, `CheckboxField`, `MoneyField`, with `InputFieldProps`,
+  `maxItems` from the rule), `RadioGroupField`, `CheckboxField`, `MoneyField`, `DateTimeField` (an ISO instant
+  as a `datetime-local` input in the organization's time zone; `DateTimeFieldProps`), with `InputFieldProps`,
   `TextAreaFieldProps`, `NumberFieldProps`, `SelectFieldProps`, `MultiSelectFieldProps`, `RadioGroupFieldProps`,
   `CheckboxFieldProps`, `FormFieldProps`; `Form`, `SubmitButton`, `ResetButton`,
   `SubmittingIndicator`.

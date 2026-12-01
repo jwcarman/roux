@@ -140,6 +140,24 @@ surface's Form can send a number or a boolean input; the catalog's builder has `
 The catalog is 0.7.0. Nothing to change: a surface that sent a number or a yes or no from its data
 keeps working.
 
+**Money and moments on a surface.** The contract has a `money` kind ([Money](money.md)), and the
+catalog has `MoneyField` and `DateTimeField`, so a surface's Form can send an amount or a moment. The
+catalog is 0.8.0. What changes:
+
+- An app whose contract takes money stops at startup without `ORG_CURRENCY`, naming the command and
+  the setting: set it wherever the app runs (`scripts/dev.sh`, `compose.yaml`, `e2e/run.sh`).
+  `rouxtest`'s Kit has an organization now (UTC, en-US, USD).
+- In a contract, `Money` is a reserved type name, and an input that takes money may not name a field
+  `amounts` or `useCurrency` (its generated `cqrs.Priced` methods): `make generate` names each.
+- `currencySymbol` is `currencyPlacement` (`@jwcarman/roux-web/money`), which says the side too:
+  `currencyPlacement(cur).symbol`. The type check names each call.
+- `MoneyField` draws the symbol as a panel on the side the organization's locale writes it, and
+  `money()` reads amounts as that locale writes them; `moneyInputOf` writes the locale's decimal mark.
+  An en-US app sees no change but the panel; elsewhere, an amount typed with a separator where the
+  locale puts none (`450.50` in de-DE) is `Must be an amount`.
+- A moment read from Postgres is in UTC (`2026-11-24T15:30:00Z`), not the machine's zone. A test that
+  matched an offset (`-05:00`) names itself.
+
 **A member of the wrong type is a field's problem.** `"estimate": 1.5` for an integer input was a
 400 whose `detail` said `Request body is not valid JSON: estimate has the wrong type.`; it is now
 `The request has invalid fields`, with `errors` on `estimate` (`Must be a whole number`), so it
