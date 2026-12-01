@@ -1,4 +1,5 @@
-import { decimalTextOf, digitsOf, type Money } from "../money/money";
+import { decimalTextOf, digitsOf, numberMarks, type Money } from "../money/money";
+import { organization } from "../organization/organization";
 import { formatIsoTime, parseIsoTime } from "../dates/dates";
 
 /**
@@ -41,5 +42,12 @@ export function timeInputOf(iso: string | null): string {
 
 /** A saved amount as a MoneyField's text (`15050` → `"150.50"`); nothing for `null`. */
 export function moneyInputOf(money: Money | null): string {
-  return money === null ? "" : decimalTextOf(money.minorUnits, digitsOf(money.currency));
+  if (money === null) {
+    return "";
+  }
+  // The locale's decimal mark, and no thousands separator: easy to edit, and money() reads it back.
+  return decimalTextOf(money.minorUnits, digitsOf(money.currency)).replace(
+    ".",
+    numberMarks(organization().locale).decimal,
+  );
 }

@@ -1,8 +1,8 @@
 import { z } from "zod";
 import { isValid, parseISO } from "date-fns";
 import { parseIsoDate, parseIsoTime } from "../dates/dates";
-import { currencySymbol, organizationCurrency, type Money } from "../money/money";
-import { today } from "../organization/organization";
+import { currencyPlacement, numberMarks, organizationCurrency, typed, type Money } from "../money/money";
+import { organization, today } from "../organization/organization";
 
 /*
  * Rule helpers for a form's Zod schema, in the server's words: each message is the one in
@@ -578,32 +578,42 @@ function tooManyDecimals(fractionDigits: number): string {
 }
 
 /**
- * Typed text as minor units, or the message for why it is not an amount. A leading currency symbol
- * and thousands commas are allowed; arithmetic is on the digits as text, never on a float.
+ * Typed text as minor units, or the message for why it is not an amount. It is read as the organization's locale
+ * writes it (`1,234.50` in en-US, `1.234,50` in de-DE), its currency's symbol allowed on either side. A thousands
+ * separator counts only where the locale puts one, so `450.50` in German is refused, never read as 45,050. The
+ * arithmetic is on the digits as text, never on a float.
  */
 function readAmount(text: string, currency: string, fractionDigits: number): number | string {
+  const { locale } = organization();
+  const { symbol } = currencyPlacement(currency);
   let rest = text.trim();
-  const symbol = currencySymbol(currency);
   if (rest.startsWith(symbol)) {
     rest = rest.slice(symbol.length).trim();
+  } else if (rest.endsWith(symbol)) {
+    rest = rest.slice(0, -symbol.length).trim();
   }
   const negative = rest.startsWith("-");
-  const digits = (negative ? rest.slice(1) : rest).replaceAll(",", "");
-  if (!/^\d*(?:\.\d*)?$/.test(digits) || !/\d/.test(digits)) {
+  const body = typed(negative ? rest.slice(1) : rest);
+  const { decimal, group } = numberMarks(locale);
+  const [whole, fraction = "", ...more] = body.split(decimal);
+  const digits = whole.replaceAll(group, "");
+  // Digits and thousands separators, then one decimal mark and digits: anything else is not an amount.
+  if (more.length > 0 || !/^\d*$/.test(digits + fraction) || digits + fraction === "") {
+    return NOT_AN_AMOUNT;
+  }
+  // Separators only where the locale writes them: the number as the locale writes it is the text typed.
+  if (digits !== whole && typed(new Intl.NumberFormat(locale).format(BigInt(digits))) !== whole) {
     return NOT_AN_AMOUNT;
   }
   if (negative) {
     return NOT_NEGATIVE;
   }
-  const point = digits.indexOf(".");
-  const whole = point < 0 ? digits : digits.slice(0, point);
-  const fraction = point < 0 ? "" : digits.slice(point + 1);
   if (fraction.length > fractionDigits) {
     return tooManyDecimals(fractionDigits);
   }
   // Leading zeros are harmless: Number("0050") is 50.
-  const minorUnits = Number(whole + fraction.padEnd(fractionDigits, "0"));
-  return Number.isSafeInteger(minorUnits) ? minorUnits : NOT_AN_AMOUNT;
+  const minorUnits = Number(digits + fraction.padEnd(fractionDigits, "0"));
+  return minorUnits > Number.MAX_SAFE_INTEGER ? NOT_AN_AMOUNT : minorUnits;
 }
 
 function moneyRule(state: MoneyState): MoneyRule<Money | null> {

@@ -2,7 +2,7 @@
 // command's inputs) and the fields inside it. A field takes its rule from the input its path is sent as; checkForms
 // refuses, when the surface mounts, every Form whose fields and submit don't line up with its command's input.
 import type { SurfaceComponent, SurfaceJson } from "../a2ui/surfaceTypes";
-import { fieldRules } from "../form/rules";
+import { fieldRules, type FieldRule } from "../form/rules";
 import type { Wiring } from "./bind";
 
 /** A Form's submit: its solid Button, its event, and each input the event sends from a path (input → path). */
@@ -23,15 +23,26 @@ const FIELDS: Record<string, Set<string>> = {
   MultiSelectField: new Set(["list"]),
   NumberField: new Set(["number"]),
   CheckboxField: new Set(["boolean"]),
+  MoneyField: new Set(["money"]),
+  DateTimeField: new Set(["moment"]),
 };
 const isField = (component: string): boolean => Object.hasOwn(FIELDS, component);
 const SENDS: Record<string, string> = {
   MultiSelectField: "a list (id[] in the contract)",
   NumberField: "a number (integer or number in the contract)",
   CheckboxField: "a yes or no (boolean in the contract)",
+  MoneyField: "an amount of money (money in the contract)",
+  DateTimeField: "a moment (moment in the contract)",
 };
-/** The field to draw for a kind a text field can't fill. */
-const DRAW: Record<string, string> = { list: "MultiSelectField", number: "NumberField", boolean: "CheckboxField" };
+type Kind = NonNullable<FieldRule["kind"]>;
+/** The field to draw for each kind a text field can't fill: every kind has a field. */
+const DRAW: Record<Exclude<Kind, "text" | "date" | "time" | "choice">, string> = {
+  list: "MultiSelectField",
+  number: "NumberField",
+  boolean: "CheckboxField",
+  money: "MoneyField",
+  moment: "DateTimeField",
+};
 /** Props a field had before its rules came from the contract; a surface that still writes one is refused. */
 const GONE = ["required", "@checks", "serverError"];
 
@@ -167,11 +178,8 @@ export function checkForms(surface: SurfaceJson, wiring: Wiring): void {
       const what = `${field.kind} "${field.componentId}": ${wired.command}'s "${key}" is ${KIND_NAMES[kind]}`;
       const sends = SENDS[field.kind];
       if (sends !== undefined) throw new Error(`${what}, which a ${field.kind} can't fill; it sends ${sends}`);
-      const draw = DRAW[kind];
-      if (draw !== undefined) throw new Error(`${what}, which a field's text can't fill; draw a ${draw} for it`);
-      throw new Error(
-        `${what}, which a field's text can't fill; make it text, a date, a time, a choice, a number or a yes or no in the contract (a surface has no field for the rest yet)`,
-      );
+      // A text field fills every other kind, so the kind here is one DRAW names.
+      throw new Error(`${what}, which a field's text can't fill; draw a ${DRAW[kind as keyof typeof DRAW]} for it`);
     }
     const built = builtKeys(wired.build, submit.inputs.keys());
     if (built === null) continue;

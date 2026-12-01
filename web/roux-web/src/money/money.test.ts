@@ -2,7 +2,7 @@
 import { describe, expect, it } from "vitest";
 import { moneyInputOf } from "../form/values";
 import { clearOrganization, setOrganization, testOrganization } from "../organization/organization";
-import { currencySymbol, formatMoney, timesMoney } from "./money";
+import { currencyPlacement, formatMoney, timesMoney } from "./money";
 
 describe("money", () => {
   it("formats minor units in the organization's locale", () => {
@@ -37,12 +37,27 @@ describe("money", () => {
     expect(timesMoney({ minorUnits: 15000, currency: "USD" }, 3)).toEqual({ minorUnits: 45000, currency: "USD" });
   });
 
-  it("names the currency's symbol", () => {
-    expect(currencySymbol("USD")).toBe("$");
-    expect(currencySymbol("JPY")).toBe("¥");
+  it("places the currency's symbol where the organization's locale writes it", () => {
+    expect(currencyPlacement("USD")).toEqual({ symbol: "$", side: "before" });
+    expect(currencyPlacement("JPY")).toEqual({ symbol: "¥", side: "before" });
+    setOrganization(testOrganization({ locale: "de-DE", currency: "EUR" }));
+    expect(currencyPlacement("EUR")).toEqual({ symbol: "€", side: "after" });
+    setOrganization(testOrganization({ locale: "sv-SE", currency: "SEK" }));
+    expect(currencyPlacement("SEK")).toEqual({ symbol: "kr", side: "after" });
+    setOrganization(testOrganization({ locale: "de-CH", currency: "CHF" }));
+    expect(currencyPlacement("CHF")).toEqual({ symbol: "CHF", side: "before" });
+    // Hebrew writes a direction mark before the amount, and the symbol after it.
+    setOrganization(testOrganization({ locale: "he-IL", currency: "ILS" }));
+    expect(currencyPlacement("ILS")).toEqual({ symbol: "₪", side: "after" });
   });
 
   it("writes zero without a sign", () => {
     expect(moneyInputOf({ minorUnits: 0, currency: "USD" })).toBe("0.00");
+  });
+
+  it("writes an amount to edit with the locale's decimal mark and no thousands separator", () => {
+    expect(moneyInputOf({ minorUnits: 123450, currency: "USD" })).toBe("1234.50");
+    setOrganization(testOrganization({ locale: "de-DE", currency: "EUR" }));
+    expect(moneyInputOf({ minorUnits: 123450, currency: "EUR" })).toBe("1234,50");
   });
 });

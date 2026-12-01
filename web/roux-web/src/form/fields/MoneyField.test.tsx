@@ -52,9 +52,28 @@ describe("MoneyField", () => {
   it("shows the currency's symbol beside the input and starts from a saved amount", () => {
     renderWithProviders(<Harness initial={moneyInputOf({ minorUnits: 15050, currency: "USD" })} onSubmit={vi.fn()} />);
 
-    expect(screen.getByText("$")).toBeInTheDocument();
+    const symbol = screen.getByText("$");
+    // A panel (Chakra's addon) beside the input's start, not an element floating over the input.
+    expect(getComputedStyle(symbol).position).not.toBe("absolute");
+    expect(symbol.nextElementSibling).toBe(screen.getByLabelText(/^Price/));
     expect(screen.getByLabelText(/^Price/)).toHaveValue("150.50");
     expect(screen.getByLabelText(/^Price/)).toHaveAttribute("inputmode", "decimal");
+  });
+
+  it("puts the symbol after the input where the locale writes it after, and reads the locale's amounts", async () => {
+    setOrganization(testOrganization({ locale: "de-DE", currency: "EUR" }));
+    const onSubmit = vi.fn();
+    renderWithProviders(<Harness initial={moneyInputOf({ minorUnits: 15050, currency: "EUR" })} onSubmit={onSubmit} />);
+
+    const input = screen.getByLabelText(/^Price/);
+    expect(input).toHaveValue("150,50");
+    expect(input.nextElementSibling).toBe(screen.getByText("€"));
+    expect(getComputedStyle(screen.getByText("€")).position).not.toBe("absolute");
+    await userEvent.clear(input);
+    await userEvent.type(input, "1.234,5");
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+
+    await vi.waitFor(() => expect(onSubmit).toHaveBeenCalledWith({ minorUnits: 123450, currency: "EUR" }));
   });
 
   it("starts empty without an amount", () => {

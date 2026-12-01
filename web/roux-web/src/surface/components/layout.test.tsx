@@ -373,6 +373,9 @@ describe("content", () => {
       expect(slot.flexShrink).toBe("0");
       expect(slot.flexBasis).toBe("auto");
       expect(slot.alignSelf).toBe("flex-end");
+      // Its own width: none of the least width a field's slot keeps (all of a phone's, 16rem wider, as here).
+      expect(slot.minWidth).toBe("auto");
+      expect(getComputedStyle(slotOf("first")).minWidth).toBe("256px");
       expect(getComputedStyle(slotOf("first")).alignSelf).not.toBe("flex-end");
       expect(getComputedStyle(slotOf("first")).flexGrow).toBe(grow);
     });
@@ -420,6 +423,7 @@ describe("content", () => {
       expect(slot.flexShrink).toBe("0");
       expect(slot.flexBasis).toBe("auto");
       expect(slot.alignSelf).toBe("flex-end");
+      expect(slot.minWidth).toBe("auto");
       // It keeps its own message line, like the inputs, so it is not lifted over theirs as a Button is.
       expect(checkbox.closest("[data-row-slot]")).not.toHaveAttribute("data-row-button");
       expect(rulesFor(checkbox.closest("label") as HTMLElement)).toMatch(/min-height:\s*var\(--chakra-sizes-10\)/);

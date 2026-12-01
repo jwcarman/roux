@@ -6,7 +6,9 @@ import { Flex, Text, VStack } from "@chakra-ui/react";
 import { FilterChips as RouxFilterChips } from "../../table";
 import {
   CheckboxField as RouxCheckboxField,
+  DateTimeField as RouxDateTimeField,
   InputField as RouxInputField,
+  MoneyField as RouxMoneyField,
   MultiSelectField as RouxMultiSelectField,
   NumberField as RouxNumberField,
   SelectField as RouxSelectField,
@@ -31,6 +33,8 @@ const {
   MultiSelectField: MultiSelectFieldApi,
   NumberField: NumberFieldApi,
   CheckboxField: CheckboxFieldApi,
+  MoneyField: MoneyFieldApi,
+  DateTimeField: DateTimeFieldApi,
   FilterChips: FilterChipsApi,
 } = rouxCatalog.apis;
 
@@ -208,6 +212,26 @@ const InputField = defineComponent(InputFieldApi, ({ props }) => (
   </BridgeField>
 ));
 
+const MoneyField = defineComponent(MoneyFieldApi, ({ props }) => (
+  <BridgeField kind="A money field" sync={{ value: textOf(props.value), setValue: props.setValue }}>
+    <RouxMoneyField
+      label={textOf(props.label)}
+      required={useFieldRule().required}
+      helperText={textOf(props.helperText) || undefined}
+    />
+  </BridgeField>
+));
+
+const DateTimeField = defineComponent(DateTimeFieldApi, ({ props }) => (
+  <BridgeField kind="A date and time field" sync={{ value: textOf(props.value), setValue: props.setValue }}>
+    <RouxDateTimeField
+      label={textOf(props.label)}
+      required={useFieldRule().required}
+      helperText={textOf(props.helperText) || undefined}
+    />
+  </BridgeField>
+));
+
 type Choices = readonly string[] | readonly { value: string; label: string }[];
 
 /** The options as the drop-down takes them: plain strings or {value, label}; none until the list is there. */
@@ -299,5 +323,7 @@ export const formComponents = [
   MultiSelectField,
   NumberField,
   CheckboxField,
+  MoneyField,
+  DateTimeField,
   FilterChips,
 ];

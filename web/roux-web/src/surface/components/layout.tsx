@@ -197,7 +197,8 @@ function RowSlot({ children }: { children: ReactNode }) {
   const [weight, setWeight] = useState<number | undefined>(undefined);
   const [type, setType] = useState<string>();
   // A justified Row's child takes its own width, unless it has a weight: then it shares the width like the rest.
-  // A Button or a CheckboxField always takes its own width and lines up with the bottom of the fields beside it. A
+  // A Button or a CheckboxField always takes its own width (no least width) and lines up with the bottom of the fields
+  // beside it. A
   // CheckboxField keeps a message line of its own, as they do; only a Button is lifted over theirs.
   const isButton = type === "Button";
   const atBottom = isButton || type === "CheckboxField";
@@ -208,6 +209,7 @@ function RowSlot({ children }: { children: ReactNode }) {
       display="flex"
       flexDirection="column"
       {...ROW_SLOT}
+      minW={atBottom ? undefined : ROW_SLOT.minW}
       flex={sharing ? "1 1 0" : atBottom ? "0 0 auto" : undefined}
       flexGrow={atBottom ? undefined : weight}
       alignSelf={atBottom ? "flex-end" : undefined}

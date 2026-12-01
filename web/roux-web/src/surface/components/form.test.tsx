@@ -3,7 +3,7 @@ import { fireEvent, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import { FieldApi, FormApi, type AnyFieldApi } from "@tanstack/react-form";
-import { boolean, email, id, integer, list, oneOf, text } from "../../form/rules";
+import { boolean, email, id, integer, list, moment, money, oneOf, text } from "../../form/rules";
 import { renderSurface } from "../testSurface";
 import { opsOf, writeBack } from "./form";
 
@@ -84,6 +84,19 @@ describe("form bridge", () => {
     );
     surface.serverErrors({ email: "Hartley Bakery is already a customer" });
     expect(screen.getByText("Hartley Bakery is already a customer")).toBeTruthy();
+  });
+
+  it("forgets the server's message once the field is edited, so a remount does not bring it back", async () => {
+    const surface = renderSurface(
+      components,
+      { draft: { name: "Ann", email: "ann@hartleybakery.com", kind: "" } },
+      undefined,
+      rules(),
+    );
+    surface.serverErrors({ email: "Hartley Bakery is already a customer" });
+    await userEvent.type(screen.getByLabelText(/^Email/), "m");
+    expect(screen.queryByText("Hartley Bakery is already a customer")).toBeNull();
+    expect(surface.rules.errorOf("email")).toBeUndefined();
   });
 
   it("marks each field with its component id", () => {
@@ -489,6 +502,64 @@ describe("a NumberField and a CheckboxField", () => {
     );
     expect(shownBy("estimate")).toContain("In minutes");
     expect(shownBy("done")).toContain("Already finished");
+  });
+});
+
+describe("a MoneyField and a DateTimeField", () => {
+  const fields = [
+    { id: "root", component: "Form", children: ["cost", "finishedAt", "save"] },
+    { id: "cost", component: "MoneyField", label: "Cost", value: { "@path": "/draft/cost" } },
+    { id: "finishedAt", component: "DateTimeField", label: "Finished at", value: { "@path": "/draft/finishedAt" } },
+    { id: "save", component: "Button", label: "Save", action: { event: { name: "save" } } },
+  ];
+  const rules = () => ({ cost: money(), finishedAt: moment().optional() });
+  const draft = (cost: unknown, finishedAt: unknown) => ({ draft: { cost, finishedAt } });
+  const cost = () => screen.getByLabelText<HTMLInputElement>(/^Cost/);
+  const finishedAt = () => screen.getByLabelText<HTMLInputElement>(/^Finished at/);
+
+  it("an amount is typed as text beside the organization's currency symbol, and written as typed", async () => {
+    const surface = renderSurface(fields, draft("", ""), undefined, rules());
+    expect(shownBy("cost")).toContain("$");
+    await userEvent.type(cost(), "450.5");
+    expect(surface.read("/draft/cost")).toBe("450.5");
+  });
+
+  it("a date and time is read as the organization's, and the instant written", () => {
+    const surface = renderSurface(fields, draft("", ""), undefined, rules());
+    fireEvent.change(finishedAt(), { target: { value: "2026-11-30T09:30" } });
+    expect(surface.read("/draft/finishedAt")).toBe("2026-11-30T14:30:00.000Z");
+  });
+
+  it("a data-model update fills both, and anything but text shows as empty", () => {
+    const surface = renderSurface(fields, draft(12, 5), undefined, rules());
+    expect(cost().value).toBe("");
+    expect(finishedAt().value).toBe("");
+    surface.write("/draft/cost", "99.00");
+    surface.write("/draft/finishedAt", "2026-11-30T14:30:00Z");
+    expect(cost().value).toBe("99.00");
+    expect(finishedAt().value).toBe("2026-11-30T09:30");
+  });
+
+  it("shows an amount's rule: an asterisk, and its message on leaving", async () => {
+    renderSurface(fields, draft("", ""), undefined, rules());
+    expect(screen.getByText("Cost").closest("label")).toHaveTextContent("*");
+    expect(screen.getByText("Finished at").closest("label")).not.toHaveTextContent("*");
+    await userEvent.type(cost(), "abc");
+    await userEvent.tab();
+    expect(shownBy("cost")).toContain("Must be an amount");
+  });
+
+  it("shows each one's helper text", () => {
+    renderSurface(
+      [
+        { ...fields[0], children: ["cost", "finishedAt"] },
+        { ...fields[1], helperText: "What it cost" },
+        { ...fields[2], helperText: "When it was done" },
+      ],
+      draft("", ""),
+    );
+    expect(shownBy("cost")).toContain("What it cost");
+    expect(shownBy("finishedAt")).toContain("When it was done");
   });
 });
 

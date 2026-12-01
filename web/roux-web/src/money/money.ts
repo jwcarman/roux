@@ -66,15 +66,34 @@ export function timesMoney(money: Money, n: number): Money {
   return { minorUnits: money.minorUnits * n, currency: money.currency };
 }
 
-/** The currency's narrow symbol (`$`, `¥`), as a money field shows it. */
-export function currencySymbol(currency: string): string {
-  // Zero with no fraction digits, less the zero, is the symbol alone.
-  return new Intl.NumberFormat("en", {
+/**
+ * The currency's narrow symbol (`$`, `€`, `kr`) and the side of the amount the organization's locale writes it on:
+ * `$1,234.50` (before) in en-US, `1.234,50 €` (after) in de-DE. A money field draws it there.
+ */
+export function currencyPlacement(currency: string): { symbol: string; side: "before" | "after" } {
+  const parts = new Intl.NumberFormat(organization().locale, {
     style: "currency",
     currency,
     currencyDisplay: "narrowSymbol",
-    maximumFractionDigits: 0,
-  })
-    .format(0)
-    .replace("0", "");
+  }).formatToParts(1);
+  const [symbol] = parts.filter((part) => part.type === "currency");
+  const amountAt = parts.findIndex((part) => part.type === "integer");
+  const before = parts.slice(0, amountAt).some((part) => part.type === "currency");
+  return { symbol: symbol.value, side: before ? "before" : "after" };
+}
+
+/**
+ * The characters `locale` writes a number with: its decimal mark and thousands separator, spaces made plain and
+ * apostrophes straight (as `typed` makes what a person types), so `1 234,50` typed with a plain space reads as
+ * French writes it with a narrow no-break one.
+ */
+export function numberMarks(locale: string): { decimal: string; group: string } {
+  const format = new Intl.NumberFormat(locale);
+  // 1.5 is written "1.5" or "1,5"; 10000 "10,000", "10.000", "10 000" (10000 because some locales group only past four digits).
+  return { decimal: typed(format.format(1.5).charAt(1)), group: typed(format.format(10000).charAt(2)) };
+}
+
+/** Text as a person types it: any space a plain one, any apostrophe a straight one. */
+export function typed(text: string): string {
+  return text.replaceAll(/\s/g, " ").replaceAll("’", "'");
 }

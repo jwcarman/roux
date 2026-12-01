@@ -115,6 +115,48 @@
       },
       "required": ["component", "label", "value"]
     },
+    "MoneyField": {
+      "type": "object",
+      "properties": {
+        "component": {
+          "const": "MoneyField"
+        },
+        "label": {
+          "$ref": "common_types.json#/$defs/DynamicString",
+          "description": "Represents a string"
+        },
+        "value": {
+          "$ref": "common_types.json#/$defs/DynamicString",
+          "description": "Represents a string"
+        },
+        "helperText": {
+          "$ref": "common_types.json#/$defs/DynamicString",
+          "description": "Represents a string"
+        }
+      },
+      "required": ["component", "label", "value"]
+    },
+    "DateTimeField": {
+      "type": "object",
+      "properties": {
+        "component": {
+          "const": "DateTimeField"
+        },
+        "label": {
+          "$ref": "common_types.json#/$defs/DynamicString",
+          "description": "Represents a string"
+        },
+        "value": {
+          "$ref": "common_types.json#/$defs/DynamicString",
+          "description": "Represents a string"
+        },
+        "helperText": {
+          "$ref": "common_types.json#/$defs/DynamicString",
+          "description": "Represents a string"
+        }
+      },
+      "required": ["component", "label", "value"]
+    },
     "FilterChips": {
       "type": "object",
       "properties": {
@@ -725,6 +767,12 @@
         },
         {
           "$ref": "#/components/CheckboxField"
+        },
+        {
+          "$ref": "#/components/MoneyField"
+        },
+        {
+          "$ref": "#/components/DateTimeField"
         },
         {
           "$ref": "#/components/FilterChips"

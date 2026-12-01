@@ -544,7 +544,56 @@ describe("money()", () => {
     expect(moneyIn("EUR", 2).safeParse("$150").error?.issues[0]?.message).toBe("Must be an amount");
   });
 
+  it("reads the organization's decimal mark and thousands separator", () => {
+    const amountIn = (locale: string, currency: string, text: string) => {
+      setOrganization(testOrganization({ locale, currency }));
+      const parsed = money().safeParse(text);
+      return parsed.success ? parsed.data?.minorUnits : parsed.error.issues[0]?.message;
+    };
+    expect(amountIn("en-US", "USD", "1,234.50")).toBe(123450);
+    expect(amountIn("de-DE", "EUR", "1.234,50")).toBe(123450);
+    expect(amountIn("de-DE", "EUR", "450,5")).toBe(45050);
+    expect(amountIn("de-DE", "EUR", "1.234,50 €")).toBe(123450);
+    // Typed with a plain space, or the narrow no-break space French writes.
+    expect(amountIn("fr-FR", "EUR", "1 234,50")).toBe(123450);
+    expect(amountIn("fr-FR", "EUR", "1\u202f234,50\u00a0€")).toBe(123450);
+    expect(amountIn("de-CH", "CHF", "1'234.50")).toBe(123450);
+    expect(amountIn("de-CH", "CHF", "1’234.50")).toBe(123450);
+    expect(amountIn("de-CH", "CHF", "CHF 1'234.50")).toBe(123450);
+    expect(amountIn("en-IN", "INR", "12,34,567.50")).toBe(123456750);
+  });
+
+  it("refuses a separator where the locale writes none, so 450.50 in German is not 45,050", () => {
+    const messageIn = (locale: string, currency: string, text: string) => {
+      setOrganization(testOrganization({ locale, currency }));
+      return money().safeParse(text).error?.issues[0]?.message;
+    };
+    expect(messageIn("de-DE", "EUR", "450.50")).toBe("Must be an amount");
+    expect(messageIn("de-DE", "EUR", "1,234,50")).toBe("Must be an amount");
+    expect(messageIn("en-US", "USD", "450,50")).toBe("Must be an amount");
+    expect(messageIn("en-US", "USD", "1,2345.00")).toBe("Must be an amount");
+    expect(messageIn("en-US", "USD", "12,34,567")).toBe("Must be an amount");
+    expect(messageIn("en-US", "USD", ",450")).toBe("Must be an amount");
+    expect(messageIn("en-US", "USD", "1.2.3")).toBe("Must be an amount");
+    expect(messageIn("en-US", "USD", ".")).toBe("Must be an amount");
+    expect(messageIn("en-US", "USD", ",")).toBe("Must be an amount");
+    expect(messageIn("en-US", "USD", "1.5x")).toBe("Must be an amount");
+    expect(messageIn("en-US", "USD", "x1.5")).toBe("Must be an amount");
+    expect(messageIn("en-US", "USD", "1,2x")).toBe("Must be an amount");
+    expect(messageIn("en-US", "USD", "1x.5")).toBe("Must be an amount");
+    expect(messageIn("en-US", "USD", "150$")).toBe(undefined);
+    // A space or an apostrophe is a separator only where the locale writes one.
+    expect(messageIn("en-US", "USD", "1 234")).toBe("Must be an amount");
+    expect(messageIn("en-US", "USD", "1’234")).toBe("Must be an amount");
+    expect(messageIn("es-ES", "EUR", "1234,5")).toBe(undefined);
+    expect(messageIn("es-ES", "EUR", "12.345,5")).toBe(undefined);
+  });
+
   it("refuses an amount too large to count exactly", () => {
+    expect(money().safeParse("90071992547409.91").data).toEqual({
+      minorUnits: Number.MAX_SAFE_INTEGER,
+      currency: "USD",
+    });
     expect(money().safeParse("99999999999999999").error?.issues[0]?.message).toBe("Must be an amount");
   });
 

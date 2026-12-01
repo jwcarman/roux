@@ -1,1 +1,1 @@
-export { currencySymbol, formatMoney, timesMoney, type Money } from "./money";
+export { currencyPlacement, formatMoney, timesMoney, type Money } from "./money";

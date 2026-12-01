@@ -171,6 +171,8 @@ describe("checkForms", () => {
     ["a number", integer(), "NumberField"],
     ["a number", number().optional(), "NumberField"],
     ["a yes or no", boolean(), "CheckboxField"],
+    ["an amount of money", money(), "MoneyField"],
+    ["a moment", moment().optional(), "DateTimeField"],
   ])("refuses a text field sent as %s input, naming the field to draw", (kind, rule, draw) => {
     expect(() => checkForms(surface(title, day, add(BOTH)), takes(rule))).toThrow(
       `InputField "title": addItem's "title" is ${kind}, which a field's text can't fill; draw a ${draw} for it`,
@@ -206,12 +208,33 @@ describe("checkForms", () => {
     );
   });
 
+  const price = { ...title, component: "MoneyField" };
+  const when = { ...title, component: "DateTimeField" };
+
   it.each([
-    ["a moment", moment()],
-    ["an amount of money", money()],
-  ])("refuses a field sent as %s input: no field fills it yet", (kind, rule) => {
-    expect(() => checkForms(surface(title, day, add(BOTH)), takes(rule))).toThrow(
-      `InputField "title": addItem's "title" is ${kind}, which a field's text can't fill; make it text, a date, a time, a choice, a number or a yes or no in the contract (a surface has no field for the rest yet)`,
+    ["an amount of money", price, money()],
+    ["an optional amount", price, money().optional()],
+    ["a moment", when, moment()],
+    ["an optional moment", when, moment().optional()],
+  ])("passes a MoneyField or DateTimeField sent as %s input", (_, field, rule) => {
+    expect(() => checkForms(surface(field, day, add(BOTH)), takes(rule))).not.toThrow();
+  });
+
+  it.each([
+    ["text", text().max(9)],
+    ["a number", integer()],
+  ])("refuses a MoneyField sent as %s input", (kind, rule) => {
+    expect(() => checkForms(surface(price, day, add(BOTH)), takes(rule))).toThrow(
+      `MoneyField "title": addItem's "title" is ${kind}, which a MoneyField can't fill; it sends an amount of money (money in the contract)`,
+    );
+  });
+
+  it.each([
+    ["text", text().max(9)],
+    ["a date", date()],
+  ])("refuses a DateTimeField sent as %s input", (kind, rule) => {
+    expect(() => checkForms(surface(when, day, add(BOTH)), takes(rule))).toThrow(
+      `DateTimeField "title": addItem's "title" is ${kind}, which a DateTimeField can't fill; it sends a moment (moment in the contract)`,
     );
   });
 

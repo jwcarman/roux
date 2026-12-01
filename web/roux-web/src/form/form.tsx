@@ -2,6 +2,7 @@ import { createFormHook, type AnyFormApi } from "@tanstack/react-form";
 import { CheckboxField } from "./fields/CheckboxField";
 import { Form, ResetButton, SubmitButton, SubmittingIndicator } from "./fields/formComponents";
 import { InputField } from "./fields/InputField";
+import { DateTimeField } from "./fields/DateTimeField";
 import { MoneyField } from "./fields/MoneyField";
 import { NumberField } from "./fields/NumberField";
 import { RadioGroupField } from "./fields/RadioGroupField";
@@ -35,6 +36,7 @@ export const { useAppForm, withForm } = createFormHook({
   fieldComponents: {
     CheckboxField,
     InputField,
+    DateTimeField,
     MoneyField,
     MultiSelectField,
     NumberField,

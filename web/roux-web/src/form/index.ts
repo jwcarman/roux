@@ -35,6 +35,7 @@ export {
 export { dateTimeInputOf, inputOf, moneyInputOf, numberInputOf, timeInputOf } from "./values";
 export { CheckboxField, type CheckboxFieldProps } from "./fields/CheckboxField";
 export { Form, ResetButton, SubmitButton, SubmittingIndicator } from "./fields/formComponents";
+export { DateTimeField, type DateTimeFieldProps } from "./fields/DateTimeField";
 export { FormField, type FormFieldProps } from "./fields/FormField";
 export { InputField, type InputFieldProps } from "./fields/InputField";
 export { MoneyField, type MoneyFieldProps } from "./fields/MoneyField";

@@ -25,7 +25,7 @@ import {
 import { toA2ui } from "./translate";
 
 export const CATALOG_ID = "https://jwcarman.github.io/roux/a2ui/catalog-v1.json";
-export const CATALOG_VERSION = "0.7.0";
+export const CATALOG_VERSION = "0.8.0";
 
 const tone = oneOf(["neutral", "info", "success", "warning", "danger"]);
 const justify = optional(
@@ -226,6 +226,27 @@ const CheckboxField = component("CheckboxField")
   )
   .build();
 
+const MoneyField = component("MoneyField")
+  .prop("label", bindable(text))
+  .prop("value", bindable(text))
+  .prop("helperText", optional(bindable(text)))
+  .describe(
+    "A labelled amount of money, typed as text beside the organization's currency symbol, bound to a data-model " +
+      "path holding that text. Must be inside a Form; its rules are its command input's, money.",
+  )
+  .build();
+
+const DateTimeField = component("DateTimeField")
+  .prop("label", bindable(text))
+  .prop("value", bindable(text))
+  .prop("helperText", optional(bindable(text)))
+  .describe(
+    "A labelled date and time, typed and shown in the organization's time zone, bound to a data-model path holding " +
+      'the instant (ISO, "2026-11-30T14:30:00.000Z") or "" while empty. Must be inside a Form; its rules are its ' +
+      "command input's, a moment.",
+  )
+  .build();
+
 const FilterChips = component("FilterChips")
   .prop("label", bindable(text))
   .prop("value", bindable(text))
@@ -279,6 +300,8 @@ export const PRIMITIVES = [
   MultiSelectField,
   NumberField,
   CheckboxField,
+  MoneyField,
+  DateTimeField,
   FilterChips,
   CardList,
   Column,
