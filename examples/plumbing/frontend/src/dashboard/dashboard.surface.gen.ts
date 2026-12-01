@@ -14,6 +14,17 @@ export interface DashboardSurfaceData {
       lost: Money | null;
     }[];
   };
+  jobSummary: {
+    weeks: {
+      week: string;
+      booked: number | null;
+    }[];
+    plumbers: {
+      name: string;
+      scheduled: number | null;
+      onSite: number | null;
+    }[];
+  };
 }
 
 /** What each of the dashboard surface's events carries. */

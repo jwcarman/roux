@@ -18,7 +18,7 @@ import {
   type ComponentType,
   type ReactNode,
 } from "react";
-import { formatDate, formatTime } from "../../dates";
+import { formatDate, formatDateTime, formatTime } from "../../dates";
 import { formatMoney, type Money } from "../../money";
 import { rouxCatalog } from "../../a2ui";
 import { MESSAGE_SPACE } from "../../form/fields/FormField";
@@ -155,7 +155,7 @@ function Slot({ children }: { children: ReactNode }) {
   return <>{children}</>;
 }
 
-export type Format = "text" | "number" | "money" | "date" | "time" | "badge" | "list";
+export type Format = "text" | "number" | "money" | "date" | "time" | "moment" | "badge" | "list";
 
 /** A value as the owner reads it: money and dates follow the organization's locale and currency. */
 export function formatValue(value: unknown, format?: Format): string {
@@ -163,6 +163,7 @@ export function formatValue(value: unknown, format?: Format): string {
   if (format === "money" && typeof value === "object") return formatMoney(value as Money);
   if (format === "date" && typeof value === "string") return formatDate(value);
   if (format === "time" && typeof value === "string") return formatTime(value);
+  if (format === "moment" && typeof value === "string") return formatDateTime(value);
   if (format === "list" && Array.isArray(value)) return value.map((item) => formatValue(item)).join(", ");
   if (typeof value === "string") return value;
   return typeof value === "number" || typeof value === "boolean" ? String(value) : "";

@@ -46,8 +46,8 @@ const DialogC = defineComponent(DialogApi, ({ props, buildChild }) => {
   return (
     <Dialog.Root size="lg" open={open} onOpenChange={(event) => setOpen(event.open)} lazyMount unmountOnExit>
       <Dialog.Trigger asChild>
-        <Button data-component-id={id} alignSelf="flex-start">
-          <LuPlus aria-hidden />
+        <Button data-component-id={id} alignSelf="flex-start" variant={props.variant ?? "solid"}>
+          {props.adds !== false && <LuPlus aria-hidden />}
           {props.label}
         </Button>
       </Dialog.Trigger>

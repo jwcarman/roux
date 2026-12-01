@@ -1,0 +1,342 @@
+{
+  "id": "job",
+  "components": [
+    {
+      "id": "root",
+      "component": "Column",
+      "children": ["header", "detailsRow", "onSiteCard"]
+    },
+    {
+      "id": "header",
+      "component": "Row",
+      "justify": "spaceBetween",
+      "align": "center",
+      "children": ["title", "actions"]
+    },
+    {
+      "id": "title",
+      "component": "Heading",
+      "text": {
+        "@path": "/job/title"
+      },
+      "size": "xl"
+    },
+    {
+      "id": "actions",
+      "component": "Row",
+      "children": ["scheduling", "cancel", "correcting"]
+    },
+    {
+      "id": "scheduling",
+      "component": "Dialog",
+      "label": "Schedule",
+      "title": "Schedule the job",
+      "adds": false,
+      "when": {
+        "@path": "/job/canSchedule"
+      },
+      "children": ["scheduleForm"]
+    },
+    {
+      "id": "scheduleForm",
+      "component": "Form",
+      "children": ["when", "who", "schedule"]
+    },
+    {
+      "id": "when",
+      "component": "Row",
+      "children": ["day", "at", "length"]
+    },
+    {
+      "id": "day",
+      "component": "InputField",
+      "label": "Day",
+      "type": "date",
+      "value": {
+        "@path": "/scheduleDraft/day"
+      }
+    },
+    {
+      "id": "at",
+      "component": "InputField",
+      "label": "Time",
+      "type": "time",
+      "value": {
+        "@path": "/scheduleDraft/at"
+      }
+    },
+    {
+      "id": "length",
+      "component": "SelectField",
+      "label": "Length",
+      "value": {
+        "@path": "/scheduleDraft/length"
+      },
+      "options": [
+        {
+          "value": "30m",
+          "label": "30 minutes"
+        },
+        {
+          "value": "1h",
+          "label": "1 hour"
+        },
+        {
+          "value": "1h30",
+          "label": "1\u00bd hours"
+        },
+        {
+          "value": "2h",
+          "label": "2 hours"
+        },
+        {
+          "value": "3h",
+          "label": "3 hours"
+        },
+        {
+          "value": "4h",
+          "label": "4 hours"
+        },
+        {
+          "value": "6h",
+          "label": "6 hours"
+        },
+        {
+          "value": "8h",
+          "label": "All day (8 hours)"
+        }
+      ]
+    },
+    {
+      "id": "who",
+      "component": "SelectField",
+      "label": "Plumber",
+      "value": {
+        "@path": "/scheduleDraft/plumberId"
+      },
+      "options": {
+        "@path": "/plumbers/people"
+      },
+      "placeholder": "Pick a plumber"
+    },
+    {
+      "id": "schedule",
+      "component": "Button",
+      "label": "Schedule",
+      "action": {
+        "event": {
+          "name": "scheduleJob",
+          "context": {
+            "day": {
+              "@path": "/scheduleDraft/day"
+            },
+            "at": {
+              "@path": "/scheduleDraft/at"
+            },
+            "length": {
+              "@path": "/scheduleDraft/length"
+            },
+            "plumberId": {
+              "@path": "/scheduleDraft/plumberId"
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "cancel",
+      "component": "Button",
+      "label": "Cancel job",
+      "variant": "outline",
+      "when": {
+        "@path": "/job/canCancel"
+      },
+      "action": {
+        "event": {
+          "name": "cancelJob"
+        }
+      }
+    },
+    {
+      "id": "correcting",
+      "component": "Dialog",
+      "label": "Correct times",
+      "title": "Correct the times on site",
+      "adds": false,
+      "variant": "outline",
+      "when": {
+        "@path": "/job/canCorrect"
+      },
+      "children": ["correctForm"]
+    },
+    {
+      "id": "correctForm",
+      "component": "Form",
+      "children": ["arrivedAt", "doneAt", "correct"]
+    },
+    {
+      "id": "arrivedAt",
+      "component": "DateTimeField",
+      "label": "Arrived",
+      "value": {
+        "@path": "/correctDraft/arrivedAt"
+      }
+    },
+    {
+      "id": "doneAt",
+      "component": "DateTimeField",
+      "label": "Done",
+      "value": {
+        "@path": "/correctDraft/doneAt"
+      }
+    },
+    {
+      "id": "correct",
+      "component": "Button",
+      "label": "Save times",
+      "action": {
+        "event": {
+          "name": "correctTimes",
+          "context": {
+            "arrivedAt": {
+              "@path": "/correctDraft/arrivedAt"
+            },
+            "doneAt": {
+              "@path": "/correctDraft/doneAt"
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "detailsRow",
+      "component": "Row",
+      "children": ["jobCard", "scheduleCard"]
+    },
+    {
+      "id": "jobCard",
+      "component": "Card",
+      "title": "Job",
+      "children": ["jobDetails"]
+    },
+    {
+      "id": "jobDetails",
+      "component": "DataList",
+      "record": {
+        "@path": "/job"
+      },
+      "items": [
+        {
+          "label": "Customer",
+          "field": "customerName"
+        },
+        {
+          "label": "Property",
+          "field": "propertyLabel"
+        },
+        {
+          "label": "Note",
+          "field": "propertyNote"
+        },
+        {
+          "label": "Work",
+          "field": "work",
+          "format": "list"
+        },
+        {
+          "label": "Status",
+          "field": "status",
+          "format": "badge",
+          "tones": {
+            "To schedule": "warning",
+            "Scheduled": "neutral",
+            "On site": "info",
+            "Done": "success",
+            "Cancelled": "danger"
+          }
+        },
+        {
+          "label": "Why cancelled",
+          "field": "cancelReason"
+        }
+      ]
+    },
+    {
+      "id": "scheduleCard",
+      "component": "Card",
+      "title": "Schedule",
+      "children": ["scheduleDetails"]
+    },
+    {
+      "id": "scheduleDetails",
+      "component": "DataList",
+      "record": {
+        "@path": "/job"
+      },
+      "items": [
+        {
+          "label": "Day",
+          "field": "day",
+          "format": "date",
+          "emptyText": "Not scheduled"
+        },
+        {
+          "label": "Time",
+          "field": "at",
+          "format": "time"
+        },
+        {
+          "label": "Hours",
+          "field": "hours",
+          "format": "number"
+        },
+        {
+          "label": "Plumber",
+          "field": "plumberName"
+        }
+      ]
+    },
+    {
+      "id": "onSiteCard",
+      "component": "Card",
+      "title": "On site",
+      "children": ["onSite"]
+    },
+    {
+      "id": "onSite",
+      "component": "DataList",
+      "record": {
+        "@path": "/job"
+      },
+      "items": [
+        {
+          "label": "Arrived",
+          "field": "arrivedAt",
+          "format": "moment",
+          "emptyText": "Not yet"
+        },
+        {
+          "label": "Arrival entered late",
+          "field": "arrivalEnteredAt",
+          "format": "moment"
+        },
+        {
+          "label": "Done",
+          "field": "doneAt",
+          "format": "moment",
+          "emptyText": "Not yet"
+        },
+        {
+          "label": "Done entered late",
+          "field": "doneEnteredAt",
+          "format": "moment"
+        },
+        {
+          "label": "Hours on site",
+          "field": "hoursOnSite",
+          "format": "number"
+        }
+      ]
+    }
+  ]
+}

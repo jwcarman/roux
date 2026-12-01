@@ -25,7 +25,7 @@ import {
 import { toA2ui } from "./translate";
 
 export const CATALOG_ID = "https://jwcarman.github.io/roux/a2ui/catalog-v1.json";
-export const CATALOG_VERSION = "0.11.0";
+export const CATALOG_VERSION = "0.12.0";
 
 const tone = oneOf(["neutral", "info", "success", "warning", "danger"]);
 const justify = optional(
@@ -90,13 +90,16 @@ const Dialog = component("Dialog")
   .prop("title", bindable(text))
   .prop("children", children())
   .prop("when", optional(bindable(boolean)))
+  .prop("adds", optional(literal(boolean)))
+  .prop("variant", optional(literal(oneOf(["solid", "outline", "ghost"]))))
   .describe(
     "A button (label, after a plus icon) that opens a dialog (title) over the page holding its children: how a list's page adds a " +
       'record ("New customer", holding the add Form). It closes when a command one of its Buttons sends ' +
       "succeeds; Cancel, Escape and its close button close it without sending. Its Form's solid Button sits at the " +
       "bottom right with a Cancel beside it, which the Dialog adds: give the Form no Cancel of its own. Put it in " +
       "the page's header Row, beside the Heading. when, bound to a yes-or-no value, shows it only while that is " +
-      'true ({"@path": "/estimate/canEdit"}).',
+      'true ({"@path": "/estimate/canEdit"}). A Dialog that acts on the record instead of adding one ("Schedule", ' +
+      '"Correct times") is adds: false, which drops the plus; variant is a Button\'s (solid, outline, ghost).',
   )
   .build();
 
@@ -138,7 +141,7 @@ const DataTable = component("DataTable")
           field: fieldOf(TableRow),
           sort: optional(text),
           emptyText: optional(text),
-          format: optional(oneOf(["text", "number", "money", "date", "time", "badge", "list"])),
+          format: optional(oneOf(["text", "number", "money", "date", "time", "moment", "badge", "list"])),
           tones: optional(map(tone)),
           link: optional(record({ to: text, params: map(fieldOf(TableRow)) })),
         }),
@@ -172,7 +175,8 @@ const DataTable = component("DataTable")
       "Each column shows one field; a column with sort is sortable: clicking its header writes sortBy (the column's sort) and sortDirection. " +
       'link makes the column\'s cells links to an app route whose $params are row fields: {to: "/jobs/$id", params: {id: "id"}}; ' +
       "a click anywhere on a row opens its first link column's route, so link the record's own page on its first column. " +
-      "format: date for ISO dates (yyyy-mm-dd), time for a time of day as HH:mm (10:30), money for {minorUnits, currency}, " +
+      "format: date for ISO dates (yyyy-mm-dd), time for a time of day as HH:mm (10:30), moment for an instant " +
+      "(2026-12-01T14:30:00Z) shown with its date and time where the organization is, money for {minorUnits, currency}, " +
       'badge for a short status word, list for an array of strings shown joined with ", ". ' +
       'emptyText is what a column shows for a missing value (null, "" or an empty list), e.g. "All day" for a time column. ' +
       'tones colors badges by value: {"Unassigned": "warning", "Done": "success"} (neutral, info, success, warning, danger). ' +
@@ -189,16 +193,26 @@ const CardList = component("CardList")
   .prop("title", literal(fieldOf(CardRow)))
   .prop(
     "lines",
-    literal(array(record({ field: fieldOf(CardRow), format: optional(oneOf(["text", "money", "date"])) }))),
+    literal(
+      array(
+        record({
+          field: fieldOf(CardRow),
+          format: optional(oneOf(["text", "number", "money", "date", "time", "moment"])),
+        }),
+      ),
+    ),
   )
   .prop("badge", optional(literal(record({ field: fieldOf(CardRow), tones: optional(map(tone)) }))))
+  .prop("link", optional(literal(record({ to: text, params: map(fieldOf(CardRow)) }))))
   .prop("emptyText", optional(literal(text)))
   .rule("a line's format fits its field's type: money for a money field, date for a date field")
   .describe(
     "The phone-friendly list: one card per record. Use instead of DataTable on phone moments. " +
       "rows binds to an array in the data model; title is the field shown as each card's heading; " +
-      "lines are further fields shown under it (format: text, money, date); badge shows one field as a status word, " +
-      "with tones mapping value to neutral, info, success, warning or danger.",
+      "lines are further fields shown under it, formatted as a DataTable column's format says (text, number, money, " +
+      "date, time, moment); badge shows one field as a status word, with tones mapping value to neutral, info, " +
+      'success, warning or danger. link makes each card a link to an app route ({"to": "/jobs/$id", "params": ' +
+      '{"id": "id"}}): a tap anywhere on it opens the record\'s page.',
   )
   .build();
 
@@ -213,7 +227,7 @@ const DataList = component("DataList")
         record({
           label: text,
           field: fieldOf(ListedRecord),
-          format: optional(oneOf(["text", "number", "money", "date", "time", "badge", "list"])),
+          format: optional(oneOf(["text", "number", "money", "date", "time", "moment", "badge", "list"])),
           emptyText: optional(text),
           tones: optional(map(tone)),
         }),
@@ -224,7 +238,7 @@ const DataList = component("DataList")
   .describe(
     "One record's fields as labelled values, a label beside each: how a detail page shows its record " +
       '(record bound to a lookup\'s answer, {"@path": "/customer"}). Each item shows one field under its label, ' +
-      "formatted as a DataTable column's format says (money, date, time, badge with tones, list, number). " +
+      "formatted as a DataTable column's format says (money, date, time, moment, badge with tones, list, number). " +
       'A missing value (null, "" or an empty list) shows emptyText, or a muted dash without one.',
   )
   .build();

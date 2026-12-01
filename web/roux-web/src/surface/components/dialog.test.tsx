@@ -52,6 +52,35 @@ describe("Dialog", () => {
     expect(dialog).toContainElement(screen.getByRole("button", { name: "Add customer" }));
   });
 
+  it("acts on a record without a plus when it adds nothing, solid unless told otherwise", () => {
+    renderSurface(
+      [
+        { id: "root", component: "Row", children: ["schedule", "same", "correct"] },
+        { id: "schedule", component: "Dialog", label: "Schedule", title: "Schedule", adds: false, children: ["one"] },
+        { id: "same", component: "Dialog", label: "Same", title: "Same", variant: "solid", children: ["two"] },
+        {
+          id: "correct",
+          component: "Dialog",
+          label: "Correct times",
+          title: "Correct the times",
+          adds: false,
+          variant: "outline",
+          children: ["three"],
+        },
+        { id: "one", component: "Text", text: "One" },
+        { id: "two", component: "Text", text: "Two" },
+        { id: "three", component: "Text", text: "Three" },
+      ],
+      {},
+    );
+    const button = (name: string) => screen.getByRole("button", { name });
+    expect(button("Schedule").querySelector("svg")).toBeNull();
+    expect(button("Correct times").querySelector("svg")).toBeNull();
+    expect(button("Same").querySelector("svg")).not.toBeNull();
+    expect(button("Schedule").className).toBe(button("Same").className);
+    expect(button("Correct times").className).not.toBe(button("Same").className);
+  });
+
   it("ends its Form with Cancel, then the Form's submit, at the bottom right", async () => {
     renderDialog();
     await open();

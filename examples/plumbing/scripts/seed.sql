@@ -1,6 +1,6 @@
 -- Northside Plumbing's sample data, for a dev database the server has just migrated (sign in once first, or
--- start it with OWNER_EMAIL set, so an owner exists): five customers with a property each, a price book, and
--- six months of estimates.
+-- start it with OWNER_EMAIL set, so an owner exists): five customers with a property each, a price book, six
+-- months of estimates, two plumbers, and the jobs the accepted estimates sold.
 -- psql "$DATABASE_URL" -f scripts/seed.sql
 with o as (select id from roux_identity limit 1),
 c as (
@@ -75,3 +75,54 @@ select e.id, 1, i.id, i.name, i.description, i.price_minor_units, 1, i.taxable
   from e
   join (select id, name, description, price_minor_units, taxable, row_number() over (order by name) - 1 as n
           from price_item where retired_at is null) i on i.n = e.what;
+
+-- Two plumbers, who sign in by email link (rosa@example.com, tom@example.com).
+with people as (
+  select gen_random_uuid() as id, gen_random_uuid() as credential, n, e
+    from (values ('Rosa Diaz', 'rosa@example.com'), ('Tom Becker', 'tom@example.com')) v(n, e)
+),
+i as (insert into roux_identity (id, status, created_at, updated_at) select id, 'ACTIVE', now(), now() from people returning id),
+c as (insert into roux_email_credential (id, address) select credential, e from people returning id),
+ci as (insert into roux_credential_identity (credential_id, identity_id) select credential, id from people returning 1),
+u as (
+  insert into roux_user (id, version, display_name, created_date, modified_date)
+  select id, 0, n, now(), now() from people returning id)
+insert into roux_identity_role (identity_id, role_id)
+select p.id, r.id from people p join roux_role r on r.name = 'PLUMBER';
+
+-- A job for each accepted estimate, newest decided first: the two newest wait to be scheduled; the next six are
+-- booked from today on (Rosa has one this afternoon); the rest are done, a few days after they were accepted, every
+-- fourth one checked in late (entered 40 minutes after the time claimed). Times are New York's, as dev.sh's
+-- ORG_TIME_ZONE is.
+with o as (select id from roux_identity order by created_at limit 1),
+plumbers as (
+  select u.id, row_number() over (order by u.display_name) - 1 as n
+    from roux_user u join roux_identity_role ir on ir.identity_id = u.id join roux_role r on r.id = ir.role_id
+   where r.name = 'PLUMBER'),
+sold as (
+  select e.id, e.decided_at, row_number() over (order by e.decided_at desc, e.number) as rn
+    from estimate e where e.state = 'accepted'),
+plan as (
+  select s.*, p.id as plumber,
+         case when rn <= 2 then 'to_schedule' when rn <= 8 then 'scheduled' else 'done' end as state,
+         case when rn <= 2 then null
+              when rn <= 8 then current_date + (array[0, 0, 1, 2, 7, 9])[rn - 2]
+              else (s.decided_at + interval '3 days')::date end as day,
+         case when rn <= 2 then null
+              when rn <= 8 then (array['13:00', '09:00', '10:00', '14:00', '08:00', '11:00'])[rn - 2]::time
+              else time '08:00' + make_interval(hours => (rn % 3)::int * 2) end as at,
+         case when rn <= 2 then null else 60 + (rn % 4) * 30 end as minutes
+    from sold s
+    join plumbers p on p.n = s.rn % 2),
+times as (
+  select plan.*,
+         case when state = 'done' then ((day + at) at time zone 'America/New_York') + make_interval(mins => (rn % 3)::int * 10) end as arrived,
+         case when state = 'done' then ((day + at) at time zone 'America/New_York')
+                                    + make_interval(mins => ((rn % 3) * 10 + minutes + ((rn % 5) - 2) * 15)::int) end as finished
+    from plan)
+insert into job (estimate_id, state, day, at, minutes, plumber_id, arrived_at, arrival_entered_at, done_at,
+                 done_entered_at, created_at, created_by, modified_at, modified_by)
+select t.id, t.state, t.day, t.at, t.minutes, case when t.state <> 'to_schedule' then t.plumber end,
+       t.arrived, t.arrived + case when t.rn % 4 = 0 then interval '40 minutes' else interval '1 minute' end,
+       t.finished, t.finished + interval '2 minutes', t.decided_at, o.id, t.decided_at, o.id
+  from times t cross join o;

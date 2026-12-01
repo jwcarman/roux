@@ -73,8 +73,8 @@ Components (`a2ui-catalog.md` has their definitions): `Column`, `Row` (`children
 `align`; a child's `weight`), `Heading` (`text`, `size`), `Text` (`text`, `muted`), `Card` (`title`,
 `tone`, `children`, `actions`: ids at the right of its title), `Stat` (`label`, `value`, `format` `number`/`money`), `Button` (`label`,
 `action`, `variant`, `disabled`), `DataTable` (`rows`, `columns`, and always `pageIndex`, `sortBy`,
-`sortDirection`, `emptyText`: `lists.md`), `CardList` (`rows`, `title`, `lines`, `badge`,
-`emptyText`), `BarChart` (`rows` bound to a lookup's list, `x` a field, `xFormat`
+`sortDirection`, `emptyText`: `lists.md`), `CardList` (`rows`, `title`, `lines` `[{field, format?}]`, `badge`,
+`link` `{to, params}`: each card opens its record, `emptyText`; a phone's list), `BarChart` (`rows` bound to a lookup's list, `x` a field, `xFormat`
 text/month/date, `format` number/money, `series` `[{label, field, tone?}]`, `stacked`, `emptyText`; in a titled
 Card), `Form` (`children`), `InputField` (`label`, `value`, `type` text/email/tel/date/time,
 `helperText`), `SelectField` (`label`, `value`, `options` `[{value, label}]`, `placeholder`,
@@ -166,6 +166,8 @@ export const newCustomerBinding = bind<NewCustomerSurfaceData, NewCustomerSurfac
   the header Row (`justify: "spaceBetween"`, `align: "center"`) beside the Heading. It closes when a
   command its Buttons send succeeds; a refusal keeps it open. It adds the Cancel beside the Form's solid
   Button, bottom right: write no Cancel Button. Never an add Card under the table.
+- A Dialog that changes the record on its page (Schedule, Correct times) takes `"adds": false` (no plus
+  icon); one solid action per page, the others `"variant": "outline"`.
 - A row's commands are the DataTable's `actions`: `{label, event, context: {key: field}, when?}`;
   bind the event with `command(...)` as any other. `when` is a yes-or-no row field (`canRetire`):
   let the server's row say what may be done.

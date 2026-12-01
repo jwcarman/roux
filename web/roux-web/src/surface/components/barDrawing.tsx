@@ -27,7 +27,8 @@ export default function BarDrawing({ data, series, ticks, stack, tickText, value
     <Chart.Root maxH="xs" chart={chart} aria-hidden data-testid="chart-drawing">
       <BarChart responsive data={chart.data} accessibilityLayer={false}>
         <CartesianGrid stroke={colorOf("border.muted")} vertical={false} />
-        <XAxis dataKey={chart.key("label")} tickLine={false} axisLine={false} />
+        {/* Every bar labelled: interval 0 keeps Recharts from dropping labels it thinks crowded. */}
+        <XAxis dataKey={chart.key("label")} interval={0} tickLine={false} axisLine={false} />
         <YAxis
           ticks={ticks}
           domain={[0, ticks[ticks.length - 1]]}

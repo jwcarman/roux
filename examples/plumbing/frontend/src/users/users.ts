@@ -2,6 +2,7 @@
 export const ROLE_LABELS: Readonly<Record<string, string>> = {
   OWNER: "Owner",
   USER: "User",
+  PLUMBER: "Plumber",
 };
 
 /** How a role reads: its label, else its name; nothing when there is none. */

@@ -97,6 +97,8 @@ Template files:
   `money()` reads the locale's format (`450.50` in de-DE is `Must be an amount`); `moneyInputOf` writes
   the locale's decimal mark. `dateTimeInputOf` is gone and `InputField` takes no `datetime-local`: use `DateTimeField`. A moment reads back from Postgres in UTC (`...Z`): a test matching an offset
   fails. `rouxtest`'s Kit has an organization (UTC, en-US, USD).
+- New, nothing to change (catalog 0.12.0): `moment` format, CardList `link`, Dialog `adds`/`variant`, a
+  `start` place per role, `users.ActiveMembersWith`/`MustBeActiveWith`.
 - Charts (catalog 0.11.0, `BarChart`): add `"@chakra-ui/charts": "^3.38.0"` and `"recharts": "^3.11.3"` to
   `frontend/package.json`'s `dependencies`, then `npm install`: roux-web's new peers.
 - New, nothing to change (catalog 0.10.0): `build(context, route)` reads the page's `$params`;

@@ -8,6 +8,7 @@ import {
   type ColumnDef,
   type SortingState,
 } from "@tanstack/react-table";
+import type { ReactNode } from "react";
 import type { z } from "zod3";
 import { rouxCatalog } from "../../a2ui";
 import { TableView } from "../../table";
@@ -82,10 +83,8 @@ export const asRows = (rows: unknown): Record[] => (isServerPage(rows) ? rows.da
 const isEmpty = (value: unknown): boolean =>
   value == null || value === "" || (Array.isArray(value) && value.length === 0);
 
-type ColumnLink = NonNullable<Column["link"]>;
-
 /** A link's route params, each read from the row's field it names. */
-const paramsOf = (link: ColumnLink, row: Record): { [name: string]: unknown } =>
+const paramsOf = (link: { params: { [name: string]: string } }, row: Record): { [name: string]: unknown } =>
   Object.fromEntries(Object.entries(link.params).map(([name, field]) => [name, row[field]]));
 
 /** A cell's text, or, for a column with a link, a link to the app route whose params are the row's fields. */
@@ -201,6 +200,20 @@ const DataTable = defineComponent(DataTableApi, ({ props }) => (
   </Box>
 ));
 
+type CardLink = NonNullable<z.infer<typeof CardListApi.schema>["link"]>;
+
+/** A card, or with a link, a card that is a link to its record's page: a tap anywhere on it opens the page. */
+function OpenableCard({ link, row, children }: Readonly<{ link?: CardLink; row: Record; children: ReactNode }>) {
+  if (!link) return <Card.Root size="sm">{children}</Card.Root>;
+  return (
+    <Card.Root size="sm" asChild _hover={{ bg: "bg.muted" }}>
+      <RouterLink to={link.to} params={paramsOf(link, row)}>
+        {children}
+      </RouterLink>
+    </Card.Root>
+  );
+}
+
 const CardList = defineComponent(CardListApi, ({ props }) => {
   const rows = asRows(props.rows);
   return (
@@ -209,7 +222,7 @@ const CardList = defineComponent(CardListApi, ({ props }) => {
         <Text color="fg.muted">{props.emptyText ?? "Nothing yet"}</Text>
       ) : (
         rows.map((row, i) => (
-          <Card.Root key={i} size="sm">
+          <OpenableCard key={i} link={props.link} row={row}>
             <Card.Body>
               <HStack justify="space-between" align="flex-start" gap="3">
                 <VStack align="stretch" gap="1" minW="0">
@@ -223,7 +236,7 @@ const CardList = defineComponent(CardListApi, ({ props }) => {
                 {props.badge && <ToneBadge value={row[props.badge.field]} tones={props.badge.tones} />}
               </HStack>
             </Card.Body>
-          </Card.Root>
+          </OpenableCard>
         ))
       )}
     </VStack>

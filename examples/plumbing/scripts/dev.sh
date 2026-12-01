@@ -27,6 +27,7 @@ default PUBLIC_URL http://localhost:5173
 default ORG_TIME_ZONE America/New_York
 default ORG_CURRENCY USD
 default TAX_RATE 7.25
+default INVITABLE_ROLES USER,PLUMBER
 # The server fills in the source index.html; Vite asks it for the page (vite.config.ts, serverShell).
 # It listens on this machine only: people use Vite's address, and the source is not for the network.
 export FRONTEND_DIR=frontend

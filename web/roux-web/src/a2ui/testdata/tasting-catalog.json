@@ -213,7 +213,7 @@
               },
               "format": {
                 "type": "string",
-                "enum": ["text", "money", "date"]
+                "enum": ["text", "number", "money", "date", "time", "moment"]
               }
             },
             "required": ["field"],
@@ -235,6 +235,22 @@
             }
           },
           "required": ["field"],
+          "additionalProperties": false
+        },
+        "link": {
+          "type": "object",
+          "properties": {
+            "to": {
+              "type": "string"
+            },
+            "params": {
+              "type": "object",
+              "additionalProperties": {
+                "type": "string"
+              }
+            }
+          },
+          "required": ["to", "params"],
           "additionalProperties": false
         },
         "emptyText": {
@@ -266,7 +282,7 @@
               },
               "format": {
                 "type": "string",
-                "enum": ["text", "number", "money", "date", "time", "badge", "list"]
+                "enum": ["text", "number", "money", "date", "time", "moment", "badge", "list"]
               },
               "emptyText": {
                 "type": "string"
@@ -443,6 +459,13 @@
         "when": {
           "$ref": "common_types.json#/$defs/DynamicBoolean",
           "description": "A boolean value that can be a literal, a path, or a function call returning a boolean or a validation result object (coerced to its 'valid' boolean)."
+        },
+        "adds": {
+          "type": "boolean"
+        },
+        "variant": {
+          "type": "string",
+          "enum": ["solid", "outline", "ghost"]
         }
       },
       "required": ["component", "label", "title", "children"]
@@ -551,7 +574,7 @@
               },
               "format": {
                 "type": "string",
-                "enum": ["text", "number", "money", "date", "time", "badge", "list"]
+                "enum": ["text", "number", "money", "date", "time", "moment", "badge", "list"]
               },
               "tones": {
                 "type": "object",

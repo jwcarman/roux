@@ -131,3 +131,39 @@ made overnight without James are marked *call*, for his review.
 - *roux could:* a `percent` Stat format (a win rate); a LineChart for trends; a chart's click opening a filtered
   list.
 
+
+## Round 3: jobs and check-in
+
+- **A contract `number`'s `min` and `max` must be whole** (`min: 0.5` fails to load). A job's length became a
+  choice (30m to 8h), which reads better on a phone anyway. *roux could:* allow decimal bounds on `number`.
+- **Only one start place in the navigation.** The owner opens on the Dashboard, a plumber on Today. *Fixed in
+  roux:* a `start` place per role; a caller opens on the first one they may open, and a start place after one
+  everyone may open throws, naming both.
+- **A Dialog always showed a plus**, wrong on Schedule and Correct times, which change the job rather than add
+  one. *Fixed in roux:* `adds: false` drops it, and `variant` makes the second action outline.
+- **A CardList card couldn't open its record**: Today's jobs are cards on a phone. *Fixed in roux:* CardList
+  `link`, the whole card a tap target.
+- **No way to show an instant** (arrived at 9:32 AM) on a list or a DataList. *Fixed in roux:* a `moment` format,
+  written in the organization's zone. CardList lines take `time` and `moment` too.
+- **A plumber picker listed the owner and the office.** `users.ActiveMembers` is everyone. *Fixed in roux:*
+  `users.ActiveMembersWith(ctx, db, permission)` and `users.MustBeActiveWith`, so only those whose role holds
+  `jobs.work` can be sent on a job.
+- **BarChart skipped every other week's label**, and a full date was too long under a narrow bar. *Fixed in
+  roux:* every label shown, a date axis written short (`Nov 29`), the full date for the screen reader.
+- *call:* a check-in keeps both the time claimed and the moment it was entered. "I got here earlier" may go back
+  to the start of the job's day, never into the future; one entered more than five minutes after the time claimed
+  shows on the owner's job page as "entered late". The owner corrects both times in one dialog.
+- *call:* accepting an estimate makes its job ("To schedule"); a job is scheduled whole (day, time, length,
+  plumber) or not at all.
+- *call:* Today is the plumber's jobs for today plus any still on site from an earlier day.
+- **The Schedule dialog starts empty when rescheduling.** A surface Form's draft is local, not the lookup's
+  answer. *roux could:* a Form drafted from a record (edit forms), the next gap for a detail page.
+- **A DataList item has no `when`**: "Cancel reason" shows a dash on every job that wasn't cancelled. *roux
+  could:* per-item `when`.
+- *roux could:* ask for a cancel reason (the command takes one; the page sends none yet, as the Button has no
+  Form).
+- **A plumber couldn't be invited.** PLUMBER exists (a migration makes it) but `INVITABLE_ROLES` defaults to
+  `USER`, so the invite form offered only User, silently; the e2e test found it. Each place the app runs
+  (dev.sh, compose.yaml, e2e/run.sh) now sets `INVITABLE_ROLES=USER,PLUMBER`. *roux could:* which roles may be
+  invited is the app's, not the deployment's: declare it with the role (its migration, or the Users module in
+  code), so a role no one can be invited to fails loudly.

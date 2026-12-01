@@ -2,7 +2,7 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { renderSurface } from "../testSurface";
-import { labelOf, ticksFor } from "./chart";
+import { axisLabelOf, labelOf, ticksFor } from "./chart";
 
 const usd = (minorUnits: number) => ({ minorUnits, currency: "USD" });
 const months = [
@@ -88,6 +88,13 @@ describe("BarChart's numbers", () => {
 });
 
 describe("a BarChart's label", () => {
+  it("on the axis is a date's day and month, and anything else as the table writes it", () => {
+    expect(axisLabelOf("2026-11-05", "date")).toBe("Nov 5");
+    expect(axisLabelOf("2026-11-01", "month")).toBe("Nov 2026");
+    expect(axisLabelOf("Week 1", undefined)).toBe("Week 1");
+    expect(axisLabelOf(null, "date")).toBe("");
+  });
+
   it("is the field as it is, a month, or a date, as xFormat says", () => {
     expect(labelOf("Week 1", undefined)).toBe("Week 1");
     expect(labelOf("2026-11-01", "text")).toBe("2026-11-01");
@@ -244,6 +251,19 @@ describe("a BarChart drawn", () => {
       "stroke",
       "var(--chakra-colors-border-muted)",
     );
+  });
+
+  it("labels every bar, a date as its day and month on the axis and in full in the table", async () => {
+    const weeks = ["2026-11-29", "2026-12-06", "2026-12-13", "2026-12-20", "2026-12-27", "2027-01-03"];
+    renderSurface(chart({ x: "week", xFormat: "date", format: "number", series: [{ label: "Jobs", field: "jobs" }] }), {
+      months: weeks.map((week, i) => ({ week, jobs: i + 1 })),
+    });
+    await waitFor(() => expect(bars(0)).toHaveLength(6));
+    const labels = [
+      ...drawing().querySelectorAll(".recharts-xAxis-tick-labels .recharts-cartesian-axis-tick-value"),
+    ].map((tick) => tick.textContent);
+    expect(labels).toEqual(["Nov 29", "Dec 6", "Dec 13", "Dec 20", "Dec 27", "Jan 3"]);
+    expect(tableRows()[1]).toEqual(["Nov 29, 2026", "1"]);
   });
 
   it("labels a count's axis in short numbers", async () => {

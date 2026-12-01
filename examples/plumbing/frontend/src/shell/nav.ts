@@ -1,4 +1,13 @@
-import { LuBookOpen, LuContact, LuFileText, LuLayoutDashboard, LuPalette, LuUsers } from "react-icons/lu";
+import {
+  LuBookOpen,
+  LuContact,
+  LuFileText,
+  LuLayoutDashboard,
+  LuPalette,
+  LuSun,
+  LuUsers,
+  LuWrench,
+} from "react-icons/lu";
 import { defineNav } from "@jwcarman/roux-web/navigation";
 import { PERMISSIONS } from "../permissions.gen";
 
@@ -15,6 +24,21 @@ export const nav = defineNav(PERMISSIONS, [
     permission: "estimates.read",
     description: "What is open, won and lost, at a glance.",
     start: true,
+  },
+  {
+    label: "Today",
+    to: "/today",
+    icon: LuSun,
+    permission: "jobs.work",
+    description: "Your jobs today: where, what, and checking in and out.",
+    start: true,
+  },
+  {
+    label: "Jobs",
+    to: "/jobs",
+    icon: LuWrench,
+    permission: "jobs.read",
+    description: "The work sold, waiting for a day and a plumber, then booked.",
   },
   {
     label: "Customers",

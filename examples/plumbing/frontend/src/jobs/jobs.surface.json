@@ -1,0 +1,116 @@
+{
+  "id": "jobs",
+  "components": [
+    {
+      "id": "root",
+      "component": "Column",
+      "children": ["title", "waitingCard", "scheduleCard"]
+    },
+    {
+      "id": "title",
+      "component": "Heading",
+      "text": "Jobs",
+      "size": "xl"
+    },
+    {
+      "id": "waitingCard",
+      "component": "Card",
+      "title": "To schedule",
+      "children": ["waiting"]
+    },
+    {
+      "id": "waiting",
+      "component": "DataTable",
+      "rows": {
+        "@path": "/waiting"
+      },
+      "pageIndex": {
+        "@path": "/waitingArgs/pageIndex"
+      },
+      "sortBy": {
+        "@path": "/waitingArgs/sortBy"
+      },
+      "sortDirection": {
+        "@path": "/waitingArgs/sortDirection"
+      },
+      "emptyText": "Nothing to schedule: a job appears here when its estimate is accepted",
+      "columns": [
+        {
+          "header": "Job",
+          "field": "reference",
+          "sort": "NUMBER",
+          "link": {
+            "to": "/jobs/$jobId",
+            "params": {
+              "jobId": "id"
+            }
+          }
+        },
+        {
+          "header": "Customer",
+          "field": "customerName"
+        },
+        {
+          "header": "Property",
+          "field": "propertyLabel"
+        },
+        {
+          "header": "Work",
+          "field": "work"
+        }
+      ]
+    },
+    {
+      "id": "scheduleCard",
+      "component": "Card",
+      "title": "Schedule",
+      "children": ["calendar"]
+    },
+    {
+      "id": "calendar",
+      "component": "Calendar",
+      "rows": {
+        "@path": "/booked"
+      },
+      "views": ["week", "workWeek", "day", "month", "agenda"],
+      "layouts": ["timeGrid", "stacked"],
+      "date": {
+        "@path": "/week"
+      },
+      "view": {
+        "@path": "/view"
+      },
+      "layout": {
+        "@path": "/layout"
+      },
+      "from": {
+        "@path": "/bookedArgs/from"
+      },
+      "to": {
+        "@path": "/bookedArgs/to"
+      },
+      "fields": {
+        "day": "day",
+        "time": "at",
+        "title": "summary"
+      },
+      "badge": {
+        "field": "status",
+        "tones": {
+          "To schedule": "warning",
+          "Scheduled": "neutral",
+          "On site": "info",
+          "Done": "success",
+          "Cancelled": "danger"
+        }
+      },
+      "link": {
+        "to": "/jobs/$jobId",
+        "params": {
+          "jobId": "id"
+        }
+      },
+      "emptyText": "Nothing booked"
+    }
+  ]
+}

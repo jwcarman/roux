@@ -3,6 +3,7 @@ import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import { pageOf } from "../../testing";
+import { rulesFor } from "../../testing/css";
 import { renderInRouter } from "../../testing/router";
 import { renderSurface, startSurface } from "../testSurface";
 import { sortingOf } from "./data";
@@ -390,6 +391,80 @@ describe("CardList", () => {
     expect(first.getByText("Leaky tap")).toBeTruthy();
     expect(first.getByText("$125.00")).toBeTruthy();
     expect(first.getByText("Unassigned").dataset.palette).toBe("orange");
+  });
+
+  it("writes each line as its format says: a time of day, a moment where the organization is", () => {
+    renderSurface(
+      [
+        {
+          id: "root",
+          component: "CardList",
+          rows: { "@path": "/jobs" },
+          title: "name",
+          lines: [
+            { field: "at", format: "time" },
+            { field: "arrived", format: "moment" },
+          ],
+        },
+      ],
+      { jobs: pageOf([{ name: "Ann Lee", at: "10:30", arrived: "2026-12-01T14:30:00Z" }], {}) },
+    );
+    expect(screen.getByText("10:30 AM")).toBeTruthy();
+    expect(screen.getByText("Dec 1, 2026, 9:30 AM")).toBeTruthy();
+  });
+
+  it("makes each card a link to its record's page when it has a link", async () => {
+    const { element } = startSurface(
+      [
+        {
+          id: "root",
+          component: "CardList",
+          rows: { "@path": "/jobs" },
+          title: "name",
+          lines: [{ field: "at", format: "time" }],
+          link: { to: "/members/$memberId", params: { memberId: "id" } },
+        },
+      ],
+      { jobs: pageOf(names, {}) },
+    );
+    const { router } = renderInRouter(element);
+    const ann = await screen.findByRole("link", { name: /Ann Lee/ });
+    expect(ann.getAttribute("href")).toBe("/members/7");
+    expect(within(ann).getByText("10:30 AM")).toBeTruthy();
+    expect(screen.getByRole("link", { name: /Cy Fox/ }).getAttribute("href")).toBe("/members/9");
+
+    await userEvent.click(within(ann).getByText("10:30 AM"));
+
+    await waitFor(() => expect(router.state.location.pathname).toBe("/members/7"));
+  });
+
+  it("shades a linked card under the pointer", async () => {
+    const { element } = startSurface(
+      [
+        {
+          id: "root",
+          component: "CardList",
+          rows: { "@path": "/jobs" },
+          title: "name",
+          lines: [],
+          link: { to: "/members/$memberId", params: { memberId: "id" } },
+        },
+      ],
+      { jobs: pageOf(names, {}) },
+    );
+    renderInRouter(element);
+
+    const ann = await screen.findByRole("link", { name: /Ann Lee/ });
+
+    expect(rulesFor(ann)).toMatch(/:hover[^{]*\{[^}]*background:var\(--chakra-colors-bg-muted\)/);
+  });
+
+  it("makes no card a link without one", () => {
+    renderSurface([{ id: "root", component: "CardList", rows: { "@path": "/jobs" }, title: "name", lines: [] }], {
+      jobs: pageOf(names, {}),
+    });
+    expect(screen.getByText("Ann Lee")).toBeTruthy();
+    expect(screen.queryByRole("link")).toBeNull();
   });
 
   it("shows the empty text with no rows", () => {

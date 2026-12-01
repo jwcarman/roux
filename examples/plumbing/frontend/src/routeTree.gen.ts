@@ -21,6 +21,10 @@ import { Route as SignedInCustomersIndexRouteImport } from './routes/_signedIn/c
 import { Route as SignedInCustomersCustomerIdRouteImport } from './routes/_signedIn/customers/$customerId'
 import { Route as SignedInEstimatesIndexRouteImport } from './routes/_signedIn/estimates/index'
 import { Route as SignedInEstimatesEstimateIdRouteImport } from './routes/_signedIn/estimates/$estimateId'
+import { Route as SignedInJobsIndexRouteImport } from './routes/_signedIn/jobs/index'
+import { Route as SignedInJobsJobIdRouteImport } from './routes/_signedIn/jobs/$jobId'
+import { Route as SignedInTodayIndexRouteImport } from './routes/_signedIn/today/index'
+import { Route as SignedInTodayJobIdRouteImport } from './routes/_signedIn/today/$jobId'
 import { Route as SignedInUsersIndexRouteImport } from './routes/_signedIn/users/index'
 import { Route as SignedInUsersUserIdRouteImport } from './routes/_signedIn/users/$userId'
 
@@ -85,6 +89,26 @@ const SignedInEstimatesEstimateIdRoute =
     path: '/estimates/$estimateId',
     getParentRoute: () => SignedInRoute,
   } as any)
+const SignedInJobsIndexRoute = SignedInJobsIndexRouteImport.update({
+  id: '/jobs/',
+  path: '/jobs/',
+  getParentRoute: () => SignedInRoute,
+} as any)
+const SignedInJobsJobIdRoute = SignedInJobsJobIdRouteImport.update({
+  id: '/jobs/$jobId',
+  path: '/jobs/$jobId',
+  getParentRoute: () => SignedInRoute,
+} as any)
+const SignedInTodayIndexRoute = SignedInTodayIndexRouteImport.update({
+  id: '/today/',
+  path: '/today/',
+  getParentRoute: () => SignedInRoute,
+} as any)
+const SignedInTodayJobIdRoute = SignedInTodayJobIdRouteImport.update({
+  id: '/today/$jobId',
+  path: '/today/$jobId',
+  getParentRoute: () => SignedInRoute,
+} as any)
 const SignedInUsersIndexRoute = SignedInUsersIndexRouteImport.update({
   id: '/users/',
   path: '/users/',
@@ -106,9 +130,13 @@ export interface FileRoutesByFullPath {
   '/signin/': typeof SigninIndexRoute
   '/customers/$customerId': typeof SignedInCustomersCustomerIdRoute
   '/estimates/$estimateId': typeof SignedInEstimatesEstimateIdRoute
+  '/jobs/$jobId': typeof SignedInJobsJobIdRoute
+  '/today/$jobId': typeof SignedInTodayJobIdRoute
   '/users/$userId': typeof SignedInUsersUserIdRoute
   '/customers/': typeof SignedInCustomersIndexRoute
   '/estimates/': typeof SignedInEstimatesIndexRoute
+  '/jobs/': typeof SignedInJobsIndexRoute
+  '/today/': typeof SignedInTodayIndexRoute
   '/users/': typeof SignedInUsersIndexRoute
 }
 export interface FileRoutesByTo {
@@ -121,9 +149,13 @@ export interface FileRoutesByTo {
   '/signin': typeof SigninIndexRoute
   '/customers/$customerId': typeof SignedInCustomersCustomerIdRoute
   '/estimates/$estimateId': typeof SignedInEstimatesEstimateIdRoute
+  '/jobs/$jobId': typeof SignedInJobsJobIdRoute
+  '/today/$jobId': typeof SignedInTodayJobIdRoute
   '/users/$userId': typeof SignedInUsersUserIdRoute
   '/customers': typeof SignedInCustomersIndexRoute
   '/estimates': typeof SignedInEstimatesIndexRoute
+  '/jobs': typeof SignedInJobsIndexRoute
+  '/today': typeof SignedInTodayIndexRoute
   '/users': typeof SignedInUsersIndexRoute
 }
 export interface FileRoutesById {
@@ -138,9 +170,13 @@ export interface FileRoutesById {
   '/signin/': typeof SigninIndexRoute
   '/_signedIn/customers/$customerId': typeof SignedInCustomersCustomerIdRoute
   '/_signedIn/estimates/$estimateId': typeof SignedInEstimatesEstimateIdRoute
+  '/_signedIn/jobs/$jobId': typeof SignedInJobsJobIdRoute
+  '/_signedIn/today/$jobId': typeof SignedInTodayJobIdRoute
   '/_signedIn/users/$userId': typeof SignedInUsersUserIdRoute
   '/_signedIn/customers/': typeof SignedInCustomersIndexRoute
   '/_signedIn/estimates/': typeof SignedInEstimatesIndexRoute
+  '/_signedIn/jobs/': typeof SignedInJobsIndexRoute
+  '/_signedIn/today/': typeof SignedInTodayIndexRoute
   '/_signedIn/users/': typeof SignedInUsersIndexRoute
 }
 export interface FileRouteTypes {
@@ -155,9 +191,13 @@ export interface FileRouteTypes {
     | '/signin/'
     | '/customers/$customerId'
     | '/estimates/$estimateId'
+    | '/jobs/$jobId'
+    | '/today/$jobId'
     | '/users/$userId'
     | '/customers/'
     | '/estimates/'
+    | '/jobs/'
+    | '/today/'
     | '/users/'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -170,9 +210,13 @@ export interface FileRouteTypes {
     | '/signin'
     | '/customers/$customerId'
     | '/estimates/$estimateId'
+    | '/jobs/$jobId'
+    | '/today/$jobId'
     | '/users/$userId'
     | '/customers'
     | '/estimates'
+    | '/jobs'
+    | '/today'
     | '/users'
   id:
     | '__root__'
@@ -186,9 +230,13 @@ export interface FileRouteTypes {
     | '/signin/'
     | '/_signedIn/customers/$customerId'
     | '/_signedIn/estimates/$estimateId'
+    | '/_signedIn/jobs/$jobId'
+    | '/_signedIn/today/$jobId'
     | '/_signedIn/users/$userId'
     | '/_signedIn/customers/'
     | '/_signedIn/estimates/'
+    | '/_signedIn/jobs/'
+    | '/_signedIn/today/'
     | '/_signedIn/users/'
   fileRoutesById: FileRoutesById
 }
@@ -284,6 +332,34 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SignedInEstimatesEstimateIdRouteImport
       parentRoute: typeof SignedInRoute
     }
+    '/_signedIn/jobs/': {
+      id: '/_signedIn/jobs/'
+      path: '/jobs'
+      fullPath: '/jobs/'
+      preLoaderRoute: typeof SignedInJobsIndexRouteImport
+      parentRoute: typeof SignedInRoute
+    }
+    '/_signedIn/jobs/$jobId': {
+      id: '/_signedIn/jobs/$jobId'
+      path: '/jobs/$jobId'
+      fullPath: '/jobs/$jobId'
+      preLoaderRoute: typeof SignedInJobsJobIdRouteImport
+      parentRoute: typeof SignedInRoute
+    }
+    '/_signedIn/today/': {
+      id: '/_signedIn/today/'
+      path: '/today'
+      fullPath: '/today/'
+      preLoaderRoute: typeof SignedInTodayIndexRouteImport
+      parentRoute: typeof SignedInRoute
+    }
+    '/_signedIn/today/$jobId': {
+      id: '/_signedIn/today/$jobId'
+      path: '/today/$jobId'
+      fullPath: '/today/$jobId'
+      preLoaderRoute: typeof SignedInTodayJobIdRouteImport
+      parentRoute: typeof SignedInRoute
+    }
     '/_signedIn/users/': {
       id: '/_signedIn/users/'
       path: '/users'
@@ -309,9 +385,13 @@ interface SignedInRouteChildren {
   SignedInIndexRoute: typeof SignedInIndexRoute
   SignedInCustomersCustomerIdRoute: typeof SignedInCustomersCustomerIdRoute
   SignedInEstimatesEstimateIdRoute: typeof SignedInEstimatesEstimateIdRoute
+  SignedInJobsJobIdRoute: typeof SignedInJobsJobIdRoute
+  SignedInTodayJobIdRoute: typeof SignedInTodayJobIdRoute
   SignedInUsersUserIdRoute: typeof SignedInUsersUserIdRoute
   SignedInCustomersIndexRoute: typeof SignedInCustomersIndexRoute
   SignedInEstimatesIndexRoute: typeof SignedInEstimatesIndexRoute
+  SignedInJobsIndexRoute: typeof SignedInJobsIndexRoute
+  SignedInTodayIndexRoute: typeof SignedInTodayIndexRoute
   SignedInUsersIndexRoute: typeof SignedInUsersIndexRoute
 }
 
@@ -323,9 +403,13 @@ const SignedInRouteChildren: SignedInRouteChildren = {
   SignedInIndexRoute: SignedInIndexRoute,
   SignedInCustomersCustomerIdRoute: SignedInCustomersCustomerIdRoute,
   SignedInEstimatesEstimateIdRoute: SignedInEstimatesEstimateIdRoute,
+  SignedInJobsJobIdRoute: SignedInJobsJobIdRoute,
+  SignedInTodayJobIdRoute: SignedInTodayJobIdRoute,
   SignedInUsersUserIdRoute: SignedInUsersUserIdRoute,
   SignedInCustomersIndexRoute: SignedInCustomersIndexRoute,
   SignedInEstimatesIndexRoute: SignedInEstimatesIndexRoute,
+  SignedInJobsIndexRoute: SignedInJobsIndexRoute,
+  SignedInTodayIndexRoute: SignedInTodayIndexRoute,
   SignedInUsersIndexRoute: SignedInUsersIndexRoute,
 }
 

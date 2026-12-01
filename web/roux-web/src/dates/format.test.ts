@@ -45,8 +45,11 @@ describe("formatDateTime", () => {
     expect(formatDateTime("2026-11-21T03:00:00Z")).toBe("Nov 21, 2026, 4:00 PM");
   });
 
-  it("writes nothing for no moment", () => {
+  it("writes nothing for no moment, and text that is not a moment as it is", () => {
     expect(formatDateTime(null)).toBe("");
+    expect(formatDateTime("soon")).toBe("soon");
+    expect(formatDateTime("2026-12-01")).toBe("2026-12-01");
+    expect(formatDateTime("2026-12-01T14:30:00")).toBe("2026-12-01T14:30:00");
   });
 });
 

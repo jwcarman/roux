@@ -15,6 +15,7 @@ import (
 	"github.com/jwcarman/roux/problem"
 
 	"plumbing/internal/customers"
+	"plumbing/internal/jobs"
 	"plumbing/internal/pricebook"
 )
 
@@ -166,7 +167,7 @@ func (s Service) Send(ctx context.Context, tx pgx.Tx, caller *authn.Principal, i
 	return s.touch(ctx, tx, caller, id)
 }
 
-// Decide accepts or declines a sent estimate that has not expired; reason is a decline's.
+// Decide accepts or declines a sent estimate that has not expired; reason is a decline's. Accepting makes its job.
 func (s Service) Decide(ctx context.Context, tx pgx.Tx, caller *authn.Principal, id uuid.UUID, accepted bool, reason *string) error {
 	h, err := lock(ctx, tx, id)
 	if err != nil {
@@ -189,6 +190,12 @@ func (s Service) Decide(ctx context.Context, tx pgx.Tx, caller *authn.Principal,
 	if _, err := tx.Exec(ctx, `update estimate set state = $2, decided_at = $3, decline_reason = $4 where id = $1`,
 		id, state, s.Clock(), reason); err != nil {
 		return err
+	}
+	if accepted {
+		// Accepting sells the work: its job waits to be scheduled.
+		if _, err := jobs.FromEstimate(ctx, tx, caller, id, s.Clock()); err != nil {
+			return err
+		}
 	}
 	return s.touch(ctx, tx, caller, id)
 }

@@ -29,6 +29,9 @@ them. An app adds what its own people are, never a second user table.
   (a contract lookup, `"taskAssignees": { "permission": "tasks.read", "result": "users.Member[]" }`,
   whose handler returns `users.ActiveMembers(ctx, db)`), never by querying
   `roux_user_directory` yourself.
+- `users.ActiveMembersWith(ctx, db, permission)` and `users.MustBeActiveWith(ctx, tx, field, permission, ids)`:
+  the same, narrowed to members whose role holds `permission` (work only some roles do: a job's plumber,
+  `jobs.work`); the refusal is `users.MustBeActiveMembersWith`, "Must be active members who may do this work".
 - `users.Members(ctx, db, ids)`: each as `users.Member` (`ID`, `Name`, `Active`), by name, leaving
   out ids that are no member; for showing people a record keeps, including those who left.
 - `users.Service`: `Invite(ctx, name, email, role) (linkSent bool, err error)`, `Rename`,

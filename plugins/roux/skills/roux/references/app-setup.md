@@ -151,6 +151,8 @@ createRoot(document.getElementById("root")!).render(
   whole Appearance page, guarded by `theme.manage`); types `Palette`, `Shape`, `Depth`, `Font`.
 - Navigation (`/navigation`): `defineNav(PERMISSIONS, [{ label, to, icon, permission?, description, start? }])`
   → `Nav` of `NavEntry` (`to` is a `NavTo`); `navItemsFor`, `startPathFor`, `openingRedirect`;
+  `start: true` per role (owner's Dashboard, plumber's Today): `/` opens the first start place the caller may
+  open; a start place after one with no permission throws;
   `AppShell` (`AppShellProps`: `nav`, `permissions`, `appName`, `logo`, `account` as an
   `AccountLayout`), `useWidePage()` (the wide `6xl` column while mounted; `Surface` calls it), `NavLinks` (`NavLinksProps`), `RAIL_LABELS`; `AccountMenu` (`AccountMenuProps`)
   with `AccountMenuLink`, `AccountMenuItem`, `AccountMenuSwitch`, `AccountMenuSeparator`;

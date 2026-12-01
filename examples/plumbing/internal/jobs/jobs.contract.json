@@ -1,0 +1,148 @@
+{
+  "permissions": {
+    "jobs.read": "See jobs and the schedule",
+    "jobs.manage": "Schedule, assign and cancel jobs, and correct their times",
+    "jobs.work": "Be assigned jobs, and check in and out of them"
+  },
+  "types": {
+    "JobRow": {
+      "id": "id",
+      "number": "integer",
+      "reference": "text",
+      "customerName": "text",
+      "propertyLabel": "text",
+      "work": "text",
+      "summary": "text",
+      "status": { "choice": ["To schedule", "Scheduled", "On site", "Done", "Cancelled"] },
+      "day": "date?",
+      "at": "time?",
+      "plumberName": "text?",
+      "version": "integer"
+    },
+    "Job": {
+      "id": "id",
+      "number": "integer",
+      "title": "text",
+      "estimateId": "id",
+      "estimateNumber": "integer",
+      "customerId": "id",
+      "customerName": "text",
+      "propertyLabel": "text",
+      "propertyNote": "text",
+      "work": "text[]",
+      "status": { "choice": ["To schedule", "Scheduled", "On site", "Done", "Cancelled"] },
+      "day": "date?",
+      "at": "time?",
+      "hours": "number?",
+      "plumberName": "text?",
+      "arrivedAt": "moment?",
+      "arrivalEnteredAt": "moment?",
+      "doneAt": "moment?",
+      "doneEnteredAt": "moment?",
+      "hoursOnSite": "number?",
+      "cancelReason": "text?",
+      "canSchedule": "boolean",
+      "canCancel": "boolean",
+      "canCorrect": "boolean",
+      "version": "integer"
+    },
+    "MyJobRow": {
+      "id": "id",
+      "customerName": "text",
+      "propertyLabel": "text",
+      "work": "text",
+      "status": { "choice": ["Scheduled", "On site", "Done"] },
+      "at": "time"
+    },
+    "MyJob": {
+      "id": "id",
+      "title": "text",
+      "customerName": "text",
+      "customerPhone": "text?",
+      "propertyLabel": "text",
+      "propertyNote": "text",
+      "work": "text[]",
+      "status": { "choice": ["Scheduled", "On site", "Done", "Cancelled"] },
+      "day": "date",
+      "at": "time",
+      "arrivedAt": "moment?",
+      "doneAt": "moment?",
+      "canArrive": "boolean",
+      "canFinish": "boolean"
+    },
+    "PlumberChoice": { "value": "id", "label": "text" },
+    "Plumbers": { "people": "PlumberChoice[]" },
+    "JobWeek": { "week": "date", "booked": "integer" },
+    "PlumberHours": { "name": "text", "scheduled": "number", "onSite": "number" },
+    "JobSummary": { "weeks": "JobWeek[]", "plumbers": "PlumberHours[]" },
+    "JobChanged": { "id": "id" }
+  },
+  "queries": {
+    "jobs": {
+      "permission": "jobs.read",
+      "dependsOn": ["jobsChanged"],
+      "args": {
+        "status": { "choice": ["toSchedule", "scheduled", "onSite", "done", "cancelled"], "optional": true },
+        "from": "date?",
+        "to": "date?"
+      },
+      "row": "JobRow",
+      "sorts": ["NUMBER", "DAY"],
+      "defaultSort": "NUMBER",
+      "search": true,
+      "pageSize": 25
+    },
+    "myJobs": {
+      "permission": "jobs.work",
+      "dependsOn": ["jobsChanged"],
+      "row": "MyJobRow",
+      "sorts": ["TIME"],
+      "defaultSort": "TIME",
+      "pageSize": 50
+    }
+  },
+  "lookups": {
+    "job": { "permission": "jobs.read", "dependsOn": ["jobsChanged"], "args": { "id": "id" }, "result": "Job" },
+    "myJob": { "permission": "jobs.work", "dependsOn": ["jobsChanged"], "args": { "id": "id" }, "result": "MyJob" },
+    "plumbers": { "permission": "jobs.manage", "dependsOn": [], "result": "Plumbers" },
+    "jobSummary": { "permission": "jobs.read", "dependsOn": ["jobsChanged"], "result": "JobSummary" }
+  },
+  "commands": {
+    "scheduleJob": {
+      "permission": "jobs.manage",
+      "emits": ["jobsChanged"],
+      "input": {
+        "id": "id",
+        "day": "date",
+        "at": "time",
+        "length": { "choice": ["30m", "1h", "1h30", "2h", "3h", "4h", "6h", "8h"] },
+        "plumberId": "id"
+      },
+      "result": "JobChanged"
+    },
+    "cancelJob": {
+      "permission": "jobs.manage",
+      "emits": ["jobsChanged"],
+      "input": { "id": "id", "reason": { "type": "text", "max": 500, "optional": true } },
+      "result": "JobChanged"
+    },
+    "markArrived": {
+      "permission": "jobs.work",
+      "emits": ["jobsChanged"],
+      "input": { "id": "id", "at": "moment?" },
+      "result": "JobChanged"
+    },
+    "markDone": {
+      "permission": "jobs.work",
+      "emits": ["jobsChanged"],
+      "input": { "id": "id", "at": "moment?" },
+      "result": "JobChanged"
+    },
+    "correctTimes": {
+      "permission": "jobs.manage",
+      "emits": ["jobsChanged"],
+      "input": { "id": "id", "arrivedAt": "moment", "doneAt": "moment" },
+      "result": "JobChanged"
+    }
+  }
+}

@@ -1,0 +1,204 @@
+{
+  "id": "myJob",
+  "components": [
+    {
+      "id": "root",
+      "component": "Column",
+      "children": ["title", "actions", "whereCard", "workCard"]
+    },
+    {
+      "id": "title",
+      "component": "Heading",
+      "text": {
+        "@path": "/job/customerName"
+      },
+      "size": "xl"
+    },
+    {
+      "id": "actions",
+      "component": "Row",
+      "children": ["arrive", "arrivedEarlier", "finish", "finishedEarlier"]
+    },
+    {
+      "id": "arrive",
+      "component": "Button",
+      "label": "I'm here",
+      "when": {
+        "@path": "/job/canArrive"
+      },
+      "action": {
+        "event": {
+          "name": "markArrived"
+        }
+      }
+    },
+    {
+      "id": "arrivedEarlier",
+      "component": "Dialog",
+      "label": "I got here earlier",
+      "title": "When did you get here?",
+      "adds": false,
+      "variant": "outline",
+      "when": {
+        "@path": "/job/canArrive"
+      },
+      "children": ["arrivedForm"]
+    },
+    {
+      "id": "arrivedForm",
+      "component": "Form",
+      "children": ["arrivedAt", "saveArrived"]
+    },
+    {
+      "id": "arrivedAt",
+      "component": "DateTimeField",
+      "label": "Got here at",
+      "value": {
+        "@path": "/arrivedDraft/at"
+      }
+    },
+    {
+      "id": "saveArrived",
+      "component": "Button",
+      "label": "Save",
+      "action": {
+        "event": {
+          "name": "markArrivedEarlier",
+          "context": {
+            "at": {
+              "@path": "/arrivedDraft/at"
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "finish",
+      "component": "Button",
+      "label": "I'm done",
+      "when": {
+        "@path": "/job/canFinish"
+      },
+      "action": {
+        "event": {
+          "name": "markDone"
+        }
+      }
+    },
+    {
+      "id": "finishedEarlier",
+      "component": "Dialog",
+      "label": "I finished earlier",
+      "title": "When did you finish?",
+      "adds": false,
+      "variant": "outline",
+      "when": {
+        "@path": "/job/canFinish"
+      },
+      "children": ["doneForm"]
+    },
+    {
+      "id": "doneForm",
+      "component": "Form",
+      "children": ["doneAt", "saveDone"]
+    },
+    {
+      "id": "doneAt",
+      "component": "DateTimeField",
+      "label": "Finished at",
+      "value": {
+        "@path": "/doneDraft/at"
+      }
+    },
+    {
+      "id": "saveDone",
+      "component": "Button",
+      "label": "Save",
+      "action": {
+        "event": {
+          "name": "markDoneEarlier",
+          "context": {
+            "at": {
+              "@path": "/doneDraft/at"
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "whereCard",
+      "component": "Card",
+      "title": "Where",
+      "children": ["where"]
+    },
+    {
+      "id": "where",
+      "component": "DataList",
+      "record": {
+        "@path": "/job"
+      },
+      "items": [
+        {
+          "label": "Address",
+          "field": "propertyLabel"
+        },
+        {
+          "label": "Note",
+          "field": "propertyNote"
+        },
+        {
+          "label": "Phone",
+          "field": "customerPhone"
+        },
+        {
+          "label": "When",
+          "field": "at",
+          "format": "time"
+        },
+        {
+          "label": "Status",
+          "field": "status",
+          "format": "badge",
+          "tones": {
+            "Scheduled": "neutral",
+            "On site": "info",
+            "Done": "success",
+            "Cancelled": "danger"
+          }
+        },
+        {
+          "label": "Arrived",
+          "field": "arrivedAt",
+          "format": "moment",
+          "emptyText": "Not yet"
+        },
+        {
+          "label": "Done",
+          "field": "doneAt",
+          "format": "moment",
+          "emptyText": "Not yet"
+        }
+      ]
+    },
+    {
+      "id": "workCard",
+      "component": "Card",
+      "title": "Work",
+      "children": ["work"]
+    },
+    {
+      "id": "work",
+      "component": "DataList",
+      "record": {
+        "@path": "/job"
+      },
+      "items": [
+        {
+          "label": "To do",
+          "field": "work",
+          "format": "list"
+        }
+      ]
+    }
+  ]
+}

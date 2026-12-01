@@ -607,6 +607,7 @@ describe("formatValue", () => {
     expect(formatValue("2026-12-01", "date")).toBe("Dec 1, 2026");
     expect(formatValue("2026-11-28T22:11:49.592373Z", "date")).toBe("Nov 28, 2026");
     expect(formatValue("10:30", "time")).toBe("10:30 AM");
+    expect(formatValue("2026-12-01T14:30:00Z", "moment")).toBe("Dec 1, 2026, 9:30 AM");
     expect(formatValue(["a", 2], "list")).toBe("a, 2");
   });
 
@@ -622,6 +623,10 @@ describe("formatValue", () => {
     expect(formatValue("10:30", "date")).toBe("10:30");
     expect(formatValue(5, "date")).toBe("5");
     expect(formatValue(5, "time")).toBe("5");
+    expect(formatValue("2026-12-01", "moment")).toBe("2026-12-01");
+    expect(formatValue(5, "moment")).toBe("5");
+    expect(formatValue("2026-12-01T14:30:00Z")).toBe("2026-12-01T14:30:00Z");
+    expect(formatValue("2026-12-01T14:30:00Z", "text")).toBe("2026-12-01T14:30:00Z");
     expect(formatValue("a, b", "list")).toBe("a, b");
     expect(formatValue(["a", "b"])).toBe("");
   });

@@ -18,7 +18,10 @@ export interface NavEntry<Permission extends string> {
   permission?: Permission;
   /** What the page is for, in one sentence an owner would understand. */
   description: string;
-  /** Whether the app opens on this page; at most one place has it. */
+  /**
+   * Whether the app opens on this page. Each role may have its own (the owner's Dashboard, a plumber's Today): a caller
+   * opens on the first start place they may open, in the navigation's order.
+   */
   start?: boolean;
 }
 
@@ -38,8 +41,9 @@ export type Permissions = readonly string[];
  * roles grant); an item's `permission` must be one of them, which TypeScript checks, and which this
  * checks again when the module loads, so a permission that was renamed on the server fails at once
  * instead of hiding a page from everyone. It also refuses what makes the navigation ambiguous: two
- * items for one place or with one label, two start places, and a Home item (`/`) beside a start
- * place that is elsewhere (the app opens on the start place, so Home would be unreachable).
+ * items for one place or with one label, a start place after one everyone may open (no one would
+ * start on it), and a Home item (`/`) beside a start place that is elsewhere (the app opens on the
+ * start place, so Home would be unreachable).
  *
  * @throws Error naming the item and what is wrong
  */
@@ -66,13 +70,22 @@ export function defineNav<const Permission extends string>(
     seenLabel.add(item.label);
   }
   const starts = items.filter((item) => item.start === true);
-  if (starts.length > 1) {
-    problems.push(`${starts.map((item) => item.label).join(" and ")} are both the start place: only one may be`);
+  // A caller opens on the first start place they may open, so one everyone may open ends the list.
+  const forEveryone = starts.findIndex((item) => item.permission === undefined);
+  const neverReached = forEveryone === -1 ? [] : starts.slice(forEveryone + 1);
+  if (neverReached.length > 0) {
+    const open = starts[forEveryone].label;
+    problems.push(
+      `${neverReached.map((item) => item.label).join(" and ")} ${neverReached.length > 1 ? "are start places" : "is a start place"} ` +
+        `after ${open}, which everyone may open: no one would start on ${neverReached.length > 1 ? "them" : "it"}; ` +
+        `give ${open} a permission, or take start off ${neverReached.length > 1 ? "them" : "it"}`,
+    );
   }
   const home = items.find((item) => item.to === "/");
-  if (starts.length === 1 && home !== undefined && starts[0].to !== "/") {
+  const elsewhere = starts.find((item) => item.to !== "/");
+  if (home !== undefined && elsewhere !== undefined) {
     problems.push(
-      `${home.label} (/) is in the navigation, but the app opens on ${starts[0].label} (${starts[0].to as string}): remove ${home.label}`,
+      `${home.label} (/) is in the navigation, but the app opens on ${elsewhere.label} (${elsewhere.to as string}): remove ${home.label}`,
     );
   }
   if (problems.length > 0) {
@@ -93,8 +106,8 @@ export function navItemsFor<Permission extends string>(
 }
 
 /**
- * Where `/` sends a caller with `permissions`: the start place, when it is not `/` and they may open
- * it; otherwise `null`, and `/` shows Home. A start place they may not open never redirects, so a
+ * Where `/` sends a caller with `permissions`: the first start place they may open, when it is not
+ * `/`; otherwise `null`, and `/` shows Home. A start place they may not open never redirects, so a
  * guard that sends people to `/` cannot loop.
  */
 export function startPathFor<Permission extends string>(

@@ -3,8 +3,8 @@ import { screen, within } from "@testing-library/react";
 import { http, HttpResponse } from "msw";
 import { beforeEach, describe, expect, it } from "vitest";
 import { server } from "@jwcarman/roux-web/testing";
-import type { EstimateSummary } from "../../contract.gen";
-import { ESTIMATES_READ } from "../../permissions.gen";
+import type { EstimateSummary, JobSummary } from "../../contract.gen";
+import { ESTIMATES_READ, JOBS_READ } from "../../permissions.gen";
 import { renderRoute } from "../../testing/route";
 
 const usd = (minorUnits: number) => ({ minorUnits, currency: "USD" });
@@ -22,8 +22,19 @@ const SUMMARY: EstimateSummary = {
   wonValue: usd(870248),
 };
 
+const JOBS: JobSummary = {
+  weeks: [
+    { week: "2026-11-29", booked: 3 },
+    { week: "2026-12-06", booked: 1 },
+  ],
+  plumbers: [{ name: "Rosa Diaz", scheduled: 12.5, onSite: 14 }],
+};
+
 beforeEach(() => {
-  server.use(http.get("/api/queries/estimateSummary", () => HttpResponse.json(SUMMARY)));
+  server.use(
+    http.get("/api/queries/estimateSummary", () => HttpResponse.json(SUMMARY)),
+    http.get("/api/queries/jobSummary", () => HttpResponse.json(JOBS)),
+  );
 });
 
 const statValue = (label: string) => screen.getByText(label).nextElementSibling as HTMLElement;
@@ -45,11 +56,25 @@ describe("/dashboard", () => {
     renderRoute("/dashboard", { permissions: [ESTIMATES_READ] });
     await screen.findByRole("heading", { name: "Dashboard" });
 
-    expect(await screen.findAllByRole("table", { hidden: true })).toHaveLength(2);
+    expect(await screen.findAllByRole("table", { hidden: true })).toHaveLength(4);
     expect(within(chartTable("Estimates sent")).getByText("$3,500.00")).toBeInTheDocument();
     const decided = chartTable("Won and lost");
     expect(within(decided).getByText("Nov 2026")).toBeInTheDocument();
     expect(within(decided).getByText("$1,700.00")).toBeInTheDocument();
     expect(within(decided).getByText("$400.00")).toBeInTheDocument();
+  });
+
+  it("charts the jobs booked each week ahead, and each plumber's hours scheduled and on site", async () => {
+    renderRoute("/dashboard", { permissions: [ESTIMATES_READ, JOBS_READ] });
+    await screen.findByRole("heading", { name: "Dashboard" });
+    await screen.findAllByRole("table", { hidden: true });
+
+    const booked = chartTable("Jobs booked, by week");
+    expect(within(booked).getByText("Nov 29, 2026")).toBeInTheDocument();
+    expect(within(booked).getByText("3")).toBeInTheDocument();
+    const hours = chartTable("Hours, scheduled and on site");
+    expect(within(hours).getByText("Rosa Diaz")).toBeInTheDocument();
+    expect(within(hours).getByText("12.5")).toBeInTheDocument();
+    expect(within(hours).getByText("14")).toBeInTheDocument();
   });
 });

@@ -215,9 +215,18 @@ export const nav = defineNav(PERMISSIONS, [
 
 `to` is a route the router knows (a misspelt route is a type error), `icon` is a component, and
 `permission` must be one of the app's declared permissions: TypeScript checks it, and `defineNav` throws
-when the module loads for a typo that gets past it, for two items with one place or label, two start places,
-and a Home item beside a start place elsewhere. A renamed server permission therefore fails at once, in dev
+when the module loads for a typo that gets past it, for two items with one place or label, a start place after
+one everyone may open (no one would start on it), and a Home item beside a start place elsewhere. A renamed server permission therefore fails at once, in dev
 and in tests (import `nav` in a test), instead of hiding a page from everyone.
+
+`start: true` makes an item a start place: opening `/` sends a caller there. Each role may have its own, the
+owner's Dashboard and a plumber's Today: a caller opens on the first start place they may open, in the
+navigation's order, so put the narrower one (behind a permission only some roles hold) first when both apply:
+
+```ts
+{ label: "Dashboard", to: "/dashboard", icon: LuLayoutDashboard, permission: "dashboard.read", start: true, description: "…" },
+{ label: "Today", to: "/today", icon: LuSun, permission: "jobs.work", start: true, description: "…" },
+```
 
 `navItemsFor(nav, permissions)` is what a person may open (`me.permissions`, a `Permissions` list; none when
 signed out); `startPathFor` and `openingRedirect(nav, permissions, home)` say where `/` sends them. The

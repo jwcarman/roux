@@ -54,13 +54,39 @@ describe("defineNav", () => {
     );
   });
 
-  it("refuses two start places", () => {
+  it("accepts a start place for each role: the first one a caller may open is theirs", () => {
     expect(() =>
       defineNav(PERMISSIONS, [
         { ...members, start: true },
         { ...ranks, start: true },
       ]),
-    ).toThrow("Members and Ranks are both the start place: only one may be");
+    ).not.toThrow();
+  });
+
+  it("refuses a start place after one everyone may open, which would never be anyone's", () => {
+    const about: Item = { label: "About", to: "/about" as Item["to"], icon: LuHouse, description: "What it is." };
+    expect(() =>
+      defineNav(PERMISSIONS, [
+        { ...about, start: true },
+        { ...members, start: true },
+        { ...ranks, start: true },
+      ]),
+    ).toThrow(
+      "Members and Ranks are start places after About, which everyone may open: no one would start on them; " +
+        "give About a permission, or take start off them",
+    );
+  });
+
+  it("names one start place no one would reach as one", () => {
+    expect(() =>
+      defineNav(PERMISSIONS, [
+        { ...home, start: true },
+        { ...members, start: true },
+      ]),
+    ).toThrow(
+      "Members is a start place after Home, which everyone may open: no one would start on it; " +
+        "give Home a permission, or take start off it",
+    );
   });
 
   it("refuses Home beside a start place elsewhere, which would leave Home unreachable", () => {
@@ -112,6 +138,17 @@ describe("where the app opens", () => {
   it("is Home (null) when the start place is Home itself, or there is none", () => {
     expect(startPathFor(defineNav(PERMISSIONS, [{ ...home, start: true }, members]), ["members.read"])).toBeNull();
     expect(startPathFor(defineNav(PERMISSIONS, [home, members]), ["members.read"])).toBeNull();
+  });
+
+  it("is the first start place the caller may open, when each role has one", () => {
+    const byRole = defineNav(PERMISSIONS, [
+      ranks,
+      { ...members, start: true },
+      { ...ranks, to: "/belts" as Item["to"], label: "Belts", start: true },
+    ]);
+    expect(startPathFor(byRole, ["members.read", "ranks.read"])).toBe("/members");
+    expect(startPathFor(byRole, ["ranks.read"])).toBe("/belts");
+    expect(startPathFor(byRole, [])).toBeNull();
   });
 
   it("does not redirect a caller a guard just sent to Home", () => {

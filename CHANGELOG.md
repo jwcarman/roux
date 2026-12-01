@@ -26,6 +26,12 @@ All notable changes to this project are documented in this file. The format foll
   `from`/`to` not read, a switch with no path) is refused, naming the fix.
 - **`url(param, initial)`** in a binding: a path kept in the URL's search parameter, so a refresh,
   Back and a shared link keep it.
+- **A plumber's phone pages** (catalog 0.12.0): a `moment` format for an instant in the organization's zone, a
+  CardList's `link` (each card opens its record), a Dialog's `adds: false` and `variant` for one that changes
+  the record on the page, and a `start` place per role in the navigation (a caller opens on the first they
+  may open). A BarChart's date axis is labelled short (`Nov 29`), every label shown.
+- **`users.ActiveMembersWith` and `users.MustBeActiveWith`**: members whose role holds a permission, a
+  picker's options and the check for work only some roles do.
 - **`BarChart` in the A2UI catalog** (catalog 0.11.0): a few numbers per label as bars, from a lookup's list
   (money by month, won against lost), drawn by `@chakra-ui/charts` in the theme's colors, its value axis in round
   steps, exact amounts on hover and in a table a screen reader reads. The picture loads on first use, so a page with

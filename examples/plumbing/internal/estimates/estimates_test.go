@@ -14,6 +14,7 @@ import (
 
 	"plumbing/internal/customers"
 	"plumbing/internal/estimates"
+	"plumbing/internal/jobs"
 	"plumbing/internal/pricebook"
 )
 
@@ -35,6 +36,7 @@ func setup(t *testing.T) *fx {
 	a.Migrate(customers.Module{}.Migrations()...)
 	a.Migrate(pricebook.Module{}.Migrations()...)
 	a.Migrate(estimates.Module{}.Migrations()...)
+	a.Migrate(jobs.Module{}.Migrations()...)
 	a.At(time.Date(2026, 12, 1, 15, 0, 0, 0, time.UTC))
 	k := a.Kit()
 	cqrs.Mount(k, customers.Endpoints(customers.Service{Clock: a.Clock.Now})...)

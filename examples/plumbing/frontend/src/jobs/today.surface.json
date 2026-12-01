@@ -1,0 +1,52 @@
+{
+  "id": "today",
+  "components": [
+    {
+      "id": "root",
+      "component": "Column",
+      "children": ["title", "jobs"]
+    },
+    {
+      "id": "title",
+      "component": "Heading",
+      "text": "Today",
+      "size": "xl"
+    },
+    {
+      "id": "jobs",
+      "component": "CardList",
+      "rows": {
+        "@path": "/jobs"
+      },
+      "title": "customerName",
+      "lines": [
+        {
+          "field": "at",
+          "format": "time"
+        },
+        {
+          "field": "propertyLabel"
+        },
+        {
+          "field": "work"
+        }
+      ],
+      "badge": {
+        "field": "status",
+        "tones": {
+          "Scheduled": "neutral",
+          "On site": "info",
+          "Done": "success",
+          "Cancelled": "danger"
+        }
+      },
+      "link": {
+        "to": "/today/$jobId",
+        "params": {
+          "jobId": "id"
+        }
+      },
+      "emptyText": "No jobs today"
+    }
+  ]
+}

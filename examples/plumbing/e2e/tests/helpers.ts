@@ -224,7 +224,7 @@ export async function invite(
   request: APIRequestContext,
   name: string,
   email: string,
-  role: "User" | "Instructor",
+  role: "User" | "Plumber",
 ): Promise<string> {
   await page
     .getByRole("navigation", { name: "Main" })

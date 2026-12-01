@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ESTIMATES_READ, USERS_READ, THEME_MANAGE } from "./../permissions.gen";
+import { ESTIMATES_READ, JOBS_READ, JOBS_WORK, USERS_READ, THEME_MANAGE } from "./../permissions.gen";
 import { navItemsFor, openingRedirect } from "@jwcarman/roux-web/navigation";
 import { nav } from "./nav";
 
@@ -11,6 +11,20 @@ describe("the app's navigation", () => {
       "Users",
       "Appearance",
     ]);
+  });
+
+  it("puts a plumber's day and the owner's jobs after the Dashboard", () => {
+    expect(navItemsFor(nav, [ESTIMATES_READ, JOBS_READ, JOBS_WORK]).map((item) => item.label)).toEqual([
+      "Dashboard",
+      "Today",
+      "Jobs",
+      "Estimates",
+    ]);
+  });
+
+  it("opens on Today for a plumber, and on the Dashboard for the owner", () => {
+    expect(openingRedirect(nav, [JOBS_WORK, USERS_READ], {})).toBe("/today");
+    expect(openingRedirect(nav, [ESTIMATES_READ, JOBS_READ, JOBS_WORK], {})).toBe("/dashboard");
   });
 
   it("leaves out a page that needs a permission the caller lacks", () => {

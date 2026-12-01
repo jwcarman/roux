@@ -40,13 +40,20 @@ export function formatTime(iso: string): string {
   return time === undefined ? iso : new Intl.DateTimeFormat(locale, { timeStyle: "short" }).format(time);
 }
 
-/** An instant, with its date and time where the organization is (`Nov 20, 2026, 10:00 PM`); `""` for `null`. */
+/**
+ * An instant, with its date and time where the organization is (`Nov 20, 2026, 10:00 PM`); `""` for `null`; text that
+ * is not a moment with its zone, as it is.
+ */
 export function formatDateTime(iso: string | null): string {
   if (iso === null) {
     return "";
   }
   const { locale, timeZone } = organization();
-  return new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short", timeZone }).format(new Date(iso));
+  const match = INSTANT.exec(iso);
+  const moment = match === null ? undefined : new Date(match[0]);
+  return moment === undefined || Number.isNaN(moment.getTime())
+    ? iso
+    : new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short", timeZone }).format(moment);
 }
 
 /** A number in the organization's locale (`1,234.5`); `""` for `null`. */

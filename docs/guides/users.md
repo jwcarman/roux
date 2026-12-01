@@ -74,6 +74,17 @@ func (Service) TaskAssignees(ctx context.Context, db page.Querier, _ *authn.Prin
 }
 ```
 
+Work only some roles may do (a job only a plumber may be sent on) names the permission it needs:
+`users.ActiveMembersWith(ctx, db, permission)` is the active members whose role holds it, by name, a picker's
+options, and `users.MustBeActiveWith(ctx, tx, field, permission, ids)` refuses any other id as a `400` on `field`
+(`users.MustBeActiveMembersWith`, "Must be active members who may do this work"):
+
+```go
+func (Service) Plumbers(ctx context.Context, db page.Querier, _ *authn.Principal) ([]users.Member, error) {
+	return users.ActiveMembersWith(ctx, db, JobsWork)
+}
+```
+
 `users.Member` is a roux type a contract may name (`Member` in `contract.gen.ts`), in a lookup's
 result or a type's field (`"assignees": "users.Member[]"`).
 

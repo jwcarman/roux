@@ -1,7 +1,7 @@
 // Generated from the contract files by roux generate. Do not edit.
 
 import { z } from "zod";
-import { boolean, email, id, integer, money, phone, text } from "@jwcarman/roux-web/form";
+import { boolean, date, email, id, integer, moment, money, oneOf, phone, text, time } from "@jwcarman/roux-web/form";
 import type { Money } from "@jwcarman/roux-web/money";
 
 export interface AcceptEstimate {
@@ -45,6 +45,17 @@ export interface AddProperty {
   city: string;
   postalCode: string;
   note?: string | null;
+}
+
+export interface CancelJob {
+  id: string;
+  reason?: string | null;
+}
+
+export interface CorrectTimes {
+  id: string;
+  arrivedAt: string;
+  doneAt: string;
 }
 
 export interface CreateEstimate {
@@ -162,7 +173,129 @@ export interface EstimatesArgs {
   customerId?: string;
 }
 
+export interface Job {
+  id: string;
+  number: number;
+  title: string;
+  estimateId: string;
+  estimateNumber: number;
+  customerId: string;
+  customerName: string;
+  propertyLabel: string;
+  propertyNote: string;
+  work: string[];
+  status: "To schedule" | "Scheduled" | "On site" | "Done" | "Cancelled";
+  day: string | null;
+  at: string | null;
+  hours: number | null;
+  plumberName: string | null;
+  arrivedAt: string | null;
+  arrivalEnteredAt: string | null;
+  doneAt: string | null;
+  doneEnteredAt: string | null;
+  hoursOnSite: number | null;
+  cancelReason: string | null;
+  canSchedule: boolean;
+  canCancel: boolean;
+  canCorrect: boolean;
+  version: number;
+}
+
+export interface JobArgs {
+  id: string;
+}
+
+export interface JobChanged {
+  id: string;
+}
+
+export interface JobRow {
+  id: string;
+  number: number;
+  reference: string;
+  customerName: string;
+  propertyLabel: string;
+  work: string;
+  summary: string;
+  status: "To schedule" | "Scheduled" | "On site" | "Done" | "Cancelled";
+  day: string | null;
+  at: string | null;
+  plumberName: string | null;
+  version: number;
+}
+
+export interface JobSummary {
+  weeks: JobWeek[];
+  plumbers: PlumberHours[];
+}
+
+export interface JobWeek {
+  week: string;
+  booked: number;
+}
+
+export interface JobsArgs {
+  status?: "toSchedule" | "scheduled" | "onSite" | "done" | "cancelled";
+  from?: string;
+  to?: string;
+}
+
+export interface MarkArrived {
+  id: string;
+  at?: string | null;
+}
+
+export interface MarkDone {
+  id: string;
+  at?: string | null;
+}
+
+export interface MyJob {
+  id: string;
+  title: string;
+  customerName: string;
+  customerPhone: string | null;
+  propertyLabel: string;
+  propertyNote: string;
+  work: string[];
+  status: "Scheduled" | "On site" | "Done" | "Cancelled";
+  day: string;
+  at: string;
+  arrivedAt: string | null;
+  doneAt: string | null;
+  canArrive: boolean;
+  canFinish: boolean;
+}
+
+export interface MyJobArgs {
+  id: string;
+}
+
+export interface MyJobRow {
+  id: string;
+  customerName: string;
+  propertyLabel: string;
+  work: string;
+  status: "Scheduled" | "On site" | "Done";
+  at: string;
+}
+
 export type NoArgs = Record<string, never>;
+
+export interface PlumberChoice {
+  value: string;
+  label: string;
+}
+
+export interface PlumberHours {
+  name: string;
+  scheduled: number;
+  onSite: number;
+}
+
+export interface Plumbers {
+  people: PlumberChoice[];
+}
 
 export interface PriceChoice {
   value: string;
@@ -238,6 +371,14 @@ export interface RetirePriceItem {
   id: string;
 }
 
+export interface ScheduleJob {
+  id: string;
+  day: string;
+  at: string;
+  length: string;
+  plumberId: string;
+}
+
 export interface SendEstimate {
   id: string;
 }
@@ -249,6 +390,12 @@ export interface Queries {
   estimateLines: { kind: "query"; args: EstimateLinesArgs; row: EstimateLineRow; dependsOn: ["estimatesChanged"] };
   estimateSummary: { kind: "lookup"; args: NoArgs; row: EstimateSummary; dependsOn: ["estimatesChanged"] };
   estimates: { kind: "query"; args: EstimatesArgs; row: EstimateRow; dependsOn: ["estimatesChanged"] };
+  job: { kind: "lookup"; args: JobArgs; row: Job; dependsOn: ["jobsChanged"] };
+  jobSummary: { kind: "lookup"; args: NoArgs; row: JobSummary; dependsOn: ["jobsChanged"] };
+  jobs: { kind: "query"; args: JobsArgs; row: JobRow; dependsOn: ["jobsChanged"] };
+  myJob: { kind: "lookup"; args: MyJobArgs; row: MyJob; dependsOn: ["jobsChanged"] };
+  myJobs: { kind: "query"; args: NoArgs; row: MyJobRow; dependsOn: ["jobsChanged"] };
+  plumbers: { kind: "lookup"; args: NoArgs; row: Plumbers; dependsOn: [] };
   priceChoices: { kind: "lookup"; args: NoArgs; row: PriceChoices; dependsOn: ["priceBookChanged"] };
   priceItems: { kind: "query"; args: PriceItemsArgs; row: PriceItemRow; dependsOn: ["priceBookChanged"] };
   properties: { kind: "query"; args: PropertiesArgs; row: PropertyRow; dependsOn: ["customersChanged"] };
@@ -262,11 +409,16 @@ export interface Commands {
   addPriceBookLine: { input: AddPriceBookLine; result: EstimateChanged; emits: ["estimatesChanged"] };
   addPriceItem: { input: AddPriceItem; result: PriceItemAdded; emits: ["priceBookChanged"] };
   addProperty: { input: AddProperty; result: PropertyAdded; emits: ["customersChanged"] };
+  cancelJob: { input: CancelJob; result: JobChanged; emits: ["jobsChanged"] };
+  correctTimes: { input: CorrectTimes; result: JobChanged; emits: ["jobsChanged"] };
   createEstimate: { input: CreateEstimate; result: EstimateCreated; emits: ["estimatesChanged"] };
   declineEstimate: { input: DeclineEstimate; result: EstimateChanged; emits: ["estimatesChanged"] };
+  markArrived: { input: MarkArrived; result: JobChanged; emits: ["jobsChanged"] };
+  markDone: { input: MarkDone; result: JobChanged; emits: ["jobsChanged"] };
   removeLine: { input: RemoveLine; result: EstimateChanged; emits: ["estimatesChanged"] };
   restorePriceItem: { input: RestorePriceItem; result: PriceItemChanged; emits: ["priceBookChanged"] };
   retirePriceItem: { input: RetirePriceItem; result: PriceItemChanged; emits: ["priceBookChanged"] };
+  scheduleJob: { input: ScheduleJob; result: JobChanged; emits: ["jobsChanged"] };
   sendEstimate: { input: SendEstimate; result: EstimateChanged; emits: ["estimatesChanged"] };
 }
 
@@ -309,6 +461,15 @@ export const commandSchemas = {
     postalCode: text().max(20),
     note: text().max(500).optional(),
   }),
+  cancelJob: z.object({
+    id: id(),
+    reason: text().max(500).optional(),
+  }),
+  correctTimes: z.object({
+    id: id(),
+    arrivedAt: moment(),
+    doneAt: moment(),
+  }),
   createEstimate: z.object({
     customerId: id(),
     propertyId: id(),
@@ -316,6 +477,14 @@ export const commandSchemas = {
   declineEstimate: z.object({
     id: id(),
     reason: text().max(500).optional(),
+  }),
+  markArrived: z.object({
+    id: id(),
+    at: moment().optional(),
+  }),
+  markDone: z.object({
+    id: id(),
+    at: moment().optional(),
   }),
   removeLine: z.object({
     id: id(),
@@ -325,6 +494,13 @@ export const commandSchemas = {
   }),
   retirePriceItem: z.object({
     id: id(),
+  }),
+  scheduleJob: z.object({
+    id: id(),
+    day: date(),
+    at: time(),
+    length: oneOf(["30m", "1h", "1h30", "2h", "3h", "4h", "6h", "8h"]),
+    plumberId: id(),
   }),
   sendEstimate: z.object({
     id: id(),
@@ -340,6 +516,12 @@ export const contract = {
     estimateLines: { kind: "query", dependsOn: ["estimatesChanged"] },
     estimateSummary: { kind: "lookup", dependsOn: ["estimatesChanged"] },
     estimates: { kind: "query", dependsOn: ["estimatesChanged"] },
+    job: { kind: "lookup", dependsOn: ["jobsChanged"] },
+    jobSummary: { kind: "lookup", dependsOn: ["jobsChanged"] },
+    jobs: { kind: "query", dependsOn: ["jobsChanged"] },
+    myJob: { kind: "lookup", dependsOn: ["jobsChanged"] },
+    myJobs: { kind: "query", dependsOn: ["jobsChanged"] },
+    plumbers: { kind: "lookup", dependsOn: [] },
     priceChoices: { kind: "lookup", dependsOn: ["priceBookChanged"] },
     priceItems: { kind: "query", dependsOn: ["priceBookChanged"] },
     properties: { kind: "query", dependsOn: ["customersChanged"] },
@@ -352,11 +534,16 @@ export const contract = {
     addPriceBookLine: { emits: ["estimatesChanged"], input: commandSchemas.addPriceBookLine },
     addPriceItem: { emits: ["priceBookChanged"], input: commandSchemas.addPriceItem },
     addProperty: { emits: ["customersChanged"], input: commandSchemas.addProperty },
+    cancelJob: { emits: ["jobsChanged"], input: commandSchemas.cancelJob },
+    correctTimes: { emits: ["jobsChanged"], input: commandSchemas.correctTimes },
     createEstimate: { emits: ["estimatesChanged"], input: commandSchemas.createEstimate },
     declineEstimate: { emits: ["estimatesChanged"], input: commandSchemas.declineEstimate },
+    markArrived: { emits: ["jobsChanged"], input: commandSchemas.markArrived },
+    markDone: { emits: ["jobsChanged"], input: commandSchemas.markDone },
     removeLine: { emits: ["estimatesChanged"], input: commandSchemas.removeLine },
     restorePriceItem: { emits: ["priceBookChanged"], input: commandSchemas.restorePriceItem },
     retirePriceItem: { emits: ["priceBookChanged"], input: commandSchemas.retirePriceItem },
+    scheduleJob: { emits: ["jobsChanged"], input: commandSchemas.scheduleJob },
     sendEstimate: { emits: ["estimatesChanged"], input: commandSchemas.sendEstimate },
   },
 } as const;

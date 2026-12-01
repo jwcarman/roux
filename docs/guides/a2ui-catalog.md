@@ -29,8 +29,8 @@ const prompt = rouxCatalog.promptEntries;        // each component's description
   `schema`). A renderer passes it to `createComponentImplementation`; the schema's type is the props it receives.
 - `rouxCatalog.componentApis` — the same APIs, in order.
 - `rouxCatalog.catalog()` — a new web_core `Catalog` of the components and A2UI v1.0's check functions, under
-  `CATALOG_ID` (`https://jwcarman.github.io/roux/a2ui/catalog-v1.json`). `CATALOG_VERSION` (`0.11.0`) is the catalog's
-  version (0.11.0: `BarChart` is new; 0.10.0: `DataList` is new, a Button and a Dialog take `when`, and a click on a DataTable's row opens its first
+  `CATALOG_ID` (`https://jwcarman.github.io/roux/a2ui/catalog-v1.json`). `CATALOG_VERSION` (`0.12.0`) is the catalog's
+  version (0.12.0: a `moment` format, a CardList's `link`, a Dialog's `adds` and `variant`; 0.11.0: `BarChart` is new; 0.10.0: `DataList` is new, a Button and a Dialog take `when`, and a click on a DataTable's row opens its first
   link column's route; 0.9.0: `Dialog` is new, a DataTable takes `actions` and a `number` column, an InputField `search` and
   `url`; 0.8.0: `MoneyField` and `DateTimeField` are new; 0.7.0: `NumberField` and `CheckboxField` are new; 0.6.0: `MultiSelectField` is new; 0.5.0: `InputField` and `SelectField` lost `required`,
   `serverError` and `@checks`; a field's rules come from its command's input).
@@ -70,7 +70,8 @@ or an empty list, in any format:
 { "header": "At", "field": "at", "format": "time", "emptyText": "All day" }
 ```
 
-A column's `format` is `text`, `number` (a count, `1,204`), `money`, `date`, `time`, `badge` or `list`; `money` and
+A column's `format` is `text`, `number` (a count, `1,204`), `money`, `date`, `time`, `moment` (an instant, written
+in the organization's time zone: `Dec 1, 2026, 9:30 AM`), `badge` or `list`; `money` and
 `number` columns line up at the end of their cells, heading and all, as a ledger's do. A DataTable's `actions` are
 buttons at the end of each row: each sends its `event` carrying the row's fields its `context` names (`{key: field}`),
 and `when`, a yes-or-no field of the row, shows it only where that field is true. `npm run surfaces` types the event's
@@ -105,7 +106,8 @@ DataTable column's `format`, `tones` and `emptyText`. A missing value shows `emp
 
 `BarChart` draws a few numbers per label as bars, from a lookup's list of rows (an array, not a page): money by
 month, estimates won against lost. `x` names the field each bar group is labelled by, and `xFormat` `month` writes a
-first-of-month date as its month (`Nov 2026`), `date` as a date. Each of its `series` is one bar per row, its `field` a
+first-of-month date as its month (`Nov 2026`), `date` as a date, its axis label short (`Nov 29`, a week's first day)
+and the full date in the hover and the screen reader's table. Each of its `series` is one bar per row, its `field` a
 number (`format` `number`) or money (`format` `money`); `tone` colors it: `accent` (the organization's color, the
 first series' by default), or a badge's `neutral`, `info`, `success`, `warning`, `danger`. `stacked` piles a row's
 series into one bar. The value axis steps in round amounts from zero ($500, $1K), a hover shows a group's exact
@@ -127,6 +129,21 @@ Dialog adds that Cancel, so the Form has none of its own:
 
 ```json
 { "id": "adding", "component": "Dialog", "label": "New customer", "title": "Add a customer", "children": ["addForm"] }
+```
+
+A Dialog that changes the record on the page rather than adding one (Schedule, Correct times) takes `"adds": false`,
+which drops the plus icon, and `variant` (`solid`, the default, `outline` or `ghost`) as a Button's: one solid
+action per page, the rest outline.
+
+`CardList` shows a query's rows as cards, one under another: what a phone shows. `title` names the field each card is
+titled by, `lines` the fields under it (`{field, format?}`, `format` `text`, `number`, `money`, `date`, `time` or
+`moment`), and `badge` a field shown as a badge with its `tones`. `link`, as a DataTable column's, makes each card a
+link to the record's page, the whole card a tap target:
+
+```json
+{ "id": "jobs", "component": "CardList", "rows": { "@path": "/myJobs" }, "title": "customerName",
+  "lines": [{ "field": "at", "format": "time" }, { "field": "address" }],
+  "link": { "to": "/today/$jobId", "params": { "jobId": "id" } } }
 ```
 
 `MultiSelectField` picks several: a search box, each choice a chip with its own remove button. `label`

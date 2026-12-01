@@ -354,6 +354,9 @@ at the bottom right; write no Cancel Button yourself. The binding is the Form's,
 { "id": "adding", "component": "Dialog", "label": "New customer", "title": "Add a customer", "children": ["addForm"] }
 ```
 
+A Dialog that changes the record on its page instead (a job's Schedule) takes `"adds": false`, so its button
+has no plus icon, and `"variant": "outline"` when another action on the page is the solid one.
+
 A DataTable's `actions` are buttons at the end of each row. Each sends its event carrying the row's
 fields its `context` names, and the binding runs a command with them, as a Button's event:
 

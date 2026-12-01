@@ -58,6 +58,18 @@ export function labelOf(value: unknown, xFormat: XFormat | undefined): string {
   return xFormat === "date" ? formatDate(value) : value;
 }
 
+/**
+ * A row's label under its bar: a date as its month and day (`Nov 29`), short enough for every bar to have one; the
+ * year is in the table and the tooltip's heading does not need it. Anything else as labelOf writes it.
+ */
+export function axisLabelOf(value: unknown, xFormat: XFormat | undefined): string {
+  if (xFormat !== "date" || typeof value !== "string") return labelOf(value, xFormat);
+  const [year, month, day] = value.split("-").map(Number);
+  return new Intl.DateTimeFormat(organization().locale, { month: "short", day: "numeric" }).format(
+    new Date(year, month - 1, day),
+  );
+}
+
 /** The currency the rows' amounts are in: the first amount's, or the organization's when there is none. */
 function currencyOf(rows: Row[], fields: string[]): string {
   for (const row of rows) {
@@ -125,7 +137,7 @@ const BarChart = defineComponent(BarChartApi, ({ props }) => {
   const fields = series.map((item) => item.name);
   const currency = currencyOf(rows, fields);
   const data: Drawn[] = rows.map((row) => ({
-    label: labelOf(row[props.x], props.xFormat),
+    label: axisLabelOf(row[props.x], props.xFormat),
     ...Object.fromEntries(fields.map((field) => [field, heightOf(row[field])])),
   }));
   const stacked = props.stacked === true;
@@ -165,7 +177,7 @@ const BarChart = defineComponent(BarChartApi, ({ props }) => {
             {data.map((row, i) => (
               <Table.Row key={i}>
                 <Table.Cell as="th" scope="row">
-                  {row.label}
+                  {labelOf(rows[i][props.x], props.xFormat)}
                 </Table.Cell>
                 {fields.map((field) => (
                   <Table.Cell key={field}>{valueText(row[field] as number, props.format, currency)}</Table.Cell>
