@@ -73,3 +73,14 @@ func TestAMigrationRunsAfterTheRolesItGrantsTo(t *testing.T) {
 		t.Fatalf("permissions %v", r["permissions"])
 	}
 }
+
+// The kit's organization is a test one: UTC, en-US, dealing in USD, its today the test clock's, so a contract
+// that takes money mounts.
+func TestTheKitsOrganizationDealsInUSDOnTheTestClock(t *testing.T) {
+	a := rouxtest.New(t, "rouxtest_org")
+	a.At(time.Date(2026, 11, 30, 23, 30, 0, 0, time.UTC))
+	org := a.Kit().Organization()
+	if org.TimeZone != "UTC" || org.Locale != "en-US" || org.Currency == nil || *org.Currency != "USD" || org.Today != "2026-11-30" {
+		t.Errorf("organization = %+v", org)
+	}
+}

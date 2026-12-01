@@ -4,8 +4,10 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 	"reflect"
+	"strings"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -13,6 +15,7 @@ import (
 	"github.com/jwcarman/roux/api"
 	"github.com/jwcarman/roux/app"
 	"github.com/jwcarman/roux/authn"
+	"github.com/jwcarman/roux/money"
 	"github.com/jwcarman/roux/problem"
 )
 
@@ -20,6 +23,15 @@ import (
 // problem.Validation with each violation's Field the input's JSON member it is about.
 type Input[I any] interface {
 	Validate() (I, error)
+}
+
+// Priced is a command's input that takes amounts of money (the contract's "money"), as roux generate
+// writes it: Amounts names them, and the runtime hands it the organization's currency (ORG_CURRENCY)
+// before Validate, which refuses an amount in any other. An app whose contract takes money and whose
+// organization deals in no currency does not start.
+type Priced interface {
+	Amounts() []string
+	UseCurrency(money.Currency)
 }
 
 // Command is a typed change. Run gets a transaction the command log shares, so an
@@ -43,14 +55,36 @@ func (c Command[I, O]) Describe() Description {
 		In: reflect.TypeFor[I](), Out: reflect.TypeFor[O]()}
 }
 
+// currency is the organization's currency, for an input that takes money; it panics, naming the fix, when
+// the input takes money and the organization deals in none, so the app fails as it starts.
+func (c Command[I, O]) currency(k *app.Kit) money.Currency {
+	priced, ok := any(new(I)).(Priced)
+	if !ok {
+		return ""
+	}
+	var code *string
+	if k.Organization != nil {
+		code = k.Organization().Currency
+	}
+	if code == nil {
+		panic(fmt.Sprintf("cqrs: %s takes an amount of money (%s), and the organization deals in no currency; set ORG_CURRENCY (USD)",
+			c.Name, `"`+strings.Join(priced.Amounts(), `", "`)+`"`))
+	}
+	return money.Currency(*code)
+}
+
 // IdempotencyKey is the header a client sends to make a command safe to repeat: a UUID per attempt.
 const IdempotencyKey = "Idempotency-Key"
 
 func (c Command[I, O]) register(k *app.Kit) {
+	currency := c.currency(k)
 	k.HandleOperation(app.Operation{Kind: "command", Name: c.Name}, "POST /api/commands/"+c.Name, c.Permission, func(w http.ResponseWriter, r *http.Request) error {
 		var raw I
 		if err := api.Decode(r, &raw); err != nil {
 			return err
+		}
+		if priced, ok := any(&raw).(Priced); ok {
+			priced.UseCurrency(currency)
 		}
 		in, err := raw.Validate()
 		if err != nil {

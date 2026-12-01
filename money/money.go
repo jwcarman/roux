@@ -134,6 +134,8 @@ func (m *Money) UnmarshalJSON(data []byte) error {
 const (
 	MustBeMoreThanZero = problem.MustBeMoreThan0
 	MustNotBeNegative  = problem.MustNotBeNegative
+	// MustBeAnAmount refuses what is not roux's shape: no minorUnits, a fraction of one, no known currency.
+	MustBeAnAmount = "Must be an amount"
 )
 
 // MustBeIn is the message for an amount in another currency.

@@ -76,7 +76,7 @@ func TestTypeScriptWritesCommandSchemas(t *testing.T) {
 	}
 	for _, want := range []string{
 		"import { z } from \"zod\";\n",
-		"import { boolean, date, id, integer, list, moment, number, oneOf, text, time } from \"@jwcarman/roux-web/form\";\n",
+		"import { boolean, date, id, integer, list, moment, money, number, oneOf, text, time } from \"@jwcarman/roux-web/form\";\n",
 		"export const commandSchemas = {\n",
 		"  noteThing: z.object({\n    title: text().max(5),\n    note: text().max(5).optional(),\n    ids: list(id()).min(1).max(2),\n    count: integer().min(1),\n    weight: number().max(10),\n  }),\n",
 		"    size: oneOf([\"small\", \"large\"]),\n",

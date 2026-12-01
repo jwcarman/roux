@@ -23,9 +23,10 @@ import (
 type Service struct {
 	Clock func() time.Time
 
-	mu    sync.Mutex
-	rows  []ThingRow
-	notes []NoteThing
+	mu     sync.Mutex
+	rows   []ThingRow
+	notes  []NoteThing
+	prices []PriceThing
 }
 
 func (s *Service) Now() time.Time { return s.Clock() }
@@ -100,6 +101,27 @@ func (s *Service) Notes() []NoteThing {
 
 // Validate is noteThing's own rule: none; the contract's limits are all it has.
 func (in NoteThing) Validate() (NoteThing, error) { return in, nil }
+
+// PriceThing adds a thing that costs its price, and keeps the clean input.
+func (s *Service) PriceThing(_ context.Context, _ pgx.Tx, _ *authn.Principal, in PriceThing) (Added, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.prices = append(s.prices, in)
+	id := uuid.New()
+	s.rows = append(s.rows, ThingRow{ID: id, Name: in.Name, Size: ThingRowSize("small"), MadeOn: "2026-11-24",
+		Tags: []string{}, AddedAt: s.Clock(), Cost: &in.Price})
+	return Added{ID: id}, nil
+}
+
+// Prices is every priceThing input the service was handed.
+func (s *Service) Prices() []PriceThing {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return slices.Clone(s.prices)
+}
+
+// Validate is priceThing's own rule: none.
+func (in PriceThing) Validate() (PriceThing, error) { return in, nil }
 
 // ShapeThing takes one of every kind, to prove each kind's messages (contracts/shapes.json).
 func (s *Service) ShapeThing(context.Context, pgx.Tx, *authn.Principal, ShapeThing) (Added, error) {

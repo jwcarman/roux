@@ -16,6 +16,7 @@ import (
 	"github.com/jwcarman/roux/activity"
 	"github.com/jwcarman/roux/authn"
 	"github.com/jwcarman/roux/cqrs"
+	"github.com/jwcarman/roux/money"
 	"github.com/jwcarman/roux/page"
 	"github.com/jwcarman/roux/problem"
 )
@@ -55,6 +56,7 @@ type ThingRow struct {
 	Price   float64      `json:"price" db:"price"`
 	Fragile bool         `json:"fragile" db:"fragile"`
 	AddedAt time.Time    `json:"addedAt" db:"added_at"`
+	Cost    *money.Money `json:"cost" db:"cost"`
 }
 
 // MarshalJSON writes an empty list where a list is nil: a list is never null.
@@ -411,6 +413,64 @@ func (w noteThingWire) Validate() (noteThingWire, error) {
 	return w, nil
 }
 
+// PriceThing is the priceThing command's input, its shape checked. Its Validate, written beside the
+// handlers, checks the rest (a length, a range) and answers the clean input Run is given.
+type PriceThing struct {
+	Name  string
+	Price money.Money
+	Tip   *money.Money
+}
+
+// priceThingWire is the priceThing command's input as JSON brings it.
+type priceThingWire struct {
+	Name     *string         `json:"name"`
+	Price    json.RawMessage `json:"price"`
+	Tip      json.RawMessage `json:"tip"`
+	clean    PriceThing
+	currency money.Currency
+}
+
+// Validate checks the input's shape, every field at once, then PriceThing's own rules.
+func (w priceThingWire) Validate() (priceThingWire, error) {
+	var in PriceThing
+	var bad []problem.Violation
+	if w.Name != nil {
+		if s := strings.TrimSpace(*w.Name); s != "" {
+			in.Name = s
+		}
+	}
+	if in.Name == "" {
+		bad = append(bad, problem.Violation{Field: "name", Message: problem.MustNotBeBlank})
+	}
+	if m, present, msg := contractMoney(w.Price, w.currency); msg != "" {
+		bad = append(bad, problem.Violation{Field: "price", Message: msg})
+	} else if present {
+		in.Price = m
+	} else {
+		bad = append(bad, problem.Violation{Field: "price", Message: problem.MustNotBeEmpty})
+	}
+	if m, present, msg := contractMoney(w.Tip, w.currency); msg != "" {
+		bad = append(bad, problem.Violation{Field: "tip", Message: msg})
+	} else if present {
+		in.Tip = &m
+	}
+	if len(bad) > 0 {
+		return w, problem.Validation(bad...)
+	}
+	clean, err := in.Validate()
+	if err != nil {
+		return w, err
+	}
+	w.clean = clean
+	return w, nil
+}
+
+// Amounts names priceThing's inputs that are amounts of money (cqrs.Priced).
+func (*priceThingWire) Amounts() []string { return []string{"price", "tip"} }
+
+// UseCurrency is the organization's currency, which every amount must be in (cqrs.Priced).
+func (w *priceThingWire) UseCurrency(c money.Currency) { w.currency = c }
+
 // ShapeThingSize is ShapeThing's size: one of small, large.
 type ShapeThingSize string
 
@@ -539,6 +599,7 @@ type Handlers interface {
 	ThingCount(ctx context.Context, db page.Querier, caller *authn.Principal) (Added, error)
 	AddThing(ctx context.Context, tx pgx.Tx, caller *authn.Principal, in AddThing) (Added, error)
 	NoteThing(ctx context.Context, tx pgx.Tx, caller *authn.Principal, in NoteThing) (Added, error)
+	PriceThing(ctx context.Context, tx pgx.Tx, caller *authn.Principal, in PriceThing) (Added, error)
 	ShapeThing(ctx context.Context, tx pgx.Tx, caller *authn.Principal, in ShapeThing) (Added, error)
 	// Now is the moment an activity is recorded at.
 	Now() time.Time
@@ -609,6 +670,12 @@ func Endpoints(h Handlers) []cqrs.Endpoint {
 				return h.NoteThing(ctx, tx, caller, w.clean)
 			},
 		},
+		cqrs.Command[priceThingWire, Added]{
+			Name: "priceThing", Permission: "things.write", Emits: []string{"thingsChanged"},
+			Run: func(ctx context.Context, tx pgx.Tx, caller *authn.Principal, w priceThingWire) (Added, error) {
+				return h.PriceThing(ctx, tx, caller, w.clean)
+			},
+		},
 		cqrs.Command[shapeThingWire, Added]{
 			Name: "shapeThing", Permission: "things.write", Emits: []string{"thingsChanged"},
 			Run: func(ctx context.Context, tx pgx.Tx, caller *authn.Principal, w shapeThingWire) (Added, error) {
@@ -627,3 +694,18 @@ func contractString(s *string) string {
 }
 
 var contractTimeOfDay = regexp.MustCompile("^([01][0-9]|2[0-3]):[0-5][0-9]$")
+
+// contractMoney reads an amount: absent or null is not present; one that is not roux's shape, is negative or is
+// in another currency than the organization's answers its message, in the browser's words (contracts/money.json).
+func contractMoney(raw json.RawMessage, currency money.Currency) (m money.Money, present bool, message string) {
+	if len(raw) == 0 || string(raw) == "null" {
+		return m, false, ""
+	}
+	if err := json.Unmarshal(raw, &m); err != nil {
+		return m, true, money.MustBeAnAmount
+	}
+	if v := money.Check("", m, money.PositiveOrZero, money.In(currency)); len(v) > 0 {
+		return m, true, v[0].Message
+	}
+	return m, true, ""
+}

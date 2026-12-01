@@ -163,6 +163,8 @@ func goType(t TypeRef, owner, field string, w where) string {
 		}
 	case Moment:
 		base = "time.Time"
+	case Money:
+		base = "money.Money"
 	case Choice:
 		base = owner + exported(field)
 	case Named:
@@ -225,7 +227,7 @@ func (g *goGen) file() {
 	g.p("")
 	for _, imp := range []struct{ use, path string }{
 		{"activity.", "github.com/jwcarman/roux/activity"}, {"authn.", "github.com/jwcarman/roux/authn"},
-		{"cqrs.", "github.com/jwcarman/roux/cqrs"}, {"page.", "github.com/jwcarman/roux/page"},
+		{"cqrs.", "github.com/jwcarman/roux/cqrs"}, {"money.", "github.com/jwcarman/roux/money"}, {"page.", "github.com/jwcarman/roux/page"},
 		{"problem.", "github.com/jwcarman/roux/problem"}, {"users.", "github.com/jwcarman/roux/users"},
 	} {
 		if strings.Contains(text, imp.use) {
@@ -489,6 +491,8 @@ func (g *goGen) command(c Command) {
 			w = "[]bool"
 		case fl.Type.List:
 			w = "[]string"
+		case fl.Type.Kind == Money:
+			w = "json.RawMessage"
 		case fl.Type.Kind == Integer:
 			w = "*int64"
 		case fl.Type.Kind == Number:
@@ -499,6 +503,10 @@ func (g *goGen) command(c Command) {
 		g.p("%s %s `json:%q`", exported(fl.Name), w, fl.Name)
 	}
 	g.p("clean %s", name)
+	amounts := amountsOf(c)
+	if len(amounts) > 0 {
+		g.p("currency money.Currency")
+	}
 	g.p("}")
 	g.p("")
 	g.p("// Validate checks the input's shape, every field at once, then %s's own rules.", name)
@@ -515,6 +523,14 @@ func (g *goGen) command(c Command) {
 	g.p("return w, nil")
 	g.p("}")
 	g.p("")
+	if len(amounts) > 0 {
+		g.p("// Amounts names %s's inputs that are amounts of money (cqrs.Priced).", c.Name)
+		g.p("func (*%s) Amounts() []string { return []string{%s} }", wire, quoted(amounts))
+		g.p("")
+		g.p("// UseCurrency is the organization's currency, which every amount must be in (cqrs.Priced).")
+		g.p("func (w *%s) UseCurrency(c money.Currency) { w.currency = c }", wire)
+		g.p("")
+	}
 	if c.Activity != nil {
 		g.activity(c)
 	}
@@ -550,6 +566,18 @@ func (g *goGen) inputField(fl Field, owner string) {
 			g.p("if m := problem.Range(float64(*w.%s), %s); m != \"\" { bad = append(bad, problem.Violation{Field: %q, Message: m}) }", field, limitArgs(t), fl.Name)
 			g.p("}")
 		}
+	case t.Kind == Money:
+		g.p("if m, present, msg := contractMoney(w.%s, w.currency); msg != \"\" {", field)
+		g.p("bad = append(bad, problem.Violation{Field: %q, Message: msg})", fl.Name)
+		g.p("} else if present {")
+		if t.Optional {
+			g.p("in.%s = &m", field)
+		} else {
+			g.p("in.%s = m", field)
+			g.p("} else {")
+			g.p("bad = append(bad, problem.Violation{Field: %q, Message: problem.MustNotBeEmpty})", fl.Name)
+		}
+		g.p("}")
 	case t.Kind == Text:
 		// Text is trimmed: the handler gets what the person meant, and optional blank text is nil.
 		g.p("if w.%s != nil {", field)
@@ -577,6 +605,17 @@ func (g *goGen) inputField(fl Field, owner string) {
 	default:
 		g.scalar("contractString(w."+field+")", "in."+field, fl, owner)
 	}
+}
+
+// amountsOf is the names of c's inputs that are amounts of money.
+func amountsOf(c Command) []string {
+	var out []string
+	for _, fl := range c.Input {
+		if fl.Type.Kind == Money {
+			out = append(out, fl.Name)
+		}
+	}
+	return out
 }
 
 // missing is the message for a value left out: text is blank, anything else is empty, in the browser's words
@@ -710,11 +749,14 @@ func (g *goGen) handlers() {
 }
 
 func (g *goGen) endpoints() {
-	needsDeref, needsTime := false, false
+	needsDeref, needsTime, needsMoney := false, false, false
 	for _, c := range g.f.Commands {
 		for _, fl := range c.Input {
-			if !fl.Type.List && fl.Type.Kind != Text && fl.Type.Kind != Integer && fl.Type.Kind != Number && fl.Type.Kind != Boolean {
+			if !fl.Type.List && fl.Type.Kind != Text && fl.Type.Kind != Integer && fl.Type.Kind != Number && fl.Type.Kind != Boolean && fl.Type.Kind != Money {
 				needsDeref = true
+			}
+			if fl.Type.Kind == Money {
+				needsMoney = true
 			}
 		}
 	}
@@ -817,6 +859,17 @@ func (g *goGen) endpoints() {
 	}
 	if needsTime {
 		g.p("var contractTimeOfDay = regexp.MustCompile(%q)", hhmm)
+		g.p("")
+	}
+	if needsMoney {
+		g.p("// contractMoney reads an amount: absent or null is not present; one that is not roux's shape, is negative or is")
+		g.p("// in another currency than the organization's answers its message, in the browser's words (contracts/money.json).")
+		g.p("func contractMoney(raw json.RawMessage, currency money.Currency) (m money.Money, present bool, message string) {")
+		g.p("if len(raw) == 0 || string(raw) == \"null\" { return m, false, \"\" }")
+		g.p("if err := json.Unmarshal(raw, &m); err != nil { return m, true, money.MustBeAnAmount }")
+		g.p("if v := money.Check(\"\", m, money.PositiveOrZero, money.In(currency)); len(v) > 0 { return m, true, v[0].Message }")
+		g.p("return m, true, \"\"")
+		g.p("}")
 		g.p("")
 	}
 }

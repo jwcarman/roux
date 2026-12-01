@@ -14,7 +14,8 @@
       "count": "integer",
       "price": "number",
       "fragile": "boolean",
-      "addedAt": "moment"
+      "addedAt": "moment",
+      "cost": "money?"
     },
     "Added": { "id": "id" }
   },
@@ -59,6 +60,12 @@
         "count": { "type": "integer", "min": 1 },
         "weight": { "type": "number", "max": 10 }
       },
+      "result": "Added"
+    },
+    "priceThing": {
+      "permission": "things.write",
+      "emits": ["thingsChanged"],
+      "input": { "name": "text", "price": "money", "tip": "money?" },
       "result": "Added"
     },
     "shapeThing": {

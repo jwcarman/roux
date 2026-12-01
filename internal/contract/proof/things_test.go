@@ -3,19 +3,24 @@ package proof_test
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"maps"
 	"os"
 	"reflect"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/google/uuid"
 
 	"github.com/jwcarman/roux/activity"
+	"github.com/jwcarman/roux/app"
 	"github.com/jwcarman/roux/authn/authntest"
 	"github.com/jwcarman/roux/cqrs"
 	"github.com/jwcarman/roux/internal/contract"
 	"github.com/jwcarman/roux/internal/contract/proof"
+	"github.com/jwcarman/roux/money"
+	"github.com/jwcarman/roux/organization"
 	"github.com/jwcarman/roux/page"
 	"github.com/jwcarman/roux/problem"
 	"github.com/jwcarman/roux/rouxtest"
@@ -25,9 +30,24 @@ func setup(t *testing.T) (*rouxtest.App, *authntest.Browser) {
 	t.Helper()
 	a := rouxtest.New(t, "contract_proof", cqrs.Module{}.Migrations()...)
 	a.Role("WRITER", proof.ThingsRead, proof.ThingsWrite)
-	cqrs.Mount(a.Kit(), proof.Endpoints(&proof.Service{Clock: a.Clock.Now})...)
+	cqrs.Mount(kitIn(t, a, "USD"), proof.Endpoints(&proof.Service{Clock: a.Clock.Now})...)
 	a.Serve()
 	return a, a.SignedIn(a.Person("Wren Writer", "WRITER"))
+}
+
+// kitIn is a's kit for an organization that deals in currency ("" for none).
+func kitIn(t *testing.T, a *rouxtest.App, currency money.Currency) *app.Kit {
+	t.Helper()
+	calendar, err := organization.NewCalendar("UTC", "en-US", a.Clock.Now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if currency != "" {
+		calendar = calendar.WithCurrency(currency)
+	}
+	kit := a.Kit()
+	kit.Organization = calendar.Context
+	return kit
 }
 
 // violations is each field's message in a refusal.
@@ -204,12 +224,71 @@ func TestAQuerysPageSizesAreTheContracts(t *testing.T) {
 
 func setupWith(t *testing.T) (*proof.Service, *authntest.Browser) {
 	t.Helper()
+	return setupIn(t, "USD")
+}
+
+// setupIn is setupWith for an organization that deals in currency ("" for none).
+func setupIn(t *testing.T, currency money.Currency) (*proof.Service, *authntest.Browser) {
+	t.Helper()
 	a := rouxtest.New(t, "contract_proof", cqrs.Module{}.Migrations()...)
 	a.Role("WRITER", proof.ThingsRead, proof.ThingsWrite)
 	svc := &proof.Service{Clock: a.Clock.Now}
-	cqrs.Mount(a.Kit(), proof.Endpoints(svc)...)
+	cqrs.Mount(kitIn(t, a, currency), proof.Endpoints(svc)...)
 	a.Serve()
 	return svc, a.SignedIn(a.Person("Wren Writer", "WRITER"))
+}
+
+func usd(minorUnits any) map[string]any {
+	return map[string]any{"minorUnits": minorUnits, "currency": "USD"}
+}
+
+func TestAMoneyInputIsAnAmountInTheOrganizationsCurrencyAndAResultCarriesIt(t *testing.T) {
+	svc, wren := setupIn(t, "USD")
+	wren.Post("/api/commands/priceThing", map[string]any{"name": "Kettle", "price": usd(4500), "tip": nil}).Want(t, 200, "priced")
+	wren.Post("/api/commands/priceThing", map[string]any{"name": "Mug", "price": usd(0), "tip": usd(50)}).Want(t, 200, "free, with a tip")
+	prices := svc.Prices()
+	if len(prices) != 2 || prices[0].Price != (money.Money{MinorUnits: 4500, Currency: "USD"}) || prices[0].Tip != nil ||
+		*prices[1].Tip != (money.Money{MinorUnits: 50, Currency: "USD"}) {
+		t.Errorf("prices = %+v", prices)
+	}
+	var pg page.Page[map[string]any]
+	if err := json.Unmarshal(wren.Get("/api/queries/things?search=Kettle").Want(t, 200, "things").Body, &pg); err != nil {
+		t.Fatal(err)
+	}
+	if cost := pg.Data[0]["cost"]; !reflect.DeepEqual(cost, map[string]any{"minorUnits": 4500.0, "currency": "USD"}) {
+		t.Errorf("cost = %v", cost)
+	}
+}
+
+func TestAMoneyInputIsRefusedUnderItsFieldInTheBrowsersWords(t *testing.T) {
+	_, wren := setupIn(t, "USD")
+	for name, c := range map[string]struct {
+		body map[string]any
+		want map[string]string
+	}{
+		"missing":       {map[string]any{"name": "A"}, map[string]string{"price": problem.MustNotBeEmpty}},
+		"null":          {map[string]any{"name": "A", "price": nil}, map[string]string{"price": problem.MustNotBeEmpty}},
+		"text":          {map[string]any{"name": "A", "price": "45.00"}, map[string]string{"price": money.MustBeAnAmount}},
+		"a fraction":    {map[string]any{"name": "A", "price": usd(1.5)}, map[string]string{"price": money.MustBeAnAmount}},
+		"no currency":   {map[string]any{"name": "A", "price": map[string]any{"minorUnits": 1}}, map[string]string{"price": money.MustBeAnAmount}},
+		"negative":      {map[string]any{"name": "A", "price": usd(-1)}, map[string]string{"price": money.MustNotBeNegative}},
+		"another":       {map[string]any{"name": "A", "price": map[string]any{"minorUnits": 1, "currency": "EUR"}}, map[string]string{"price": money.MustBeIn("USD")}},
+		"every at once": {map[string]any{"name": " ", "price": usd(-1), "tip": map[string]any{"minorUnits": 1, "currency": "EUR"}}, map[string]string{"name": problem.MustNotBeBlank, "price": money.MustNotBeNegative, "tip": money.MustBeIn("USD")}},
+	} {
+		got := wren.Post("/api/commands/priceThing", c.body).Want(t, 400, name).JSON(t)
+		if v := violations(t, got); !maps.Equal(v, c.want) {
+			t.Errorf("%s: violations = %v, want %v", name, v, c.want)
+		}
+	}
+}
+
+func TestAnAppWhoseContractTakesMoneyWithoutACurrencyDoesNotStart(t *testing.T) {
+	defer func() {
+		if r := recover(); r == nil || !strings.Contains(fmt.Sprint(r), `cqrs: priceThing takes an amount of money ("price", "tip"), and the organization deals in no currency; set ORG_CURRENCY (USD)`) {
+			t.Errorf("recovered %v", r)
+		}
+	}()
+	setupIn(t, "")
 }
 
 func note(over map[string]any) map[string]any {

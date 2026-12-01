@@ -53,12 +53,13 @@ const (
 	Date    Kind = "date"
 	Time    Kind = "time"
 	Moment  Kind = "moment"
+	Money   Kind = "money"
 	Choice  Kind = "choice"
 	Named   Kind = "named"
 )
 
 // scalars are the kinds that are a single word.
-var scalars = []Kind{Text, Integer, Number, Boolean, ID, Date, Time, Moment}
+var scalars = []Kind{Text, Integer, Number, Boolean, ID, Date, Time, Moment, Money}
 
 // TypeRef is a field's type. A Named one names a type of the feature, or roux's (Package "users").
 type TypeRef struct {

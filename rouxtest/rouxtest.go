@@ -24,6 +24,7 @@ import (
 	"github.com/jwcarman/roux/authn/authntest"
 	"github.com/jwcarman/roux/authn/emaillink"
 	"github.com/jwcarman/roux/authz"
+	"github.com/jwcarman/roux/organization"
 	"github.com/jwcarman/roux/pgdb"
 	"github.com/jwcarman/roux/users"
 )
@@ -42,9 +43,15 @@ func New(t *testing.T, schema string, migrations ...pgdb.Migration) *App {
 	return &App{Env: authntest.New(t, schema, all...)}
 }
 
-// Kit is what an application's modules mount their routes on (Kit.Handle and the rest).
+// Kit is what an application's modules mount their routes on (Kit.Handle and the rest). Its organization
+// is a test one: UTC, en-US, dealing in USD (so a contract that takes money mounts), today the clock's.
 func (a *App) Kit() *app.Kit {
-	return &app.Kit{Mux: a.Mux, Host: a.Host, Pool: a.Pool, AppName: "Test App"}
+	calendar, err := organization.NewCalendar("UTC", "en-US", a.Clock.Now)
+	if err != nil {
+		a.T.Fatal(err)
+	}
+	return &app.Kit{Mux: a.Mux, Host: a.Host, Pool: a.Pool, AppName: "Test App",
+		Organization: calendar.WithCurrency("USD").Context}
 }
 
 // Role makes a role, if there is none of that name, and grants it the permissions. OWNER exists

@@ -1,7 +1,8 @@
 // Generated from the contract files by roux generate. Do not edit.
 
 import { z } from "zod";
-import { boolean, date, id, integer, list, moment, number, oneOf, text, time } from "@jwcarman/roux-web/form";
+import { boolean, date, id, integer, list, moment, money, number, oneOf, text, time } from "@jwcarman/roux-web/form";
+import type { Money } from "@jwcarman/roux-web/money";
 
 export interface ActivityEntry {
   id: string;
@@ -36,6 +37,12 @@ export interface NoteThing {
   weight: number;
 }
 
+export interface PriceThing {
+  name: string;
+  price: Money;
+  tip?: Money | null;
+}
+
 export interface ShapeThing {
   day: string;
   at: string;
@@ -67,6 +74,7 @@ export interface ThingRow {
   price: number;
   fragile: boolean;
   addedAt: string;
+  cost: Money | null;
 }
 
 export interface ThingsArgs {
@@ -85,6 +93,7 @@ export interface Queries {
 export interface Commands {
   addThing: { input: AddThing; result: Added; emits: ["thingsChanged", "activityRecorded"] };
   noteThing: { input: NoteThing; result: Added; emits: ["thingsChanged"] };
+  priceThing: { input: PriceThing; result: Added; emits: ["thingsChanged"] };
   shapeThing: { input: ShapeThing; result: Added; emits: ["thingsChanged"] };
 }
 
@@ -104,6 +113,11 @@ export const commandSchemas = {
     ids: list(id()).min(1).max(2),
     count: integer().min(1),
     weight: number().max(10),
+  }),
+  priceThing: z.object({
+    name: text(),
+    price: money(),
+    tip: money().optional(),
   }),
   shapeThing: z.object({
     day: date(),
@@ -129,6 +143,7 @@ export const contract = {
   commands: {
     addThing: { emits: ["thingsChanged", "activityRecorded"], input: commandSchemas.addThing },
     noteThing: { emits: ["thingsChanged"], input: commandSchemas.noteThing },
+    priceThing: { emits: ["thingsChanged"], input: commandSchemas.priceThing },
     shapeThing: { emits: ["thingsChanged"], input: commandSchemas.shapeThing },
   },
 } as const;

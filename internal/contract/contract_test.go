@@ -107,6 +107,9 @@ func TestLoadRefuses(t *testing.T) {
 		{"a page size above its most", `{"types": {"R": {"id": "id"}}, "queries": {"rows": {"permission": "users.read", "row": "R", "pageSize": 50, "maxPageSize": 10}}}`, `pageSize 50 is above maxPageSize 10`},
 		{"a page size above roux's most", `{"types": {"R": {"id": "id"}}, "queries": {"rows": {"permission": "users.read", "row": "R", "pageSize": 500}}}`, `pageSize 500 is above maxPageSize 100`},
 		{"a default sort with no sorts", `{"types": {"R": {"id": "id"}}, "queries": {"rows": {"permission": "users.read", "row": "R", "defaultSort": "A"}}}`, `defaultSort "A" needs sorts`},
+		{"a list of amounts", `{"types": {"R": {"id": "id", "prices": "money[]"}}}`, `a list of amounts of money is not supported`},
+		{"an amount as a placeholder", `{"types": {"R": {"id": "id"}}, "commands": {"add": {"permission": "users.read", "input": {"price": "money"}, "result": "R", "activity": {"type": "thing.added", "text": "Added {input.price}", "anchor": "result.id"}}}}`, `{input.price} is an amount of money`},
+		{"an input named like a Priced method", `{"types": {"R": {"id": "id"}}, "commands": {"add": {"permission": "users.read", "input": {"amounts": "text"}, "result": "R"}}}`, `"amounts" is the name of a method of an input that takes money`},
 		{"sorts with no default", `{"types": {"R": {"id": "id"}}, "queries": {"rows": {"permission": "users.read", "row": "R", "sorts": ["A"]}}}`, `defaultSort "" is not one of its sorts`},
 	}
 	for _, c := range cases {

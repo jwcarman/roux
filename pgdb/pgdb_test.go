@@ -8,6 +8,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
@@ -102,5 +103,20 @@ func TestRollbackUndoesAnOpenTransactionAndLeavesACommittedOne(t *testing.T) {
 	bodies, err = pgx.CollectRows(rows, pgx.RowTo[string])
 	if err != nil || len(bodies) != 1 || bodies[0] != "kept" {
 		t.Fatalf("notes %v %v", bodies, err)
+	}
+}
+
+// A moment reads back in UTC whatever the machine's zone, so JSON and tests are the same everywhere.
+func TestAMomentReadsBackInUTC(t *testing.T) {
+	local := time.Local
+	time.Local = time.FixedZone("Test", -5*60*60)
+	t.Cleanup(func() { time.Local = local })
+	pool := pgtest.Pool(t, "pgdb_utc")
+	var at time.Time
+	if err := pool.QueryRow(context.Background(), `select timestamptz '2026-11-24 15:30:00+00'`).Scan(&at); err != nil {
+		t.Fatal(err)
+	}
+	if at.Location() != time.UTC || at.Format(time.RFC3339) != "2026-11-24T15:30:00Z" {
+		t.Errorf("at = %v (%v)", at, at.Location())
 	}
 }

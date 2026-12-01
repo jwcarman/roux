@@ -8,10 +8,12 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
+	"time"
 
 	"github.com/exaring/otelpgx"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
+	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/jwcarman/roux/api"
@@ -33,6 +35,13 @@ func Connect(ctx context.Context, url string) (*pgxpool.Pool, error) {
 	// Every query becomes a child span of the request that issued it (a no-op
 	// unless telemetry is enabled). SQL text is recorded; bind parameters are not.
 	cfg.ConnConfig.Tracer = otelpgx.NewTracer()
+	// A moment (timestamptz) reads back in UTC, not the machine's zone: the same JSON and the same test
+	// results on a laptop and in a container.
+	cfg.AfterConnect = func(_ context.Context, conn *pgx.Conn) error {
+		conn.TypeMap().RegisterType(&pgtype.Type{Name: "timestamptz", OID: pgtype.TimestamptzOID,
+			Codec: &pgtype.TimestamptzCodec{ScanLocation: time.UTC}})
+		return nil
+	}
 	pool, err := pgxpool.NewWithConfig(ctx, cfg)
 	if err != nil {
 		return nil, fmt.Errorf("pgdb: connect: %w", err)

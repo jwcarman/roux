@@ -19,7 +19,7 @@ var rouxTS = map[string]struct{ name, text string }{
 }
 
 // tsReserved are the names contract.gen.ts declares for roux: an app's type may not take one.
-var tsReserved = []string{"ActivityEntry", "Commands", "Member", "NoArgs", "Queries"}
+var tsReserved = []string{"ActivityEntry", "Commands", "Member", "Money", "NoArgs", "Queries"}
 
 // tsNamed is a named type's name in contract.gen.ts, adding a roux type's text to types.
 func tsNamed(pkg, name string, types map[string]string) string {
@@ -109,17 +109,25 @@ func TypeScriptFile(s Set) ([]byte, error) {
 
 	var b strings.Builder
 	b.WriteString("// Generated from the contract files by roux generate. Do not edit.\n\n")
+	var imports []string
 	if len(schemas) > 0 {
 		used := make([]string, 0, len(rules))
 		for r := range rules {
 			used = append(used, r)
 		}
 		sort.Strings(used)
-		b.WriteString("import { z } from \"zod\";\n")
-		b.WriteString("import { " + strings.Join(used, ", ") + " } from \"@jwcarman/roux-web/form\";\n\n")
+		imports = append(imports, "import { z } from \"zod\";\n", "import { "+strings.Join(used, ", ")+" } from \"@jwcarman/roux-web/form\";\n")
+	}
+	if _, ok := types["Money"]; ok {
+		imports = append(imports, "import type { Money } from \"@jwcarman/roux-web/money\";\n")
+	}
+	if len(imports) > 0 {
+		b.WriteString(strings.Join(imports, "") + "\n")
 	}
 	for _, n := range names {
-		b.WriteString(types[n] + "\n")
+		if types[n] != "" {
+			b.WriteString(types[n] + "\n")
+		}
 	}
 	b.WriteString(tsTable("Queries", strings.Join(queries, "")))
 	b.WriteString(tsTable("Commands", strings.Join(commands, "")))
@@ -165,6 +173,8 @@ func tsRule(t TypeRef, rules map[string]bool) string {
 		r = call("time", "")
 	case Moment:
 		r = call("moment", "")
+	case Money:
+		r = call("money", "")
 	case Choice:
 		r = call("oneOf", "["+strings.ReplaceAll(tsChoice(t.Choice), " | ", ", ")+"]")
 	default:
@@ -212,6 +222,9 @@ func tsRef(t TypeRef, types map[string]string) string {
 		base = "boolean"
 	case Choice:
 		base = tsChoice(t.Choice)
+	case Money:
+		// roux-web's Money, imported rather than declared (an empty text marks the import).
+		base, types["Money"] = "Money", ""
 	case Named:
 		base = tsNamed(t.Package, t.Name, types)
 	default:

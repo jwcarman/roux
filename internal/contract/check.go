@@ -190,6 +190,9 @@ func (r *reader) typeRef(where, word string) TypeRef {
 	}
 	if slices.Contains(scalars, Kind(w)) {
 		ref.Kind = Kind(w)
+		if ref.Kind == Money && ref.List {
+			r.bad(where, "a list of amounts of money is not supported: name a type holding each amount, or ask for it in roux")
+		}
 		return ref
 	}
 	ref.Kind = Named
@@ -279,6 +282,9 @@ func (r *reader) check(f *Feature) {
 			if fl.Name == "validate" {
 				r.bad(where+" input field validate", "\"validate\" is the name of the input's Validate method: rename the field")
 			}
+			if fl.Name == "amounts" || fl.Name == "useCurrency" {
+				r.bad(where+" input field "+fl.Name, "%q is the name of a method of an input that takes money (cqrs.Priced): rename the field", fl.Name)
+			}
 			if fl.Type.Kind == Named {
 				r.bad(where+" input field "+fl.Name, "an input field is a single value or a list of them (text, id[]), not an object")
 			}
@@ -329,6 +335,8 @@ func (r *reader) activity(f *Feature, c *Command, a activityJSON) {
 			r.bad(where, "{%s}: %q is the name of a method of the activity's kind (Type, Describe): rename the field", p, p.Field)
 		case !t.Scalar():
 			r.bad(where, "{%s} is not a single value: a placeholder names a text, number, id, date, time or choice", p)
+		case t.Kind == Money:
+			r.bad(where, "{%s} is an amount of money: a placeholder names a text, number, id, date, time or choice", p)
 		case !slices.Contains(out.Placeholders, p):
 			out.Placeholders = append(out.Placeholders, p)
 		}
