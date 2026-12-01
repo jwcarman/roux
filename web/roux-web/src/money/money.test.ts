@@ -49,6 +49,9 @@ describe("money", () => {
     // Hebrew writes a direction mark before the amount, and the symbol after it.
     setOrganization(testOrganization({ locale: "he-IL", currency: "ILS" }));
     expect(currencyPlacement("ILS")).toEqual({ symbol: "₪", side: "after" });
+    // Saudi Arabic writes a direction mark after the symbol: the symbol is still after the amount.
+    setOrganization(testOrganization({ locale: "ar-SA", currency: "SAR" }));
+    expect(currencyPlacement("SAR")).toEqual({ symbol: "ر.س.", side: "after" });
   });
 
   it("writes zero without a sign", () => {
