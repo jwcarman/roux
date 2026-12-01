@@ -19,8 +19,15 @@
 [![Coverage](https://sonarcloud.io/api/project_badges/measure?project=jwcarman_roux&metric=coverage)](https://sonarcloud.io/summary/new_code?id=jwcarman_roux)
 
 roux is said "roo". It is the base a Go + React business application is built on: sign-in,
-roles and permissions, the team, errors a person can read, paged lists, forms, money, dates and the
-activity log, written once with contracts that keep both sides honest.
+roles and permissions, the team, errors a person can read, paged lists, forms, money, dates, emails
+and texts that say whether they arrived, and the activity log.
+
+A feature is mostly data. Its **contract** (`*.contract.json`) names its queries, lookups and
+commands, their types and permissions; `roux generate` writes the Go and TypeScript both sides
+compile against. Its **screens** (`*.surface.json`) are [A2UI](https://a2ui.org) drawn from roux's
+catalog of components (tables, forms, dialogs, cards, charts), and a short typed **binding** joins
+each screen to the contract. What an agent writes by hand is what is the app's own: the SQL and the
+rules in a Go service, and the binding.
 
 **roux is written for agents.** Its users are coding agents building apps, so it is designed for
 them to get right the first time: one way to do each thing, exact names that match across Go,
@@ -51,18 +58,77 @@ skill. Ask for a feature ("Add tasks: a title, a due date, an assignee"). Each c
 `make check` and the front end's gates before it is done. To build by hand, start at
 [Getting started](https://jwcarman.github.io/roux/guides/getting-started/).
 
+## A feature
+
+A contract says what the server answers and takes. Northside Plumbing's customers, in part:
+
+```json
+"queries": {
+  "customers": {
+    "permission": "customers.read",
+    "dependsOn": ["customersChanged"],
+    "row": "CustomerRow",
+    "sorts": ["NAME"],
+    "defaultSort": "NAME",
+    "search": true,
+    "pageSize": 25
+  }
+}
+```
+
+`roux generate` (`make generate`) turns it into a Go interface the feature's service implements,
+the HTTP endpoints, and TypeScript types. The screen is A2UI: a heading, a search field and a
+table, each bound to a path in the screen's data:
+
+```json
+{ "id": "searchField", "component": "InputField", "label": "Search", "type": "search",
+  "value": { "@path": "/customersArgs/search" } }
+```
+
+`npm run surfaces` types the screen's data and events, and the binding fills them from the
+contract, so a column the query doesn't answer, or a form field its command doesn't take, fails to
+compile:
+
+```ts
+export const customersBinding = bind<CustomersSurfaceData, CustomersSurfaceEvents>(({ d, query, local, command }) => ({
+  data: {
+    customers: query("customers", {
+      search: d.customersArgs.search,
+      pageIndex: d.customersArgs.pageIndex,
+      sortBy: d.customersArgs.sortBy,
+      sortDirection: d.customersArgs.sortDirection,
+    }),
+    customersArgs: local(FIRST_ARGS),
+    draft: local(EMPTY),
+  },
+  events: {
+    addCustomer: command("addCustomer", (customer) => customer, {
+      onSuccess: [{ reset: d.draft }, { toast: "Customer added" }],
+    }),
+  },
+}));
+```
+
+A record's page edits it with `draft(query("customer", ...))`, a copy of the record whose version
+goes back with the save, so a change made meanwhile is refused, never overwritten.
+
 ## Packages
 
 Go, the module `github.com/jwcarman/roux` (this repository's root). An app imports what it uses:
 
 - `app`: `app.Main`, the kit a module mounts on, and the stock modules read from the environment.
+- `cqrs`: typed queries, lookups and commands over one Postgres, the endpoints `roux generate`
+  writes; `cmd/roux` is the generator.
 - `problem`, `api`: RFC 9457 Problem Details, JSON decoding and answers, the router's guards.
 - `page`: paged, sorted and searched lists over a view.
 - `authn` (with `emaillink`, `passkey`, `apikey`, `oidc`, `jwt`), `authz`, `users`: sign-in, roles
   and permissions, the team.
+- `mail`, `sms`, `outbox`, `links`: an app's emails and texts, queued with the command that sends
+  them and delivered by Resend, SMTP or Twilio, each with whether it arrived; in development, the
+  inbox. Emailed links open one record for a customer without signing in.
 - `activity`, `money`, `organization`: a record's history, amounts, the organization's zone and day.
-- `pgdb`, `spa`, `theme`, `health`, `telemetry`: migrations, the page shell and its CSP, the owner's
-  theme, probes, OpenTelemetry.
+- `pgdb`, `spa`, `theme`, `health`, `telemetry`, `bindings`: migrations, the page shell and its CSP,
+  the owner's theme, probes, OpenTelemetry, a platform's mounted service bindings.
 - `rouxtest`, `pgtest`, `authn/authntest`: an app's tests over PostgreSQL, with signed-in browsers.
 
 `contracts/` holds what the Go and web sides must agree on (messages, problem shapes), and tests on
@@ -70,8 +136,10 @@ both sides read it.
 
 Web, published to npm:
 
-- `@jwcarman/roux-web` (`web/roux-web`): the React side, with one subpath per concern (`problem`,
-  `api`, `paging`, `table`, `feedback`, `form`, `auth`, `signin`, `session`, `users` and more).
+- `@jwcarman/roux-web` (`web/roux-web`): the React side, one subpath per concern. `surface` (`bind`,
+  `<Surface>` and the catalog's components) and `a2ui` (the catalog, `roux-surface-types`) are what
+  a feature's screens use; `form`, `table`, `paging`, `feedback`, `problem`, `api`, `session`,
+  `signin`, `users`, `theme` and the rest are what they are built from.
 - `@jwcarman/create-roux-app` (`web/create-roux-app`): `npm create @jwcarman/roux-app team-planner`
   starts a new app from the template below, at the same release.
 
@@ -81,14 +149,18 @@ Apps, never published as they are:
   Users, Settings and Appearance), built and tested in roux's build against the packages beside it.
 - `examples/roux-the-day/`: a team planner built on roux in rounds, where roux's pieces are proven
   before they are extracted (`FINDINGS.md` records what it was missing).
+- `examples/plumbing/`: Northside Plumbing, a small trade business (customers, estimates a customer
+  accepts from an email, jobs a plumber checks in and out of from a phone, invoices), built to find
+  what roux is missing; its `FINDINGS.md` is round by round.
 
 ## Using roux
 
 Every roux app is a Go server with a React SPA on one origin, and PostgreSQL. The guides, published
 at <https://jwcarman.github.io/roux/> and kept in [`docs/guides/`](docs/guides/README.md), say how
-to build one, one concern each: getting started, a feature, queries and commands, surfaces, errors, roles and
-permissions, users, the API client, queries and mutations, forms, tables and paging, money, dates
-and time, the activity log, feedback, the shell, email and testing.
+to build one, one concern each: getting started, a feature, CQRS (contracts, queries and commands),
+surfaces and the A2UI catalog, adding a primitive, errors, roles and permissions, users, the API
+client, queries and mutations, forms, tables and paging, money, dates and time, the activity log,
+feedback, the shell, email and texts, telemetry, testing and upgrading.
 
 roux's Agent Skill (`plugins/roux`) is the same knowledge written for an agent.
 
