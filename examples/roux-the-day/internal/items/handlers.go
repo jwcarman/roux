@@ -11,6 +11,7 @@ import (
 	"github.com/jwcarman/roux/authn"
 	"github.com/jwcarman/roux/page"
 	"github.com/jwcarman/roux/problem"
+	"github.com/jwcarman/roux/users"
 )
 
 // The items' endpoints (items.contract.json): Service implements the generated Handlers. Each is
@@ -50,7 +51,8 @@ func (s Service) Item(ctx context.Context, db page.Querier, caller *authn.Princi
 	return get(ctx, db, caller, args.ID)
 }
 
-// AddItem is a quick add for the caller. No day is today, in the team's zone; no time is all day.
+// AddItem is a quick add. No day is today, in the team's zone; no time is all day; no assignees is
+// the caller.
 func (s Service) AddItem(ctx context.Context, tx pgx.Tx, caller *authn.Principal, in AddItem) (Added, error) {
 	var day time.Time
 	if in.Day != nil {
@@ -62,8 +64,25 @@ func (s Service) AddItem(ctx context.Context, tx pgx.Tx, caller *authn.Principal
 		}
 		day = today
 	}
-	d, err := s.create(ctx, tx, caller, Input{Title: in.Title, Day: day, At: timeOfDay(in.At), Assignees: []uuid.UUID{caller.IdentityID}})
+	assignees := in.AssigneeIDs
+	if len(assignees) == 0 {
+		assignees = []uuid.UUID{caller.IdentityID}
+	}
+	d, err := s.create(ctx, tx, caller, Input{Title: in.Title, Day: day, At: timeOfDay(in.At), Assignees: assignees})
 	return Added{ID: d.ID}, err
+}
+
+// Assignable is who an item may be assigned to now: the team's active members, by name.
+func (s Service) Assignable(ctx context.Context, db page.Querier, _ *authn.Principal) (Assignable, error) {
+	members, err := users.ActiveMembers(ctx, db)
+	if err != nil {
+		return Assignable{}, err
+	}
+	people := make([]Choice, len(members))
+	for i, m := range members {
+		people[i] = Choice{Value: m.ID, Label: m.Name}
+	}
+	return Assignable{People: people}, nil
 }
 
 func (s Service) UpdateItem(ctx context.Context, tx pgx.Tx, caller *authn.Principal, in UpdateItem) (Detail, error) {

@@ -45,6 +45,14 @@ beforeEach(() => {
     http.get("/api/queries/itemCounts", () =>
       HttpResponse.json({ open: rows.filter((row) => row.status === "Open").length, overdue: 1, today: 0 }),
     ),
+    http.get("/api/queries/assignable", () =>
+      HttpResponse.json({
+        people: [
+          { value: "u-1", label: "Ada Lovelace" },
+          { value: "u-2", label: "Grace Hopper" },
+        ],
+      }),
+    ),
     http.post("/api/commands/addItem", async ({ request }) => {
       const body = (await request.json()) as { title: string; day: string | null };
       added.push(body);
@@ -93,7 +101,7 @@ describe("the items surface", () => {
     await userEvent.click(screen.getByRole("button", { name: "Add item" }));
 
     expect(await screen.findByRole("link", { name: "Order the venue" })).toBeInTheDocument();
-    expect(added).toEqual([{ title: "Order the venue", day: null, at: null }]);
+    expect(added).toEqual([{ title: "Order the venue", day: null, at: null, assigneeIds: [] }]);
     expect(openCount()).toBe("2");
     expect(await screen.findByText("Item added")).toBeInTheDocument();
     expect(screen.getByLabelText<HTMLInputElement>(/^New item/).value).toBe("");
@@ -107,8 +115,24 @@ describe("the items surface", () => {
     await userEvent.click(screen.getByRole("button", { name: "Add item" }));
 
     expect(await screen.findByText("Item added")).toBeInTheDocument();
-    expect(added).toEqual([{ title: "Standup", day: null, at: "09:30" }]);
+    expect(added).toEqual([{ title: "Standup", day: null, at: "09:30", assigneeIds: [] }]);
     expect(screen.getByLabelText<HTMLInputElement>(/^Time/).value).toBe("");
+  });
+
+  it("assigns the people chosen from the team, and their chips clear with the draft", async () => {
+    open();
+    await screen.findByRole("table", {}, { timeout: 5000 });
+    await userEvent.type(screen.getByLabelText(/^New item/), "Plan");
+    const who = screen.getByRole("combobox", { name: /^Assigned to/ });
+    await userEvent.click(who);
+    await userEvent.click(await screen.findByRole("option", { name: "Grace Hopper" }));
+    await userEvent.click(who);
+    await userEvent.click(await screen.findByRole("option", { name: "Ada Lovelace" }));
+    await userEvent.click(screen.getByRole("button", { name: "Add item" }));
+
+    expect(await screen.findByText("Item added")).toBeInTheDocument();
+    expect(added).toEqual([{ title: "Plan", day: null, at: null, assigneeIds: ["u-2", "u-1"] }]);
+    expect(screen.queryByRole("button", { name: /^Remove/ })).toBeNull();
   });
 
   it("shows the server's word on a field under that field", async () => {
@@ -117,7 +141,7 @@ describe("the items surface", () => {
     await userEvent.type(screen.getByLabelText(/New item/), "Taken");
     await userEvent.click(screen.getByRole("button", { name: "Add item" }));
     expect(await screen.findByText("Another item has that title")).toBeInTheDocument();
-    expect(added).toEqual([{ title: "Taken", day: null, at: null }]);
+    expect(added).toEqual([{ title: "Taken", day: null, at: null, assigneeIds: [] }]);
     expect(screen.queryByText("Could not save")).not.toBeInTheDocument();
   });
 

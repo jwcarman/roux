@@ -27,6 +27,7 @@ func TestEveryEndpointChecksItsPermission(t *testing.T) {
 	}{
 		{"GET", "/api/queries/items", nil},
 		{"GET", "/api/queries/itemCounts", nil},
+		{"GET", "/api/queries/assignable", nil},
 		{"GET", "/api/queries/item?id=" + id, nil},
 		{"POST", "/api/commands/addItem", item{"title": "X", "day": "2026-11-25"}},
 		{"POST", "/api/commands/updateItem", edit},

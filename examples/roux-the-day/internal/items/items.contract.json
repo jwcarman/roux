@@ -29,6 +29,8 @@
     },
     "ItemCounts": { "open": "integer", "overdue": "integer", "today": "integer" },
     "Added": { "id": "id" },
+    "Choice": { "value": "id", "label": "text" },
+    "Assignable": { "people": "Choice[]" },
     "Deleted": { "id": "id" }
   },
   "queries": {
@@ -50,13 +52,19 @@
   },
   "lookups": {
     "itemCounts": { "permission": "items.read", "dependsOn": ["itemsChanged"], "result": "ItemCounts" },
-    "item": { "permission": "items.read", "dependsOn": ["itemsChanged"], "args": { "id": "id" }, "result": "Detail" }
+    "item": { "permission": "items.read", "dependsOn": ["itemsChanged"], "args": { "id": "id" }, "result": "Detail" },
+    "assignable": { "permission": "items.write", "dependsOn": [], "result": "Assignable" }
   },
   "commands": {
     "addItem": {
       "permission": "items.write",
       "emits": ["itemsChanged"],
-      "input": { "title": { "type": "text", "max": 120 }, "day": "date?", "at": "time?" },
+      "input": {
+        "title": { "type": "text", "max": 120 },
+        "day": "date?",
+        "at": "time?",
+        "assigneeIds": { "type": "id[]", "max": 50 }
+      },
       "result": "Added"
     },
     "updateItem": {

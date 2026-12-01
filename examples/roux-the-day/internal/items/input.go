@@ -17,19 +17,27 @@ type Input struct {
 	Done         bool
 }
 
-// Validate is addItem's rule: none of its own; the contract's limits are all it has.
-func (a AddItem) Validate() (AddItem, error) { return a, nil }
+// Validate is addItem's rule beyond the contract's limits: each person once.
+func (a AddItem) Validate() (AddItem, error) {
+	a.AssigneeIDs = distinct(a.AssigneeIDs)
+	return a, nil
+}
 
 // Validate is updateItem's rule beyond the contract's limits: each person once.
 func (u UpdateItem) Validate() (UpdateItem, error) {
-	var distinct []uuid.UUID
-	for _, id := range u.AssigneeIDs {
-		if !slices.Contains(distinct, id) {
-			distinct = append(distinct, id)
+	u.AssigneeIDs = distinct(u.AssigneeIDs)
+	return u, nil
+}
+
+// distinct is ids with each one once, in the order first given.
+func distinct(ids []uuid.UUID) []uuid.UUID {
+	var once []uuid.UUID
+	for _, id := range ids {
+		if !slices.Contains(once, id) {
+			once = append(once, id)
 		}
 	}
-	u.AssigneeIDs = distinct
-	return u, nil
+	return once
 }
 
 func (u UpdateItem) input() Input {

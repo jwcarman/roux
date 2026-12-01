@@ -177,7 +177,7 @@
     {
       "id": "addRow",
       "component": "Row",
-      "children": ["draftTitle", "draftDay", "draftAt", "add"]
+      "children": ["draftTitle", "draftDay", "draftAt", "draftAssignees", "add"]
     },
     {
       "id": "draftTitle",
@@ -202,7 +202,22 @@
       "component": "InputField",
       "label": "Time",
       "type": "time",
-      "value": { "@path": "/draft/at" }
+      "value": {
+        "@path": "/draft/at"
+      }
+    },
+    {
+      "id": "draftAssignees",
+      "component": "MultiSelectField",
+      "label": "Assigned to",
+      "weight": 2,
+      "value": {
+        "@path": "/draft/assigneeIds"
+      },
+      "options": {
+        "@path": "/assignable/people"
+      },
+      "placeholder": "Me"
     },
     {
       "id": "add",
@@ -218,7 +233,12 @@
             "day": {
               "@path": "/draft/day"
             },
-            "at": { "@path": "/draft/at" }
+            "at": {
+              "@path": "/draft/at"
+            },
+            "assigneeIds": {
+              "@path": "/draft/assigneeIds"
+            }
           }
         }
       }

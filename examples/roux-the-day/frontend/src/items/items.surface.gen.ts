@@ -12,6 +12,13 @@ export interface ItemsSurfaceData {
     title: string;
     day: string;
     at: string;
+    assigneeIds: string[];
+  };
+  assignable: {
+    people: {
+      value: string;
+      label: string;
+    }[];
   };
   itemsArgs: {
     search: string;
@@ -41,5 +48,6 @@ export interface ItemsSurfaceEvents {
     title: string;
     day: string;
     at: string;
+    assigneeIds: string[];
   };
 }

@@ -85,6 +85,64 @@ func TestAddItemAssignsTheCaller(t *testing.T) {
 	}
 }
 
+func TestAddItemAssignsWhomItNamesEachOnce(t *testing.T) {
+	f := setup(t)
+	var out struct {
+		Result struct {
+			ID uuid.UUID `json:"id"`
+		} `json:"result"`
+	}
+	ids := []string{f.ada.String(), f.olive.String(), f.ada.String()}
+	f.asG.Post("/api/commands/addItem", item{"title": "Plan", "day": "2026-11-25", "assigneeIds": ids}).
+		Want(t, 200, "POST addItem").Decode(t, &out)
+	got := f.detail(f.asG, out.Result.ID.String()).Want(t, 200, "the item lookup").JSON(t)
+	names := got["assigneeNames"].([]any)
+	if len(names) != 2 || !slices.Contains(names, any("Ada Lovelace")) || !slices.Contains(names, any("Olive Owner")) {
+		t.Errorf("names %v", names)
+	}
+}
+
+func TestAddItemWithNoAssigneesAssignsTheCaller(t *testing.T) {
+	f := setup(t)
+	var out struct {
+		Result struct {
+			ID uuid.UUID `json:"id"`
+		} `json:"result"`
+	}
+	f.asG.Post("/api/commands/addItem", item{"title": "Plan", "assigneeIds": []string{}}).
+		Want(t, 200, "POST addItem").Decode(t, &out)
+	names := f.detail(f.asG, out.Result.ID.String()).Want(t, 200, "the item lookup").JSON(t)["assigneeNames"].([]any)
+	if len(names) != 1 || names[0] != "Grace Hopper" {
+		t.Errorf("names %v", names)
+	}
+}
+
+func TestAddItemRefusesADeactivatedAssignee(t *testing.T) {
+	f := setup(t)
+	f.Deactivate(f.ada)
+	r := f.asG.Post("/api/commands/addItem", item{"title": "Plan", "assigneeIds": []string{f.ada.String()}}).
+		Want(t, 400, "a deactivated assignee")
+	if !strings.Contains(string(r.Body), `"field":"assigneeIds"`) {
+		t.Errorf("body %s", r.Body)
+	}
+}
+
+func TestAssignableIsTheActiveTeamByName(t *testing.T) {
+	f := setup(t)
+	f.Deactivate(f.grace)
+	var got struct {
+		People []struct {
+			Value uuid.UUID `json:"value"`
+			Label string    `json:"label"`
+		} `json:"people"`
+	}
+	f.asAda.Get("/api/queries/assignable").Want(t, 200, "GET assignable").Decode(t, &got)
+	if len(got.People) != 2 || got.People[0].Label != "Ada Lovelace" || got.People[0].Value != f.ada ||
+		got.People[1].Label != "Olive Owner" || got.People[1].Value != f.olive {
+		t.Errorf("people %+v", got.People)
+	}
+}
+
 func TestAddItemWithoutADayIsForTheTeamsToday(t *testing.T) {
 	f := setup(t)
 	f.zone = "Pacific/Auckland" // the clock's 2026-11-24 12:00 UTC is already Wednesday the 25th there
@@ -138,10 +196,20 @@ func TestAddItemValidates(t *testing.T) {
 		"long title":  {item{"title": strings.Repeat("x", 121), "day": "2026-11-25"}, "title"},
 		"day format":  {item{"title": "X", "day": "24-11-2026"}, "day"},
 		"time format": {item{"title": "X", "day": "2026-11-25", "at": "9.30am"}, "at"},
+		"51 people":   {item{"title": "X", "assigneeIds": fiftyOne()}, "assigneeIds"},
 	} {
 		r := f.asAda.Post("/api/commands/addItem", c.body).Want(t, 400, name)
 		if !strings.Contains(string(r.Body), `"field":"`+c.field+`"`) {
 			t.Errorf("%s: %s", name, r.Body)
 		}
 	}
+}
+
+// fiftyOne is one more id than addItem takes.
+func fiftyOne() []string {
+	ids := make([]string, 51)
+	for i := range ids {
+		ids[i] = uuid.NewString()
+	}
+	return ids
 }

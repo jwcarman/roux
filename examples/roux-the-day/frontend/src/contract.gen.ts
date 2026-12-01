@@ -7,10 +7,20 @@ export interface AddItem {
   title: string;
   day?: string | null;
   at?: string | null;
+  assigneeIds?: string[];
 }
 
 export interface Added {
   id: string;
+}
+
+export interface Assignable {
+  people: Choice[];
+}
+
+export interface Choice {
+  value: string;
+  label: string;
 }
 
 export interface DeleteItem {
@@ -83,6 +93,7 @@ export interface UpdateItem {
 }
 
 export interface Queries {
+  assignable: { kind: "lookup"; args: NoArgs; row: Assignable; dependsOn: [] };
   item: { kind: "lookup"; args: ItemArgs; row: Detail; dependsOn: ["itemsChanged"] };
   itemCounts: { kind: "lookup"; args: NoArgs; row: ItemCounts; dependsOn: ["itemsChanged"] };
   items: { kind: "query"; args: ItemsArgs; row: ItemRow; dependsOn: ["itemsChanged"] };
@@ -100,6 +111,7 @@ export const commandSchemas = {
     title: text().max(120),
     day: date().optional(),
     at: time().optional(),
+    assigneeIds: list(id()).max(50),
   }),
   deleteItem: z.object({
     id: id(),
@@ -119,6 +131,7 @@ export const commandSchemas = {
 /** Each query's events and each command's events and input rules, for the runtime (the types above are for the compiler). */
 export const contract = {
   queries: {
+    assignable: { kind: "lookup", dependsOn: [] },
     item: { kind: "lookup", dependsOn: ["itemsChanged"] },
     itemCounts: { kind: "lookup", dependsOn: ["itemsChanged"] },
     items: { kind: "query", dependsOn: ["itemsChanged"] },

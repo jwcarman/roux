@@ -13,7 +13,7 @@ const FIRST_ARGS = {
   sortDirection: "ASC",
 };
 
-/** The counts and the list from the server; the filters and the add form kept on screen. A blank day is today. */
+/** The counts and the list from the server; the filters and the add form kept on screen. A blank day is today; no one assigned is whoever adds it. */
 export const itemsBinding = bind<ItemsSurfaceData, ItemsSurfaceEvents>(({ d, query, local, command }) => ({
   data: {
     items: query("items", {
@@ -26,8 +26,9 @@ export const itemsBinding = bind<ItemsSurfaceData, ItemsSurfaceEvents>(({ d, que
       sortDirection: d.itemsArgs.sortDirection,
     }),
     counts: query("itemCounts"),
+    assignable: query("assignable"),
     itemsArgs: local(FIRST_ARGS),
-    draft: local({ title: "", day: "", at: "" }),
+    draft: local({ title: "", day: "", at: "", assigneeIds: [] }),
   },
   events: {
     addItem: command("addItem", (item) => item, {

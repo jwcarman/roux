@@ -106,6 +106,28 @@ type Added struct {
 	ID uuid.UUID `json:"id" db:"id"`
 }
 
+// Choice is a type of the contract. Each field's db tag is its column, snake_case, for a
+// paginator or a scan of a view with those columns.
+type Choice struct {
+	Value uuid.UUID `json:"value" db:"value"`
+	Label string    `json:"label" db:"label"`
+}
+
+// Assignable is a type of the contract. Each field's db tag is its column, snake_case, for a
+// paginator or a scan of a view with those columns.
+type Assignable struct {
+	People []Choice `json:"people" db:"people"`
+}
+
+// MarshalJSON writes an empty list where a list is nil: a list is never null.
+func (v Assignable) MarshalJSON() ([]byte, error) {
+	type plain Assignable
+	if v.People == nil {
+		v.People = []Choice{}
+	}
+	return json.Marshal(plain(v))
+}
+
 // Deleted is a type of the contract. Each field's db tag is its column, snake_case, for a
 // paginator or a scan of a view with those columns.
 type Deleted struct {
@@ -238,17 +260,19 @@ func (w itemArgsWire) parse() (ItemArgs, error) {
 // AddItem is the addItem command's input, its shape checked. Its Validate, written beside the
 // handlers, checks the rest (a length, a range) and answers the clean input Run is given.
 type AddItem struct {
-	Title string
-	Day   *time.Time
-	At    *string
+	Title       string
+	Day         *time.Time
+	At          *string
+	AssigneeIDs []uuid.UUID
 }
 
 // addItemWire is the addItem command's input as JSON brings it.
 type addItemWire struct {
-	Title *string `json:"title"`
-	Day   *string `json:"day"`
-	At    *string `json:"at"`
-	clean AddItem
+	Title       *string  `json:"title"`
+	Day         *string  `json:"day"`
+	At          *string  `json:"at"`
+	AssigneeIDs []string `json:"assigneeIds"`
+	clean       AddItem
 }
 
 // Validate checks the input's shape, every field at once, then AddItem's own rules.
@@ -280,6 +304,29 @@ func (w addItemWire) Validate() (addItemWire, error) {
 			v := s
 			in.At = &v
 		}
+	}
+	in.AssigneeIDs = []uuid.UUID{}
+	for _, s := range w.AssigneeIDs {
+		var one uuid.UUID
+		before := len(bad)
+		if s := strings.TrimSpace(s); s == "" {
+			bad = append(bad, problem.Violation{Field: "assigneeIds", Message: problem.MustNotBeEmpty})
+		} else {
+			if v, err := uuid.Parse(s); err != nil {
+				bad = append(bad, problem.Violation{Field: "assigneeIds", Message: problem.InvalidValue})
+			} else {
+				one = v
+			}
+		}
+		if len(bad) > before {
+			bad = bad[:before]
+			bad = append(bad, problem.Violation{Field: "assigneeIds", Message: problem.InvalidValue})
+			break
+		}
+		in.AssigneeIDs = append(in.AssigneeIDs, one)
+	}
+	if m := problem.Range(float64(len(w.AssigneeIDs)), nil, new(int64(50))); m != "" {
+		bad = append(bad, problem.Violation{Field: "assigneeIds", Message: m})
 	}
 	if len(bad) > 0 {
 		return w, problem.Validation(bad...)
@@ -451,6 +498,7 @@ type Handlers interface {
 	Items(ctx context.Context, db page.Querier, caller *authn.Principal, req page.Request, search string, args ItemsArgs) (page.Page[ItemRow], error)
 	ItemCounts(ctx context.Context, db page.Querier, caller *authn.Principal) (ItemCounts, error)
 	Item(ctx context.Context, db page.Querier, caller *authn.Principal, args ItemArgs) (Detail, error)
+	Assignable(ctx context.Context, db page.Querier, caller *authn.Principal) (Assignable, error)
 	AddItem(ctx context.Context, tx pgx.Tx, caller *authn.Principal, in AddItem) (Added, error)
 	UpdateItem(ctx context.Context, tx pgx.Tx, caller *authn.Principal, in UpdateItem) (Detail, error)
 	DeleteItem(ctx context.Context, tx pgx.Tx, caller *authn.Principal, in DeleteItem) (Deleted, error)
@@ -485,6 +533,12 @@ func Endpoints(h Handlers) []cqrs.Endpoint {
 					return zero, err
 				}
 				return h.Item(ctx, db, caller, args)
+			},
+		},
+		cqrs.Lookup[cqrs.NoArgs, Assignable]{
+			Name: "assignable", Permission: "items.write", DependsOn: []string{},
+			Run: func(ctx context.Context, db page.Querier, caller *authn.Principal, _ cqrs.NoArgs) (Assignable, error) {
+				return h.Assignable(ctx, db, caller)
 			},
 		},
 		cqrs.Command[addItemWire, Added]{
