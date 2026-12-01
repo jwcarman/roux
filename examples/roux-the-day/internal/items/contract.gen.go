@@ -36,6 +36,13 @@ const (
 	ItemsChanged = "itemsChanged"
 )
 
+// What a violation says about a choice, in the browser's words.
+const (
+	mustBeOneOfAllOverdueTodayWeek = "Must be one of all, overdue, today, week"
+	mustBeOneOfOpenDone            = "Must be one of open, done"
+	mustBeOneOfAnyoneMe            = "Must be one of anyone, me"
+)
+
 // ItemRowStatus is ItemRow's status: one of Open, Done.
 type ItemRowStatus string
 
@@ -184,27 +191,59 @@ type itemsArgsWire struct {
 func (w itemsArgsWire) parse() (ItemsArgs, error) {
 	var a ItemsArgs
 	var bad []problem.Violation
+	bad = append(bad, w.parseWhen(&a)...)
+	bad = append(bad, w.parseStatus(&a)...)
+	bad = append(bad, w.parseAssignee(&a)...)
+	bad = append(bad, w.parseFrom(&a)...)
+	bad = append(bad, w.parseTo(&a)...)
+	if len(bad) > 0 {
+		return a, problem.Validation(bad...)
+	}
+	return a, nil
+}
+
+// parseWhen reads the when arg into a; it answers what is wrong with it.
+func (w itemsArgsWire) parseWhen(a *ItemsArgs) []problem.Violation {
+	var bad []problem.Violation
 	if s := strings.TrimSpace(w.When); s != "" {
 		if v := ItemsArgsWhen(s); !slices.Contains([]ItemsArgsWhen{ItemsArgsWhenAll, ItemsArgsWhenOverdue, ItemsArgsWhenToday, ItemsArgsWhenWeek}, v) {
-			bad = append(bad, problem.Violation{Field: "when", Message: "Must be one of all, overdue, today, week"})
+			bad = append(bad, problem.Violation{Field: "when", Message: mustBeOneOfAllOverdueTodayWeek})
 		} else {
 			a.When = &v
 		}
 	}
+	return bad
+}
+
+// parseStatus reads the status arg into a; it answers what is wrong with it.
+func (w itemsArgsWire) parseStatus(a *ItemsArgs) []problem.Violation {
+	var bad []problem.Violation
 	if s := strings.TrimSpace(w.Status); s != "" {
 		if v := ItemsArgsStatus(s); !slices.Contains([]ItemsArgsStatus{ItemsArgsStatusOpen, ItemsArgsStatusDone}, v) {
-			bad = append(bad, problem.Violation{Field: "status", Message: "Must be one of open, done"})
+			bad = append(bad, problem.Violation{Field: "status", Message: mustBeOneOfOpenDone})
 		} else {
 			a.Status = &v
 		}
 	}
+	return bad
+}
+
+// parseAssignee reads the assignee arg into a; it answers what is wrong with it.
+func (w itemsArgsWire) parseAssignee(a *ItemsArgs) []problem.Violation {
+	var bad []problem.Violation
 	if s := strings.TrimSpace(w.Assignee); s != "" {
 		if v := ItemsArgsAssignee(s); !slices.Contains([]ItemsArgsAssignee{ItemsArgsAssigneeAnyone, ItemsArgsAssigneeMe}, v) {
-			bad = append(bad, problem.Violation{Field: "assignee", Message: "Must be one of anyone, me"})
+			bad = append(bad, problem.Violation{Field: "assignee", Message: mustBeOneOfAnyoneMe})
 		} else {
 			a.Assignee = &v
 		}
 	}
+	return bad
+}
+
+// parseFrom reads the from arg into a; it answers what is wrong with it.
+func (w itemsArgsWire) parseFrom(a *ItemsArgs) []problem.Violation {
+	var bad []problem.Violation
 	if s := strings.TrimSpace(w.From); s != "" {
 		if v, err := time.Parse(time.DateOnly, s); err != nil {
 			bad = append(bad, problem.Violation{Field: "from", Message: problem.BadFormat})
@@ -212,6 +251,12 @@ func (w itemsArgsWire) parse() (ItemsArgs, error) {
 			a.From = &v
 		}
 	}
+	return bad
+}
+
+// parseTo reads the to arg into a; it answers what is wrong with it.
+func (w itemsArgsWire) parseTo(a *ItemsArgs) []problem.Violation {
+	var bad []problem.Violation
 	if s := strings.TrimSpace(w.To); s != "" {
 		if v, err := time.Parse(time.DateOnly, s); err != nil {
 			bad = append(bad, problem.Violation{Field: "to", Message: problem.BadFormat})
@@ -219,10 +264,7 @@ func (w itemsArgsWire) parse() (ItemsArgs, error) {
 			a.To = &v
 		}
 	}
-	if len(bad) > 0 {
-		return a, problem.Validation(bad...)
-	}
-	return a, nil
+	return bad
 }
 
 // ItemsSort is how the items query may be sorted: the sortBy words a client sends.
@@ -246,6 +288,16 @@ type itemArgsWire struct {
 func (w itemArgsWire) parse() (ItemArgs, error) {
 	var a ItemArgs
 	var bad []problem.Violation
+	bad = append(bad, w.parseID(&a)...)
+	if len(bad) > 0 {
+		return a, problem.Validation(bad...)
+	}
+	return a, nil
+}
+
+// parseID reads the id arg into a; it answers what is wrong with it.
+func (w itemArgsWire) parseID(a *ItemArgs) []problem.Violation {
+	var bad []problem.Violation
 	if s := strings.TrimSpace(w.ID); s == "" {
 		bad = append(bad, problem.Violation{Field: "id", Message: problem.MustNotBeEmpty})
 	} else {
@@ -255,10 +307,7 @@ func (w itemArgsWire) parse() (ItemArgs, error) {
 			a.ID = v
 		}
 	}
-	if len(bad) > 0 {
-		return a, problem.Validation(bad...)
-	}
-	return a, nil
+	return bad
 }
 
 // AddItem is the addItem command's input, its shape checked. Its Validate, written beside the
@@ -292,6 +341,28 @@ type addItemWire struct {
 func (w addItemWire) Validate() (addItemWire, error) {
 	var in AddItem
 	var bad []problem.Violation
+	bad = append(bad, w.checkTitle(&in)...)
+	bad = append(bad, w.checkDay(&in)...)
+	bad = append(bad, w.checkAt(&in)...)
+	bad = append(bad, w.checkAssigneeIDs(&in)...)
+	bad = append(bad, w.checkEstimate(&in)...)
+	bad = append(bad, w.checkCost(&in)...)
+	bad = append(bad, w.checkFinishedAt(&in)...)
+	bad = append(bad, w.checkDone(&in)...)
+	if len(bad) > 0 {
+		return w, problem.Validation(bad...)
+	}
+	clean, err := in.Validate()
+	if err != nil {
+		return w, err
+	}
+	w.clean = clean
+	return w, nil
+}
+
+// checkTitle converts the title field into in; it answers what is wrong with it.
+func (w addItemWire) checkTitle(in *AddItem) []problem.Violation {
+	var bad []problem.Violation
 	if w.Title != nil {
 		if s := strings.TrimSpace(*w.Title); s != "" {
 			if m := problem.TextLength(s, 1, 120); m != "" {
@@ -303,6 +374,12 @@ func (w addItemWire) Validate() (addItemWire, error) {
 	if in.Title == "" {
 		bad = append(bad, problem.Violation{Field: "title", Message: problem.MustNotBeBlank})
 	}
+	return bad
+}
+
+// checkDay converts the day field into in; it answers what is wrong with it.
+func (w addItemWire) checkDay(in *AddItem) []problem.Violation {
+	var bad []problem.Violation
 	if s := strings.TrimSpace(contractString(w.Day)); s != "" {
 		if v, err := time.Parse(time.DateOnly, s); err != nil {
 			bad = append(bad, problem.Violation{Field: "day", Message: problem.BadFormat})
@@ -310,6 +387,12 @@ func (w addItemWire) Validate() (addItemWire, error) {
 			in.Day = &v
 		}
 	}
+	return bad
+}
+
+// checkAt converts the at field into in; it answers what is wrong with it.
+func (w addItemWire) checkAt(in *AddItem) []problem.Violation {
+	var bad []problem.Violation
 	if s := strings.TrimSpace(contractString(w.At)); s != "" {
 		if !contractTimeOfDay.MatchString(s) {
 			bad = append(bad, problem.Violation{Field: "at", Message: problem.BadFormat})
@@ -318,6 +401,12 @@ func (w addItemWire) Validate() (addItemWire, error) {
 			in.At = &v
 		}
 	}
+	return bad
+}
+
+// checkAssigneeIDs converts the assigneeIds field into in; it answers what is wrong with it.
+func (w addItemWire) checkAssigneeIDs(in *AddItem) []problem.Violation {
+	var bad []problem.Violation
 	in.AssigneeIDs = []uuid.UUID{}
 	for _, s := range w.AssigneeIDs {
 		var one uuid.UUID
@@ -341,17 +430,35 @@ func (w addItemWire) Validate() (addItemWire, error) {
 	if m := problem.Range(float64(len(w.AssigneeIDs)), nil, new(int64(50))); m != "" {
 		bad = append(bad, problem.Violation{Field: "assigneeIds", Message: m})
 	}
+	return bad
+}
+
+// checkEstimate converts the estimate field into in; it answers what is wrong with it.
+func (w addItemWire) checkEstimate(in *AddItem) []problem.Violation {
+	var bad []problem.Violation
 	in.Estimate = w.Estimate
 	if w.Estimate != nil {
 		if m := problem.Range(float64(*w.Estimate), new(int64(0)), new(int64(1440))); m != "" {
 			bad = append(bad, problem.Violation{Field: "estimate", Message: m})
 		}
 	}
+	return bad
+}
+
+// checkCost converts the cost field into in; it answers what is wrong with it.
+func (w addItemWire) checkCost(in *AddItem) []problem.Violation {
+	var bad []problem.Violation
 	if m, present, msg := contractMoney(w.Cost, w.currency); msg != "" {
 		bad = append(bad, problem.Violation{Field: "cost", Message: msg})
 	} else if present {
 		in.Cost = &m
 	}
+	return bad
+}
+
+// checkFinishedAt converts the finishedAt field into in; it answers what is wrong with it.
+func (w addItemWire) checkFinishedAt(in *AddItem) []problem.Violation {
+	var bad []problem.Violation
 	if s := strings.TrimSpace(contractString(w.FinishedAt)); s != "" {
 		if v, err := time.Parse(time.RFC3339Nano, s); err != nil {
 			bad = append(bad, problem.Violation{Field: "finishedAt", Message: problem.InvalidValue})
@@ -359,16 +466,14 @@ func (w addItemWire) Validate() (addItemWire, error) {
 			in.FinishedAt = &v
 		}
 	}
+	return bad
+}
+
+// checkDone converts the done field into in; it answers what is wrong with it.
+func (w addItemWire) checkDone(in *AddItem) []problem.Violation {
+	var bad []problem.Violation
 	in.Done = w.Done
-	if len(bad) > 0 {
-		return w, problem.Validation(bad...)
-	}
-	clean, err := in.Validate()
-	if err != nil {
-		return w, err
-	}
-	w.clean = clean
-	return w, nil
+	return bad
 }
 
 // Amounts names addItem's inputs that are amounts of money (cqrs.Priced).
@@ -414,6 +519,31 @@ type updateItemWire struct {
 func (w updateItemWire) Validate() (updateItemWire, error) {
 	var in UpdateItem
 	var bad []problem.Violation
+	bad = append(bad, w.checkID(&in)...)
+	bad = append(bad, w.checkTitle(&in)...)
+	bad = append(bad, w.checkNotes(&in)...)
+	bad = append(bad, w.checkDay(&in)...)
+	bad = append(bad, w.checkAt(&in)...)
+	bad = append(bad, w.checkAssigneeIDs(&in)...)
+	bad = append(bad, w.checkEstimate(&in)...)
+	bad = append(bad, w.checkCost(&in)...)
+	bad = append(bad, w.checkFinishedAt(&in)...)
+	bad = append(bad, w.checkDone(&in)...)
+	bad = append(bad, w.checkVersion(&in)...)
+	if len(bad) > 0 {
+		return w, problem.Validation(bad...)
+	}
+	clean, err := in.Validate()
+	if err != nil {
+		return w, err
+	}
+	w.clean = clean
+	return w, nil
+}
+
+// checkID converts the id field into in; it answers what is wrong with it.
+func (w updateItemWire) checkID(in *UpdateItem) []problem.Violation {
+	var bad []problem.Violation
 	if s := strings.TrimSpace(contractString(w.ID)); s == "" {
 		bad = append(bad, problem.Violation{Field: "id", Message: problem.MustNotBeEmpty})
 	} else {
@@ -423,6 +553,12 @@ func (w updateItemWire) Validate() (updateItemWire, error) {
 			in.ID = v
 		}
 	}
+	return bad
+}
+
+// checkTitle converts the title field into in; it answers what is wrong with it.
+func (w updateItemWire) checkTitle(in *UpdateItem) []problem.Violation {
+	var bad []problem.Violation
 	if w.Title != nil {
 		if s := strings.TrimSpace(*w.Title); s != "" {
 			if m := problem.TextLength(s, 1, 120); m != "" {
@@ -434,6 +570,12 @@ func (w updateItemWire) Validate() (updateItemWire, error) {
 	if in.Title == "" {
 		bad = append(bad, problem.Violation{Field: "title", Message: problem.MustNotBeBlank})
 	}
+	return bad
+}
+
+// checkNotes converts the notes field into in; it answers what is wrong with it.
+func (w updateItemWire) checkNotes(in *UpdateItem) []problem.Violation {
+	var bad []problem.Violation
 	if w.Notes != nil {
 		if s := strings.TrimSpace(*w.Notes); s != "" {
 			if m := problem.TextLength(s, 0, 2000); m != "" {
@@ -442,6 +584,12 @@ func (w updateItemWire) Validate() (updateItemWire, error) {
 			in.Notes = &s
 		}
 	}
+	return bad
+}
+
+// checkDay converts the day field into in; it answers what is wrong with it.
+func (w updateItemWire) checkDay(in *UpdateItem) []problem.Violation {
+	var bad []problem.Violation
 	if s := strings.TrimSpace(contractString(w.Day)); s == "" {
 		bad = append(bad, problem.Violation{Field: "day", Message: problem.MustNotBeEmpty})
 	} else {
@@ -451,6 +599,12 @@ func (w updateItemWire) Validate() (updateItemWire, error) {
 			in.Day = v
 		}
 	}
+	return bad
+}
+
+// checkAt converts the at field into in; it answers what is wrong with it.
+func (w updateItemWire) checkAt(in *UpdateItem) []problem.Violation {
+	var bad []problem.Violation
 	if s := strings.TrimSpace(contractString(w.At)); s != "" {
 		if !contractTimeOfDay.MatchString(s) {
 			bad = append(bad, problem.Violation{Field: "at", Message: problem.BadFormat})
@@ -459,6 +613,12 @@ func (w updateItemWire) Validate() (updateItemWire, error) {
 			in.At = &v
 		}
 	}
+	return bad
+}
+
+// checkAssigneeIDs converts the assigneeIds field into in; it answers what is wrong with it.
+func (w updateItemWire) checkAssigneeIDs(in *UpdateItem) []problem.Violation {
+	var bad []problem.Violation
 	in.AssigneeIDs = []uuid.UUID{}
 	for _, s := range w.AssigneeIDs {
 		var one uuid.UUID
@@ -484,17 +644,35 @@ func (w updateItemWire) Validate() (updateItemWire, error) {
 	} else if m := problem.Range(float64(len(w.AssigneeIDs)), new(int64(1)), new(int64(50))); m != "" {
 		bad = append(bad, problem.Violation{Field: "assigneeIds", Message: m})
 	}
+	return bad
+}
+
+// checkEstimate converts the estimate field into in; it answers what is wrong with it.
+func (w updateItemWire) checkEstimate(in *UpdateItem) []problem.Violation {
+	var bad []problem.Violation
 	in.Estimate = w.Estimate
 	if w.Estimate != nil {
 		if m := problem.Range(float64(*w.Estimate), new(int64(0)), new(int64(1440))); m != "" {
 			bad = append(bad, problem.Violation{Field: "estimate", Message: m})
 		}
 	}
+	return bad
+}
+
+// checkCost converts the cost field into in; it answers what is wrong with it.
+func (w updateItemWire) checkCost(in *UpdateItem) []problem.Violation {
+	var bad []problem.Violation
 	if m, present, msg := contractMoney(w.Cost, w.currency); msg != "" {
 		bad = append(bad, problem.Violation{Field: "cost", Message: msg})
 	} else if present {
 		in.Cost = &m
 	}
+	return bad
+}
+
+// checkFinishedAt converts the finishedAt field into in; it answers what is wrong with it.
+func (w updateItemWire) checkFinishedAt(in *UpdateItem) []problem.Violation {
+	var bad []problem.Violation
 	if s := strings.TrimSpace(contractString(w.FinishedAt)); s != "" {
 		if v, err := time.Parse(time.RFC3339Nano, s); err != nil {
 			bad = append(bad, problem.Violation{Field: "finishedAt", Message: problem.InvalidValue})
@@ -502,21 +680,25 @@ func (w updateItemWire) Validate() (updateItemWire, error) {
 			in.FinishedAt = &v
 		}
 	}
+	return bad
+}
+
+// checkDone converts the done field into in; it answers what is wrong with it.
+func (w updateItemWire) checkDone(in *UpdateItem) []problem.Violation {
+	var bad []problem.Violation
 	in.Done = w.Done
+	return bad
+}
+
+// checkVersion converts the version field into in; it answers what is wrong with it.
+func (w updateItemWire) checkVersion(in *UpdateItem) []problem.Violation {
+	var bad []problem.Violation
 	if w.Version == nil {
 		bad = append(bad, problem.Violation{Field: "version", Message: problem.MustNotBeEmpty})
 	} else {
 		in.Version = *w.Version
 	}
-	if len(bad) > 0 {
-		return w, problem.Validation(bad...)
-	}
-	clean, err := in.Validate()
-	if err != nil {
-		return w, err
-	}
-	w.clean = clean
-	return w, nil
+	return bad
 }
 
 // Amounts names updateItem's inputs that are amounts of money (cqrs.Priced).
@@ -541,15 +723,7 @@ type deleteItemWire struct {
 func (w deleteItemWire) Validate() (deleteItemWire, error) {
 	var in DeleteItem
 	var bad []problem.Violation
-	if s := strings.TrimSpace(contractString(w.ID)); s == "" {
-		bad = append(bad, problem.Violation{Field: "id", Message: problem.MustNotBeEmpty})
-	} else {
-		if v, err := uuid.Parse(s); err != nil {
-			bad = append(bad, problem.Violation{Field: "id", Message: problem.InvalidValue})
-		} else {
-			in.ID = v
-		}
-	}
+	bad = append(bad, w.checkID(&in)...)
 	if len(bad) > 0 {
 		return w, problem.Validation(bad...)
 	}
@@ -559,6 +733,21 @@ func (w deleteItemWire) Validate() (deleteItemWire, error) {
 	}
 	w.clean = clean
 	return w, nil
+}
+
+// checkID converts the id field into in; it answers what is wrong with it.
+func (w deleteItemWire) checkID(in *DeleteItem) []problem.Violation {
+	var bad []problem.Violation
+	if s := strings.TrimSpace(contractString(w.ID)); s == "" {
+		bad = append(bad, problem.Violation{Field: "id", Message: problem.MustNotBeEmpty})
+	} else {
+		if v, err := uuid.Parse(s); err != nil {
+			bad = append(bad, problem.Violation{Field: "id", Message: problem.InvalidValue})
+		} else {
+			in.ID = v
+		}
+	}
+	return bad
 }
 
 // Handlers are the feature's endpoints, one method each, as its contract types them.
@@ -577,7 +766,7 @@ type Handlers interface {
 func Endpoints(h Handlers) []cqrs.Endpoint {
 	return []cqrs.Endpoint{
 		cqrs.Query[itemsArgsWire, ItemRow]{
-			Name: "items", Permission: "items.read", DependsOn: []string{"itemsChanged"},
+			Name: "items", Permission: ItemsRead, DependsOn: []string{"itemsChanged"},
 			Paging: page.Config{SortFields: []string{"DAY", "TITLE", "ASSIGNEE"}, DefaultSort: "DAY", DefaultSize: 0, MaxSize: 0, NoTiebreak: true},
 			Run: func(ctx context.Context, db page.Querier, caller *authn.Principal, req page.Request, search string, w itemsArgsWire) (page.Page[ItemRow], error) {
 				args, err := w.parse()
@@ -588,13 +777,13 @@ func Endpoints(h Handlers) []cqrs.Endpoint {
 			},
 		},
 		cqrs.Lookup[cqrs.NoArgs, ItemCounts]{
-			Name: "itemCounts", Permission: "items.read", DependsOn: []string{"itemsChanged"},
+			Name: "itemCounts", Permission: ItemsRead, DependsOn: []string{"itemsChanged"},
 			Run: func(ctx context.Context, db page.Querier, caller *authn.Principal, _ cqrs.NoArgs) (ItemCounts, error) {
 				return h.ItemCounts(ctx, db, caller)
 			},
 		},
 		cqrs.Lookup[itemArgsWire, Detail]{
-			Name: "item", Permission: "items.read", DependsOn: []string{"itemsChanged"},
+			Name: "item", Permission: ItemsRead, DependsOn: []string{"itemsChanged"},
 			Run: func(ctx context.Context, db page.Querier, caller *authn.Principal, w itemArgsWire) (Detail, error) {
 				args, err := w.parse()
 				if err != nil {
@@ -605,25 +794,25 @@ func Endpoints(h Handlers) []cqrs.Endpoint {
 			},
 		},
 		cqrs.Lookup[cqrs.NoArgs, Assignable]{
-			Name: "assignable", Permission: "items.read", DependsOn: []string{},
+			Name: "assignable", Permission: ItemsRead, DependsOn: []string{},
 			Run: func(ctx context.Context, db page.Querier, caller *authn.Principal, _ cqrs.NoArgs) (Assignable, error) {
 				return h.Assignable(ctx, db, caller)
 			},
 		},
 		cqrs.Command[addItemWire, Added]{
-			Name: "addItem", Permission: "items.write", Emits: []string{"itemsChanged"},
+			Name: "addItem", Permission: ItemsWrite, Emits: []string{"itemsChanged"},
 			Run: func(ctx context.Context, tx pgx.Tx, caller *authn.Principal, w addItemWire) (Added, error) {
 				return h.AddItem(ctx, tx, caller, w.clean)
 			},
 		},
 		cqrs.Command[updateItemWire, Detail]{
-			Name: "updateItem", Permission: "items.write", Emits: []string{"itemsChanged"},
+			Name: "updateItem", Permission: ItemsWrite, Emits: []string{"itemsChanged"},
 			Run: func(ctx context.Context, tx pgx.Tx, caller *authn.Principal, w updateItemWire) (Detail, error) {
 				return h.UpdateItem(ctx, tx, caller, w.clean)
 			},
 		},
 		cqrs.Command[deleteItemWire, Deleted]{
-			Name: "deleteItem", Permission: "items.write", Emits: []string{"itemsChanged"},
+			Name: "deleteItem", Permission: ItemsWrite, Emits: []string{"itemsChanged"},
 			Run: func(ctx context.Context, tx pgx.Tx, caller *authn.Principal, w deleteItemWire) (Deleted, error) {
 				return h.DeleteItem(ctx, tx, caller, w.clean)
 			},

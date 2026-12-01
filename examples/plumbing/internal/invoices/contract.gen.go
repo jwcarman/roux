@@ -35,6 +35,12 @@ const (
 	JobsChanged     = "jobsChanged"
 )
 
+// What a violation says about a choice, in the browser's words.
+const (
+	mustBeOneOfDraftSentOverduePaidVoid = "Must be one of draft, sent, overdue, paid, void"
+	mustBeOneOfCashCheckCard            = "Must be one of Cash, Check, Card"
+)
+
 // CustomerInvoiceStatus is CustomerInvoice's status: one of Due, Overdue, Paid.
 type CustomerInvoiceStatus string
 
@@ -250,13 +256,30 @@ type invoicesArgsWire struct {
 func (w invoicesArgsWire) parse() (InvoicesArgs, error) {
 	var a InvoicesArgs
 	var bad []problem.Violation
+	bad = append(bad, w.parseStatus(&a)...)
+	bad = append(bad, w.parseCustomerID(&a)...)
+	if len(bad) > 0 {
+		return a, problem.Validation(bad...)
+	}
+	return a, nil
+}
+
+// parseStatus reads the status arg into a; it answers what is wrong with it.
+func (w invoicesArgsWire) parseStatus(a *InvoicesArgs) []problem.Violation {
+	var bad []problem.Violation
 	if s := strings.TrimSpace(w.Status); s != "" {
 		if v := InvoicesArgsStatus(s); !slices.Contains([]InvoicesArgsStatus{InvoicesArgsStatusDraft, InvoicesArgsStatusSent, InvoicesArgsStatusOverdue, InvoicesArgsStatusPaid, InvoicesArgsStatusVoid}, v) {
-			bad = append(bad, problem.Violation{Field: "status", Message: "Must be one of draft, sent, overdue, paid, void"})
+			bad = append(bad, problem.Violation{Field: "status", Message: mustBeOneOfDraftSentOverduePaidVoid})
 		} else {
 			a.Status = &v
 		}
 	}
+	return bad
+}
+
+// parseCustomerID reads the customerId arg into a; it answers what is wrong with it.
+func (w invoicesArgsWire) parseCustomerID(a *InvoicesArgs) []problem.Violation {
+	var bad []problem.Violation
 	if s := strings.TrimSpace(w.CustomerID); s != "" {
 		if v, err := uuid.Parse(s); err != nil {
 			bad = append(bad, problem.Violation{Field: "customerId", Message: problem.InvalidValue})
@@ -264,10 +287,7 @@ func (w invoicesArgsWire) parse() (InvoicesArgs, error) {
 			a.CustomerID = &v
 		}
 	}
-	if len(bad) > 0 {
-		return a, problem.Validation(bad...)
-	}
-	return a, nil
+	return bad
 }
 
 // InvoicesSort is how the invoices query may be sorted: the sortBy words a client sends.
@@ -292,6 +312,16 @@ type invoiceLinesArgsWire struct {
 func (w invoiceLinesArgsWire) parse() (InvoiceLinesArgs, error) {
 	var a InvoiceLinesArgs
 	var bad []problem.Violation
+	bad = append(bad, w.parseInvoiceID(&a)...)
+	if len(bad) > 0 {
+		return a, problem.Validation(bad...)
+	}
+	return a, nil
+}
+
+// parseInvoiceID reads the invoiceId arg into a; it answers what is wrong with it.
+func (w invoiceLinesArgsWire) parseInvoiceID(a *InvoiceLinesArgs) []problem.Violation {
+	var bad []problem.Violation
 	if s := strings.TrimSpace(w.InvoiceID); s == "" {
 		bad = append(bad, problem.Violation{Field: "invoiceId", Message: problem.MustNotBeEmpty})
 	} else {
@@ -301,10 +331,7 @@ func (w invoiceLinesArgsWire) parse() (InvoiceLinesArgs, error) {
 			a.InvoiceID = v
 		}
 	}
-	if len(bad) > 0 {
-		return a, problem.Validation(bad...)
-	}
-	return a, nil
+	return bad
 }
 
 // InvoiceLinesSort is how the invoiceLines query may be sorted: the sortBy words a client sends.
@@ -326,6 +353,16 @@ type paymentsArgsWire struct {
 func (w paymentsArgsWire) parse() (PaymentsArgs, error) {
 	var a PaymentsArgs
 	var bad []problem.Violation
+	bad = append(bad, w.parseInvoiceID(&a)...)
+	if len(bad) > 0 {
+		return a, problem.Validation(bad...)
+	}
+	return a, nil
+}
+
+// parseInvoiceID reads the invoiceId arg into a; it answers what is wrong with it.
+func (w paymentsArgsWire) parseInvoiceID(a *PaymentsArgs) []problem.Violation {
+	var bad []problem.Violation
 	if s := strings.TrimSpace(w.InvoiceID); s == "" {
 		bad = append(bad, problem.Violation{Field: "invoiceId", Message: problem.MustNotBeEmpty})
 	} else {
@@ -335,10 +372,7 @@ func (w paymentsArgsWire) parse() (PaymentsArgs, error) {
 			a.InvoiceID = v
 		}
 	}
-	if len(bad) > 0 {
-		return a, problem.Validation(bad...)
-	}
-	return a, nil
+	return bad
 }
 
 // PaymentsSort is how the payments query may be sorted: the sortBy words a client sends.
@@ -367,6 +401,16 @@ type invoiceArgsWire struct {
 func (w invoiceArgsWire) parse() (InvoiceArgs, error) {
 	var a InvoiceArgs
 	var bad []problem.Violation
+	bad = append(bad, w.parseID(&a)...)
+	if len(bad) > 0 {
+		return a, problem.Validation(bad...)
+	}
+	return a, nil
+}
+
+// parseID reads the id arg into a; it answers what is wrong with it.
+func (w invoiceArgsWire) parseID(a *InvoiceArgs) []problem.Violation {
+	var bad []problem.Violation
 	if s := strings.TrimSpace(w.ID); s == "" {
 		bad = append(bad, problem.Violation{Field: "id", Message: problem.MustNotBeEmpty})
 	} else {
@@ -376,10 +420,7 @@ func (w invoiceArgsWire) parse() (InvoiceArgs, error) {
 			a.ID = v
 		}
 	}
-	if len(bad) > 0 {
-		return a, problem.Validation(bad...)
-	}
-	return a, nil
+	return bad
 }
 
 // ResendInvoice is the resendInvoice command's input, its shape checked. Its Validate, written beside the
@@ -398,15 +439,7 @@ type resendInvoiceWire struct {
 func (w resendInvoiceWire) Validate() (resendInvoiceWire, error) {
 	var in ResendInvoice
 	var bad []problem.Violation
-	if s := strings.TrimSpace(contractString(w.ID)); s == "" {
-		bad = append(bad, problem.Violation{Field: "id", Message: problem.MustNotBeEmpty})
-	} else {
-		if v, err := uuid.Parse(s); err != nil {
-			bad = append(bad, problem.Violation{Field: "id", Message: problem.InvalidValue})
-		} else {
-			in.ID = v
-		}
-	}
+	bad = append(bad, w.checkID(&in)...)
 	if len(bad) > 0 {
 		return w, problem.Validation(bad...)
 	}
@@ -416,6 +449,21 @@ func (w resendInvoiceWire) Validate() (resendInvoiceWire, error) {
 	}
 	w.clean = clean
 	return w, nil
+}
+
+// checkID converts the id field into in; it answers what is wrong with it.
+func (w resendInvoiceWire) checkID(in *ResendInvoice) []problem.Violation {
+	var bad []problem.Violation
+	if s := strings.TrimSpace(contractString(w.ID)); s == "" {
+		bad = append(bad, problem.Violation{Field: "id", Message: problem.MustNotBeEmpty})
+	} else {
+		if v, err := uuid.Parse(s); err != nil {
+			bad = append(bad, problem.Violation{Field: "id", Message: problem.InvalidValue})
+		} else {
+			in.ID = v
+		}
+	}
+	return bad
 }
 
 // CreateInvoice is the createInvoice command's input, its shape checked. Its Validate, written beside the
@@ -434,15 +482,7 @@ type createInvoiceWire struct {
 func (w createInvoiceWire) Validate() (createInvoiceWire, error) {
 	var in CreateInvoice
 	var bad []problem.Violation
-	if s := strings.TrimSpace(contractString(w.JobID)); s == "" {
-		bad = append(bad, problem.Violation{Field: "jobId", Message: problem.MustNotBeEmpty})
-	} else {
-		if v, err := uuid.Parse(s); err != nil {
-			bad = append(bad, problem.Violation{Field: "jobId", Message: problem.InvalidValue})
-		} else {
-			in.JobID = v
-		}
-	}
+	bad = append(bad, w.checkJobID(&in)...)
 	if len(bad) > 0 {
 		return w, problem.Validation(bad...)
 	}
@@ -452,6 +492,21 @@ func (w createInvoiceWire) Validate() (createInvoiceWire, error) {
 	}
 	w.clean = clean
 	return w, nil
+}
+
+// checkJobID converts the jobId field into in; it answers what is wrong with it.
+func (w createInvoiceWire) checkJobID(in *CreateInvoice) []problem.Violation {
+	var bad []problem.Violation
+	if s := strings.TrimSpace(contractString(w.JobID)); s == "" {
+		bad = append(bad, problem.Violation{Field: "jobId", Message: problem.MustNotBeEmpty})
+	} else {
+		if v, err := uuid.Parse(s); err != nil {
+			bad = append(bad, problem.Violation{Field: "jobId", Message: problem.InvalidValue})
+		} else {
+			in.JobID = v
+		}
+	}
+	return bad
 }
 
 // AddInvoicePriceBookLine is the addInvoicePriceBookLine command's input, its shape checked. Its Validate, written beside the
@@ -474,6 +529,23 @@ type addInvoicePriceBookLineWire struct {
 func (w addInvoicePriceBookLineWire) Validate() (addInvoicePriceBookLineWire, error) {
 	var in AddInvoicePriceBookLine
 	var bad []problem.Violation
+	bad = append(bad, w.checkInvoiceID(&in)...)
+	bad = append(bad, w.checkPriceItemID(&in)...)
+	bad = append(bad, w.checkQuantity(&in)...)
+	if len(bad) > 0 {
+		return w, problem.Validation(bad...)
+	}
+	clean, err := in.Validate()
+	if err != nil {
+		return w, err
+	}
+	w.clean = clean
+	return w, nil
+}
+
+// checkInvoiceID converts the invoiceId field into in; it answers what is wrong with it.
+func (w addInvoicePriceBookLineWire) checkInvoiceID(in *AddInvoicePriceBookLine) []problem.Violation {
+	var bad []problem.Violation
 	if s := strings.TrimSpace(contractString(w.InvoiceID)); s == "" {
 		bad = append(bad, problem.Violation{Field: "invoiceId", Message: problem.MustNotBeEmpty})
 	} else {
@@ -483,6 +555,12 @@ func (w addInvoicePriceBookLineWire) Validate() (addInvoicePriceBookLineWire, er
 			in.InvoiceID = v
 		}
 	}
+	return bad
+}
+
+// checkPriceItemID converts the priceItemId field into in; it answers what is wrong with it.
+func (w addInvoicePriceBookLineWire) checkPriceItemID(in *AddInvoicePriceBookLine) []problem.Violation {
+	var bad []problem.Violation
 	if s := strings.TrimSpace(contractString(w.PriceItemID)); s == "" {
 		bad = append(bad, problem.Violation{Field: "priceItemId", Message: problem.MustNotBeEmpty})
 	} else {
@@ -492,6 +570,12 @@ func (w addInvoicePriceBookLineWire) Validate() (addInvoicePriceBookLineWire, er
 			in.PriceItemID = v
 		}
 	}
+	return bad
+}
+
+// checkQuantity converts the quantity field into in; it answers what is wrong with it.
+func (w addInvoicePriceBookLineWire) checkQuantity(in *AddInvoicePriceBookLine) []problem.Violation {
+	var bad []problem.Violation
 	if w.Quantity == nil {
 		bad = append(bad, problem.Violation{Field: "quantity", Message: problem.MustNotBeEmpty})
 	} else {
@@ -502,15 +586,7 @@ func (w addInvoicePriceBookLineWire) Validate() (addInvoicePriceBookLineWire, er
 			bad = append(bad, problem.Violation{Field: "quantity", Message: m})
 		}
 	}
-	if len(bad) > 0 {
-		return w, problem.Validation(bad...)
-	}
-	clean, err := in.Validate()
-	if err != nil {
-		return w, err
-	}
-	w.clean = clean
-	return w, nil
+	return bad
 }
 
 // AddInvoiceCustomLine is the addInvoiceCustomLine command's input, its shape checked. Its Validate, written beside the
@@ -540,6 +616,26 @@ type addInvoiceCustomLineWire struct {
 func (w addInvoiceCustomLineWire) Validate() (addInvoiceCustomLineWire, error) {
 	var in AddInvoiceCustomLine
 	var bad []problem.Violation
+	bad = append(bad, w.checkInvoiceID(&in)...)
+	bad = append(bad, w.checkName(&in)...)
+	bad = append(bad, w.checkDescription(&in)...)
+	bad = append(bad, w.checkUnitPrice(&in)...)
+	bad = append(bad, w.checkQuantity(&in)...)
+	bad = append(bad, w.checkTaxable(&in)...)
+	if len(bad) > 0 {
+		return w, problem.Validation(bad...)
+	}
+	clean, err := in.Validate()
+	if err != nil {
+		return w, err
+	}
+	w.clean = clean
+	return w, nil
+}
+
+// checkInvoiceID converts the invoiceId field into in; it answers what is wrong with it.
+func (w addInvoiceCustomLineWire) checkInvoiceID(in *AddInvoiceCustomLine) []problem.Violation {
+	var bad []problem.Violation
 	if s := strings.TrimSpace(contractString(w.InvoiceID)); s == "" {
 		bad = append(bad, problem.Violation{Field: "invoiceId", Message: problem.MustNotBeEmpty})
 	} else {
@@ -549,6 +645,12 @@ func (w addInvoiceCustomLineWire) Validate() (addInvoiceCustomLineWire, error) {
 			in.InvoiceID = v
 		}
 	}
+	return bad
+}
+
+// checkName converts the name field into in; it answers what is wrong with it.
+func (w addInvoiceCustomLineWire) checkName(in *AddInvoiceCustomLine) []problem.Violation {
+	var bad []problem.Violation
 	if w.Name != nil {
 		if s := strings.TrimSpace(*w.Name); s != "" {
 			if m := problem.TextLength(s, 1, 120); m != "" {
@@ -560,6 +662,12 @@ func (w addInvoiceCustomLineWire) Validate() (addInvoiceCustomLineWire, error) {
 	if in.Name == "" {
 		bad = append(bad, problem.Violation{Field: "name", Message: problem.MustNotBeBlank})
 	}
+	return bad
+}
+
+// checkDescription converts the description field into in; it answers what is wrong with it.
+func (w addInvoiceCustomLineWire) checkDescription(in *AddInvoiceCustomLine) []problem.Violation {
+	var bad []problem.Violation
 	if w.Description != nil {
 		if s := strings.TrimSpace(*w.Description); s != "" {
 			if m := problem.TextLength(s, 0, 500); m != "" {
@@ -568,6 +676,12 @@ func (w addInvoiceCustomLineWire) Validate() (addInvoiceCustomLineWire, error) {
 			in.Description = &s
 		}
 	}
+	return bad
+}
+
+// checkUnitPrice converts the unitPrice field into in; it answers what is wrong with it.
+func (w addInvoiceCustomLineWire) checkUnitPrice(in *AddInvoiceCustomLine) []problem.Violation {
+	var bad []problem.Violation
 	if m, present, msg := contractMoney(w.UnitPrice, w.currency); msg != "" {
 		bad = append(bad, problem.Violation{Field: "unitPrice", Message: msg})
 	} else if present {
@@ -575,6 +689,12 @@ func (w addInvoiceCustomLineWire) Validate() (addInvoiceCustomLineWire, error) {
 	} else {
 		bad = append(bad, problem.Violation{Field: "unitPrice", Message: problem.MustNotBeEmpty})
 	}
+	return bad
+}
+
+// checkQuantity converts the quantity field into in; it answers what is wrong with it.
+func (w addInvoiceCustomLineWire) checkQuantity(in *AddInvoiceCustomLine) []problem.Violation {
+	var bad []problem.Violation
 	if w.Quantity == nil {
 		bad = append(bad, problem.Violation{Field: "quantity", Message: problem.MustNotBeEmpty})
 	} else {
@@ -585,16 +705,14 @@ func (w addInvoiceCustomLineWire) Validate() (addInvoiceCustomLineWire, error) {
 			bad = append(bad, problem.Violation{Field: "quantity", Message: m})
 		}
 	}
+	return bad
+}
+
+// checkTaxable converts the taxable field into in; it answers what is wrong with it.
+func (w addInvoiceCustomLineWire) checkTaxable(in *AddInvoiceCustomLine) []problem.Violation {
+	var bad []problem.Violation
 	in.Taxable = w.Taxable
-	if len(bad) > 0 {
-		return w, problem.Validation(bad...)
-	}
-	clean, err := in.Validate()
-	if err != nil {
-		return w, err
-	}
-	w.clean = clean
-	return w, nil
+	return bad
 }
 
 // Amounts names addInvoiceCustomLine's inputs that are amounts of money (cqrs.Priced).
@@ -619,15 +737,7 @@ type removeInvoiceLineWire struct {
 func (w removeInvoiceLineWire) Validate() (removeInvoiceLineWire, error) {
 	var in RemoveInvoiceLine
 	var bad []problem.Violation
-	if s := strings.TrimSpace(contractString(w.ID)); s == "" {
-		bad = append(bad, problem.Violation{Field: "id", Message: problem.MustNotBeEmpty})
-	} else {
-		if v, err := uuid.Parse(s); err != nil {
-			bad = append(bad, problem.Violation{Field: "id", Message: problem.InvalidValue})
-		} else {
-			in.ID = v
-		}
-	}
+	bad = append(bad, w.checkID(&in)...)
 	if len(bad) > 0 {
 		return w, problem.Validation(bad...)
 	}
@@ -637,6 +747,21 @@ func (w removeInvoiceLineWire) Validate() (removeInvoiceLineWire, error) {
 	}
 	w.clean = clean
 	return w, nil
+}
+
+// checkID converts the id field into in; it answers what is wrong with it.
+func (w removeInvoiceLineWire) checkID(in *RemoveInvoiceLine) []problem.Violation {
+	var bad []problem.Violation
+	if s := strings.TrimSpace(contractString(w.ID)); s == "" {
+		bad = append(bad, problem.Violation{Field: "id", Message: problem.MustNotBeEmpty})
+	} else {
+		if v, err := uuid.Parse(s); err != nil {
+			bad = append(bad, problem.Violation{Field: "id", Message: problem.InvalidValue})
+		} else {
+			in.ID = v
+		}
+	}
+	return bad
 }
 
 // SendInvoice is the sendInvoice command's input, its shape checked. Its Validate, written beside the
@@ -655,15 +780,7 @@ type sendInvoiceWire struct {
 func (w sendInvoiceWire) Validate() (sendInvoiceWire, error) {
 	var in SendInvoice
 	var bad []problem.Violation
-	if s := strings.TrimSpace(contractString(w.ID)); s == "" {
-		bad = append(bad, problem.Violation{Field: "id", Message: problem.MustNotBeEmpty})
-	} else {
-		if v, err := uuid.Parse(s); err != nil {
-			bad = append(bad, problem.Violation{Field: "id", Message: problem.InvalidValue})
-		} else {
-			in.ID = v
-		}
-	}
+	bad = append(bad, w.checkID(&in)...)
 	if len(bad) > 0 {
 		return w, problem.Validation(bad...)
 	}
@@ -673,6 +790,21 @@ func (w sendInvoiceWire) Validate() (sendInvoiceWire, error) {
 	}
 	w.clean = clean
 	return w, nil
+}
+
+// checkID converts the id field into in; it answers what is wrong with it.
+func (w sendInvoiceWire) checkID(in *SendInvoice) []problem.Violation {
+	var bad []problem.Violation
+	if s := strings.TrimSpace(contractString(w.ID)); s == "" {
+		bad = append(bad, problem.Violation{Field: "id", Message: problem.MustNotBeEmpty})
+	} else {
+		if v, err := uuid.Parse(s); err != nil {
+			bad = append(bad, problem.Violation{Field: "id", Message: problem.InvalidValue})
+		} else {
+			in.ID = v
+		}
+	}
+	return bad
 }
 
 // VoidInvoice is the voidInvoice command's input, its shape checked. Its Validate, written beside the
@@ -691,15 +823,7 @@ type voidInvoiceWire struct {
 func (w voidInvoiceWire) Validate() (voidInvoiceWire, error) {
 	var in VoidInvoice
 	var bad []problem.Violation
-	if s := strings.TrimSpace(contractString(w.ID)); s == "" {
-		bad = append(bad, problem.Violation{Field: "id", Message: problem.MustNotBeEmpty})
-	} else {
-		if v, err := uuid.Parse(s); err != nil {
-			bad = append(bad, problem.Violation{Field: "id", Message: problem.InvalidValue})
-		} else {
-			in.ID = v
-		}
-	}
+	bad = append(bad, w.checkID(&in)...)
 	if len(bad) > 0 {
 		return w, problem.Validation(bad...)
 	}
@@ -709,6 +833,21 @@ func (w voidInvoiceWire) Validate() (voidInvoiceWire, error) {
 	}
 	w.clean = clean
 	return w, nil
+}
+
+// checkID converts the id field into in; it answers what is wrong with it.
+func (w voidInvoiceWire) checkID(in *VoidInvoice) []problem.Violation {
+	var bad []problem.Violation
+	if s := strings.TrimSpace(contractString(w.ID)); s == "" {
+		bad = append(bad, problem.Violation{Field: "id", Message: problem.MustNotBeEmpty})
+	} else {
+		if v, err := uuid.Parse(s); err != nil {
+			bad = append(bad, problem.Violation{Field: "id", Message: problem.InvalidValue})
+		} else {
+			in.ID = v
+		}
+	}
+	return bad
 }
 
 // ReissueInvoice is the reissueInvoice command's input, its shape checked. Its Validate, written beside the
@@ -727,15 +866,7 @@ type reissueInvoiceWire struct {
 func (w reissueInvoiceWire) Validate() (reissueInvoiceWire, error) {
 	var in ReissueInvoice
 	var bad []problem.Violation
-	if s := strings.TrimSpace(contractString(w.ID)); s == "" {
-		bad = append(bad, problem.Violation{Field: "id", Message: problem.MustNotBeEmpty})
-	} else {
-		if v, err := uuid.Parse(s); err != nil {
-			bad = append(bad, problem.Violation{Field: "id", Message: problem.InvalidValue})
-		} else {
-			in.ID = v
-		}
-	}
+	bad = append(bad, w.checkID(&in)...)
 	if len(bad) > 0 {
 		return w, problem.Validation(bad...)
 	}
@@ -745,6 +876,21 @@ func (w reissueInvoiceWire) Validate() (reissueInvoiceWire, error) {
 	}
 	w.clean = clean
 	return w, nil
+}
+
+// checkID converts the id field into in; it answers what is wrong with it.
+func (w reissueInvoiceWire) checkID(in *ReissueInvoice) []problem.Violation {
+	var bad []problem.Violation
+	if s := strings.TrimSpace(contractString(w.ID)); s == "" {
+		bad = append(bad, problem.Violation{Field: "id", Message: problem.MustNotBeEmpty})
+	} else {
+		if v, err := uuid.Parse(s); err != nil {
+			bad = append(bad, problem.Violation{Field: "id", Message: problem.InvalidValue})
+		} else {
+			in.ID = v
+		}
+	}
+	return bad
 }
 
 // RecordPaymentMethod is RecordPayment's method: one of Cash, Check, Card.
@@ -779,40 +925,10 @@ type recordPaymentWire struct {
 func (w recordPaymentWire) Validate() (recordPaymentWire, error) {
 	var in RecordPayment
 	var bad []problem.Violation
-	if s := strings.TrimSpace(contractString(w.InvoiceID)); s == "" {
-		bad = append(bad, problem.Violation{Field: "invoiceId", Message: problem.MustNotBeEmpty})
-	} else {
-		if v, err := uuid.Parse(s); err != nil {
-			bad = append(bad, problem.Violation{Field: "invoiceId", Message: problem.InvalidValue})
-		} else {
-			in.InvoiceID = v
-		}
-	}
-	if m, present, msg := contractMoney(w.Amount, w.currency); msg != "" {
-		bad = append(bad, problem.Violation{Field: "amount", Message: msg})
-	} else if present {
-		in.Amount = m
-	} else {
-		bad = append(bad, problem.Violation{Field: "amount", Message: problem.MustNotBeEmpty})
-	}
-	if s := strings.TrimSpace(contractString(w.PaidOn)); s == "" {
-		bad = append(bad, problem.Violation{Field: "paidOn", Message: problem.MustNotBeEmpty})
-	} else {
-		if v, err := time.Parse(time.DateOnly, s); err != nil {
-			bad = append(bad, problem.Violation{Field: "paidOn", Message: problem.BadFormat})
-		} else {
-			in.PaidOn = v
-		}
-	}
-	if s := strings.TrimSpace(contractString(w.Method)); s == "" {
-		bad = append(bad, problem.Violation{Field: "method", Message: problem.MustNotBeEmpty})
-	} else {
-		if v := RecordPaymentMethod(s); !slices.Contains([]RecordPaymentMethod{RecordPaymentMethodCash, RecordPaymentMethodCheck, RecordPaymentMethodCard}, v) {
-			bad = append(bad, problem.Violation{Field: "method", Message: "Must be one of Cash, Check, Card"})
-		} else {
-			in.Method = v
-		}
-	}
+	bad = append(bad, w.checkInvoiceID(&in)...)
+	bad = append(bad, w.checkAmount(&in)...)
+	bad = append(bad, w.checkPaidOn(&in)...)
+	bad = append(bad, w.checkMethod(&in)...)
 	if len(bad) > 0 {
 		return w, problem.Validation(bad...)
 	}
@@ -822,6 +938,64 @@ func (w recordPaymentWire) Validate() (recordPaymentWire, error) {
 	}
 	w.clean = clean
 	return w, nil
+}
+
+// checkInvoiceID converts the invoiceId field into in; it answers what is wrong with it.
+func (w recordPaymentWire) checkInvoiceID(in *RecordPayment) []problem.Violation {
+	var bad []problem.Violation
+	if s := strings.TrimSpace(contractString(w.InvoiceID)); s == "" {
+		bad = append(bad, problem.Violation{Field: "invoiceId", Message: problem.MustNotBeEmpty})
+	} else {
+		if v, err := uuid.Parse(s); err != nil {
+			bad = append(bad, problem.Violation{Field: "invoiceId", Message: problem.InvalidValue})
+		} else {
+			in.InvoiceID = v
+		}
+	}
+	return bad
+}
+
+// checkAmount converts the amount field into in; it answers what is wrong with it.
+func (w recordPaymentWire) checkAmount(in *RecordPayment) []problem.Violation {
+	var bad []problem.Violation
+	if m, present, msg := contractMoney(w.Amount, w.currency); msg != "" {
+		bad = append(bad, problem.Violation{Field: "amount", Message: msg})
+	} else if present {
+		in.Amount = m
+	} else {
+		bad = append(bad, problem.Violation{Field: "amount", Message: problem.MustNotBeEmpty})
+	}
+	return bad
+}
+
+// checkPaidOn converts the paidOn field into in; it answers what is wrong with it.
+func (w recordPaymentWire) checkPaidOn(in *RecordPayment) []problem.Violation {
+	var bad []problem.Violation
+	if s := strings.TrimSpace(contractString(w.PaidOn)); s == "" {
+		bad = append(bad, problem.Violation{Field: "paidOn", Message: problem.MustNotBeEmpty})
+	} else {
+		if v, err := time.Parse(time.DateOnly, s); err != nil {
+			bad = append(bad, problem.Violation{Field: "paidOn", Message: problem.BadFormat})
+		} else {
+			in.PaidOn = v
+		}
+	}
+	return bad
+}
+
+// checkMethod converts the method field into in; it answers what is wrong with it.
+func (w recordPaymentWire) checkMethod(in *RecordPayment) []problem.Violation {
+	var bad []problem.Violation
+	if s := strings.TrimSpace(contractString(w.Method)); s == "" {
+		bad = append(bad, problem.Violation{Field: "method", Message: problem.MustNotBeEmpty})
+	} else {
+		if v := RecordPaymentMethod(s); !slices.Contains([]RecordPaymentMethod{RecordPaymentMethodCash, RecordPaymentMethodCheck, RecordPaymentMethodCard}, v) {
+			bad = append(bad, problem.Violation{Field: "method", Message: mustBeOneOfCashCheckCard})
+		} else {
+			in.Method = v
+		}
+	}
+	return bad
 }
 
 // Amounts names recordPayment's inputs that are amounts of money (cqrs.Priced).
@@ -871,7 +1045,7 @@ func Endpoints(h Handlers) []cqrs.Endpoint {
 			},
 		},
 		cqrs.Query[invoicesArgsWire, InvoiceRow]{
-			Name: "invoices", Permission: "invoices.read", DependsOn: []string{"invoicesChanged"},
+			Name: "invoices", Permission: InvoicesRead, DependsOn: []string{"invoicesChanged"},
 			Paging: page.Config{SortFields: []string{"NUMBER", "CUSTOMER", "DUE", "BALANCE"}, DefaultSort: "NUMBER", DefaultSize: 25, MaxSize: 0, NoTiebreak: true},
 			Run: func(ctx context.Context, db page.Querier, caller *authn.Principal, req page.Request, search string, w invoicesArgsWire) (page.Page[InvoiceRow], error) {
 				args, err := w.parse()
@@ -882,7 +1056,7 @@ func Endpoints(h Handlers) []cqrs.Endpoint {
 			},
 		},
 		cqrs.Query[invoiceLinesArgsWire, InvoiceLineRow]{
-			Name: "invoiceLines", Permission: "invoices.read", DependsOn: []string{"invoicesChanged"},
+			Name: "invoiceLines", Permission: InvoicesRead, DependsOn: []string{"invoicesChanged"},
 			Paging: page.Config{SortFields: []string{"POSITION"}, DefaultSort: "POSITION", DefaultSize: 100, MaxSize: 0, NoTiebreak: true},
 			Run: func(ctx context.Context, db page.Querier, caller *authn.Principal, req page.Request, _ string, w invoiceLinesArgsWire) (page.Page[InvoiceLineRow], error) {
 				args, err := w.parse()
@@ -893,7 +1067,7 @@ func Endpoints(h Handlers) []cqrs.Endpoint {
 			},
 		},
 		cqrs.Query[paymentsArgsWire, PaymentRow]{
-			Name: "payments", Permission: "invoices.read", DependsOn: []string{"invoicesChanged"},
+			Name: "payments", Permission: InvoicesRead, DependsOn: []string{"invoicesChanged"},
 			Paging: page.Config{SortFields: []string{"PAID_ON"}, DefaultSort: "PAID_ON", DefaultSize: 100, MaxSize: 0, NoTiebreak: true},
 			Run: func(ctx context.Context, db page.Querier, caller *authn.Principal, req page.Request, _ string, w paymentsArgsWire) (page.Page[PaymentRow], error) {
 				args, err := w.parse()
@@ -904,14 +1078,14 @@ func Endpoints(h Handlers) []cqrs.Endpoint {
 			},
 		},
 		cqrs.Query[cqrs.NoArgs, ReadyJobRow]{
-			Name: "readyToInvoice", Permission: "invoices.read", DependsOn: []string{"invoicesChanged", "jobsChanged"},
+			Name: "readyToInvoice", Permission: InvoicesRead, DependsOn: []string{"invoicesChanged", "jobsChanged"},
 			Paging: page.Config{SortFields: []string{"DONE"}, DefaultSort: "DONE", DefaultSize: 25, MaxSize: 0, NoTiebreak: true},
 			Run: func(ctx context.Context, db page.Querier, caller *authn.Principal, req page.Request, _ string, _ cqrs.NoArgs) (page.Page[ReadyJobRow], error) {
 				return h.ReadyToInvoice(ctx, db, caller, req)
 			},
 		},
 		cqrs.Lookup[invoiceArgsWire, Invoice]{
-			Name: "invoice", Permission: "invoices.read", DependsOn: []string{"invoicesChanged"},
+			Name: "invoice", Permission: InvoicesRead, DependsOn: []string{"invoicesChanged"},
 			Run: func(ctx context.Context, db page.Querier, caller *authn.Principal, w invoiceArgsWire) (Invoice, error) {
 				args, err := w.parse()
 				if err != nil {
@@ -922,7 +1096,7 @@ func Endpoints(h Handlers) []cqrs.Endpoint {
 			},
 		},
 		cqrs.Lookup[cqrs.NoArgs, InvoiceSummary]{
-			Name: "invoiceSummary", Permission: "invoices.read", DependsOn: []string{"invoicesChanged"},
+			Name: "invoiceSummary", Permission: InvoicesRead, DependsOn: []string{"invoicesChanged"},
 			Run: func(ctx context.Context, db page.Querier, caller *authn.Principal, _ cqrs.NoArgs) (InvoiceSummary, error) {
 				return h.InvoiceSummary(ctx, db, caller)
 			},
@@ -934,55 +1108,55 @@ func Endpoints(h Handlers) []cqrs.Endpoint {
 			},
 		},
 		cqrs.Command[resendInvoiceWire, InvoiceChanged]{
-			Name: "resendInvoice", Permission: "invoices.write", Emits: []string{"invoicesChanged"},
+			Name: "resendInvoice", Permission: InvoicesWrite, Emits: []string{"invoicesChanged"},
 			Run: func(ctx context.Context, tx pgx.Tx, caller *authn.Principal, w resendInvoiceWire) (InvoiceChanged, error) {
 				return h.ResendInvoice(ctx, tx, caller, w.clean)
 			},
 		},
 		cqrs.Command[createInvoiceWire, InvoiceCreated]{
-			Name: "createInvoice", Permission: "invoices.write", Emits: []string{"invoicesChanged"},
+			Name: "createInvoice", Permission: InvoicesWrite, Emits: []string{"invoicesChanged"},
 			Run: func(ctx context.Context, tx pgx.Tx, caller *authn.Principal, w createInvoiceWire) (InvoiceCreated, error) {
 				return h.CreateInvoice(ctx, tx, caller, w.clean)
 			},
 		},
 		cqrs.Command[addInvoicePriceBookLineWire, InvoiceChanged]{
-			Name: "addInvoicePriceBookLine", Permission: "invoices.write", Emits: []string{"invoicesChanged"},
+			Name: "addInvoicePriceBookLine", Permission: InvoicesWrite, Emits: []string{"invoicesChanged"},
 			Run: func(ctx context.Context, tx pgx.Tx, caller *authn.Principal, w addInvoicePriceBookLineWire) (InvoiceChanged, error) {
 				return h.AddInvoicePriceBookLine(ctx, tx, caller, w.clean)
 			},
 		},
 		cqrs.Command[addInvoiceCustomLineWire, InvoiceChanged]{
-			Name: "addInvoiceCustomLine", Permission: "invoices.write", Emits: []string{"invoicesChanged"},
+			Name: "addInvoiceCustomLine", Permission: InvoicesWrite, Emits: []string{"invoicesChanged"},
 			Run: func(ctx context.Context, tx pgx.Tx, caller *authn.Principal, w addInvoiceCustomLineWire) (InvoiceChanged, error) {
 				return h.AddInvoiceCustomLine(ctx, tx, caller, w.clean)
 			},
 		},
 		cqrs.Command[removeInvoiceLineWire, InvoiceChanged]{
-			Name: "removeInvoiceLine", Permission: "invoices.write", Emits: []string{"invoicesChanged"},
+			Name: "removeInvoiceLine", Permission: InvoicesWrite, Emits: []string{"invoicesChanged"},
 			Run: func(ctx context.Context, tx pgx.Tx, caller *authn.Principal, w removeInvoiceLineWire) (InvoiceChanged, error) {
 				return h.RemoveInvoiceLine(ctx, tx, caller, w.clean)
 			},
 		},
 		cqrs.Command[sendInvoiceWire, InvoiceChanged]{
-			Name: "sendInvoice", Permission: "invoices.write", Emits: []string{"invoicesChanged"},
+			Name: "sendInvoice", Permission: InvoicesWrite, Emits: []string{"invoicesChanged"},
 			Run: func(ctx context.Context, tx pgx.Tx, caller *authn.Principal, w sendInvoiceWire) (InvoiceChanged, error) {
 				return h.SendInvoice(ctx, tx, caller, w.clean)
 			},
 		},
 		cqrs.Command[voidInvoiceWire, InvoiceChanged]{
-			Name: "voidInvoice", Permission: "invoices.write", Emits: []string{"invoicesChanged"},
+			Name: "voidInvoice", Permission: InvoicesWrite, Emits: []string{"invoicesChanged"},
 			Run: func(ctx context.Context, tx pgx.Tx, caller *authn.Principal, w voidInvoiceWire) (InvoiceChanged, error) {
 				return h.VoidInvoice(ctx, tx, caller, w.clean)
 			},
 		},
 		cqrs.Command[reissueInvoiceWire, InvoiceCreated]{
-			Name: "reissueInvoice", Permission: "invoices.write", Emits: []string{"invoicesChanged"},
+			Name: "reissueInvoice", Permission: InvoicesWrite, Emits: []string{"invoicesChanged"},
 			Run: func(ctx context.Context, tx pgx.Tx, caller *authn.Principal, w reissueInvoiceWire) (InvoiceCreated, error) {
 				return h.ReissueInvoice(ctx, tx, caller, w.clean)
 			},
 		},
 		cqrs.Command[recordPaymentWire, InvoiceChanged]{
-			Name: "recordPayment", Permission: "invoices.write", Emits: []string{"invoicesChanged"},
+			Name: "recordPayment", Permission: InvoicesWrite, Emits: []string{"invoicesChanged"},
 			Run: func(ctx context.Context, tx pgx.Tx, caller *authn.Principal, w recordPaymentWire) (InvoiceChanged, error) {
 				return h.RecordPayment(ctx, tx, caller, w.clean)
 			},

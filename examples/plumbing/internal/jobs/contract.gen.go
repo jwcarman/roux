@@ -34,13 +34,26 @@ const (
 	JobsChanged = "jobsChanged"
 )
 
+// Choice words that are more than a single word, named once.
+const (
+	wordToSchedule = "To schedule"
+	wordOnSite     = "On site"
+)
+
+// What a violation says about a choice, in the browser's words.
+const (
+	mustBeOneOfToScheduleScheduledOnSiteDoneCancelled = "Must be one of toSchedule, scheduled, onSite, done, cancelled"
+	mustBeOneOf30m1h1h302h3h4h6h8h                    = "Must be one of 30m, 1h, 1h30, 2h, 3h, 4h, 6h, 8h"
+	mustBeOneOf153045                                 = "Must be one of 15, 30, 45"
+)
+
 // JobRowStatus is JobRow's status: one of To schedule, Scheduled, On site, Done, Cancelled.
 type JobRowStatus string
 
 const (
-	JobRowStatusToSchedule JobRowStatus = "To schedule"
+	JobRowStatusToSchedule JobRowStatus = wordToSchedule
 	JobRowStatusScheduled  JobRowStatus = "Scheduled"
-	JobRowStatusOnSite     JobRowStatus = "On site"
+	JobRowStatusOnSite     JobRowStatus = wordOnSite
 	JobRowStatusDone       JobRowStatus = "Done"
 	JobRowStatusCancelled  JobRowStatus = "Cancelled"
 )
@@ -66,9 +79,9 @@ type JobRow struct {
 type JobStatus string
 
 const (
-	JobStatusToSchedule JobStatus = "To schedule"
+	JobStatusToSchedule JobStatus = wordToSchedule
 	JobStatusScheduled  JobStatus = "Scheduled"
-	JobStatusOnSite     JobStatus = "On site"
+	JobStatusOnSite     JobStatus = wordOnSite
 	JobStatusDone       JobStatus = "Done"
 	JobStatusCancelled  JobStatus = "Cancelled"
 )
@@ -117,7 +130,7 @@ type MyJobRowStatus string
 
 const (
 	MyJobRowStatusScheduled MyJobRowStatus = "Scheduled"
-	MyJobRowStatusOnSite    MyJobRowStatus = "On site"
+	MyJobRowStatusOnSite    MyJobRowStatus = wordOnSite
 	MyJobRowStatusDone      MyJobRowStatus = "Done"
 )
 
@@ -137,7 +150,7 @@ type MyJobStatus string
 
 const (
 	MyJobStatusScheduled MyJobStatus = "Scheduled"
-	MyJobStatusOnSite    MyJobStatus = "On site"
+	MyJobStatusOnSite    MyJobStatus = wordOnSite
 	MyJobStatusDone      MyJobStatus = "Done"
 	MyJobStatusCancelled MyJobStatus = "Cancelled"
 )
@@ -260,13 +273,31 @@ type jobsArgsWire struct {
 func (w jobsArgsWire) parse() (JobsArgs, error) {
 	var a JobsArgs
 	var bad []problem.Violation
+	bad = append(bad, w.parseStatus(&a)...)
+	bad = append(bad, w.parseFrom(&a)...)
+	bad = append(bad, w.parseTo(&a)...)
+	if len(bad) > 0 {
+		return a, problem.Validation(bad...)
+	}
+	return a, nil
+}
+
+// parseStatus reads the status arg into a; it answers what is wrong with it.
+func (w jobsArgsWire) parseStatus(a *JobsArgs) []problem.Violation {
+	var bad []problem.Violation
 	if s := strings.TrimSpace(w.Status); s != "" {
 		if v := JobsArgsStatus(s); !slices.Contains([]JobsArgsStatus{JobsArgsStatusToSchedule, JobsArgsStatusScheduled, JobsArgsStatusOnSite, JobsArgsStatusDone, JobsArgsStatusCancelled}, v) {
-			bad = append(bad, problem.Violation{Field: "status", Message: "Must be one of toSchedule, scheduled, onSite, done, cancelled"})
+			bad = append(bad, problem.Violation{Field: "status", Message: mustBeOneOfToScheduleScheduledOnSiteDoneCancelled})
 		} else {
 			a.Status = &v
 		}
 	}
+	return bad
+}
+
+// parseFrom reads the from arg into a; it answers what is wrong with it.
+func (w jobsArgsWire) parseFrom(a *JobsArgs) []problem.Violation {
+	var bad []problem.Violation
 	if s := strings.TrimSpace(w.From); s != "" {
 		if v, err := time.Parse(time.DateOnly, s); err != nil {
 			bad = append(bad, problem.Violation{Field: "from", Message: problem.BadFormat})
@@ -274,6 +305,12 @@ func (w jobsArgsWire) parse() (JobsArgs, error) {
 			a.From = &v
 		}
 	}
+	return bad
+}
+
+// parseTo reads the to arg into a; it answers what is wrong with it.
+func (w jobsArgsWire) parseTo(a *JobsArgs) []problem.Violation {
+	var bad []problem.Violation
 	if s := strings.TrimSpace(w.To); s != "" {
 		if v, err := time.Parse(time.DateOnly, s); err != nil {
 			bad = append(bad, problem.Violation{Field: "to", Message: problem.BadFormat})
@@ -281,10 +318,7 @@ func (w jobsArgsWire) parse() (JobsArgs, error) {
 			a.To = &v
 		}
 	}
-	if len(bad) > 0 {
-		return a, problem.Validation(bad...)
-	}
-	return a, nil
+	return bad
 }
 
 // JobsSort is how the jobs query may be sorted: the sortBy words a client sends.
@@ -314,6 +348,16 @@ type jobArgsWire struct {
 func (w jobArgsWire) parse() (JobArgs, error) {
 	var a JobArgs
 	var bad []problem.Violation
+	bad = append(bad, w.parseID(&a)...)
+	if len(bad) > 0 {
+		return a, problem.Validation(bad...)
+	}
+	return a, nil
+}
+
+// parseID reads the id arg into a; it answers what is wrong with it.
+func (w jobArgsWire) parseID(a *JobArgs) []problem.Violation {
+	var bad []problem.Violation
 	if s := strings.TrimSpace(w.ID); s == "" {
 		bad = append(bad, problem.Violation{Field: "id", Message: problem.MustNotBeEmpty})
 	} else {
@@ -323,10 +367,7 @@ func (w jobArgsWire) parse() (JobArgs, error) {
 			a.ID = v
 		}
 	}
-	if len(bad) > 0 {
-		return a, problem.Validation(bad...)
-	}
-	return a, nil
+	return bad
 }
 
 // MyJobArgs are the myJob endpoint's args.
@@ -341,6 +382,16 @@ type myJobArgsWire struct {
 func (w myJobArgsWire) parse() (MyJobArgs, error) {
 	var a MyJobArgs
 	var bad []problem.Violation
+	bad = append(bad, w.parseID(&a)...)
+	if len(bad) > 0 {
+		return a, problem.Validation(bad...)
+	}
+	return a, nil
+}
+
+// parseID reads the id arg into a; it answers what is wrong with it.
+func (w myJobArgsWire) parseID(a *MyJobArgs) []problem.Violation {
+	var bad []problem.Violation
 	if s := strings.TrimSpace(w.ID); s == "" {
 		bad = append(bad, problem.Violation{Field: "id", Message: problem.MustNotBeEmpty})
 	} else {
@@ -350,10 +401,7 @@ func (w myJobArgsWire) parse() (MyJobArgs, error) {
 			a.ID = v
 		}
 	}
-	if len(bad) > 0 {
-		return a, problem.Validation(bad...)
-	}
-	return a, nil
+	return bad
 }
 
 // ScheduleJobLength is ScheduleJob's length: one of 30m, 1h, 1h30, 2h, 3h, 4h, 6h, 8h.
@@ -394,51 +442,11 @@ type scheduleJobWire struct {
 func (w scheduleJobWire) Validate() (scheduleJobWire, error) {
 	var in ScheduleJob
 	var bad []problem.Violation
-	if s := strings.TrimSpace(contractString(w.ID)); s == "" {
-		bad = append(bad, problem.Violation{Field: "id", Message: problem.MustNotBeEmpty})
-	} else {
-		if v, err := uuid.Parse(s); err != nil {
-			bad = append(bad, problem.Violation{Field: "id", Message: problem.InvalidValue})
-		} else {
-			in.ID = v
-		}
-	}
-	if s := strings.TrimSpace(contractString(w.Day)); s == "" {
-		bad = append(bad, problem.Violation{Field: "day", Message: problem.MustNotBeEmpty})
-	} else {
-		if v, err := time.Parse(time.DateOnly, s); err != nil {
-			bad = append(bad, problem.Violation{Field: "day", Message: problem.BadFormat})
-		} else {
-			in.Day = v
-		}
-	}
-	if s := strings.TrimSpace(contractString(w.At)); s == "" {
-		bad = append(bad, problem.Violation{Field: "at", Message: problem.MustNotBeEmpty})
-	} else {
-		if !contractTimeOfDay.MatchString(s) {
-			bad = append(bad, problem.Violation{Field: "at", Message: problem.BadFormat})
-		} else {
-			in.At = s
-		}
-	}
-	if s := strings.TrimSpace(contractString(w.Length)); s == "" {
-		bad = append(bad, problem.Violation{Field: "length", Message: problem.MustNotBeEmpty})
-	} else {
-		if v := ScheduleJobLength(s); !slices.Contains([]ScheduleJobLength{ScheduleJobLength30m, ScheduleJobLength1h, ScheduleJobLength1h30, ScheduleJobLength2h, ScheduleJobLength3h, ScheduleJobLength4h, ScheduleJobLength6h, ScheduleJobLength8h}, v) {
-			bad = append(bad, problem.Violation{Field: "length", Message: "Must be one of 30m, 1h, 1h30, 2h, 3h, 4h, 6h, 8h"})
-		} else {
-			in.Length = v
-		}
-	}
-	if s := strings.TrimSpace(contractString(w.PlumberID)); s == "" {
-		bad = append(bad, problem.Violation{Field: "plumberId", Message: problem.MustNotBeEmpty})
-	} else {
-		if v, err := uuid.Parse(s); err != nil {
-			bad = append(bad, problem.Violation{Field: "plumberId", Message: problem.InvalidValue})
-		} else {
-			in.PlumberID = v
-		}
-	}
+	bad = append(bad, w.checkID(&in)...)
+	bad = append(bad, w.checkDay(&in)...)
+	bad = append(bad, w.checkAt(&in)...)
+	bad = append(bad, w.checkLength(&in)...)
+	bad = append(bad, w.checkPlumberID(&in)...)
 	if len(bad) > 0 {
 		return w, problem.Validation(bad...)
 	}
@@ -448,6 +456,81 @@ func (w scheduleJobWire) Validate() (scheduleJobWire, error) {
 	}
 	w.clean = clean
 	return w, nil
+}
+
+// checkID converts the id field into in; it answers what is wrong with it.
+func (w scheduleJobWire) checkID(in *ScheduleJob) []problem.Violation {
+	var bad []problem.Violation
+	if s := strings.TrimSpace(contractString(w.ID)); s == "" {
+		bad = append(bad, problem.Violation{Field: "id", Message: problem.MustNotBeEmpty})
+	} else {
+		if v, err := uuid.Parse(s); err != nil {
+			bad = append(bad, problem.Violation{Field: "id", Message: problem.InvalidValue})
+		} else {
+			in.ID = v
+		}
+	}
+	return bad
+}
+
+// checkDay converts the day field into in; it answers what is wrong with it.
+func (w scheduleJobWire) checkDay(in *ScheduleJob) []problem.Violation {
+	var bad []problem.Violation
+	if s := strings.TrimSpace(contractString(w.Day)); s == "" {
+		bad = append(bad, problem.Violation{Field: "day", Message: problem.MustNotBeEmpty})
+	} else {
+		if v, err := time.Parse(time.DateOnly, s); err != nil {
+			bad = append(bad, problem.Violation{Field: "day", Message: problem.BadFormat})
+		} else {
+			in.Day = v
+		}
+	}
+	return bad
+}
+
+// checkAt converts the at field into in; it answers what is wrong with it.
+func (w scheduleJobWire) checkAt(in *ScheduleJob) []problem.Violation {
+	var bad []problem.Violation
+	if s := strings.TrimSpace(contractString(w.At)); s == "" {
+		bad = append(bad, problem.Violation{Field: "at", Message: problem.MustNotBeEmpty})
+	} else {
+		if !contractTimeOfDay.MatchString(s) {
+			bad = append(bad, problem.Violation{Field: "at", Message: problem.BadFormat})
+		} else {
+			in.At = s
+		}
+	}
+	return bad
+}
+
+// checkLength converts the length field into in; it answers what is wrong with it.
+func (w scheduleJobWire) checkLength(in *ScheduleJob) []problem.Violation {
+	var bad []problem.Violation
+	if s := strings.TrimSpace(contractString(w.Length)); s == "" {
+		bad = append(bad, problem.Violation{Field: "length", Message: problem.MustNotBeEmpty})
+	} else {
+		if v := ScheduleJobLength(s); !slices.Contains([]ScheduleJobLength{ScheduleJobLength30m, ScheduleJobLength1h, ScheduleJobLength1h30, ScheduleJobLength2h, ScheduleJobLength3h, ScheduleJobLength4h, ScheduleJobLength6h, ScheduleJobLength8h}, v) {
+			bad = append(bad, problem.Violation{Field: "length", Message: mustBeOneOf30m1h1h302h3h4h6h8h})
+		} else {
+			in.Length = v
+		}
+	}
+	return bad
+}
+
+// checkPlumberID converts the plumberId field into in; it answers what is wrong with it.
+func (w scheduleJobWire) checkPlumberID(in *ScheduleJob) []problem.Violation {
+	var bad []problem.Violation
+	if s := strings.TrimSpace(contractString(w.PlumberID)); s == "" {
+		bad = append(bad, problem.Violation{Field: "plumberId", Message: problem.MustNotBeEmpty})
+	} else {
+		if v, err := uuid.Parse(s); err != nil {
+			bad = append(bad, problem.Violation{Field: "plumberId", Message: problem.InvalidValue})
+		} else {
+			in.PlumberID = v
+		}
+	}
+	return bad
 }
 
 // CancelJob is the cancelJob command's input, its shape checked. Its Validate, written beside the
@@ -468,23 +551,8 @@ type cancelJobWire struct {
 func (w cancelJobWire) Validate() (cancelJobWire, error) {
 	var in CancelJob
 	var bad []problem.Violation
-	if s := strings.TrimSpace(contractString(w.ID)); s == "" {
-		bad = append(bad, problem.Violation{Field: "id", Message: problem.MustNotBeEmpty})
-	} else {
-		if v, err := uuid.Parse(s); err != nil {
-			bad = append(bad, problem.Violation{Field: "id", Message: problem.InvalidValue})
-		} else {
-			in.ID = v
-		}
-	}
-	if w.Reason != nil {
-		if s := strings.TrimSpace(*w.Reason); s != "" {
-			if m := problem.TextLength(s, 0, 500); m != "" {
-				bad = append(bad, problem.Violation{Field: "reason", Message: m})
-			}
-			in.Reason = &s
-		}
-	}
+	bad = append(bad, w.checkID(&in)...)
+	bad = append(bad, w.checkReason(&in)...)
 	if len(bad) > 0 {
 		return w, problem.Validation(bad...)
 	}
@@ -494,6 +562,35 @@ func (w cancelJobWire) Validate() (cancelJobWire, error) {
 	}
 	w.clean = clean
 	return w, nil
+}
+
+// checkID converts the id field into in; it answers what is wrong with it.
+func (w cancelJobWire) checkID(in *CancelJob) []problem.Violation {
+	var bad []problem.Violation
+	if s := strings.TrimSpace(contractString(w.ID)); s == "" {
+		bad = append(bad, problem.Violation{Field: "id", Message: problem.MustNotBeEmpty})
+	} else {
+		if v, err := uuid.Parse(s); err != nil {
+			bad = append(bad, problem.Violation{Field: "id", Message: problem.InvalidValue})
+		} else {
+			in.ID = v
+		}
+	}
+	return bad
+}
+
+// checkReason converts the reason field into in; it answers what is wrong with it.
+func (w cancelJobWire) checkReason(in *CancelJob) []problem.Violation {
+	var bad []problem.Violation
+	if w.Reason != nil {
+		if s := strings.TrimSpace(*w.Reason); s != "" {
+			if m := problem.TextLength(s, 0, 500); m != "" {
+				bad = append(bad, problem.Violation{Field: "reason", Message: m})
+			}
+			in.Reason = &s
+		}
+	}
+	return bad
 }
 
 // MarkArrived is the markArrived command's input, its shape checked. Its Validate, written beside the
@@ -514,22 +611,8 @@ type markArrivedWire struct {
 func (w markArrivedWire) Validate() (markArrivedWire, error) {
 	var in MarkArrived
 	var bad []problem.Violation
-	if s := strings.TrimSpace(contractString(w.ID)); s == "" {
-		bad = append(bad, problem.Violation{Field: "id", Message: problem.MustNotBeEmpty})
-	} else {
-		if v, err := uuid.Parse(s); err != nil {
-			bad = append(bad, problem.Violation{Field: "id", Message: problem.InvalidValue})
-		} else {
-			in.ID = v
-		}
-	}
-	if s := strings.TrimSpace(contractString(w.At)); s != "" {
-		if v, err := time.Parse(time.RFC3339Nano, s); err != nil {
-			bad = append(bad, problem.Violation{Field: "at", Message: problem.InvalidValue})
-		} else {
-			in.At = &v
-		}
-	}
+	bad = append(bad, w.checkID(&in)...)
+	bad = append(bad, w.checkAt(&in)...)
 	if len(bad) > 0 {
 		return w, problem.Validation(bad...)
 	}
@@ -539,6 +622,34 @@ func (w markArrivedWire) Validate() (markArrivedWire, error) {
 	}
 	w.clean = clean
 	return w, nil
+}
+
+// checkID converts the id field into in; it answers what is wrong with it.
+func (w markArrivedWire) checkID(in *MarkArrived) []problem.Violation {
+	var bad []problem.Violation
+	if s := strings.TrimSpace(contractString(w.ID)); s == "" {
+		bad = append(bad, problem.Violation{Field: "id", Message: problem.MustNotBeEmpty})
+	} else {
+		if v, err := uuid.Parse(s); err != nil {
+			bad = append(bad, problem.Violation{Field: "id", Message: problem.InvalidValue})
+		} else {
+			in.ID = v
+		}
+	}
+	return bad
+}
+
+// checkAt converts the at field into in; it answers what is wrong with it.
+func (w markArrivedWire) checkAt(in *MarkArrived) []problem.Violation {
+	var bad []problem.Violation
+	if s := strings.TrimSpace(contractString(w.At)); s != "" {
+		if v, err := time.Parse(time.RFC3339Nano, s); err != nil {
+			bad = append(bad, problem.Violation{Field: "at", Message: problem.InvalidValue})
+		} else {
+			in.At = &v
+		}
+	}
+	return bad
 }
 
 // MarkDone is the markDone command's input, its shape checked. Its Validate, written beside the
@@ -559,22 +670,8 @@ type markDoneWire struct {
 func (w markDoneWire) Validate() (markDoneWire, error) {
 	var in MarkDone
 	var bad []problem.Violation
-	if s := strings.TrimSpace(contractString(w.ID)); s == "" {
-		bad = append(bad, problem.Violation{Field: "id", Message: problem.MustNotBeEmpty})
-	} else {
-		if v, err := uuid.Parse(s); err != nil {
-			bad = append(bad, problem.Violation{Field: "id", Message: problem.InvalidValue})
-		} else {
-			in.ID = v
-		}
-	}
-	if s := strings.TrimSpace(contractString(w.At)); s != "" {
-		if v, err := time.Parse(time.RFC3339Nano, s); err != nil {
-			bad = append(bad, problem.Violation{Field: "at", Message: problem.InvalidValue})
-		} else {
-			in.At = &v
-		}
-	}
+	bad = append(bad, w.checkID(&in)...)
+	bad = append(bad, w.checkAt(&in)...)
 	if len(bad) > 0 {
 		return w, problem.Validation(bad...)
 	}
@@ -584,6 +681,34 @@ func (w markDoneWire) Validate() (markDoneWire, error) {
 	}
 	w.clean = clean
 	return w, nil
+}
+
+// checkID converts the id field into in; it answers what is wrong with it.
+func (w markDoneWire) checkID(in *MarkDone) []problem.Violation {
+	var bad []problem.Violation
+	if s := strings.TrimSpace(contractString(w.ID)); s == "" {
+		bad = append(bad, problem.Violation{Field: "id", Message: problem.MustNotBeEmpty})
+	} else {
+		if v, err := uuid.Parse(s); err != nil {
+			bad = append(bad, problem.Violation{Field: "id", Message: problem.InvalidValue})
+		} else {
+			in.ID = v
+		}
+	}
+	return bad
+}
+
+// checkAt converts the at field into in; it answers what is wrong with it.
+func (w markDoneWire) checkAt(in *MarkDone) []problem.Violation {
+	var bad []problem.Violation
+	if s := strings.TrimSpace(contractString(w.At)); s != "" {
+		if v, err := time.Parse(time.RFC3339Nano, s); err != nil {
+			bad = append(bad, problem.Violation{Field: "at", Message: problem.InvalidValue})
+		} else {
+			in.At = &v
+		}
+	}
+	return bad
 }
 
 // OnMyWayMinutes is OnMyWay's minutes: one of 15, 30, 45.
@@ -613,24 +738,8 @@ type onMyWayWire struct {
 func (w onMyWayWire) Validate() (onMyWayWire, error) {
 	var in OnMyWay
 	var bad []problem.Violation
-	if s := strings.TrimSpace(contractString(w.ID)); s == "" {
-		bad = append(bad, problem.Violation{Field: "id", Message: problem.MustNotBeEmpty})
-	} else {
-		if v, err := uuid.Parse(s); err != nil {
-			bad = append(bad, problem.Violation{Field: "id", Message: problem.InvalidValue})
-		} else {
-			in.ID = v
-		}
-	}
-	if s := strings.TrimSpace(contractString(w.Minutes)); s == "" {
-		bad = append(bad, problem.Violation{Field: "minutes", Message: problem.MustNotBeEmpty})
-	} else {
-		if v := OnMyWayMinutes(s); !slices.Contains([]OnMyWayMinutes{OnMyWayMinutes15, OnMyWayMinutes30, OnMyWayMinutes45}, v) {
-			bad = append(bad, problem.Violation{Field: "minutes", Message: "Must be one of 15, 30, 45"})
-		} else {
-			in.Minutes = v
-		}
-	}
+	bad = append(bad, w.checkID(&in)...)
+	bad = append(bad, w.checkMinutes(&in)...)
 	if len(bad) > 0 {
 		return w, problem.Validation(bad...)
 	}
@@ -640,6 +749,36 @@ func (w onMyWayWire) Validate() (onMyWayWire, error) {
 	}
 	w.clean = clean
 	return w, nil
+}
+
+// checkID converts the id field into in; it answers what is wrong with it.
+func (w onMyWayWire) checkID(in *OnMyWay) []problem.Violation {
+	var bad []problem.Violation
+	if s := strings.TrimSpace(contractString(w.ID)); s == "" {
+		bad = append(bad, problem.Violation{Field: "id", Message: problem.MustNotBeEmpty})
+	} else {
+		if v, err := uuid.Parse(s); err != nil {
+			bad = append(bad, problem.Violation{Field: "id", Message: problem.InvalidValue})
+		} else {
+			in.ID = v
+		}
+	}
+	return bad
+}
+
+// checkMinutes converts the minutes field into in; it answers what is wrong with it.
+func (w onMyWayWire) checkMinutes(in *OnMyWay) []problem.Violation {
+	var bad []problem.Violation
+	if s := strings.TrimSpace(contractString(w.Minutes)); s == "" {
+		bad = append(bad, problem.Violation{Field: "minutes", Message: problem.MustNotBeEmpty})
+	} else {
+		if v := OnMyWayMinutes(s); !slices.Contains([]OnMyWayMinutes{OnMyWayMinutes15, OnMyWayMinutes30, OnMyWayMinutes45}, v) {
+			bad = append(bad, problem.Violation{Field: "minutes", Message: mustBeOneOf153045})
+		} else {
+			in.Minutes = v
+		}
+	}
+	return bad
 }
 
 // CorrectTimes is the correctTimes command's input, its shape checked. Its Validate, written beside the
@@ -662,33 +801,9 @@ type correctTimesWire struct {
 func (w correctTimesWire) Validate() (correctTimesWire, error) {
 	var in CorrectTimes
 	var bad []problem.Violation
-	if s := strings.TrimSpace(contractString(w.ID)); s == "" {
-		bad = append(bad, problem.Violation{Field: "id", Message: problem.MustNotBeEmpty})
-	} else {
-		if v, err := uuid.Parse(s); err != nil {
-			bad = append(bad, problem.Violation{Field: "id", Message: problem.InvalidValue})
-		} else {
-			in.ID = v
-		}
-	}
-	if s := strings.TrimSpace(contractString(w.ArrivedAt)); s == "" {
-		bad = append(bad, problem.Violation{Field: "arrivedAt", Message: problem.MustNotBeEmpty})
-	} else {
-		if v, err := time.Parse(time.RFC3339Nano, s); err != nil {
-			bad = append(bad, problem.Violation{Field: "arrivedAt", Message: problem.InvalidValue})
-		} else {
-			in.ArrivedAt = v
-		}
-	}
-	if s := strings.TrimSpace(contractString(w.DoneAt)); s == "" {
-		bad = append(bad, problem.Violation{Field: "doneAt", Message: problem.MustNotBeEmpty})
-	} else {
-		if v, err := time.Parse(time.RFC3339Nano, s); err != nil {
-			bad = append(bad, problem.Violation{Field: "doneAt", Message: problem.InvalidValue})
-		} else {
-			in.DoneAt = v
-		}
-	}
+	bad = append(bad, w.checkID(&in)...)
+	bad = append(bad, w.checkArrivedAt(&in)...)
+	bad = append(bad, w.checkDoneAt(&in)...)
 	if len(bad) > 0 {
 		return w, problem.Validation(bad...)
 	}
@@ -698,6 +813,51 @@ func (w correctTimesWire) Validate() (correctTimesWire, error) {
 	}
 	w.clean = clean
 	return w, nil
+}
+
+// checkID converts the id field into in; it answers what is wrong with it.
+func (w correctTimesWire) checkID(in *CorrectTimes) []problem.Violation {
+	var bad []problem.Violation
+	if s := strings.TrimSpace(contractString(w.ID)); s == "" {
+		bad = append(bad, problem.Violation{Field: "id", Message: problem.MustNotBeEmpty})
+	} else {
+		if v, err := uuid.Parse(s); err != nil {
+			bad = append(bad, problem.Violation{Field: "id", Message: problem.InvalidValue})
+		} else {
+			in.ID = v
+		}
+	}
+	return bad
+}
+
+// checkArrivedAt converts the arrivedAt field into in; it answers what is wrong with it.
+func (w correctTimesWire) checkArrivedAt(in *CorrectTimes) []problem.Violation {
+	var bad []problem.Violation
+	if s := strings.TrimSpace(contractString(w.ArrivedAt)); s == "" {
+		bad = append(bad, problem.Violation{Field: "arrivedAt", Message: problem.MustNotBeEmpty})
+	} else {
+		if v, err := time.Parse(time.RFC3339Nano, s); err != nil {
+			bad = append(bad, problem.Violation{Field: "arrivedAt", Message: problem.InvalidValue})
+		} else {
+			in.ArrivedAt = v
+		}
+	}
+	return bad
+}
+
+// checkDoneAt converts the doneAt field into in; it answers what is wrong with it.
+func (w correctTimesWire) checkDoneAt(in *CorrectTimes) []problem.Violation {
+	var bad []problem.Violation
+	if s := strings.TrimSpace(contractString(w.DoneAt)); s == "" {
+		bad = append(bad, problem.Violation{Field: "doneAt", Message: problem.MustNotBeEmpty})
+	} else {
+		if v, err := time.Parse(time.RFC3339Nano, s); err != nil {
+			bad = append(bad, problem.Violation{Field: "doneAt", Message: problem.InvalidValue})
+		} else {
+			in.DoneAt = v
+		}
+	}
+	return bad
 }
 
 // Handlers are the feature's endpoints, one method each, as its contract types them.
@@ -721,7 +881,7 @@ type Handlers interface {
 func Endpoints(h Handlers) []cqrs.Endpoint {
 	return []cqrs.Endpoint{
 		cqrs.Query[jobsArgsWire, JobRow]{
-			Name: "jobs", Permission: "jobs.read", DependsOn: []string{"jobsChanged"},
+			Name: "jobs", Permission: JobsRead, DependsOn: []string{"jobsChanged"},
 			Paging: page.Config{SortFields: []string{"NUMBER", "DAY"}, DefaultSort: "NUMBER", DefaultSize: 25, MaxSize: 0, NoTiebreak: true},
 			Run: func(ctx context.Context, db page.Querier, caller *authn.Principal, req page.Request, search string, w jobsArgsWire) (page.Page[JobRow], error) {
 				args, err := w.parse()
@@ -732,14 +892,14 @@ func Endpoints(h Handlers) []cqrs.Endpoint {
 			},
 		},
 		cqrs.Query[cqrs.NoArgs, MyJobRow]{
-			Name: "myJobs", Permission: "jobs.work", DependsOn: []string{"jobsChanged"},
+			Name: "myJobs", Permission: JobsWork, DependsOn: []string{"jobsChanged"},
 			Paging: page.Config{SortFields: []string{"TIME"}, DefaultSort: "TIME", DefaultSize: 50, MaxSize: 0, NoTiebreak: true},
 			Run: func(ctx context.Context, db page.Querier, caller *authn.Principal, req page.Request, _ string, _ cqrs.NoArgs) (page.Page[MyJobRow], error) {
 				return h.MyJobs(ctx, db, caller, req)
 			},
 		},
 		cqrs.Lookup[jobArgsWire, Job]{
-			Name: "job", Permission: "jobs.read", DependsOn: []string{"jobsChanged"},
+			Name: "job", Permission: JobsRead, DependsOn: []string{"jobsChanged"},
 			Run: func(ctx context.Context, db page.Querier, caller *authn.Principal, w jobArgsWire) (Job, error) {
 				args, err := w.parse()
 				if err != nil {
@@ -750,7 +910,7 @@ func Endpoints(h Handlers) []cqrs.Endpoint {
 			},
 		},
 		cqrs.Lookup[myJobArgsWire, MyJob]{
-			Name: "myJob", Permission: "jobs.work", DependsOn: []string{"jobsChanged"},
+			Name: "myJob", Permission: JobsWork, DependsOn: []string{"jobsChanged"},
 			Run: func(ctx context.Context, db page.Querier, caller *authn.Principal, w myJobArgsWire) (MyJob, error) {
 				args, err := w.parse()
 				if err != nil {
@@ -761,49 +921,49 @@ func Endpoints(h Handlers) []cqrs.Endpoint {
 			},
 		},
 		cqrs.Lookup[cqrs.NoArgs, Plumbers]{
-			Name: "plumbers", Permission: "jobs.manage", DependsOn: []string{},
+			Name: "plumbers", Permission: JobsManage, DependsOn: []string{},
 			Run: func(ctx context.Context, db page.Querier, caller *authn.Principal, _ cqrs.NoArgs) (Plumbers, error) {
 				return h.Plumbers(ctx, db, caller)
 			},
 		},
 		cqrs.Lookup[cqrs.NoArgs, JobSummary]{
-			Name: "jobSummary", Permission: "jobs.read", DependsOn: []string{"jobsChanged"},
+			Name: "jobSummary", Permission: JobsRead, DependsOn: []string{"jobsChanged"},
 			Run: func(ctx context.Context, db page.Querier, caller *authn.Principal, _ cqrs.NoArgs) (JobSummary, error) {
 				return h.JobSummary(ctx, db, caller)
 			},
 		},
 		cqrs.Command[scheduleJobWire, JobChanged]{
-			Name: "scheduleJob", Permission: "jobs.manage", Emits: []string{"jobsChanged"},
+			Name: "scheduleJob", Permission: JobsManage, Emits: []string{"jobsChanged"},
 			Run: func(ctx context.Context, tx pgx.Tx, caller *authn.Principal, w scheduleJobWire) (JobChanged, error) {
 				return h.ScheduleJob(ctx, tx, caller, w.clean)
 			},
 		},
 		cqrs.Command[cancelJobWire, JobChanged]{
-			Name: "cancelJob", Permission: "jobs.manage", Emits: []string{"jobsChanged"},
+			Name: "cancelJob", Permission: JobsManage, Emits: []string{"jobsChanged"},
 			Run: func(ctx context.Context, tx pgx.Tx, caller *authn.Principal, w cancelJobWire) (JobChanged, error) {
 				return h.CancelJob(ctx, tx, caller, w.clean)
 			},
 		},
 		cqrs.Command[markArrivedWire, JobChanged]{
-			Name: "markArrived", Permission: "jobs.work", Emits: []string{"jobsChanged"},
+			Name: "markArrived", Permission: JobsWork, Emits: []string{"jobsChanged"},
 			Run: func(ctx context.Context, tx pgx.Tx, caller *authn.Principal, w markArrivedWire) (JobChanged, error) {
 				return h.MarkArrived(ctx, tx, caller, w.clean)
 			},
 		},
 		cqrs.Command[markDoneWire, JobChanged]{
-			Name: "markDone", Permission: "jobs.work", Emits: []string{"jobsChanged"},
+			Name: "markDone", Permission: JobsWork, Emits: []string{"jobsChanged"},
 			Run: func(ctx context.Context, tx pgx.Tx, caller *authn.Principal, w markDoneWire) (JobChanged, error) {
 				return h.MarkDone(ctx, tx, caller, w.clean)
 			},
 		},
 		cqrs.Command[onMyWayWire, JobChanged]{
-			Name: "onMyWay", Permission: "jobs.work", Emits: []string{},
+			Name: "onMyWay", Permission: JobsWork, Emits: []string{},
 			Run: func(ctx context.Context, tx pgx.Tx, caller *authn.Principal, w onMyWayWire) (JobChanged, error) {
 				return h.OnMyWay(ctx, tx, caller, w.clean)
 			},
 		},
 		cqrs.Command[correctTimesWire, JobChanged]{
-			Name: "correctTimes", Permission: "jobs.manage", Emits: []string{"jobsChanged"},
+			Name: "correctTimes", Permission: JobsManage, Emits: []string{"jobsChanged"},
 			Run: func(ctx context.Context, tx pgx.Tx, caller *authn.Principal, w correctTimesWire) (JobChanged, error) {
 				return h.CorrectTimes(ctx, tx, caller, w.clean)
 			},

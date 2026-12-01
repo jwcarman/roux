@@ -36,6 +36,11 @@ const (
 	ThingsChanged = "thingsChanged"
 )
 
+// What a violation says about a choice, in the browser's words.
+const (
+	mustBeOneOfSmallLarge = "Must be one of small, large"
+)
+
 // ThingRowSize is ThingRow's size: one of small, large.
 type ThingRowSize string
 
@@ -103,13 +108,33 @@ type thingsArgsWire struct {
 func (w thingsArgsWire) parse() (ThingsArgs, error) {
 	var a ThingsArgs
 	var bad []problem.Violation
+	bad = append(bad, w.parseSize(&a)...)
+	bad = append(bad, w.parseFrom(&a)...)
+	bad = append(bad, w.parseOwner(&a)...)
+	bad = append(bad, w.parseMaker(&a)...)
+	bad = append(bad, w.parseLine(&a)...)
+	if len(bad) > 0 {
+		return a, problem.Validation(bad...)
+	}
+	return a, nil
+}
+
+// parseSize reads the size arg into a; it answers what is wrong with it.
+func (w thingsArgsWire) parseSize(a *ThingsArgs) []problem.Violation {
+	var bad []problem.Violation
 	if s := strings.TrimSpace(w.Size); s != "" {
 		if v := ThingsArgsSize(s); !slices.Contains([]ThingsArgsSize{ThingsArgsSizeSmall, ThingsArgsSizeLarge}, v) {
-			bad = append(bad, problem.Violation{Field: "size", Message: "Must be one of small, large"})
+			bad = append(bad, problem.Violation{Field: "size", Message: mustBeOneOfSmallLarge})
 		} else {
 			a.Size = &v
 		}
 	}
+	return bad
+}
+
+// parseFrom reads the from arg into a; it answers what is wrong with it.
+func (w thingsArgsWire) parseFrom(a *ThingsArgs) []problem.Violation {
+	var bad []problem.Violation
 	if s := strings.TrimSpace(w.From); s != "" {
 		if v, err := time.Parse(time.DateOnly, s); err != nil {
 			bad = append(bad, problem.Violation{Field: "from", Message: problem.BadFormat})
@@ -117,6 +142,12 @@ func (w thingsArgsWire) parse() (ThingsArgs, error) {
 			a.From = &v
 		}
 	}
+	return bad
+}
+
+// parseOwner reads the owner arg into a; it answers what is wrong with it.
+func (w thingsArgsWire) parseOwner(a *ThingsArgs) []problem.Violation {
+	var bad []problem.Violation
 	if s := strings.TrimSpace(w.Owner); s != "" {
 		if v, err := uuid.Parse(s); err != nil {
 			bad = append(bad, problem.Violation{Field: "owner", Message: problem.InvalidValue})
@@ -124,6 +155,12 @@ func (w thingsArgsWire) parse() (ThingsArgs, error) {
 			a.Owner = &v
 		}
 	}
+	return bad
+}
+
+// parseMaker reads the maker arg into a; it answers what is wrong with it.
+func (w thingsArgsWire) parseMaker(a *ThingsArgs) []problem.Violation {
+	var bad []problem.Violation
 	if s := strings.TrimSpace(w.Maker); s != "" {
 		if m := problem.Email(s); m != "" {
 			bad = append(bad, problem.Violation{Field: "maker", Message: m})
@@ -132,6 +169,12 @@ func (w thingsArgsWire) parse() (ThingsArgs, error) {
 			a.Maker = &v
 		}
 	}
+	return bad
+}
+
+// parseLine reads the line arg into a; it answers what is wrong with it.
+func (w thingsArgsWire) parseLine(a *ThingsArgs) []problem.Violation {
+	var bad []problem.Violation
 	if s := strings.TrimSpace(w.Line); s != "" {
 		if m := problem.Phone(s); m != "" {
 			bad = append(bad, problem.Violation{Field: "line", Message: m})
@@ -140,10 +183,7 @@ func (w thingsArgsWire) parse() (ThingsArgs, error) {
 			a.Line = &v
 		}
 	}
-	if len(bad) > 0 {
-		return a, problem.Validation(bad...)
-	}
-	return a, nil
+	return bad
 }
 
 // ThingsSort is how the things query may be sorted: the sortBy words a client sends.
@@ -172,6 +212,16 @@ type thingHistoryArgsWire struct {
 func (w thingHistoryArgsWire) parse() (ThingHistoryArgs, error) {
 	var a ThingHistoryArgs
 	var bad []problem.Violation
+	bad = append(bad, w.parseID(&a)...)
+	if len(bad) > 0 {
+		return a, problem.Validation(bad...)
+	}
+	return a, nil
+}
+
+// parseID reads the id arg into a; it answers what is wrong with it.
+func (w thingHistoryArgsWire) parseID(a *ThingHistoryArgs) []problem.Violation {
+	var bad []problem.Violation
 	if s := strings.TrimSpace(w.ID); s == "" {
 		bad = append(bad, problem.Violation{Field: "id", Message: problem.MustNotBeEmpty})
 	} else {
@@ -181,10 +231,7 @@ func (w thingHistoryArgsWire) parse() (ThingHistoryArgs, error) {
 			a.ID = v
 		}
 	}
-	if len(bad) > 0 {
-		return a, problem.Validation(bad...)
-	}
-	return a, nil
+	return bad
 }
 
 // ThingArgs are the thing endpoint's args.
@@ -199,6 +246,16 @@ type thingArgsWire struct {
 func (w thingArgsWire) parse() (ThingArgs, error) {
 	var a ThingArgs
 	var bad []problem.Violation
+	bad = append(bad, w.parseID(&a)...)
+	if len(bad) > 0 {
+		return a, problem.Validation(bad...)
+	}
+	return a, nil
+}
+
+// parseID reads the id arg into a; it answers what is wrong with it.
+func (w thingArgsWire) parseID(a *ThingArgs) []problem.Violation {
+	var bad []problem.Violation
 	if s := strings.TrimSpace(w.ID); s == "" {
 		bad = append(bad, problem.Violation{Field: "id", Message: problem.MustNotBeEmpty})
 	} else {
@@ -208,10 +265,7 @@ func (w thingArgsWire) parse() (ThingArgs, error) {
 			a.ID = v
 		}
 	}
-	if len(bad) > 0 {
-		return a, problem.Validation(bad...)
-	}
-	return a, nil
+	return bad
 }
 
 // SharedPartArgs are the sharedPart endpoint's args.
@@ -226,15 +280,22 @@ type sharedPartArgsWire struct {
 func (w sharedPartArgsWire) parse() (SharedPartArgs, error) {
 	var a SharedPartArgs
 	var bad []problem.Violation
+	bad = append(bad, w.parsePart(&a)...)
+	if len(bad) > 0 {
+		return a, problem.Validation(bad...)
+	}
+	return a, nil
+}
+
+// parsePart reads the part arg into a; it answers what is wrong with it.
+func (w sharedPartArgsWire) parsePart(a *SharedPartArgs) []problem.Violation {
+	var bad []problem.Violation
 	if s := strings.TrimSpace(w.Part); s == "" {
 		bad = append(bad, problem.Violation{Field: "part", Message: problem.MustNotBeBlank})
 	} else {
 		a.Part = s
 	}
-	if len(bad) > 0 {
-		return a, problem.Validation(bad...)
-	}
-	return a, nil
+	return bad
 }
 
 // AddThingSize is AddThing's size: one of small, large.
@@ -271,6 +332,26 @@ type addThingWire struct {
 func (w addThingWire) Validate() (addThingWire, error) {
 	var in AddThing
 	var bad []problem.Violation
+	bad = append(bad, w.checkName(&in)...)
+	bad = append(bad, w.checkSize(&in)...)
+	bad = append(bad, w.checkMadeOn(&in)...)
+	bad = append(bad, w.checkAt(&in)...)
+	bad = append(bad, w.checkTags(&in)...)
+	bad = append(bad, w.checkOwnerIDs(&in)...)
+	if len(bad) > 0 {
+		return w, problem.Validation(bad...)
+	}
+	clean, err := in.Validate()
+	if err != nil {
+		return w, err
+	}
+	w.clean = clean
+	return w, nil
+}
+
+// checkName converts the name field into in; it answers what is wrong with it.
+func (w addThingWire) checkName(in *AddThing) []problem.Violation {
+	var bad []problem.Violation
 	if w.Name != nil {
 		if s := strings.TrimSpace(*w.Name); s != "" {
 			in.Name = s
@@ -279,15 +360,27 @@ func (w addThingWire) Validate() (addThingWire, error) {
 	if in.Name == "" {
 		bad = append(bad, problem.Violation{Field: "name", Message: problem.MustNotBeBlank})
 	}
+	return bad
+}
+
+// checkSize converts the size field into in; it answers what is wrong with it.
+func (w addThingWire) checkSize(in *AddThing) []problem.Violation {
+	var bad []problem.Violation
 	if s := strings.TrimSpace(contractString(w.Size)); s == "" {
 		bad = append(bad, problem.Violation{Field: "size", Message: problem.MustNotBeEmpty})
 	} else {
 		if v := AddThingSize(s); !slices.Contains([]AddThingSize{AddThingSizeSmall, AddThingSizeLarge}, v) {
-			bad = append(bad, problem.Violation{Field: "size", Message: "Must be one of small, large"})
+			bad = append(bad, problem.Violation{Field: "size", Message: mustBeOneOfSmallLarge})
 		} else {
 			in.Size = v
 		}
 	}
+	return bad
+}
+
+// checkMadeOn converts the madeOn field into in; it answers what is wrong with it.
+func (w addThingWire) checkMadeOn(in *AddThing) []problem.Violation {
+	var bad []problem.Violation
 	if s := strings.TrimSpace(contractString(w.MadeOn)); s == "" {
 		bad = append(bad, problem.Violation{Field: "madeOn", Message: problem.MustNotBeEmpty})
 	} else {
@@ -297,6 +390,12 @@ func (w addThingWire) Validate() (addThingWire, error) {
 			in.MadeOn = v
 		}
 	}
+	return bad
+}
+
+// checkAt converts the at field into in; it answers what is wrong with it.
+func (w addThingWire) checkAt(in *AddThing) []problem.Violation {
+	var bad []problem.Violation
 	if s := strings.TrimSpace(contractString(w.At)); s != "" {
 		if !contractTimeOfDay.MatchString(s) {
 			bad = append(bad, problem.Violation{Field: "at", Message: problem.BadFormat})
@@ -305,6 +404,12 @@ func (w addThingWire) Validate() (addThingWire, error) {
 			in.At = &v
 		}
 	}
+	return bad
+}
+
+// checkTags converts the tags field into in; it answers what is wrong with it.
+func (w addThingWire) checkTags(in *AddThing) []problem.Violation {
+	var bad []problem.Violation
 	in.Tags = []string{}
 	for _, s := range w.Tags {
 		var one string
@@ -321,6 +426,12 @@ func (w addThingWire) Validate() (addThingWire, error) {
 		}
 		in.Tags = append(in.Tags, one)
 	}
+	return bad
+}
+
+// checkOwnerIDs converts the ownerIds field into in; it answers what is wrong with it.
+func (w addThingWire) checkOwnerIDs(in *AddThing) []problem.Violation {
+	var bad []problem.Violation
 	in.OwnerIDs = []uuid.UUID{}
 	for _, s := range w.OwnerIDs {
 		var one uuid.UUID
@@ -341,15 +452,7 @@ func (w addThingWire) Validate() (addThingWire, error) {
 		}
 		in.OwnerIDs = append(in.OwnerIDs, one)
 	}
-	if len(bad) > 0 {
-		return w, problem.Validation(bad...)
-	}
-	clean, err := in.Validate()
-	if err != nil {
-		return w, err
-	}
-	w.clean = clean
-	return w, nil
+	return bad
 }
 
 // ThingAdded is what the addThing command records: "Added {input.name}".
@@ -389,6 +492,25 @@ type noteThingWire struct {
 func (w noteThingWire) Validate() (noteThingWire, error) {
 	var in NoteThing
 	var bad []problem.Violation
+	bad = append(bad, w.checkTitle(&in)...)
+	bad = append(bad, w.checkNote(&in)...)
+	bad = append(bad, w.checkIDs(&in)...)
+	bad = append(bad, w.checkCount(&in)...)
+	bad = append(bad, w.checkWeight(&in)...)
+	if len(bad) > 0 {
+		return w, problem.Validation(bad...)
+	}
+	clean, err := in.Validate()
+	if err != nil {
+		return w, err
+	}
+	w.clean = clean
+	return w, nil
+}
+
+// checkTitle converts the title field into in; it answers what is wrong with it.
+func (w noteThingWire) checkTitle(in *NoteThing) []problem.Violation {
+	var bad []problem.Violation
 	if w.Title != nil {
 		if s := strings.TrimSpace(*w.Title); s != "" {
 			if m := problem.TextLength(s, 1, 5); m != "" {
@@ -400,6 +522,12 @@ func (w noteThingWire) Validate() (noteThingWire, error) {
 	if in.Title == "" {
 		bad = append(bad, problem.Violation{Field: "title", Message: problem.MustNotBeBlank})
 	}
+	return bad
+}
+
+// checkNote converts the note field into in; it answers what is wrong with it.
+func (w noteThingWire) checkNote(in *NoteThing) []problem.Violation {
+	var bad []problem.Violation
 	if w.Note != nil {
 		if s := strings.TrimSpace(*w.Note); s != "" {
 			if m := problem.TextLength(s, 0, 5); m != "" {
@@ -408,6 +536,12 @@ func (w noteThingWire) Validate() (noteThingWire, error) {
 			in.Note = &s
 		}
 	}
+	return bad
+}
+
+// checkIDs converts the ids field into in; it answers what is wrong with it.
+func (w noteThingWire) checkIDs(in *NoteThing) []problem.Violation {
+	var bad []problem.Violation
 	in.IDs = []uuid.UUID{}
 	for _, s := range w.IDs {
 		var one uuid.UUID
@@ -433,6 +567,12 @@ func (w noteThingWire) Validate() (noteThingWire, error) {
 	} else if m := problem.Range(float64(len(w.IDs)), new(int64(1)), new(int64(2))); m != "" {
 		bad = append(bad, problem.Violation{Field: "ids", Message: m})
 	}
+	return bad
+}
+
+// checkCount converts the count field into in; it answers what is wrong with it.
+func (w noteThingWire) checkCount(in *NoteThing) []problem.Violation {
+	var bad []problem.Violation
 	if w.Count == nil {
 		bad = append(bad, problem.Violation{Field: "count", Message: problem.MustNotBeEmpty})
 	} else {
@@ -443,6 +583,12 @@ func (w noteThingWire) Validate() (noteThingWire, error) {
 			bad = append(bad, problem.Violation{Field: "count", Message: m})
 		}
 	}
+	return bad
+}
+
+// checkWeight converts the weight field into in; it answers what is wrong with it.
+func (w noteThingWire) checkWeight(in *NoteThing) []problem.Violation {
+	var bad []problem.Violation
 	if w.Weight == nil {
 		bad = append(bad, problem.Violation{Field: "weight", Message: problem.MustNotBeEmpty})
 	} else {
@@ -453,15 +599,7 @@ func (w noteThingWire) Validate() (noteThingWire, error) {
 			bad = append(bad, problem.Violation{Field: "weight", Message: m})
 		}
 	}
-	if len(bad) > 0 {
-		return w, problem.Validation(bad...)
-	}
-	clean, err := in.Validate()
-	if err != nil {
-		return w, err
-	}
-	w.clean = clean
-	return w, nil
+	return bad
 }
 
 // PriceThing is the priceThing command's input, its shape checked. Its Validate, written beside the
@@ -485,26 +623,9 @@ type priceThingWire struct {
 func (w priceThingWire) Validate() (priceThingWire, error) {
 	var in PriceThing
 	var bad []problem.Violation
-	if w.Name != nil {
-		if s := strings.TrimSpace(*w.Name); s != "" {
-			in.Name = s
-		}
-	}
-	if in.Name == "" {
-		bad = append(bad, problem.Violation{Field: "name", Message: problem.MustNotBeBlank})
-	}
-	if m, present, msg := contractMoney(w.Price, w.currency); msg != "" {
-		bad = append(bad, problem.Violation{Field: "price", Message: msg})
-	} else if present {
-		in.Price = m
-	} else {
-		bad = append(bad, problem.Violation{Field: "price", Message: problem.MustNotBeEmpty})
-	}
-	if m, present, msg := contractMoney(w.Tip, w.currency); msg != "" {
-		bad = append(bad, problem.Violation{Field: "tip", Message: msg})
-	} else if present {
-		in.Tip = &m
-	}
+	bad = append(bad, w.checkName(&in)...)
+	bad = append(bad, w.checkPrice(&in)...)
+	bad = append(bad, w.checkTip(&in)...)
 	if len(bad) > 0 {
 		return w, problem.Validation(bad...)
 	}
@@ -514,6 +635,44 @@ func (w priceThingWire) Validate() (priceThingWire, error) {
 	}
 	w.clean = clean
 	return w, nil
+}
+
+// checkName converts the name field into in; it answers what is wrong with it.
+func (w priceThingWire) checkName(in *PriceThing) []problem.Violation {
+	var bad []problem.Violation
+	if w.Name != nil {
+		if s := strings.TrimSpace(*w.Name); s != "" {
+			in.Name = s
+		}
+	}
+	if in.Name == "" {
+		bad = append(bad, problem.Violation{Field: "name", Message: problem.MustNotBeBlank})
+	}
+	return bad
+}
+
+// checkPrice converts the price field into in; it answers what is wrong with it.
+func (w priceThingWire) checkPrice(in *PriceThing) []problem.Violation {
+	var bad []problem.Violation
+	if m, present, msg := contractMoney(w.Price, w.currency); msg != "" {
+		bad = append(bad, problem.Violation{Field: "price", Message: msg})
+	} else if present {
+		in.Price = m
+	} else {
+		bad = append(bad, problem.Violation{Field: "price", Message: problem.MustNotBeEmpty})
+	}
+	return bad
+}
+
+// checkTip converts the tip field into in; it answers what is wrong with it.
+func (w priceThingWire) checkTip(in *PriceThing) []problem.Violation {
+	var bad []problem.Violation
+	if m, present, msg := contractMoney(w.Tip, w.currency); msg != "" {
+		bad = append(bad, problem.Violation{Field: "tip", Message: msg})
+	} else if present {
+		in.Tip = &m
+	}
+	return bad
 }
 
 // Amounts names priceThing's inputs that are amounts of money (cqrs.Priced).
@@ -538,6 +697,21 @@ type likeThingWire struct {
 func (w likeThingWire) Validate() (likeThingWire, error) {
 	var in LikeThing
 	var bad []problem.Violation
+	bad = append(bad, w.checkNote(&in)...)
+	if len(bad) > 0 {
+		return w, problem.Validation(bad...)
+	}
+	clean, err := in.Validate()
+	if err != nil {
+		return w, err
+	}
+	w.clean = clean
+	return w, nil
+}
+
+// checkNote converts the note field into in; it answers what is wrong with it.
+func (w likeThingWire) checkNote(in *LikeThing) []problem.Violation {
+	var bad []problem.Violation
 	if w.Note != nil {
 		if s := strings.TrimSpace(*w.Note); s != "" {
 			if m := problem.TextLength(s, 1, 20); m != "" {
@@ -549,15 +723,7 @@ func (w likeThingWire) Validate() (likeThingWire, error) {
 	if in.Note == "" {
 		bad = append(bad, problem.Violation{Field: "note", Message: problem.MustNotBeBlank})
 	}
-	if len(bad) > 0 {
-		return w, problem.Validation(bad...)
-	}
-	clean, err := in.Validate()
-	if err != nil {
-		return w, err
-	}
-	w.clean = clean
-	return w, nil
+	return bad
 }
 
 // ShapeThingSize is ShapeThing's size: one of small, large.
@@ -604,6 +770,31 @@ type shapeThingWire struct {
 func (w shapeThingWire) Validate() (shapeThingWire, error) {
 	var in ShapeThing
 	var bad []problem.Violation
+	bad = append(bad, w.checkDay(&in)...)
+	bad = append(bad, w.checkAt(&in)...)
+	bad = append(bad, w.checkCount(&in)...)
+	bad = append(bad, w.checkWeight(&in)...)
+	bad = append(bad, w.checkFlag(&in)...)
+	bad = append(bad, w.checkOwner(&in)...)
+	bad = append(bad, w.checkWhen(&in)...)
+	bad = append(bad, w.checkSize(&in)...)
+	bad = append(bad, w.checkLabel(&in)...)
+	bad = append(bad, w.checkMail(&in)...)
+	bad = append(bad, w.checkCall(&in)...)
+	if len(bad) > 0 {
+		return w, problem.Validation(bad...)
+	}
+	clean, err := in.Validate()
+	if err != nil {
+		return w, err
+	}
+	w.clean = clean
+	return w, nil
+}
+
+// checkDay converts the day field into in; it answers what is wrong with it.
+func (w shapeThingWire) checkDay(in *ShapeThing) []problem.Violation {
+	var bad []problem.Violation
 	if s := strings.TrimSpace(contractString(w.Day)); s == "" {
 		bad = append(bad, problem.Violation{Field: "day", Message: problem.MustNotBeEmpty})
 	} else {
@@ -613,6 +804,12 @@ func (w shapeThingWire) Validate() (shapeThingWire, error) {
 			in.Day = v
 		}
 	}
+	return bad
+}
+
+// checkAt converts the at field into in; it answers what is wrong with it.
+func (w shapeThingWire) checkAt(in *ShapeThing) []problem.Violation {
+	var bad []problem.Violation
 	if s := strings.TrimSpace(contractString(w.At)); s == "" {
 		bad = append(bad, problem.Violation{Field: "at", Message: problem.MustNotBeEmpty})
 	} else {
@@ -622,21 +819,45 @@ func (w shapeThingWire) Validate() (shapeThingWire, error) {
 			in.At = s
 		}
 	}
+	return bad
+}
+
+// checkCount converts the count field into in; it answers what is wrong with it.
+func (w shapeThingWire) checkCount(in *ShapeThing) []problem.Violation {
+	var bad []problem.Violation
 	if w.Count == nil {
 		bad = append(bad, problem.Violation{Field: "count", Message: problem.MustNotBeEmpty})
 	} else {
 		in.Count = *w.Count
 	}
+	return bad
+}
+
+// checkWeight converts the weight field into in; it answers what is wrong with it.
+func (w shapeThingWire) checkWeight(in *ShapeThing) []problem.Violation {
+	var bad []problem.Violation
 	if w.Weight == nil {
 		bad = append(bad, problem.Violation{Field: "weight", Message: problem.MustNotBeEmpty})
 	} else {
 		in.Weight = *w.Weight
 	}
+	return bad
+}
+
+// checkFlag converts the flag field into in; it answers what is wrong with it.
+func (w shapeThingWire) checkFlag(in *ShapeThing) []problem.Violation {
+	var bad []problem.Violation
 	if w.Flag == nil {
 		bad = append(bad, problem.Violation{Field: "flag", Message: problem.MustNotBeEmpty})
 	} else {
 		in.Flag = *w.Flag
 	}
+	return bad
+}
+
+// checkOwner converts the owner field into in; it answers what is wrong with it.
+func (w shapeThingWire) checkOwner(in *ShapeThing) []problem.Violation {
+	var bad []problem.Violation
 	if s := strings.TrimSpace(contractString(w.Owner)); s == "" {
 		bad = append(bad, problem.Violation{Field: "owner", Message: problem.MustNotBeEmpty})
 	} else {
@@ -646,6 +867,12 @@ func (w shapeThingWire) Validate() (shapeThingWire, error) {
 			in.Owner = v
 		}
 	}
+	return bad
+}
+
+// checkWhen converts the when field into in; it answers what is wrong with it.
+func (w shapeThingWire) checkWhen(in *ShapeThing) []problem.Violation {
+	var bad []problem.Violation
 	if s := strings.TrimSpace(contractString(w.When)); s == "" {
 		bad = append(bad, problem.Violation{Field: "when", Message: problem.MustNotBeEmpty})
 	} else {
@@ -655,15 +882,27 @@ func (w shapeThingWire) Validate() (shapeThingWire, error) {
 			in.When = v
 		}
 	}
+	return bad
+}
+
+// checkSize converts the size field into in; it answers what is wrong with it.
+func (w shapeThingWire) checkSize(in *ShapeThing) []problem.Violation {
+	var bad []problem.Violation
 	if s := strings.TrimSpace(contractString(w.Size)); s == "" {
 		bad = append(bad, problem.Violation{Field: "size", Message: problem.MustNotBeEmpty})
 	} else {
 		if v := ShapeThingSize(s); !slices.Contains([]ShapeThingSize{ShapeThingSizeSmall, ShapeThingSizeLarge}, v) {
-			bad = append(bad, problem.Violation{Field: "size", Message: "Must be one of small, large"})
+			bad = append(bad, problem.Violation{Field: "size", Message: mustBeOneOfSmallLarge})
 		} else {
 			in.Size = v
 		}
 	}
+	return bad
+}
+
+// checkLabel converts the label field into in; it answers what is wrong with it.
+func (w shapeThingWire) checkLabel(in *ShapeThing) []problem.Violation {
+	var bad []problem.Violation
 	if w.Label != nil {
 		if s := strings.TrimSpace(*w.Label); s != "" {
 			in.Label = s
@@ -672,6 +911,12 @@ func (w shapeThingWire) Validate() (shapeThingWire, error) {
 	if in.Label == "" {
 		bad = append(bad, problem.Violation{Field: "label", Message: problem.MustNotBeBlank})
 	}
+	return bad
+}
+
+// checkMail converts the mail field into in; it answers what is wrong with it.
+func (w shapeThingWire) checkMail(in *ShapeThing) []problem.Violation {
+	var bad []problem.Violation
 	if w.Mail != nil {
 		if s := strings.TrimSpace(*w.Mail); s != "" {
 			if m := problem.Email(s); m != "" {
@@ -683,6 +928,12 @@ func (w shapeThingWire) Validate() (shapeThingWire, error) {
 	if in.Mail == "" {
 		bad = append(bad, problem.Violation{Field: "mail", Message: problem.MustNotBeBlank})
 	}
+	return bad
+}
+
+// checkCall converts the call field into in; it answers what is wrong with it.
+func (w shapeThingWire) checkCall(in *ShapeThing) []problem.Violation {
+	var bad []problem.Violation
 	if w.Call != nil {
 		if s := strings.TrimSpace(*w.Call); s != "" {
 			if m := problem.Phone(s); m != "" {
@@ -694,15 +945,7 @@ func (w shapeThingWire) Validate() (shapeThingWire, error) {
 	if in.Call == "" {
 		bad = append(bad, problem.Violation{Field: "call", Message: problem.MustNotBeBlank})
 	}
-	if len(bad) > 0 {
-		return w, problem.Validation(bad...)
-	}
-	clean, err := in.Validate()
-	if err != nil {
-		return w, err
-	}
-	w.clean = clean
-	return w, nil
+	return bad
 }
 
 // Handlers are the feature's endpoints, one method each, as its contract types them.
@@ -728,7 +971,7 @@ type Handlers interface {
 func Endpoints(h Handlers) []cqrs.Endpoint {
 	return []cqrs.Endpoint{
 		cqrs.Query[thingsArgsWire, ThingRow]{
-			Name: "things", Permission: "things.read", DependsOn: []string{"thingsChanged"},
+			Name: "things", Permission: ThingsRead, DependsOn: []string{"thingsChanged"},
 			Paging: page.Config{SortFields: []string{"NAME"}, DefaultSort: "NAME", DefaultSize: 2, MaxSize: 3, NoTiebreak: true},
 			Run: func(ctx context.Context, db page.Querier, caller *authn.Principal, req page.Request, search string, w thingsArgsWire) (page.Page[ThingRow], error) {
 				args, err := w.parse()
@@ -746,7 +989,7 @@ func Endpoints(h Handlers) []cqrs.Endpoint {
 			},
 		},
 		cqrs.Query[thingHistoryArgsWire, activity.Entry]{
-			Name: "thingHistory", Permission: "things.read", DependsOn: []string{"thingsChanged"},
+			Name: "thingHistory", Permission: ThingsRead, DependsOn: []string{"thingsChanged"},
 			Paging: page.Config{SortFields: []string{}, DefaultSort: "", DefaultSize: 0, MaxSize: 0, NoTiebreak: true},
 			Run: func(ctx context.Context, db page.Querier, caller *authn.Principal, req page.Request, _ string, w thingHistoryArgsWire) (page.Page[activity.Entry], error) {
 				args, err := w.parse()
@@ -757,7 +1000,7 @@ func Endpoints(h Handlers) []cqrs.Endpoint {
 			},
 		},
 		cqrs.Lookup[thingArgsWire, ThingRow]{
-			Name: "thing", Permission: "things.read", DependsOn: []string{"thingsChanged"},
+			Name: "thing", Permission: ThingsRead, DependsOn: []string{"thingsChanged"},
 			Run: func(ctx context.Context, db page.Querier, caller *authn.Principal, w thingArgsWire) (ThingRow, error) {
 				args, err := w.parse()
 				if err != nil {
@@ -768,7 +1011,7 @@ func Endpoints(h Handlers) []cqrs.Endpoint {
 			},
 		},
 		cqrs.Lookup[cqrs.NoArgs, Added]{
-			Name: "thingCount", Permission: "things.read", DependsOn: []string{"thingsChanged"},
+			Name: "thingCount", Permission: ThingsRead, DependsOn: []string{"thingsChanged"},
 			Run: func(ctx context.Context, db page.Querier, caller *authn.Principal, _ cqrs.NoArgs) (Added, error) {
 				return h.ThingCount(ctx, db, caller)
 			},
@@ -791,7 +1034,7 @@ func Endpoints(h Handlers) []cqrs.Endpoint {
 			},
 		},
 		cqrs.Command[addThingWire, Added]{
-			Name: "addThing", Permission: "things.write", Emits: []string{"thingsChanged", "activityRecorded"},
+			Name: "addThing", Permission: ThingsWrite, Emits: []string{"thingsChanged", "activityRecorded"},
 			Run: func(ctx context.Context, tx pgx.Tx, caller *authn.Principal, w addThingWire) (Added, error) {
 				out, err := h.AddThing(ctx, tx, caller, w.clean)
 				if err != nil {
@@ -808,13 +1051,13 @@ func Endpoints(h Handlers) []cqrs.Endpoint {
 			},
 		},
 		cqrs.Command[noteThingWire, Added]{
-			Name: "noteThing", Permission: "things.write", Emits: []string{"thingsChanged"},
+			Name: "noteThing", Permission: ThingsWrite, Emits: []string{"thingsChanged"},
 			Run: func(ctx context.Context, tx pgx.Tx, caller *authn.Principal, w noteThingWire) (Added, error) {
 				return h.NoteThing(ctx, tx, caller, w.clean)
 			},
 		},
 		cqrs.Command[priceThingWire, Added]{
-			Name: "priceThing", Permission: "things.write", Emits: []string{"thingsChanged"},
+			Name: "priceThing", Permission: ThingsWrite, Emits: []string{"thingsChanged"},
 			Run: func(ctx context.Context, tx pgx.Tx, caller *authn.Principal, w priceThingWire) (Added, error) {
 				return h.PriceThing(ctx, tx, caller, w.clean)
 			},
@@ -826,7 +1069,7 @@ func Endpoints(h Handlers) []cqrs.Endpoint {
 			},
 		},
 		cqrs.Command[shapeThingWire, Added]{
-			Name: "shapeThing", Permission: "things.write", Emits: []string{"thingsChanged"},
+			Name: "shapeThing", Permission: ThingsWrite, Emits: []string{"thingsChanged"},
 			Run: func(ctx context.Context, tx pgx.Tx, caller *authn.Principal, w shapeThingWire) (Added, error) {
 				return h.ShapeThing(ctx, tx, caller, w.clean)
 			},

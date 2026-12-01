@@ -32,6 +32,11 @@ const (
 	PriceBookChanged = "priceBookChanged"
 )
 
+// What a violation says about a choice, in the browser's words.
+const (
+	mustBeOneOfActiveRetired = "Must be one of active, retired"
+)
+
 // PriceItemRowStatus is PriceItemRow's status: one of Active, Retired.
 type PriceItemRowStatus string
 
@@ -108,17 +113,24 @@ type priceItemsArgsWire struct {
 func (w priceItemsArgsWire) parse() (PriceItemsArgs, error) {
 	var a PriceItemsArgs
 	var bad []problem.Violation
-	if s := strings.TrimSpace(w.Status); s != "" {
-		if v := PriceItemsArgsStatus(s); !slices.Contains([]PriceItemsArgsStatus{PriceItemsArgsStatusActive, PriceItemsArgsStatusRetired}, v) {
-			bad = append(bad, problem.Violation{Field: "status", Message: "Must be one of active, retired"})
-		} else {
-			a.Status = &v
-		}
-	}
+	bad = append(bad, w.parseStatus(&a)...)
 	if len(bad) > 0 {
 		return a, problem.Validation(bad...)
 	}
 	return a, nil
+}
+
+// parseStatus reads the status arg into a; it answers what is wrong with it.
+func (w priceItemsArgsWire) parseStatus(a *PriceItemsArgs) []problem.Violation {
+	var bad []problem.Violation
+	if s := strings.TrimSpace(w.Status); s != "" {
+		if v := PriceItemsArgsStatus(s); !slices.Contains([]PriceItemsArgsStatus{PriceItemsArgsStatusActive, PriceItemsArgsStatusRetired}, v) {
+			bad = append(bad, problem.Violation{Field: "status", Message: mustBeOneOfActiveRetired})
+		} else {
+			a.Status = &v
+		}
+	}
+	return bad
 }
 
 // PriceItemsSort is how the priceItems query may be sorted: the sortBy words a client sends.
@@ -152,6 +164,24 @@ type addPriceItemWire struct {
 func (w addPriceItemWire) Validate() (addPriceItemWire, error) {
 	var in AddPriceItem
 	var bad []problem.Violation
+	bad = append(bad, w.checkName(&in)...)
+	bad = append(bad, w.checkDescription(&in)...)
+	bad = append(bad, w.checkPrice(&in)...)
+	bad = append(bad, w.checkTaxable(&in)...)
+	if len(bad) > 0 {
+		return w, problem.Validation(bad...)
+	}
+	clean, err := in.Validate()
+	if err != nil {
+		return w, err
+	}
+	w.clean = clean
+	return w, nil
+}
+
+// checkName converts the name field into in; it answers what is wrong with it.
+func (w addPriceItemWire) checkName(in *AddPriceItem) []problem.Violation {
+	var bad []problem.Violation
 	if w.Name != nil {
 		if s := strings.TrimSpace(*w.Name); s != "" {
 			if m := problem.TextLength(s, 1, 120); m != "" {
@@ -163,6 +193,12 @@ func (w addPriceItemWire) Validate() (addPriceItemWire, error) {
 	if in.Name == "" {
 		bad = append(bad, problem.Violation{Field: "name", Message: problem.MustNotBeBlank})
 	}
+	return bad
+}
+
+// checkDescription converts the description field into in; it answers what is wrong with it.
+func (w addPriceItemWire) checkDescription(in *AddPriceItem) []problem.Violation {
+	var bad []problem.Violation
 	if w.Description != nil {
 		if s := strings.TrimSpace(*w.Description); s != "" {
 			if m := problem.TextLength(s, 0, 500); m != "" {
@@ -171,6 +207,12 @@ func (w addPriceItemWire) Validate() (addPriceItemWire, error) {
 			in.Description = &s
 		}
 	}
+	return bad
+}
+
+// checkPrice converts the price field into in; it answers what is wrong with it.
+func (w addPriceItemWire) checkPrice(in *AddPriceItem) []problem.Violation {
+	var bad []problem.Violation
 	if m, present, msg := contractMoney(w.Price, w.currency); msg != "" {
 		bad = append(bad, problem.Violation{Field: "price", Message: msg})
 	} else if present {
@@ -178,16 +220,14 @@ func (w addPriceItemWire) Validate() (addPriceItemWire, error) {
 	} else {
 		bad = append(bad, problem.Violation{Field: "price", Message: problem.MustNotBeEmpty})
 	}
+	return bad
+}
+
+// checkTaxable converts the taxable field into in; it answers what is wrong with it.
+func (w addPriceItemWire) checkTaxable(in *AddPriceItem) []problem.Violation {
+	var bad []problem.Violation
 	in.Taxable = w.Taxable
-	if len(bad) > 0 {
-		return w, problem.Validation(bad...)
-	}
-	clean, err := in.Validate()
-	if err != nil {
-		return w, err
-	}
-	w.clean = clean
-	return w, nil
+	return bad
 }
 
 // Amounts names addPriceItem's inputs that are amounts of money (cqrs.Priced).
@@ -212,15 +252,7 @@ type retirePriceItemWire struct {
 func (w retirePriceItemWire) Validate() (retirePriceItemWire, error) {
 	var in RetirePriceItem
 	var bad []problem.Violation
-	if s := strings.TrimSpace(contractString(w.ID)); s == "" {
-		bad = append(bad, problem.Violation{Field: "id", Message: problem.MustNotBeEmpty})
-	} else {
-		if v, err := uuid.Parse(s); err != nil {
-			bad = append(bad, problem.Violation{Field: "id", Message: problem.InvalidValue})
-		} else {
-			in.ID = v
-		}
-	}
+	bad = append(bad, w.checkID(&in)...)
 	if len(bad) > 0 {
 		return w, problem.Validation(bad...)
 	}
@@ -230,6 +262,21 @@ func (w retirePriceItemWire) Validate() (retirePriceItemWire, error) {
 	}
 	w.clean = clean
 	return w, nil
+}
+
+// checkID converts the id field into in; it answers what is wrong with it.
+func (w retirePriceItemWire) checkID(in *RetirePriceItem) []problem.Violation {
+	var bad []problem.Violation
+	if s := strings.TrimSpace(contractString(w.ID)); s == "" {
+		bad = append(bad, problem.Violation{Field: "id", Message: problem.MustNotBeEmpty})
+	} else {
+		if v, err := uuid.Parse(s); err != nil {
+			bad = append(bad, problem.Violation{Field: "id", Message: problem.InvalidValue})
+		} else {
+			in.ID = v
+		}
+	}
+	return bad
 }
 
 // RestorePriceItem is the restorePriceItem command's input, its shape checked. Its Validate, written beside the
@@ -248,15 +295,7 @@ type restorePriceItemWire struct {
 func (w restorePriceItemWire) Validate() (restorePriceItemWire, error) {
 	var in RestorePriceItem
 	var bad []problem.Violation
-	if s := strings.TrimSpace(contractString(w.ID)); s == "" {
-		bad = append(bad, problem.Violation{Field: "id", Message: problem.MustNotBeEmpty})
-	} else {
-		if v, err := uuid.Parse(s); err != nil {
-			bad = append(bad, problem.Violation{Field: "id", Message: problem.InvalidValue})
-		} else {
-			in.ID = v
-		}
-	}
+	bad = append(bad, w.checkID(&in)...)
 	if len(bad) > 0 {
 		return w, problem.Validation(bad...)
 	}
@@ -266,6 +305,21 @@ func (w restorePriceItemWire) Validate() (restorePriceItemWire, error) {
 	}
 	w.clean = clean
 	return w, nil
+}
+
+// checkID converts the id field into in; it answers what is wrong with it.
+func (w restorePriceItemWire) checkID(in *RestorePriceItem) []problem.Violation {
+	var bad []problem.Violation
+	if s := strings.TrimSpace(contractString(w.ID)); s == "" {
+		bad = append(bad, problem.Violation{Field: "id", Message: problem.MustNotBeEmpty})
+	} else {
+		if v, err := uuid.Parse(s); err != nil {
+			bad = append(bad, problem.Violation{Field: "id", Message: problem.InvalidValue})
+		} else {
+			in.ID = v
+		}
+	}
+	return bad
 }
 
 // Handlers are the feature's endpoints, one method each, as its contract types them.
@@ -282,7 +336,7 @@ type Handlers interface {
 func Endpoints(h Handlers) []cqrs.Endpoint {
 	return []cqrs.Endpoint{
 		cqrs.Query[priceItemsArgsWire, PriceItemRow]{
-			Name: "priceItems", Permission: "pricebook.read", DependsOn: []string{"priceBookChanged"},
+			Name: "priceItems", Permission: PricebookRead, DependsOn: []string{"priceBookChanged"},
 			Paging: page.Config{SortFields: []string{"NAME", "PRICE"}, DefaultSort: "NAME", DefaultSize: 25, MaxSize: 0, NoTiebreak: true},
 			Run: func(ctx context.Context, db page.Querier, caller *authn.Principal, req page.Request, search string, w priceItemsArgsWire) (page.Page[PriceItemRow], error) {
 				args, err := w.parse()
@@ -293,25 +347,25 @@ func Endpoints(h Handlers) []cqrs.Endpoint {
 			},
 		},
 		cqrs.Lookup[cqrs.NoArgs, PriceChoices]{
-			Name: "priceChoices", Permission: "pricebook.read", DependsOn: []string{"priceBookChanged"},
+			Name: "priceChoices", Permission: PricebookRead, DependsOn: []string{"priceBookChanged"},
 			Run: func(ctx context.Context, db page.Querier, caller *authn.Principal, _ cqrs.NoArgs) (PriceChoices, error) {
 				return h.PriceChoices(ctx, db, caller)
 			},
 		},
 		cqrs.Command[addPriceItemWire, PriceItemAdded]{
-			Name: "addPriceItem", Permission: "pricebook.manage", Emits: []string{"priceBookChanged"},
+			Name: "addPriceItem", Permission: PricebookManage, Emits: []string{"priceBookChanged"},
 			Run: func(ctx context.Context, tx pgx.Tx, caller *authn.Principal, w addPriceItemWire) (PriceItemAdded, error) {
 				return h.AddPriceItem(ctx, tx, caller, w.clean)
 			},
 		},
 		cqrs.Command[retirePriceItemWire, PriceItemChanged]{
-			Name: "retirePriceItem", Permission: "pricebook.manage", Emits: []string{"priceBookChanged"},
+			Name: "retirePriceItem", Permission: PricebookManage, Emits: []string{"priceBookChanged"},
 			Run: func(ctx context.Context, tx pgx.Tx, caller *authn.Principal, w retirePriceItemWire) (PriceItemChanged, error) {
 				return h.RetirePriceItem(ctx, tx, caller, w.clean)
 			},
 		},
 		cqrs.Command[restorePriceItemWire, PriceItemChanged]{
-			Name: "restorePriceItem", Permission: "pricebook.manage", Emits: []string{"priceBookChanged"},
+			Name: "restorePriceItem", Permission: PricebookManage, Emits: []string{"priceBookChanged"},
 			Run: func(ctx context.Context, tx pgx.Tx, caller *authn.Principal, w restorePriceItemWire) (PriceItemChanged, error) {
 				return h.RestorePriceItem(ctx, tx, caller, w.clean)
 			},

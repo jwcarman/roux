@@ -34,6 +34,11 @@ const (
 	EstimatesChanged = "estimatesChanged"
 )
 
+// What a violation says about a choice, in the browser's words.
+const (
+	mustBeOneOfDraftSentAcceptedDeclined = "Must be one of draft, sent, accepted, declined"
+)
+
 // EstimateRowStatus is EstimateRow's status: one of Draft, Sent, Accepted, Declined.
 type EstimateRowStatus string
 
@@ -200,13 +205,30 @@ type estimatesArgsWire struct {
 func (w estimatesArgsWire) parse() (EstimatesArgs, error) {
 	var a EstimatesArgs
 	var bad []problem.Violation
+	bad = append(bad, w.parseStatus(&a)...)
+	bad = append(bad, w.parseCustomerID(&a)...)
+	if len(bad) > 0 {
+		return a, problem.Validation(bad...)
+	}
+	return a, nil
+}
+
+// parseStatus reads the status arg into a; it answers what is wrong with it.
+func (w estimatesArgsWire) parseStatus(a *EstimatesArgs) []problem.Violation {
+	var bad []problem.Violation
 	if s := strings.TrimSpace(w.Status); s != "" {
 		if v := EstimatesArgsStatus(s); !slices.Contains([]EstimatesArgsStatus{EstimatesArgsStatusDraft, EstimatesArgsStatusSent, EstimatesArgsStatusAccepted, EstimatesArgsStatusDeclined}, v) {
-			bad = append(bad, problem.Violation{Field: "status", Message: "Must be one of draft, sent, accepted, declined"})
+			bad = append(bad, problem.Violation{Field: "status", Message: mustBeOneOfDraftSentAcceptedDeclined})
 		} else {
 			a.Status = &v
 		}
 	}
+	return bad
+}
+
+// parseCustomerID reads the customerId arg into a; it answers what is wrong with it.
+func (w estimatesArgsWire) parseCustomerID(a *EstimatesArgs) []problem.Violation {
+	var bad []problem.Violation
 	if s := strings.TrimSpace(w.CustomerID); s != "" {
 		if v, err := uuid.Parse(s); err != nil {
 			bad = append(bad, problem.Violation{Field: "customerId", Message: problem.InvalidValue})
@@ -214,10 +236,7 @@ func (w estimatesArgsWire) parse() (EstimatesArgs, error) {
 			a.CustomerID = &v
 		}
 	}
-	if len(bad) > 0 {
-		return a, problem.Validation(bad...)
-	}
-	return a, nil
+	return bad
 }
 
 // EstimatesSort is how the estimates query may be sorted: the sortBy words a client sends.
@@ -241,6 +260,16 @@ type estimateLinesArgsWire struct {
 func (w estimateLinesArgsWire) parse() (EstimateLinesArgs, error) {
 	var a EstimateLinesArgs
 	var bad []problem.Violation
+	bad = append(bad, w.parseEstimateID(&a)...)
+	if len(bad) > 0 {
+		return a, problem.Validation(bad...)
+	}
+	return a, nil
+}
+
+// parseEstimateID reads the estimateId arg into a; it answers what is wrong with it.
+func (w estimateLinesArgsWire) parseEstimateID(a *EstimateLinesArgs) []problem.Violation {
+	var bad []problem.Violation
 	if s := strings.TrimSpace(w.EstimateID); s == "" {
 		bad = append(bad, problem.Violation{Field: "estimateId", Message: problem.MustNotBeEmpty})
 	} else {
@@ -250,10 +279,7 @@ func (w estimateLinesArgsWire) parse() (EstimateLinesArgs, error) {
 			a.EstimateID = v
 		}
 	}
-	if len(bad) > 0 {
-		return a, problem.Validation(bad...)
-	}
-	return a, nil
+	return bad
 }
 
 // EstimateLinesSort is how the estimateLines query may be sorted: the sortBy words a client sends.
@@ -282,6 +308,16 @@ type estimateArgsWire struct {
 func (w estimateArgsWire) parse() (EstimateArgs, error) {
 	var a EstimateArgs
 	var bad []problem.Violation
+	bad = append(bad, w.parseID(&a)...)
+	if len(bad) > 0 {
+		return a, problem.Validation(bad...)
+	}
+	return a, nil
+}
+
+// parseID reads the id arg into a; it answers what is wrong with it.
+func (w estimateArgsWire) parseID(a *EstimateArgs) []problem.Violation {
+	var bad []problem.Violation
 	if s := strings.TrimSpace(w.ID); s == "" {
 		bad = append(bad, problem.Violation{Field: "id", Message: problem.MustNotBeEmpty})
 	} else {
@@ -291,10 +327,7 @@ func (w estimateArgsWire) parse() (EstimateArgs, error) {
 			a.ID = v
 		}
 	}
-	if len(bad) > 0 {
-		return a, problem.Validation(bad...)
-	}
-	return a, nil
+	return bad
 }
 
 // CreateEstimate is the createEstimate command's input, its shape checked. Its Validate, written beside the
@@ -315,24 +348,8 @@ type createEstimateWire struct {
 func (w createEstimateWire) Validate() (createEstimateWire, error) {
 	var in CreateEstimate
 	var bad []problem.Violation
-	if s := strings.TrimSpace(contractString(w.CustomerID)); s == "" {
-		bad = append(bad, problem.Violation{Field: "customerId", Message: problem.MustNotBeEmpty})
-	} else {
-		if v, err := uuid.Parse(s); err != nil {
-			bad = append(bad, problem.Violation{Field: "customerId", Message: problem.InvalidValue})
-		} else {
-			in.CustomerID = v
-		}
-	}
-	if s := strings.TrimSpace(contractString(w.PropertyID)); s == "" {
-		bad = append(bad, problem.Violation{Field: "propertyId", Message: problem.MustNotBeEmpty})
-	} else {
-		if v, err := uuid.Parse(s); err != nil {
-			bad = append(bad, problem.Violation{Field: "propertyId", Message: problem.InvalidValue})
-		} else {
-			in.PropertyID = v
-		}
-	}
+	bad = append(bad, w.checkCustomerID(&in)...)
+	bad = append(bad, w.checkPropertyID(&in)...)
 	if len(bad) > 0 {
 		return w, problem.Validation(bad...)
 	}
@@ -342,6 +359,36 @@ func (w createEstimateWire) Validate() (createEstimateWire, error) {
 	}
 	w.clean = clean
 	return w, nil
+}
+
+// checkCustomerID converts the customerId field into in; it answers what is wrong with it.
+func (w createEstimateWire) checkCustomerID(in *CreateEstimate) []problem.Violation {
+	var bad []problem.Violation
+	if s := strings.TrimSpace(contractString(w.CustomerID)); s == "" {
+		bad = append(bad, problem.Violation{Field: "customerId", Message: problem.MustNotBeEmpty})
+	} else {
+		if v, err := uuid.Parse(s); err != nil {
+			bad = append(bad, problem.Violation{Field: "customerId", Message: problem.InvalidValue})
+		} else {
+			in.CustomerID = v
+		}
+	}
+	return bad
+}
+
+// checkPropertyID converts the propertyId field into in; it answers what is wrong with it.
+func (w createEstimateWire) checkPropertyID(in *CreateEstimate) []problem.Violation {
+	var bad []problem.Violation
+	if s := strings.TrimSpace(contractString(w.PropertyID)); s == "" {
+		bad = append(bad, problem.Violation{Field: "propertyId", Message: problem.MustNotBeEmpty})
+	} else {
+		if v, err := uuid.Parse(s); err != nil {
+			bad = append(bad, problem.Violation{Field: "propertyId", Message: problem.InvalidValue})
+		} else {
+			in.PropertyID = v
+		}
+	}
+	return bad
 }
 
 // AddPriceBookLine is the addPriceBookLine command's input, its shape checked. Its Validate, written beside the
@@ -364,6 +411,23 @@ type addPriceBookLineWire struct {
 func (w addPriceBookLineWire) Validate() (addPriceBookLineWire, error) {
 	var in AddPriceBookLine
 	var bad []problem.Violation
+	bad = append(bad, w.checkEstimateID(&in)...)
+	bad = append(bad, w.checkPriceItemID(&in)...)
+	bad = append(bad, w.checkQuantity(&in)...)
+	if len(bad) > 0 {
+		return w, problem.Validation(bad...)
+	}
+	clean, err := in.Validate()
+	if err != nil {
+		return w, err
+	}
+	w.clean = clean
+	return w, nil
+}
+
+// checkEstimateID converts the estimateId field into in; it answers what is wrong with it.
+func (w addPriceBookLineWire) checkEstimateID(in *AddPriceBookLine) []problem.Violation {
+	var bad []problem.Violation
 	if s := strings.TrimSpace(contractString(w.EstimateID)); s == "" {
 		bad = append(bad, problem.Violation{Field: "estimateId", Message: problem.MustNotBeEmpty})
 	} else {
@@ -373,6 +437,12 @@ func (w addPriceBookLineWire) Validate() (addPriceBookLineWire, error) {
 			in.EstimateID = v
 		}
 	}
+	return bad
+}
+
+// checkPriceItemID converts the priceItemId field into in; it answers what is wrong with it.
+func (w addPriceBookLineWire) checkPriceItemID(in *AddPriceBookLine) []problem.Violation {
+	var bad []problem.Violation
 	if s := strings.TrimSpace(contractString(w.PriceItemID)); s == "" {
 		bad = append(bad, problem.Violation{Field: "priceItemId", Message: problem.MustNotBeEmpty})
 	} else {
@@ -382,6 +452,12 @@ func (w addPriceBookLineWire) Validate() (addPriceBookLineWire, error) {
 			in.PriceItemID = v
 		}
 	}
+	return bad
+}
+
+// checkQuantity converts the quantity field into in; it answers what is wrong with it.
+func (w addPriceBookLineWire) checkQuantity(in *AddPriceBookLine) []problem.Violation {
+	var bad []problem.Violation
 	if w.Quantity == nil {
 		bad = append(bad, problem.Violation{Field: "quantity", Message: problem.MustNotBeEmpty})
 	} else {
@@ -392,15 +468,7 @@ func (w addPriceBookLineWire) Validate() (addPriceBookLineWire, error) {
 			bad = append(bad, problem.Violation{Field: "quantity", Message: m})
 		}
 	}
-	if len(bad) > 0 {
-		return w, problem.Validation(bad...)
-	}
-	clean, err := in.Validate()
-	if err != nil {
-		return w, err
-	}
-	w.clean = clean
-	return w, nil
+	return bad
 }
 
 // AddCustomLine is the addCustomLine command's input, its shape checked. Its Validate, written beside the
@@ -430,6 +498,26 @@ type addCustomLineWire struct {
 func (w addCustomLineWire) Validate() (addCustomLineWire, error) {
 	var in AddCustomLine
 	var bad []problem.Violation
+	bad = append(bad, w.checkEstimateID(&in)...)
+	bad = append(bad, w.checkName(&in)...)
+	bad = append(bad, w.checkDescription(&in)...)
+	bad = append(bad, w.checkUnitPrice(&in)...)
+	bad = append(bad, w.checkQuantity(&in)...)
+	bad = append(bad, w.checkTaxable(&in)...)
+	if len(bad) > 0 {
+		return w, problem.Validation(bad...)
+	}
+	clean, err := in.Validate()
+	if err != nil {
+		return w, err
+	}
+	w.clean = clean
+	return w, nil
+}
+
+// checkEstimateID converts the estimateId field into in; it answers what is wrong with it.
+func (w addCustomLineWire) checkEstimateID(in *AddCustomLine) []problem.Violation {
+	var bad []problem.Violation
 	if s := strings.TrimSpace(contractString(w.EstimateID)); s == "" {
 		bad = append(bad, problem.Violation{Field: "estimateId", Message: problem.MustNotBeEmpty})
 	} else {
@@ -439,6 +527,12 @@ func (w addCustomLineWire) Validate() (addCustomLineWire, error) {
 			in.EstimateID = v
 		}
 	}
+	return bad
+}
+
+// checkName converts the name field into in; it answers what is wrong with it.
+func (w addCustomLineWire) checkName(in *AddCustomLine) []problem.Violation {
+	var bad []problem.Violation
 	if w.Name != nil {
 		if s := strings.TrimSpace(*w.Name); s != "" {
 			if m := problem.TextLength(s, 1, 120); m != "" {
@@ -450,6 +544,12 @@ func (w addCustomLineWire) Validate() (addCustomLineWire, error) {
 	if in.Name == "" {
 		bad = append(bad, problem.Violation{Field: "name", Message: problem.MustNotBeBlank})
 	}
+	return bad
+}
+
+// checkDescription converts the description field into in; it answers what is wrong with it.
+func (w addCustomLineWire) checkDescription(in *AddCustomLine) []problem.Violation {
+	var bad []problem.Violation
 	if w.Description != nil {
 		if s := strings.TrimSpace(*w.Description); s != "" {
 			if m := problem.TextLength(s, 0, 500); m != "" {
@@ -458,6 +558,12 @@ func (w addCustomLineWire) Validate() (addCustomLineWire, error) {
 			in.Description = &s
 		}
 	}
+	return bad
+}
+
+// checkUnitPrice converts the unitPrice field into in; it answers what is wrong with it.
+func (w addCustomLineWire) checkUnitPrice(in *AddCustomLine) []problem.Violation {
+	var bad []problem.Violation
 	if m, present, msg := contractMoney(w.UnitPrice, w.currency); msg != "" {
 		bad = append(bad, problem.Violation{Field: "unitPrice", Message: msg})
 	} else if present {
@@ -465,6 +571,12 @@ func (w addCustomLineWire) Validate() (addCustomLineWire, error) {
 	} else {
 		bad = append(bad, problem.Violation{Field: "unitPrice", Message: problem.MustNotBeEmpty})
 	}
+	return bad
+}
+
+// checkQuantity converts the quantity field into in; it answers what is wrong with it.
+func (w addCustomLineWire) checkQuantity(in *AddCustomLine) []problem.Violation {
+	var bad []problem.Violation
 	if w.Quantity == nil {
 		bad = append(bad, problem.Violation{Field: "quantity", Message: problem.MustNotBeEmpty})
 	} else {
@@ -475,16 +587,14 @@ func (w addCustomLineWire) Validate() (addCustomLineWire, error) {
 			bad = append(bad, problem.Violation{Field: "quantity", Message: m})
 		}
 	}
+	return bad
+}
+
+// checkTaxable converts the taxable field into in; it answers what is wrong with it.
+func (w addCustomLineWire) checkTaxable(in *AddCustomLine) []problem.Violation {
+	var bad []problem.Violation
 	in.Taxable = w.Taxable
-	if len(bad) > 0 {
-		return w, problem.Validation(bad...)
-	}
-	clean, err := in.Validate()
-	if err != nil {
-		return w, err
-	}
-	w.clean = clean
-	return w, nil
+	return bad
 }
 
 // Amounts names addCustomLine's inputs that are amounts of money (cqrs.Priced).
@@ -509,15 +619,7 @@ type removeLineWire struct {
 func (w removeLineWire) Validate() (removeLineWire, error) {
 	var in RemoveLine
 	var bad []problem.Violation
-	if s := strings.TrimSpace(contractString(w.ID)); s == "" {
-		bad = append(bad, problem.Violation{Field: "id", Message: problem.MustNotBeEmpty})
-	} else {
-		if v, err := uuid.Parse(s); err != nil {
-			bad = append(bad, problem.Violation{Field: "id", Message: problem.InvalidValue})
-		} else {
-			in.ID = v
-		}
-	}
+	bad = append(bad, w.checkID(&in)...)
 	if len(bad) > 0 {
 		return w, problem.Validation(bad...)
 	}
@@ -527,6 +629,21 @@ func (w removeLineWire) Validate() (removeLineWire, error) {
 	}
 	w.clean = clean
 	return w, nil
+}
+
+// checkID converts the id field into in; it answers what is wrong with it.
+func (w removeLineWire) checkID(in *RemoveLine) []problem.Violation {
+	var bad []problem.Violation
+	if s := strings.TrimSpace(contractString(w.ID)); s == "" {
+		bad = append(bad, problem.Violation{Field: "id", Message: problem.MustNotBeEmpty})
+	} else {
+		if v, err := uuid.Parse(s); err != nil {
+			bad = append(bad, problem.Violation{Field: "id", Message: problem.InvalidValue})
+		} else {
+			in.ID = v
+		}
+	}
+	return bad
 }
 
 // SendEstimate is the sendEstimate command's input, its shape checked. Its Validate, written beside the
@@ -545,15 +662,7 @@ type sendEstimateWire struct {
 func (w sendEstimateWire) Validate() (sendEstimateWire, error) {
 	var in SendEstimate
 	var bad []problem.Violation
-	if s := strings.TrimSpace(contractString(w.ID)); s == "" {
-		bad = append(bad, problem.Violation{Field: "id", Message: problem.MustNotBeEmpty})
-	} else {
-		if v, err := uuid.Parse(s); err != nil {
-			bad = append(bad, problem.Violation{Field: "id", Message: problem.InvalidValue})
-		} else {
-			in.ID = v
-		}
-	}
+	bad = append(bad, w.checkID(&in)...)
 	if len(bad) > 0 {
 		return w, problem.Validation(bad...)
 	}
@@ -563,6 +672,21 @@ func (w sendEstimateWire) Validate() (sendEstimateWire, error) {
 	}
 	w.clean = clean
 	return w, nil
+}
+
+// checkID converts the id field into in; it answers what is wrong with it.
+func (w sendEstimateWire) checkID(in *SendEstimate) []problem.Violation {
+	var bad []problem.Violation
+	if s := strings.TrimSpace(contractString(w.ID)); s == "" {
+		bad = append(bad, problem.Violation{Field: "id", Message: problem.MustNotBeEmpty})
+	} else {
+		if v, err := uuid.Parse(s); err != nil {
+			bad = append(bad, problem.Violation{Field: "id", Message: problem.InvalidValue})
+		} else {
+			in.ID = v
+		}
+	}
+	return bad
 }
 
 // ResendEstimate is the resendEstimate command's input, its shape checked. Its Validate, written beside the
@@ -581,15 +705,7 @@ type resendEstimateWire struct {
 func (w resendEstimateWire) Validate() (resendEstimateWire, error) {
 	var in ResendEstimate
 	var bad []problem.Violation
-	if s := strings.TrimSpace(contractString(w.ID)); s == "" {
-		bad = append(bad, problem.Violation{Field: "id", Message: problem.MustNotBeEmpty})
-	} else {
-		if v, err := uuid.Parse(s); err != nil {
-			bad = append(bad, problem.Violation{Field: "id", Message: problem.InvalidValue})
-		} else {
-			in.ID = v
-		}
-	}
+	bad = append(bad, w.checkID(&in)...)
 	if len(bad) > 0 {
 		return w, problem.Validation(bad...)
 	}
@@ -599,6 +715,21 @@ func (w resendEstimateWire) Validate() (resendEstimateWire, error) {
 	}
 	w.clean = clean
 	return w, nil
+}
+
+// checkID converts the id field into in; it answers what is wrong with it.
+func (w resendEstimateWire) checkID(in *ResendEstimate) []problem.Violation {
+	var bad []problem.Violation
+	if s := strings.TrimSpace(contractString(w.ID)); s == "" {
+		bad = append(bad, problem.Violation{Field: "id", Message: problem.MustNotBeEmpty})
+	} else {
+		if v, err := uuid.Parse(s); err != nil {
+			bad = append(bad, problem.Violation{Field: "id", Message: problem.InvalidValue})
+		} else {
+			in.ID = v
+		}
+	}
+	return bad
 }
 
 // AcceptEstimate is the acceptEstimate command's input, its shape checked. Its Validate, written beside the
@@ -617,15 +748,7 @@ type acceptEstimateWire struct {
 func (w acceptEstimateWire) Validate() (acceptEstimateWire, error) {
 	var in AcceptEstimate
 	var bad []problem.Violation
-	if s := strings.TrimSpace(contractString(w.ID)); s == "" {
-		bad = append(bad, problem.Violation{Field: "id", Message: problem.MustNotBeEmpty})
-	} else {
-		if v, err := uuid.Parse(s); err != nil {
-			bad = append(bad, problem.Violation{Field: "id", Message: problem.InvalidValue})
-		} else {
-			in.ID = v
-		}
-	}
+	bad = append(bad, w.checkID(&in)...)
 	if len(bad) > 0 {
 		return w, problem.Validation(bad...)
 	}
@@ -635,6 +758,21 @@ func (w acceptEstimateWire) Validate() (acceptEstimateWire, error) {
 	}
 	w.clean = clean
 	return w, nil
+}
+
+// checkID converts the id field into in; it answers what is wrong with it.
+func (w acceptEstimateWire) checkID(in *AcceptEstimate) []problem.Violation {
+	var bad []problem.Violation
+	if s := strings.TrimSpace(contractString(w.ID)); s == "" {
+		bad = append(bad, problem.Violation{Field: "id", Message: problem.MustNotBeEmpty})
+	} else {
+		if v, err := uuid.Parse(s); err != nil {
+			bad = append(bad, problem.Violation{Field: "id", Message: problem.InvalidValue})
+		} else {
+			in.ID = v
+		}
+	}
+	return bad
 }
 
 // DeclineEstimate is the declineEstimate command's input, its shape checked. Its Validate, written beside the
@@ -655,23 +793,8 @@ type declineEstimateWire struct {
 func (w declineEstimateWire) Validate() (declineEstimateWire, error) {
 	var in DeclineEstimate
 	var bad []problem.Violation
-	if s := strings.TrimSpace(contractString(w.ID)); s == "" {
-		bad = append(bad, problem.Violation{Field: "id", Message: problem.MustNotBeEmpty})
-	} else {
-		if v, err := uuid.Parse(s); err != nil {
-			bad = append(bad, problem.Violation{Field: "id", Message: problem.InvalidValue})
-		} else {
-			in.ID = v
-		}
-	}
-	if w.Reason != nil {
-		if s := strings.TrimSpace(*w.Reason); s != "" {
-			if m := problem.TextLength(s, 0, 500); m != "" {
-				bad = append(bad, problem.Violation{Field: "reason", Message: m})
-			}
-			in.Reason = &s
-		}
-	}
+	bad = append(bad, w.checkID(&in)...)
+	bad = append(bad, w.checkReason(&in)...)
 	if len(bad) > 0 {
 		return w, problem.Validation(bad...)
 	}
@@ -681,6 +804,35 @@ func (w declineEstimateWire) Validate() (declineEstimateWire, error) {
 	}
 	w.clean = clean
 	return w, nil
+}
+
+// checkID converts the id field into in; it answers what is wrong with it.
+func (w declineEstimateWire) checkID(in *DeclineEstimate) []problem.Violation {
+	var bad []problem.Violation
+	if s := strings.TrimSpace(contractString(w.ID)); s == "" {
+		bad = append(bad, problem.Violation{Field: "id", Message: problem.MustNotBeEmpty})
+	} else {
+		if v, err := uuid.Parse(s); err != nil {
+			bad = append(bad, problem.Violation{Field: "id", Message: problem.InvalidValue})
+		} else {
+			in.ID = v
+		}
+	}
+	return bad
+}
+
+// checkReason converts the reason field into in; it answers what is wrong with it.
+func (w declineEstimateWire) checkReason(in *DeclineEstimate) []problem.Violation {
+	var bad []problem.Violation
+	if w.Reason != nil {
+		if s := strings.TrimSpace(*w.Reason); s != "" {
+			if m := problem.TextLength(s, 0, 500); m != "" {
+				bad = append(bad, problem.Violation{Field: "reason", Message: m})
+			}
+			in.Reason = &s
+		}
+	}
+	return bad
 }
 
 // CustomerAcceptEstimate is the customerAcceptEstimate command's input, its shape checked. Its Validate, written beside the
@@ -699,6 +851,21 @@ type customerAcceptEstimateWire struct {
 func (w customerAcceptEstimateWire) Validate() (customerAcceptEstimateWire, error) {
 	var in CustomerAcceptEstimate
 	var bad []problem.Violation
+	bad = append(bad, w.checkSignedBy(&in)...)
+	if len(bad) > 0 {
+		return w, problem.Validation(bad...)
+	}
+	clean, err := in.Validate()
+	if err != nil {
+		return w, err
+	}
+	w.clean = clean
+	return w, nil
+}
+
+// checkSignedBy converts the signedBy field into in; it answers what is wrong with it.
+func (w customerAcceptEstimateWire) checkSignedBy(in *CustomerAcceptEstimate) []problem.Violation {
+	var bad []problem.Violation
 	if w.SignedBy != nil {
 		if s := strings.TrimSpace(*w.SignedBy); s != "" {
 			if m := problem.TextLength(s, 1, 100); m != "" {
@@ -710,15 +877,7 @@ func (w customerAcceptEstimateWire) Validate() (customerAcceptEstimateWire, erro
 	if in.SignedBy == "" {
 		bad = append(bad, problem.Violation{Field: "signedBy", Message: problem.MustNotBeBlank})
 	}
-	if len(bad) > 0 {
-		return w, problem.Validation(bad...)
-	}
-	clean, err := in.Validate()
-	if err != nil {
-		return w, err
-	}
-	w.clean = clean
-	return w, nil
+	return bad
 }
 
 // CustomerDeclineEstimate is the customerDeclineEstimate command's input, its shape checked. Its Validate, written beside the
@@ -737,14 +896,7 @@ type customerDeclineEstimateWire struct {
 func (w customerDeclineEstimateWire) Validate() (customerDeclineEstimateWire, error) {
 	var in CustomerDeclineEstimate
 	var bad []problem.Violation
-	if w.Reason != nil {
-		if s := strings.TrimSpace(*w.Reason); s != "" {
-			if m := problem.TextLength(s, 0, 500); m != "" {
-				bad = append(bad, problem.Violation{Field: "reason", Message: m})
-			}
-			in.Reason = &s
-		}
-	}
+	bad = append(bad, w.checkReason(&in)...)
 	if len(bad) > 0 {
 		return w, problem.Validation(bad...)
 	}
@@ -754,6 +906,20 @@ func (w customerDeclineEstimateWire) Validate() (customerDeclineEstimateWire, er
 	}
 	w.clean = clean
 	return w, nil
+}
+
+// checkReason converts the reason field into in; it answers what is wrong with it.
+func (w customerDeclineEstimateWire) checkReason(in *CustomerDeclineEstimate) []problem.Violation {
+	var bad []problem.Violation
+	if w.Reason != nil {
+		if s := strings.TrimSpace(*w.Reason); s != "" {
+			if m := problem.TextLength(s, 0, 500); m != "" {
+				bad = append(bad, problem.Violation{Field: "reason", Message: m})
+			}
+			in.Reason = &s
+		}
+	}
+	return bad
 }
 
 // Handlers are the feature's endpoints, one method each, as its contract types them.
@@ -781,7 +947,7 @@ type Handlers interface {
 func Endpoints(h Handlers) []cqrs.Endpoint {
 	return []cqrs.Endpoint{
 		cqrs.Query[estimatesArgsWire, EstimateRow]{
-			Name: "estimates", Permission: "estimates.read", DependsOn: []string{"estimatesChanged"},
+			Name: "estimates", Permission: EstimatesRead, DependsOn: []string{"estimatesChanged"},
 			Paging: page.Config{SortFields: []string{"NUMBER", "CUSTOMER", "TOTAL"}, DefaultSort: "NUMBER", DefaultSize: 25, MaxSize: 0, NoTiebreak: true},
 			Run: func(ctx context.Context, db page.Querier, caller *authn.Principal, req page.Request, search string, w estimatesArgsWire) (page.Page[EstimateRow], error) {
 				args, err := w.parse()
@@ -792,7 +958,7 @@ func Endpoints(h Handlers) []cqrs.Endpoint {
 			},
 		},
 		cqrs.Query[estimateLinesArgsWire, EstimateLineRow]{
-			Name: "estimateLines", Permission: "estimates.read", DependsOn: []string{"estimatesChanged"},
+			Name: "estimateLines", Permission: EstimatesRead, DependsOn: []string{"estimatesChanged"},
 			Paging: page.Config{SortFields: []string{"POSITION"}, DefaultSort: "POSITION", DefaultSize: 100, MaxSize: 0, NoTiebreak: true},
 			Run: func(ctx context.Context, db page.Querier, caller *authn.Principal, req page.Request, _ string, w estimateLinesArgsWire) (page.Page[EstimateLineRow], error) {
 				args, err := w.parse()
@@ -810,7 +976,7 @@ func Endpoints(h Handlers) []cqrs.Endpoint {
 			},
 		},
 		cqrs.Lookup[estimateArgsWire, Estimate]{
-			Name: "estimate", Permission: "estimates.read", DependsOn: []string{"estimatesChanged"},
+			Name: "estimate", Permission: EstimatesRead, DependsOn: []string{"estimatesChanged"},
 			Run: func(ctx context.Context, db page.Querier, caller *authn.Principal, w estimateArgsWire) (Estimate, error) {
 				args, err := w.parse()
 				if err != nil {
@@ -821,7 +987,7 @@ func Endpoints(h Handlers) []cqrs.Endpoint {
 			},
 		},
 		cqrs.Lookup[cqrs.NoArgs, EstimateSummary]{
-			Name: "estimateSummary", Permission: "estimates.read", DependsOn: []string{"estimatesChanged"},
+			Name: "estimateSummary", Permission: EstimatesRead, DependsOn: []string{"estimatesChanged"},
 			Run: func(ctx context.Context, db page.Querier, caller *authn.Principal, _ cqrs.NoArgs) (EstimateSummary, error) {
 				return h.EstimateSummary(ctx, db, caller)
 			},
@@ -833,49 +999,49 @@ func Endpoints(h Handlers) []cqrs.Endpoint {
 			},
 		},
 		cqrs.Command[createEstimateWire, EstimateCreated]{
-			Name: "createEstimate", Permission: "estimates.write", Emits: []string{"estimatesChanged"},
+			Name: "createEstimate", Permission: EstimatesWrite, Emits: []string{"estimatesChanged"},
 			Run: func(ctx context.Context, tx pgx.Tx, caller *authn.Principal, w createEstimateWire) (EstimateCreated, error) {
 				return h.CreateEstimate(ctx, tx, caller, w.clean)
 			},
 		},
 		cqrs.Command[addPriceBookLineWire, EstimateChanged]{
-			Name: "addPriceBookLine", Permission: "estimates.write", Emits: []string{"estimatesChanged"},
+			Name: "addPriceBookLine", Permission: EstimatesWrite, Emits: []string{"estimatesChanged"},
 			Run: func(ctx context.Context, tx pgx.Tx, caller *authn.Principal, w addPriceBookLineWire) (EstimateChanged, error) {
 				return h.AddPriceBookLine(ctx, tx, caller, w.clean)
 			},
 		},
 		cqrs.Command[addCustomLineWire, EstimateChanged]{
-			Name: "addCustomLine", Permission: "estimates.write", Emits: []string{"estimatesChanged"},
+			Name: "addCustomLine", Permission: EstimatesWrite, Emits: []string{"estimatesChanged"},
 			Run: func(ctx context.Context, tx pgx.Tx, caller *authn.Principal, w addCustomLineWire) (EstimateChanged, error) {
 				return h.AddCustomLine(ctx, tx, caller, w.clean)
 			},
 		},
 		cqrs.Command[removeLineWire, EstimateChanged]{
-			Name: "removeLine", Permission: "estimates.write", Emits: []string{"estimatesChanged"},
+			Name: "removeLine", Permission: EstimatesWrite, Emits: []string{"estimatesChanged"},
 			Run: func(ctx context.Context, tx pgx.Tx, caller *authn.Principal, w removeLineWire) (EstimateChanged, error) {
 				return h.RemoveLine(ctx, tx, caller, w.clean)
 			},
 		},
 		cqrs.Command[sendEstimateWire, EstimateChanged]{
-			Name: "sendEstimate", Permission: "estimates.write", Emits: []string{"estimatesChanged"},
+			Name: "sendEstimate", Permission: EstimatesWrite, Emits: []string{"estimatesChanged"},
 			Run: func(ctx context.Context, tx pgx.Tx, caller *authn.Principal, w sendEstimateWire) (EstimateChanged, error) {
 				return h.SendEstimate(ctx, tx, caller, w.clean)
 			},
 		},
 		cqrs.Command[resendEstimateWire, EstimateChanged]{
-			Name: "resendEstimate", Permission: "estimates.write", Emits: []string{"estimatesChanged"},
+			Name: "resendEstimate", Permission: EstimatesWrite, Emits: []string{"estimatesChanged"},
 			Run: func(ctx context.Context, tx pgx.Tx, caller *authn.Principal, w resendEstimateWire) (EstimateChanged, error) {
 				return h.ResendEstimate(ctx, tx, caller, w.clean)
 			},
 		},
 		cqrs.Command[acceptEstimateWire, EstimateChanged]{
-			Name: "acceptEstimate", Permission: "estimates.write", Emits: []string{"estimatesChanged"},
+			Name: "acceptEstimate", Permission: EstimatesWrite, Emits: []string{"estimatesChanged"},
 			Run: func(ctx context.Context, tx pgx.Tx, caller *authn.Principal, w acceptEstimateWire) (EstimateChanged, error) {
 				return h.AcceptEstimate(ctx, tx, caller, w.clean)
 			},
 		},
 		cqrs.Command[declineEstimateWire, EstimateChanged]{
-			Name: "declineEstimate", Permission: "estimates.write", Emits: []string{"estimatesChanged"},
+			Name: "declineEstimate", Permission: EstimatesWrite, Emits: []string{"estimatesChanged"},
 			Run: func(ctx context.Context, tx pgx.Tx, caller *authn.Principal, w declineEstimateWire) (EstimateChanged, error) {
 				return h.DeclineEstimate(ctx, tx, caller, w.clean)
 			},

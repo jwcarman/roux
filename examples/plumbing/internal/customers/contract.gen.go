@@ -117,6 +117,16 @@ type propertiesArgsWire struct {
 func (w propertiesArgsWire) parse() (PropertiesArgs, error) {
 	var a PropertiesArgs
 	var bad []problem.Violation
+	bad = append(bad, w.parseCustomerID(&a)...)
+	if len(bad) > 0 {
+		return a, problem.Validation(bad...)
+	}
+	return a, nil
+}
+
+// parseCustomerID reads the customerId arg into a; it answers what is wrong with it.
+func (w propertiesArgsWire) parseCustomerID(a *PropertiesArgs) []problem.Violation {
+	var bad []problem.Violation
 	if s := strings.TrimSpace(w.CustomerID); s == "" {
 		bad = append(bad, problem.Violation{Field: "customerId", Message: problem.MustNotBeEmpty})
 	} else {
@@ -126,10 +136,7 @@ func (w propertiesArgsWire) parse() (PropertiesArgs, error) {
 			a.CustomerID = v
 		}
 	}
-	if len(bad) > 0 {
-		return a, problem.Validation(bad...)
-	}
-	return a, nil
+	return bad
 }
 
 // PropertiesSort is how the properties query may be sorted: the sortBy words a client sends.
@@ -151,6 +158,16 @@ type customerArgsWire struct {
 func (w customerArgsWire) parse() (CustomerArgs, error) {
 	var a CustomerArgs
 	var bad []problem.Violation
+	bad = append(bad, w.parseID(&a)...)
+	if len(bad) > 0 {
+		return a, problem.Validation(bad...)
+	}
+	return a, nil
+}
+
+// parseID reads the id arg into a; it answers what is wrong with it.
+func (w customerArgsWire) parseID(a *CustomerArgs) []problem.Violation {
+	var bad []problem.Violation
 	if s := strings.TrimSpace(w.ID); s == "" {
 		bad = append(bad, problem.Violation{Field: "id", Message: problem.MustNotBeEmpty})
 	} else {
@@ -160,10 +177,7 @@ func (w customerArgsWire) parse() (CustomerArgs, error) {
 			a.ID = v
 		}
 	}
-	if len(bad) > 0 {
-		return a, problem.Validation(bad...)
-	}
-	return a, nil
+	return bad
 }
 
 // PropertyChoicesArgs are the propertyChoices endpoint's args.
@@ -178,6 +192,16 @@ type propertyChoicesArgsWire struct {
 func (w propertyChoicesArgsWire) parse() (PropertyChoicesArgs, error) {
 	var a PropertyChoicesArgs
 	var bad []problem.Violation
+	bad = append(bad, w.parseCustomerID(&a)...)
+	if len(bad) > 0 {
+		return a, problem.Validation(bad...)
+	}
+	return a, nil
+}
+
+// parseCustomerID reads the customerId arg into a; it answers what is wrong with it.
+func (w propertyChoicesArgsWire) parseCustomerID(a *PropertyChoicesArgs) []problem.Violation {
+	var bad []problem.Violation
 	if s := strings.TrimSpace(w.CustomerID); s == "" {
 		bad = append(bad, problem.Violation{Field: "customerId", Message: problem.MustNotBeEmpty})
 	} else {
@@ -187,10 +211,7 @@ func (w propertyChoicesArgsWire) parse() (PropertyChoicesArgs, error) {
 			a.CustomerID = v
 		}
 	}
-	if len(bad) > 0 {
-		return a, problem.Validation(bad...)
-	}
-	return a, nil
+	return bad
 }
 
 // AddCustomer is the addCustomer command's input, its shape checked. Its Validate, written beside the
@@ -221,6 +242,27 @@ type addCustomerWire struct {
 func (w addCustomerWire) Validate() (addCustomerWire, error) {
 	var in AddCustomer
 	var bad []problem.Violation
+	bad = append(bad, w.checkName(&in)...)
+	bad = append(bad, w.checkEmail(&in)...)
+	bad = append(bad, w.checkPhone(&in)...)
+	bad = append(bad, w.checkSendTexts(&in)...)
+	bad = append(bad, w.checkAddress(&in)...)
+	bad = append(bad, w.checkCity(&in)...)
+	bad = append(bad, w.checkPostalCode(&in)...)
+	if len(bad) > 0 {
+		return w, problem.Validation(bad...)
+	}
+	clean, err := in.Validate()
+	if err != nil {
+		return w, err
+	}
+	w.clean = clean
+	return w, nil
+}
+
+// checkName converts the name field into in; it answers what is wrong with it.
+func (w addCustomerWire) checkName(in *AddCustomer) []problem.Violation {
+	var bad []problem.Violation
 	if w.Name != nil {
 		if s := strings.TrimSpace(*w.Name); s != "" {
 			if m := problem.TextLength(s, 1, 120); m != "" {
@@ -232,6 +274,12 @@ func (w addCustomerWire) Validate() (addCustomerWire, error) {
 	if in.Name == "" {
 		bad = append(bad, problem.Violation{Field: "name", Message: problem.MustNotBeBlank})
 	}
+	return bad
+}
+
+// checkEmail converts the email field into in; it answers what is wrong with it.
+func (w addCustomerWire) checkEmail(in *AddCustomer) []problem.Violation {
+	var bad []problem.Violation
 	if w.Email != nil {
 		if s := strings.TrimSpace(*w.Email); s != "" {
 			if m := problem.Email(s); m != "" {
@@ -240,6 +288,12 @@ func (w addCustomerWire) Validate() (addCustomerWire, error) {
 			in.Email = &s
 		}
 	}
+	return bad
+}
+
+// checkPhone converts the phone field into in; it answers what is wrong with it.
+func (w addCustomerWire) checkPhone(in *AddCustomer) []problem.Violation {
+	var bad []problem.Violation
 	if w.Phone != nil {
 		if s := strings.TrimSpace(*w.Phone); s != "" {
 			if m := problem.Phone(s); m != "" {
@@ -248,7 +302,19 @@ func (w addCustomerWire) Validate() (addCustomerWire, error) {
 			in.Phone = &s
 		}
 	}
+	return bad
+}
+
+// checkSendTexts converts the sendTexts field into in; it answers what is wrong with it.
+func (w addCustomerWire) checkSendTexts(in *AddCustomer) []problem.Violation {
+	var bad []problem.Violation
 	in.SendTexts = w.SendTexts
+	return bad
+}
+
+// checkAddress converts the address field into in; it answers what is wrong with it.
+func (w addCustomerWire) checkAddress(in *AddCustomer) []problem.Violation {
+	var bad []problem.Violation
 	if w.Address != nil {
 		if s := strings.TrimSpace(*w.Address); s != "" {
 			if m := problem.TextLength(s, 1, 200); m != "" {
@@ -260,6 +326,12 @@ func (w addCustomerWire) Validate() (addCustomerWire, error) {
 	if in.Address == "" {
 		bad = append(bad, problem.Violation{Field: "address", Message: problem.MustNotBeBlank})
 	}
+	return bad
+}
+
+// checkCity converts the city field into in; it answers what is wrong with it.
+func (w addCustomerWire) checkCity(in *AddCustomer) []problem.Violation {
+	var bad []problem.Violation
 	if w.City != nil {
 		if s := strings.TrimSpace(*w.City); s != "" {
 			if m := problem.TextLength(s, 1, 80); m != "" {
@@ -271,6 +343,12 @@ func (w addCustomerWire) Validate() (addCustomerWire, error) {
 	if in.City == "" {
 		bad = append(bad, problem.Violation{Field: "city", Message: problem.MustNotBeBlank})
 	}
+	return bad
+}
+
+// checkPostalCode converts the postalCode field into in; it answers what is wrong with it.
+func (w addCustomerWire) checkPostalCode(in *AddCustomer) []problem.Violation {
+	var bad []problem.Violation
 	if w.PostalCode != nil {
 		if s := strings.TrimSpace(*w.PostalCode); s != "" {
 			if m := problem.TextLength(s, 1, 20); m != "" {
@@ -282,15 +360,7 @@ func (w addCustomerWire) Validate() (addCustomerWire, error) {
 	if in.PostalCode == "" {
 		bad = append(bad, problem.Violation{Field: "postalCode", Message: problem.MustNotBeBlank})
 	}
-	if len(bad) > 0 {
-		return w, problem.Validation(bad...)
-	}
-	clean, err := in.Validate()
-	if err != nil {
-		return w, err
-	}
-	w.clean = clean
-	return w, nil
+	return bad
 }
 
 // AddProperty is the addProperty command's input, its shape checked. Its Validate, written beside the
@@ -317,6 +387,25 @@ type addPropertyWire struct {
 func (w addPropertyWire) Validate() (addPropertyWire, error) {
 	var in AddProperty
 	var bad []problem.Violation
+	bad = append(bad, w.checkCustomerID(&in)...)
+	bad = append(bad, w.checkAddress(&in)...)
+	bad = append(bad, w.checkCity(&in)...)
+	bad = append(bad, w.checkPostalCode(&in)...)
+	bad = append(bad, w.checkNote(&in)...)
+	if len(bad) > 0 {
+		return w, problem.Validation(bad...)
+	}
+	clean, err := in.Validate()
+	if err != nil {
+		return w, err
+	}
+	w.clean = clean
+	return w, nil
+}
+
+// checkCustomerID converts the customerId field into in; it answers what is wrong with it.
+func (w addPropertyWire) checkCustomerID(in *AddProperty) []problem.Violation {
+	var bad []problem.Violation
 	if s := strings.TrimSpace(contractString(w.CustomerID)); s == "" {
 		bad = append(bad, problem.Violation{Field: "customerId", Message: problem.MustNotBeEmpty})
 	} else {
@@ -326,6 +415,12 @@ func (w addPropertyWire) Validate() (addPropertyWire, error) {
 			in.CustomerID = v
 		}
 	}
+	return bad
+}
+
+// checkAddress converts the address field into in; it answers what is wrong with it.
+func (w addPropertyWire) checkAddress(in *AddProperty) []problem.Violation {
+	var bad []problem.Violation
 	if w.Address != nil {
 		if s := strings.TrimSpace(*w.Address); s != "" {
 			if m := problem.TextLength(s, 1, 200); m != "" {
@@ -337,6 +432,12 @@ func (w addPropertyWire) Validate() (addPropertyWire, error) {
 	if in.Address == "" {
 		bad = append(bad, problem.Violation{Field: "address", Message: problem.MustNotBeBlank})
 	}
+	return bad
+}
+
+// checkCity converts the city field into in; it answers what is wrong with it.
+func (w addPropertyWire) checkCity(in *AddProperty) []problem.Violation {
+	var bad []problem.Violation
 	if w.City != nil {
 		if s := strings.TrimSpace(*w.City); s != "" {
 			if m := problem.TextLength(s, 1, 80); m != "" {
@@ -348,6 +449,12 @@ func (w addPropertyWire) Validate() (addPropertyWire, error) {
 	if in.City == "" {
 		bad = append(bad, problem.Violation{Field: "city", Message: problem.MustNotBeBlank})
 	}
+	return bad
+}
+
+// checkPostalCode converts the postalCode field into in; it answers what is wrong with it.
+func (w addPropertyWire) checkPostalCode(in *AddProperty) []problem.Violation {
+	var bad []problem.Violation
 	if w.PostalCode != nil {
 		if s := strings.TrimSpace(*w.PostalCode); s != "" {
 			if m := problem.TextLength(s, 1, 20); m != "" {
@@ -359,6 +466,12 @@ func (w addPropertyWire) Validate() (addPropertyWire, error) {
 	if in.PostalCode == "" {
 		bad = append(bad, problem.Violation{Field: "postalCode", Message: problem.MustNotBeBlank})
 	}
+	return bad
+}
+
+// checkNote converts the note field into in; it answers what is wrong with it.
+func (w addPropertyWire) checkNote(in *AddProperty) []problem.Violation {
+	var bad []problem.Violation
 	if w.Note != nil {
 		if s := strings.TrimSpace(*w.Note); s != "" {
 			if m := problem.TextLength(s, 0, 500); m != "" {
@@ -367,15 +480,7 @@ func (w addPropertyWire) Validate() (addPropertyWire, error) {
 			in.Note = &s
 		}
 	}
-	if len(bad) > 0 {
-		return w, problem.Validation(bad...)
-	}
-	clean, err := in.Validate()
-	if err != nil {
-		return w, err
-	}
-	w.clean = clean
-	return w, nil
+	return bad
 }
 
 // Handlers are the feature's endpoints, one method each, as its contract types them.
@@ -393,14 +498,14 @@ type Handlers interface {
 func Endpoints(h Handlers) []cqrs.Endpoint {
 	return []cqrs.Endpoint{
 		cqrs.Query[cqrs.NoArgs, CustomerRow]{
-			Name: "customers", Permission: "customers.read", DependsOn: []string{"customersChanged"},
+			Name: "customers", Permission: CustomersRead, DependsOn: []string{"customersChanged"},
 			Paging: page.Config{SortFields: []string{"NAME"}, DefaultSort: "NAME", DefaultSize: 25, MaxSize: 0, NoTiebreak: true},
 			Run: func(ctx context.Context, db page.Querier, caller *authn.Principal, req page.Request, search string, _ cqrs.NoArgs) (page.Page[CustomerRow], error) {
 				return h.Customers(ctx, db, caller, req, search)
 			},
 		},
 		cqrs.Query[propertiesArgsWire, PropertyRow]{
-			Name: "properties", Permission: "customers.read", DependsOn: []string{"customersChanged"},
+			Name: "properties", Permission: CustomersRead, DependsOn: []string{"customersChanged"},
 			Paging: page.Config{SortFields: []string{"ADDRESS"}, DefaultSort: "ADDRESS", DefaultSize: 50, MaxSize: 0, NoTiebreak: true},
 			Run: func(ctx context.Context, db page.Querier, caller *authn.Principal, req page.Request, _ string, w propertiesArgsWire) (page.Page[PropertyRow], error) {
 				args, err := w.parse()
@@ -411,7 +516,7 @@ func Endpoints(h Handlers) []cqrs.Endpoint {
 			},
 		},
 		cqrs.Lookup[customerArgsWire, Customer]{
-			Name: "customer", Permission: "customers.read", DependsOn: []string{"customersChanged"},
+			Name: "customer", Permission: CustomersRead, DependsOn: []string{"customersChanged"},
 			Run: func(ctx context.Context, db page.Querier, caller *authn.Principal, w customerArgsWire) (Customer, error) {
 				args, err := w.parse()
 				if err != nil {
@@ -422,7 +527,7 @@ func Endpoints(h Handlers) []cqrs.Endpoint {
 			},
 		},
 		cqrs.Lookup[propertyChoicesArgsWire, PropertyChoices]{
-			Name: "propertyChoices", Permission: "customers.read", DependsOn: []string{"customersChanged"},
+			Name: "propertyChoices", Permission: CustomersRead, DependsOn: []string{"customersChanged"},
 			Run: func(ctx context.Context, db page.Querier, caller *authn.Principal, w propertyChoicesArgsWire) (PropertyChoices, error) {
 				args, err := w.parse()
 				if err != nil {
@@ -433,13 +538,13 @@ func Endpoints(h Handlers) []cqrs.Endpoint {
 			},
 		},
 		cqrs.Command[addCustomerWire, CustomerAdded]{
-			Name: "addCustomer", Permission: "customers.write", Emits: []string{"customersChanged"},
+			Name: "addCustomer", Permission: CustomersWrite, Emits: []string{"customersChanged"},
 			Run: func(ctx context.Context, tx pgx.Tx, caller *authn.Principal, w addCustomerWire) (CustomerAdded, error) {
 				return h.AddCustomer(ctx, tx, caller, w.clean)
 			},
 		},
 		cqrs.Command[addPropertyWire, PropertyAdded]{
-			Name: "addProperty", Permission: "customers.write", Emits: []string{"customersChanged"},
+			Name: "addProperty", Permission: CustomersWrite, Emits: []string{"customersChanged"},
 			Run: func(ctx context.Context, tx pgx.Tx, caller *authn.Principal, w addPropertyWire) (PropertyAdded, error) {
 				return h.AddProperty(ctx, tx, caller, w.clean)
 			},

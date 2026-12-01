@@ -6,6 +6,7 @@ import (
 	"go/format"
 	"go/parser"
 	"go/token"
+	"regexp"
 	"slices"
 	"strings"
 	"unicode"
@@ -88,6 +89,7 @@ const (
 	endpointOpen = "cqrs.%s[%s, %s]{"
 	callerParam  = "caller *authn.Principal"
 	linkParam    = "link links.Link"
+	readParams   = "ctx context.Context, db page.Querier, "
 )
 
 type goGen struct {
@@ -310,6 +312,82 @@ func (g *goGen) constants() {
 		g.p(")")
 		g.p("")
 	}
+	g.choiceConstants()
+}
+
+// choiceSets is every list of words a choice offers, in order, each once: the feature's args and
+// inputs, and with types its types' fields too.
+func (g *goGen) choiceSets(types bool) [][]string {
+	var sets [][]string
+	add := func(fields []Field) {
+		for _, fl := range fields {
+			if fl.Type.Kind == Choice && !slices.ContainsFunc(sets, func(s []string) bool { return slices.Equal(s, fl.Type.Choice) }) {
+				sets = append(sets, fl.Type.Choice)
+			}
+		}
+	}
+	if types {
+		for _, t := range g.f.Types {
+			add(t.Fields)
+		}
+	}
+	for _, q := range g.f.Queries {
+		add(q.Args)
+	}
+	for _, l := range g.f.Lookups {
+		add(l.Args)
+	}
+	for _, c := range g.f.Commands {
+		add(c.Input)
+	}
+	return sets
+}
+
+// wordLike is a word that is a single run of letters, digits and underscores.
+var wordLike = regexp.MustCompile(`^\w+$`)
+
+// choiceWord is how generated code writes a choice's word: a name for one with a space or a mark in
+// it, since several choices may offer it and the same literal written again and again is a smell.
+func choiceWord(word string) string {
+	if wordLike.MatchString(word) {
+		return fmt.Sprintf("%q", word)
+	}
+	return "word" + exported(word)
+}
+
+// choiceMessageName is the name of the constant that holds a choice's "Must be one of" message.
+func choiceMessageName(words []string) string {
+	return "mustBeOneOf" + exported(strings.Join(words, " "))
+}
+
+// choiceConstants writes the words and messages that more than one place in the file would repeat.
+func (g *goGen) choiceConstants() {
+	var words []string
+	for _, set := range g.choiceSets(true) {
+		for _, w := range set {
+			if !wordLike.MatchString(w) && !slices.Contains(words, w) {
+				words = append(words, w)
+			}
+		}
+	}
+	if len(words) > 0 {
+		g.p("// Choice words that are more than a single word, named once.")
+		g.p(openConst)
+		for _, w := range words {
+			g.p("%s = %q", choiceWord(w), w)
+		}
+		g.p(")")
+		g.p("")
+	}
+	if sets := g.choiceSets(false); len(sets) > 0 {
+		g.p("// What a violation says about a choice, in the browser's words.")
+		g.p(openConst)
+		for _, set := range sets {
+			g.p("%s = %q", choiceMessageName(set), "Must be one of "+strings.Join(set, ", "))
+		}
+		g.p(")")
+		g.p("")
+	}
 }
 
 // choices writes the choice types of a struct's fields.
@@ -324,7 +402,7 @@ func (g *goGen) choices(owner string, fields []Field) {
 		g.p("")
 		g.p(openConst)
 		for _, word := range fl.Type.Choice {
-			g.p("%s%s %s = %q", name, exported(word), name, word)
+			g.p("%s%s %s = %s", name, exported(word), name, choiceWord(word))
 		}
 		g.p(")")
 		g.p("")
@@ -389,12 +467,22 @@ func (g *goGen) argsTypes(endpoint string, args []Field) {
 	g.p("var a %s", name)
 	g.p("var bad []problem.Violation")
 	for _, fl := range args {
-		g.scalar("w."+exported(fl.Name), "a."+exported(fl.Name), fl, name)
+		g.p("bad = append(bad, w.parse%s(&a)...)", exported(fl.Name))
 	}
 	g.p("if len(bad) > 0 { return a, problem.Validation(bad...) }")
 	g.p("return a, nil")
 	g.p("}")
 	g.p("")
+	// One method per arg keeps each generated function small however many args the contract has.
+	for _, fl := range args {
+		g.p("// parse%s reads the %s arg into a; it answers what is wrong with it.", exported(fl.Name), fl.Name)
+		g.p("func (w %s) parse%s(a *%s) []problem.Violation {", wire, exported(fl.Name), name)
+		g.p("var bad []problem.Violation")
+		g.scalar("w."+exported(fl.Name), "a."+exported(fl.Name), fl, name)
+		g.p("return bad")
+		g.p("}")
+		g.p("")
+	}
 }
 
 var hhmm = "^([01][0-9]|2[0-3]):[0-5][0-9]$"
@@ -457,7 +545,7 @@ func (g *goGen) scalar(src, dst string, fl Field, owner string) {
 	case Choice:
 		name := owner + exported(fl.Name)
 		g.p("if v := %s(s); !slices.Contains([]%s{%s}, v) {", name, name, choiceList(name, t.Choice))
-		g.p("bad = append(bad, problem.Violation{Field: %q, Message: %q})", fl.Name, "Must be one of "+strings.Join(t.Choice, ", "))
+		g.p("bad = append(bad, problem.Violation{Field: %q, Message: %s})", fl.Name, choiceMessageName(t.Choice))
 		g.p(elseBranch)
 		set("v")
 		g.p("}")
@@ -540,7 +628,7 @@ func (g *goGen) command(c Command) {
 	g.p("var in %s", name)
 	g.p("var bad []problem.Violation")
 	for _, fl := range c.Input {
-		g.inputField(fl, name)
+		g.p("bad = append(bad, w.check%s(&in)...)", exported(fl.Name))
 	}
 	g.p("if len(bad) > 0 { return w, problem.Validation(bad...) }")
 	g.p("clean, err := in.Validate()")
@@ -549,6 +637,16 @@ func (g *goGen) command(c Command) {
 	g.p("return w, nil")
 	g.p("}")
 	g.p("")
+	// One method per input field keeps each generated function small however many fields it has.
+	for _, fl := range c.Input {
+		g.p("// check%s converts the %s field into in; it answers what is wrong with it.", exported(fl.Name), fl.Name)
+		g.p("func (w %s) check%s(in *%s) []problem.Violation {", wire, exported(fl.Name), name)
+		g.p("var bad []problem.Violation")
+		g.inputField(fl, name)
+		g.p("return bad")
+		g.p("}")
+		g.p("")
+	}
 	if len(amounts) > 0 {
 		g.p("// Amounts names %s's inputs that are amounts of money (cqrs.Priced).", c.Name)
 		g.p("func (*%s) Amounts() []string { return []string{%s} }", wire, quoted(amounts))
@@ -801,9 +899,9 @@ func (g *goGen) handlers() {
 
 // queryParams are the parameters of a query's handler.
 func queryParams(q Query) string {
-	params := "ctx context.Context, db page.Querier, " + callerParam + ", req page.Request"
+	params := readParams + callerParam + ", req page.Request"
 	if q.Link != "" {
-		params = "ctx context.Context, db page.Querier, " + linkParam + ", req page.Request"
+		params = readParams + linkParam + ", req page.Request"
 	}
 	if q.Search {
 		params += ", search string"
@@ -816,9 +914,9 @@ func queryParams(q Query) string {
 
 // lookupParams are the parameters of a lookup's handler.
 func lookupParams(l Lookup) string {
-	params := "ctx context.Context, db page.Querier, " + callerParam
+	params := readParams + callerParam
 	if l.Link != "" {
-		params = "ctx context.Context, db page.Querier, " + linkParam
+		params = readParams + linkParam
 	}
 	if len(l.Args) > 0 {
 		params += ", args " + exported(l.Name) + "Args"
@@ -863,11 +961,20 @@ func readsThroughPointer(fl Field) bool {
 
 // opener is how an endpoint is opened: its generic type's name, the key naming who may use it, the
 // parameter its Run takes for them and the argument passed on.
-func opener(kind, permission, link string) (name, key, param, arg string) {
+func (g *goGen) opener(kind, permission, link string) (name, key, param, arg string) {
 	if link != "" {
 		return "Link" + kind, fmt.Sprintf("Link: %q", link), linkParam, "link"
 	}
-	return kind, fmt.Sprintf("Permission: %q", permission), callerParam, "caller"
+	return kind, "Permission: " + g.permissionRef(permission), callerParam, "caller"
+}
+
+// permissionRef is how generated code names a permission: the feature's own constant, or the
+// literal for one another package declares.
+func (g *goGen) permissionRef(name string) string {
+	if slices.ContainsFunc(g.f.Permissions, func(p Permission) bool { return p.Name == name }) {
+		return exported(name)
+	}
+	return fmt.Sprintf("%q", name)
 }
 
 func (g *goGen) endpoints() {
@@ -894,7 +1001,7 @@ func (g *goGen) queryEndpoint(q Query) {
 	if len(q.Args) > 0 {
 		wire = unexported(q.Name) + "ArgsWire"
 	}
-	kind, key, param, arg := opener("Query", q.Permission, q.Link)
+	kind, key, param, arg := g.opener("Query", q.Permission, q.Link)
 	g.p(endpointOpen, kind, wire, q.Row)
 	g.p("Name: %q, %s, DependsOn: []string{%s},", q.Name, key, quoted(q.DependsOn))
 	g.p("Paging: page.Config{SortFields: []string{%s}, DefaultSort: %q, DefaultSize: %d, MaxSize: %d, NoTiebreak: true},", quoted(q.Sorts), q.DefaultSort, q.PageSize, q.MaxPageSize)
@@ -924,7 +1031,7 @@ func (g *goGen) lookupEndpoint(l Lookup) {
 		wire = unexported(l.Name) + "ArgsWire"
 	}
 	result := goType(l.Result, "", "", inResult)
-	kind, key, param, arg := opener("Lookup", l.Permission, l.Link)
+	kind, key, param, arg := g.opener("Lookup", l.Permission, l.Link)
 	g.p(endpointOpen, kind, wire, result)
 	g.p("Name: %q, %s, DependsOn: []string{%s},", l.Name, key, quoted(l.DependsOn))
 	if len(l.Args) > 0 {
@@ -946,7 +1053,7 @@ func (g *goGen) commandEndpoint(c Command) {
 	if c.Activity != nil {
 		emits = append(slices.Clone(emits), "activityRecorded")
 	}
-	kind, key, param, arg := opener("Command", c.Permission, c.Link)
+	kind, key, param, arg := g.opener("Command", c.Permission, c.Link)
 	g.p(endpointOpen, kind, wire, c.Result)
 	g.p("Name: %q, %s, Emits: []string{%s},", c.Name, key, quoted(emits))
 	g.p("Run: func(ctx context.Context, tx pgx.Tx, %s, w %s) (%s, error) {", param, wire, c.Result)
