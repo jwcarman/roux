@@ -8,6 +8,13 @@ All notable changes to this project are documented in this file. The format foll
 
 ### Added
 
+- **Texts** (package `sms`): an app's text is a file in the feature's `texts/` folder, `sms.Define` and
+  `Send` from a command, delivered after the commit, as an app's own emails are. Twilio delivers them
+  (`SMS_PROVIDER=twilio`, `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `SMS_FROM`); in development they
+  go to Mailpit as emails. A number is read in the organization's country. STOP opts a number out
+  (`sms.ErrOptedOut`), START back in, HELP is answered, through a signed Twilio webhook at
+  `/api/roux/sms/twilio`. `app.SMSFromEnv(email)` is the module, `Kit.SMS` the texter, and
+  `rouxtest`'s `a.Texts()` and `a.TextIn(from, body)` test them.
 - **Contract files.** A feature declares its endpoints as data in
   `internal/<feature>/<feature>.contract.json`: its permissions, the types its endpoints answer
   (`text`, `integer`, `number`, `boolean`, `id`, `date`, `time`, `moment`, choices, named types,
@@ -77,6 +84,8 @@ All notable changes to this project are documented in this file. The format foll
 
 ### Changed
 
+- **Mail's delivery moved out of sign-in**: `emaillink.Message`, `Sender`, `SenderFunc` and
+  `SMTPSender` are `mail.Message`, `mail.Sender`, `mail.SenderFunc` and `mail.SMTP`.
 - **The template needs Go 1.27.4** (`go 1.27.4` in its `go.mod`): Go 1.27.0's `net/http` and `crypto/x509` have
   known vulnerabilities (GO-2026-6859, GO-2026-6809, GO-2026-6617).
 - **A DataList's values line up**: its labels share one column, as wide as the longest, and its `money` and

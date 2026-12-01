@@ -148,6 +148,7 @@ dependency does not compile. roux's stock modules:
 | Constructor | The feature |
 | --- | --- |
 | `app.EmailLinkFromEnv(appName, emails)` | Sign-in by an emailed link or typed code; `emails` is the app's wording for any of roux's emails ([Email](email.md)). Needs `CODE_SECRET`. |
+| `app.SMSFromEnv(email)` | The app's texts to customers, through Twilio, or Mailpit in development ([Email and texts](email.md#texts)). Needs `SMS_PROVIDER` once deployed, if the app defines a text. |
 | `app.UsersFromEnv(email)` | The users directory, roles and invitations, the owner's theme, the organization, and the first owner ([Users](users.md), [Roles and permissions](roles.md)). |
 | `app.PasskeysFromEnv(appName, email)` | Passkeys, for the address in `PUBLIC_URL`. On unless `PASSKEYS=false`. |
 | `app.APIKeysFromEnv(email)` | API keys, made by a signed-in person. On unless `API_KEYS=false`. |

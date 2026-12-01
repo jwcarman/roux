@@ -17,7 +17,7 @@
 - [Tables and paging](tables-and-paging.md)
 - [Feedback](feedback.md)
 - [The shell: theme, sign-in and navigation](shell.md)
-- [Email](email.md)
+- [Email and texts](email.md)
 - [Telemetry](telemetry.md)
 - [Testing](testing.md)
 - [The A2UI catalog](a2ui-catalog.md)

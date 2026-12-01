@@ -45,7 +45,7 @@ drops and recreates the dev database (`app`), its data gone. `npm run lint`/`for
 - `cmd/server/modules.go`: `modules(k *app.Kit) ([]app.Module, error)`, roux's modules then the
   app's; and `permissions()` (`permissions.md`).
 - Stock modules (the optional ones nil when turned off): `app.EmailLinkFromEnv(appName, emails)` (needs
-  `CODE_SECRET`; `emails` is `cmd/server/emails`, `email.md`), `app.UsersFromEnv(email)`, `app.PasskeysFromEnv(appName, email)`
+  `CODE_SECRET`; `emails` is `cmd/server/emails`, `email.md`), `app.SMSFromEnv(email)` (texts, `email.md`), `app.UsersFromEnv(email)`, `app.PasskeysFromEnv(appName, email)`
   (on unless `PASSKEYS=false`), `app.APIKeysFromEnv(email)`, `app.OIDCFromEnv(email, members)`
   (`OIDC_PROVIDERS_FILE`), `app.JWTFromEnv(email)` (`JWT_ISSUER`).
 - A module is any type with `Name() string`, plus what it needs:

@@ -168,6 +168,16 @@ migrates the links' table (`roux-links`) too, on the next start. A DataList's va
 one column. Template file: `go.mod`'s `go` line is `go 1.27.4` (Go 1.27.0's `net/http` and
 `crypto/x509` have known vulnerabilities, which `govulncheck` reports; CI installs the version it names).
 
+**Texts.** Package `sms` sends an app's texts as `mail` sends its emails ([Email and
+texts](email.md#texts)), and `app.SMSFromEnv(email)` is its module. In `cmd/server/modules.go`, after
+the email module: `texts, err := app.SMSFromEnv(email)` (return the error), and list it after `email`:
+`mods = append(mods, email, texts, members, cqrs.Module{})`. It migrates `roux-sms` on the next start.
+An app that defines no text needs no settings; one that does needs `SMS_PROVIDER=twilio`,
+`TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN` and `SMS_FROM` once deployed. Mail's delivery moved out of
+sign-in: `emaillink.Message`, `Sender`, `SenderFunc` and `SMTPSender` are `mail.Message`, `mail.Sender`,
+`mail.SenderFunc` and `mail.SMTP`, and `emaillink.Config.Sender` is a `mail.Sender`. An app never names
+them (`app.EmailLinkFromEnv` wires them); code that did is named by the compiler.
+
 **Start places, moments, card links.** The catalog is 0.12.0. Nothing to change: a `moment` column format, a
 CardList's `link`, a Dialog's `adds` and `variant`, several `start` places in the navigation (one per role; the
 first one the caller may open wins), and `users.ActiveMembersWith` and `users.MustBeActiveWith` are new. A
@@ -214,7 +224,7 @@ shows under the field that sent it. A test that matched the old `detail` names i
 | `Makefile` | Add the `generate` target (`go tool roux generate`) and `generate` to `.PHONY`; add the `db-reset` target and `db-reset` to `.PHONY` (take the template's). |
 | `cmd/server/contract_test.go` | Take the template's: `rouxtest.Generated(t, "../..")`. |
 | `cmd/server/permissions_test.go` | Delete `TestTheFrontEndListsEveryPermission`; keep the grants test. |
-| `cmd/server/modules.go` | Delete `endpoints()`; `permissions()` lists each feature's generated `Permissions`. |
+| `cmd/server/modules.go` | Delete `endpoints()`; `permissions()` lists each feature's generated `Permissions`; add `app.SMSFromEnv(email)` after the email module (above). |
 | `frontend/package.json` | `"surfaces": "roux-surface-types"`, `"surfaces:check": "roux-surface-types --check"`. |
 
 Replace `.claude/skills/roux/` with the fresh app's copy.

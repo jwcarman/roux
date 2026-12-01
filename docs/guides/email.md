@@ -1,10 +1,11 @@
-# Email
+# Email and texts
 
 roux sends the emails that sign-in needs, finished: each names the app, wears its brand colour,
 and comes as plain text and as HTML. The app writes none of them, and may reword any of them. The
 app's own emails (an estimate sent to a customer) are two template files and one `Send`, in the same
 card; a link in one can open a record to its customer with no sign-in. Delivery is SMTP, configured
-from the environment.
+from the environment. The app's texts are written and sent the same way, one file and one `Send`,
+through a provider (Twilio) that the environment names ([Texts](#texts)).
 
 ## The emails
 
@@ -194,6 +195,118 @@ MAIL_FROM=no-reply@yourdomain.com         # an address or domain the service has
 - A server that offers neither TLS nor STARTTLS is refused, so a link never crosses the network in
   the clear: on a relay inside a network you trust, `SMTP_ALLOW_PLAINTEXT=true`.
 
+## Texts
+
+A customer often expects a text, not an email: "Your plumber is on the way", "Your estimate is
+ready". An app's texts are written and sent the way its own emails are, from package
+`github.com/jwcarman/roux/sms`: one file in the feature's `texts/` folder, one `sms.Define`, one
+`Send` from a command. A text has no subject and no HTML, and the number it goes to can say STOP.
+
+```text
+internal/estimates/texts/estimate-sent.txt
+```
+
+```text
+{{.App}}: your estimate {{.Values.Title}} for {{.Values.Total}} is ready: {{.Values.Link}}
+```
+
+```go
+//go:embed texts
+var texts embed.FS
+
+// SentText is what the estimate-sent text says.
+type SentText struct {
+	Title, Total, Link string
+}
+
+var estimateTexted = sms.Define(texts, "estimate-sent", SentText{
+	Title: "Estimate 1042", Total: "$1,234.00", Link: "https://example.test/e",
+})
+```
+
+The file is a `text/template` that reads `.App` and `.Values`; the text is trimmed of the blank
+lines around it. `sms.Define` reads `texts/<name>.txt` and renders it with the sample as the server
+starts: a missing file, a value the sample doesn't have, or a sample past `sms.MaxLength` (320
+characters, two texts' worth, which keeps the cost of each one known) panics, naming the file and
+the fix. A text sent with longer values than the sample's still goes, and the log warns.
+
+`Send` sends it, from a command's `Run`:
+
+```go
+err := estimateTexted.Send(ctx, s.SMS, customerPhone, SentText{...})
+```
+
+`s.SMS` is the app's `*sms.Texter`, `k.SMS` on the Kit, handed to the feature's service when it
+mounts, as `k.Mail` is. As for an email, `Send` renders the text now and delivers it after the
+command commits, so a refused command sends nothing; a failed delivery is logged as an ERROR, and
+the change stands. The number may be written as people write it (`614-555-0142`) or with its
+country (`+16145550142`): it is read in the organization's country (`ORG_LOCALE`'s, `en-US` reads
+US numbers), and one that isn't a phone number is an error. `sms.Number(raw, region)` is that
+reading, and returns the number in E.164 (`+16145550142`).
+
+**Opt-outs.** A person who replies STOP (or STOPALL, UNSUBSCRIBE, CANCEL, END, QUIT) gets no more
+texts, as the carriers require: `Send` to their number returns `sms.ErrOptedOut`, and nothing is
+sent. Test for it with `errors.Is` and tell the user what to do instead ("Dana Diaz has asked for
+no texts: send by email"). START (or YES, UNSTOP) opts them back in. HELP (or INFO) is answered
+"<App>: texts about your work with us. Reply STOP to stop." Any other reply is not kept. The
+replies, and each text's delivery status, arrive at `/api/roux/sms/twilio`, which refuses a request
+Twilio didn't sign; roux keeps the texts it sent and the opt-outs (`roux_sms_message`,
+`roux_sms_opt_out`, the SMS module's migration, `sms.Migration`).
+
+**Consent.** Text only a person who agreed to texts: a phone number may be a landline, and US rules
+want consent. An app keeps that as a yes-or-no on the person ("Send texts"), and sends only when it
+is set.
+
+### The SMS module
+
+`app.SMSFromEnv(email)` is the module: it sets `k.SMS` before the other modules mount, from the
+variables below. The template lists it after the email module, whose mail server it uses in
+development:
+
+```go
+texts, err := app.SMSFromEnv(email)
+// ...
+mods = append(mods, email, texts, members, cqrs.Module{})
+```
+
+| Variable | What it is |
+| --- | --- |
+| `SMS_PROVIDER` | `twilio`, or unset: in development each text goes to Mailpit, as an email. |
+| `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN` | The Twilio account's, from the Twilio console. |
+| `SMS_FROM` | The business's Twilio number, in E.164 (`+16145550100`). |
+| `ORG_LOCALE` | Its country is where a number written without `+` is read. |
+| `PUBLIC_URL` | Twilio sends replies and delivery status to `PUBLIC_URL/api/roux/sms/twilio`. |
+
+With `SMS_PROVIDER=twilio`, each of the other three is required and stops startup, naming it. An
+app deployed behind an `https://` `PUBLIC_URL` that defines any text stops at startup without
+`SMS_PROVIDER`, so a real customer's text never goes to Mailpit. An app with no texts needs none of
+this.
+
+In development, Mailpit (<http://localhost:8025>) shows each text as an email to
+`<number>@sms.localhost` (`16145550142@sms.localhost`), its subject `Text: ` and the text's start;
+the end-to-end tests read a texted link from Mailpit's API as they read an email's.
+
+### Sending for real
+
+1. **Register before going live.** US carriers deliver a business's texts only from a registered
+   number: register the business and its use (A2P 10DLC) through Twilio, or verify a toll-free
+   number. It takes days, and unregistered texts are blocked. It is a step in setting up the
+   business, not in the app.
+2. Set `SMS_PROVIDER=twilio`, `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN` (a secret: from the
+   deployment's secret store) and `SMS_FROM`.
+3. In the Twilio console, point the number's incoming messages at
+   `PUBLIC_URL/api/roux/sms/twilio` (POST), so STOP reaches the app.
+
+### In tests
+
+`rouxtest.App`'s Kit texts into memory: `a.Texts()` returns every text sent so far, oldest first
+(`To`, in E.164, and `Body`), once its command committed. `a.TextIn(from, body)` is a reply from a
+number, as Twilio delivers it: `a.TextIn("+16145550142", "STOP")`, after which the app's next text
+to that number is `sms.ErrOptedOut`. rouxtest reads numbers as US ones.
+
+Below the Kit, a text is an `sms.Message` (`To`, `Body`) handed to an `sms.Sender`, the provider; a
+`Texter` holds the provider and the database. An app never builds either.
+
 ## Don't
 
 - Don't send sign-in links or codes from the app's own code: ask roux (the sign-in page, an
@@ -202,3 +315,5 @@ MAIL_FROM=no-reply@yourdomain.com         # an address or domain the service has
   carries is a record's link, from `links.Issue`.
 - Don't send an app's email from outside a command, or straight through SMTP: `mail.Email.Send`
   waits for the commit.
+- Don't text a number that hasn't agreed to texts, and don't send a text outside a command:
+  `sms.Text.Send` waits for the commit, as for an email.

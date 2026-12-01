@@ -101,6 +101,11 @@ Template files:
   `mail` (an app's own emails, `k.Mail`), `pgdb.AfterCommit`, `app.PublicURL`, `PublicFrame`, a DataList
   item's `hideWhenEmpty`. `cqrs.Module` migrates `roux-links` on the next start. Template file: `go.mod`'s `go 1.27.0` is
   `go 1.27.4` (1.27.0's standard library has known vulnerabilities).
+- Texts (`sms`, `email.md`): in `cmd/server/modules.go` add `texts, err := app.SMSFromEnv(email)` and
+  `mods = append(mods, email, texts, members, cqrs.Module{})`; it migrates `roux-sms`. Deployed apps that
+  define a text need `SMS_PROVIDER=twilio`, `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `SMS_FROM`. Mail's
+  delivery moved: `emaillink.Message`/`Sender`/`SenderFunc`/`SMTPSender` are `mail.Message`/`Sender`/
+  `SenderFunc`/`SMTP` (apps never name them; the compiler names any use).
 - New, nothing to change (catalog 0.12.0): `moment` format, CardList `link`, Dialog `adds`/`variant`, a
   `start` place per role, `users.ActiveMembersWith`/`MustBeActiveWith`.
 - Charts (catalog 0.11.0, `BarChart`): add `"@chakra-ui/charts": "^3.38.0"` and `"recharts": "^3.11.3"` to
