@@ -12,13 +12,22 @@ export type FormField = { componentId: string; kind: string; path: string | unde
 /** A Form: its submit, if it has a solid Button (a filter Form has none), and its fields. */
 export type FormPlan = { formId: string; submit?: FormSubmit; fields: FormField[] };
 
-const FIELDS = new Set(["InputField", "SelectField"]);
+/** Each field component, and the rule kinds it fills: a text field holds text, a MultiSelectField a list. */
+const TEXT_KINDS = new Set(["text", "date", "time", "choice"]);
+const FIELDS = new Map([
+  ["InputField", TEXT_KINDS],
+  ["SelectField", TEXT_KINDS],
+  ["MultiSelectField", new Set(["list"])],
+]);
 /** Props a field had before its rules came from the contract; a surface that still writes one is refused. */
 const GONE = ["required", "@checks", "serverError"];
 
-/** What a field's text can fill; each other kind, as its refusal names it. */
-const FILLED_BY_TEXT = new Set(["text", "date", "time", "choice"]);
+/** Each kind, as a refusal names it. */
 const KIND_NAMES: Record<string, string> = {
+  text: "text",
+  date: "a date",
+  time: "a time",
+  choice: "a choice",
   number: "a number",
   list: "a list",
   boolean: "a yes or no",
@@ -141,11 +150,17 @@ export function checkForms(surface: SurfaceJson, wiring: Wiring): void {
     for (const [key, path] of submit.inputs) {
       const field = form.fields.find((f) => f.path === path);
       const kind = fieldRules.get(shape[key])?.kind;
-      if (field !== undefined && kind !== undefined && !FILLED_BY_TEXT.has(kind)) {
-        throw new Error(
-          `${field.kind} "${field.componentId}": ${wired.command}'s "${key}" is ${KIND_NAMES[kind]}, which a field's text can't fill; make it text, a date, a time or a choice in the contract (a surface has no field for the rest yet)`,
-        );
+      if (field === undefined || kind === undefined || FIELDS.get(field.kind)?.has(kind)) continue;
+      const what = `${field.kind} "${field.componentId}": ${wired.command}'s "${key}" is ${KIND_NAMES[kind]}`;
+      if (field.kind === "MultiSelectField") {
+        throw new Error(`${what}, which a MultiSelectField can't fill; it sends a list (id[] in the contract)`);
       }
+      if (kind === "list") {
+        throw new Error(`${what}, which a field's text can't fill; draw a MultiSelectField for it`);
+      }
+      throw new Error(
+        `${what}, which a field's text can't fill; make it text, a date, a time or a choice in the contract (a surface has no field for the rest yet)`,
+      );
     }
     const built = builtKeys(wired.build, submit.inputs.keys());
     if (built === null) continue;

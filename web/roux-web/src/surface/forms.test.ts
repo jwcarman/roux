@@ -172,11 +172,51 @@ describe("checkForms", () => {
     ["a number", number().optional()],
     ["a yes or no", boolean()],
     ["a moment", moment()],
-    ["a list", list(id())],
     ["an amount of money", money()],
   ])("refuses a field sent as %s input: a field's text can never fill it", (kind, rule) => {
     expect(() => checkForms(surface(title, day, add(BOTH)), takes(rule))).toThrow(
       `InputField "title": addItem's "title" is ${kind}, which a field's text can't fill; make it text, a date, a time or a choice in the contract (a surface has no field for the rest yet)`,
+    );
+  });
+
+  const people = {
+    id: "people",
+    component: "MultiSelectField",
+    label: "People",
+    value: { "@path": "/draft/people" },
+    options: [],
+  };
+  const SENDS_PEOPLE = { ...BOTH, people: { "@path": "/draft/people" } };
+  const takesPeople = (rule: z.core.$ZodType): Wiring => ({
+    ...wiring(),
+    contract: {
+      ...contract,
+      commands: {
+        addItem: { emits: ["ItemAdded"], input: z.object({ title: text().max(9), day: date(), people: rule }) },
+      },
+    },
+  });
+
+  it("passes a MultiSelectField sent as a list input", () => {
+    expect(() => checkForms(surface(title, day, people, add(SENDS_PEOPLE)), takesPeople(list(id())))).not.toThrow();
+  });
+
+  it("refuses a text field sent as a list input, naming the field to draw", () => {
+    const tags = { ...title, value: { "@path": "/draft/people" } };
+    const sends = add({ title: { "@path": "/draft/people" }, day: { "@path": "/draft/day" } });
+    expect(() => checkForms(surface(tags, day, sends), takes(list(id())))).toThrow(
+      `InputField "title": addItem's "title" is a list, which a field's text can't fill; draw a MultiSelectField for it`,
+    );
+  });
+
+  it.each([
+    ["text", text().max(9)],
+    ["a date", date()],
+    ["a time", time()],
+    ["a choice", oneOf(["a", "b"])],
+  ])("refuses a MultiSelectField sent as %s input", (kind, rule) => {
+    expect(() => checkForms(surface(title, day, people, add(SENDS_PEOPLE)), takesPeople(rule))).toThrow(
+      `MultiSelectField "people": addItem's "people" is ${kind}, which a MultiSelectField can't fill; it sends a list (id[] in the contract)`,
     );
   });
 

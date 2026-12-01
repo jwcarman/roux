@@ -59,7 +59,7 @@ describe("roux's primitives", () => {
   it("are listed in the prompt's order", () => {
     expect(PRIMITIVES.map((def) => def.name)).toEqual(Object.keys(golden.components));
     expect(rouxCatalog.catalog().id).toBe(CATALOG_ID);
-    expect(CATALOG_VERSION).toBe("0.5.0");
+    expect(CATALOG_VERSION).toBe("0.6.0");
   });
 
   it("keep tasting's descriptions, with Row and Column's layout, a Form's Enter and a DataTable's paging explained", () => {
@@ -243,6 +243,30 @@ describe("FilterChips", () => {
       "One filter as a row of chips, one chosen at a time, bound to a data-model path; options is a list of " +
         "{value, label}. Use for a short fixed list (up to about five); use SelectField for longer or growing " +
         "lists. Needs no Form.",
+    );
+  });
+});
+
+describe("MultiSelectField", () => {
+  const picker = {
+    label: "Assigned to",
+    value: { "@path": "/draft/assigneeIds" },
+    options: { "@path": "/assignable/people" },
+  };
+
+  it("takes a label, a bound list and options, literal or bound, and nothing else is needed", () => {
+    expect(accepts("MultiSelectField", picker)).toBe(true);
+    expect(accepts("MultiSelectField", { ...picker, options: [{ value: "a", label: "Ann" }] })).toBe(true);
+    expect(accepts("MultiSelectField", { ...picker, placeholder: "Me", helperText: "Who does it" })).toBe(true);
+    expect(accepts("MultiSelectField", { label: "Assigned to", value: picker.value })).toBe(false);
+  });
+
+  it("tells an agent what it holds and where it goes", () => {
+    const entry = rouxCatalog.promptEntries.find((e) => e.name === "MultiSelectField");
+    expect(entry?.description).toBe(
+      "A labelled pick-several field: a search box, each choice a chip, bound to a data-model path holding a list. " +
+        "options is a list of {value, label} (literal, or bound to a list in the data). Must be inside a Form; its " +
+        "rules are its command input's, a list's.",
     );
   });
 });

@@ -3,7 +3,7 @@ import { fireEvent, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import { FieldApi, FormApi, type AnyFieldApi } from "@tanstack/react-form";
-import { email, oneOf, text } from "../../form/rules";
+import { email, id, list, oneOf, text } from "../../form/rules";
 import { renderSurface } from "../testSurface";
 import { opsOf, writeBack } from "./form";
 
@@ -285,12 +285,104 @@ describe("the bridge's field operations", () => {
   });
 
   it("writes a field's value back only when the data model does not hold it", () => {
-    const written: string[] = [];
-    const sync = { value: "Bea", setValue: (text: string) => written.push(text) };
+    const written: unknown[] = [];
+    const sync = { value: "Bea", setValue: (text: string | string[]) => written.push(text) };
     writeBack("Bea", sync);
     expect(written).toEqual([]);
     writeBack("Bo", sync);
     expect(written).toEqual(["Bo"]);
+  });
+});
+
+describe("a MultiSelectField", () => {
+  const picker = [
+    { id: "root", component: "Form", children: ["people"] },
+    {
+      id: "people",
+      component: "MultiSelectField",
+      label: "People",
+      value: { "@path": "/draft/people" },
+      options: [
+        { value: "a", label: "Ann Lee" },
+        { value: "b", label: "Bo Park" },
+        { value: "c", label: "Cara Diaz" },
+      ],
+    },
+  ];
+  const peopleRule = () => ({ people: list(id()).min(1).max(2) });
+
+  it("shows the chips the data model holds", () => {
+    renderSurface(picker, { draft: { people: ["a"] } }, undefined, peopleRule());
+    expect(screen.getByRole("button", { name: "Remove Ann Lee" })).toBeInTheDocument();
+  });
+
+  it("choosing writes the list to the data model", async () => {
+    const surface = renderSurface(picker, { draft: { people: ["a"] } }, undefined, peopleRule());
+    await userEvent.type(screen.getByRole("combobox", { name: /People/ }), "bo");
+    await userEvent.click(screen.getByRole("option", { name: "Bo Park" }));
+    expect(surface.read("/draft/people")).toEqual(["a", "b"]);
+  });
+
+  it("a data-model update shows its chips", () => {
+    const surface = renderSurface(picker, { draft: { people: ["a"] } }, undefined, peopleRule());
+    surface.write("/draft/people", ["c"]);
+    expect(screen.getByRole("button", { name: "Remove Cara Diaz" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Remove Ann Lee" })).not.toBeInTheDocument();
+  });
+
+  it("aResetEmptiesTheChipsWithoutAMessage", async () => {
+    const surface = renderSurface(picker, { draft: { people: ["a"] } }, undefined, peopleRule());
+    await userEvent.click(screen.getByRole("button", { name: "Remove Ann Lee" }));
+    await userEvent.type(screen.getByRole("combobox", { name: /People/ }), "bo");
+    await userEvent.click(screen.getByRole("option", { name: "Bo Park" }));
+    // A save succeeded, and the app empties the draft: the field starts fresh, not "left empty".
+    surface.write("/draft/people", []);
+    expect(screen.queryByRole("button", { name: /^Remove/ })).not.toBeInTheDocument();
+    expect(shownBy("people")).not.toContain("Must not be empty");
+  });
+
+  it("takes its asterisk from its list's rule", () => {
+    renderSurface(picker, { draft: { people: [] } }, undefined, peopleRule());
+    expect(screen.getByText("People").closest("label")).toHaveTextContent("*");
+  });
+
+  it("an empty list its rule needs sends nothing, and says so", async () => {
+    const actions: unknown[] = [];
+    const withSave = [
+      { id: "root", component: "Form", children: ["people", "save"] },
+      picker[1],
+      { id: "save", component: "Button", label: "Save", action: { event: { name: "save" } } },
+    ];
+    renderSurface(withSave, { draft: { people: [] } }, (action) => actions.push(action), peopleRule());
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(actions).toEqual([]);
+    expect(shownBy("people")).toContain("Must not be empty");
+  });
+
+  it("has no asterisk and no max when no submit gives it a rule", async () => {
+    renderSurface(picker, { draft: { people: ["a", "b"] } });
+    expect(screen.getByText("People").closest("label")).not.toHaveTextContent("*");
+    await userEvent.click(screen.getByRole("combobox", { name: /People/ }));
+    expect(screen.getByRole("option", { name: "Cara Diaz" })).toBeInTheDocument();
+  });
+
+  it("shows its helper text", () => {
+    renderSurface([picker[0], { ...picker[1], helperText: "Who does it" }], { draft: { people: [] } });
+    expect(shownBy("people")).toContain("Who does it");
+  });
+
+  it("shows a value that is not a list as no chips", () => {
+    renderSurface(picker, { draft: { people: "a" } }, undefined, peopleRule());
+    expect(screen.queryByRole("button", { name: /^Remove/ })).not.toBeInTheDocument();
+  });
+
+  it("writes a list back only when the data model does not hold it", () => {
+    const written: unknown[] = [];
+    const sync = { value: ["a"], setValue: (value: string | string[]) => written.push(value) };
+    writeBack(["a"], sync);
+    expect(written).toEqual([]);
+    writeBack(["a", "b"], sync);
+    expect(written).toEqual([["a", "b"]]);
   });
 });
 

@@ -24,7 +24,7 @@ import {
 import { toA2ui } from "./translate";
 
 export const CATALOG_ID = "https://jwcarman.github.io/roux/a2ui/catalog-v1.json";
-export const CATALOG_VERSION = "0.5.0";
+export const CATALOG_VERSION = "0.6.0";
 
 const tone = oneOf(["neutral", "info", "success", "warning", "danger"]);
 const justify = optional(
@@ -192,6 +192,19 @@ const SelectField = component("SelectField")
   )
   .build();
 
+const MultiSelectField = component("MultiSelectField")
+  .prop("label", bindable(text))
+  .prop("value", bindable(array(text)))
+  .prop("options", bindable(options(text)))
+  .prop("placeholder", optional(literal(text)))
+  .prop("helperText", optional(bindable(text)))
+  .describe(
+    "A labelled pick-several field: a search box, each choice a chip, bound to a data-model path holding a list. " +
+      "options is a list of {value, label} (literal, or bound to a list in the data). Must be inside a Form; its " +
+      "rules are its command input's, a list's.",
+  )
+  .build();
+
 const FilterChips = component("FilterChips")
   .prop("label", bindable(text))
   .prop("value", bindable(text))
@@ -242,6 +255,7 @@ const Calendar = component("Calendar")
 /** roux's primitives, in the order the drawing prompt lists them. */
 export const PRIMITIVES = [
   SelectField,
+  MultiSelectField,
   FilterChips,
   CardList,
   Column,

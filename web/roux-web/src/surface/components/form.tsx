@@ -4,7 +4,12 @@
 import { type AnyFieldApi } from "@tanstack/react-form";
 import { Flex, Text, VStack } from "@chakra-ui/react";
 import { FilterChips as RouxFilterChips } from "../../table";
-import { InputField as RouxInputField, SelectField as RouxSelectField, useAppForm } from "../../form";
+import {
+  InputField as RouxInputField,
+  MultiSelectField as RouxMultiSelectField,
+  SelectField as RouxSelectField,
+  useAppForm,
+} from "../../form";
 import { createContext, useContext, useEffect, useEffectEvent, useState, type ReactNode } from "react";
 import { rouxCatalog } from "../../a2ui";
 import { useFormRules } from "../formRules";
@@ -22,6 +27,7 @@ const {
   Form: FormApi,
   InputField: InputFieldApi,
   SelectField: SelectFieldApi,
+  MultiSelectField: MultiSelectFieldApi,
   FilterChips: FilterChipsApi,
 } = rouxCatalog.apis;
 
@@ -55,15 +61,21 @@ const Form = defineComponent(FormApi, ({ props, buildChild }) => (
   <FormHost id={useComponentId()}>{buildChildren(props.children, buildChild)}</FormHost>
 ));
 
+/** What a field holds in the data model: text, or a MultiSelectField's list. */
+type FieldValue = string | string[];
+
 type Sync = {
-  value: string;
-  setValue: (value: string) => void;
+  value: FieldValue;
+  setValue: (value: FieldValue) => void;
 };
+
+/** Two field values are the same when they hold the same text, or the same list in the same order. */
+const sameValue = (a: unknown, b: unknown): boolean => JSON.stringify(a) === JSON.stringify(b);
 
 /** The field's new value to the data model, unless the data model already holds it (it was written from there). */
 export function writeBack(value: unknown, sync: Pick<Sync, "value" | "setValue">): void {
-  const text = formatValue(value);
-  if (text !== sync.value) sync.setValue(text);
+  const next = Array.isArray(value) ? (value as string[]) : formatValue(value);
+  if (!sameValue(next, sync.value)) sync.setValue(next);
 }
 
 /** What the bridge does to a TanStack field. */
@@ -119,7 +131,7 @@ function BridgeField({ kind, sync, children }: { kind: string; sync: Sync; child
 /** What FieldSync does to the TanStack field. */
 type FieldOps = {
   value: () => unknown;
-  fill: (value: string) => void;
+  fill: (value: FieldValue) => void;
   restart: () => void;
   recheck: () => void;
   showServerError: (message: string | undefined) => void;
@@ -132,17 +144,17 @@ function FieldSync({
   children,
 }: {
   field: FieldOps;
-  value: string;
+  value: FieldValue;
   serverError: string | undefined;
   children: ReactNode;
 }) {
   // Effect events read the field as of the render that ran the effect, so the effects key on values only: the
   // field object changes on every render, so depending on it loops.
-  const fillWith = useEffectEvent((next: string) => {
+  const fillWith = useEffectEvent((next: FieldValue) => {
     // Typing wrote the data model, which already holds what the field does.
-    if (field.value() === next) return;
-    // Emptied from outside (a reset after a save): the field starts fresh, not "left empty".
-    if (next === "") {
+    if (sameValue(field.value(), next)) return;
+    // Emptied from outside (a reset after a save, "" or []): the field starts fresh, not "left empty".
+    if (next.length === 0) {
       field.restart();
       return;
     }
@@ -152,8 +164,9 @@ function FieldSync({
   });
   const showServerError = useEffectEvent((message: string | undefined) => field.showServerError(message));
 
-  // Data model → field: the data model is the truth.
-  useEffect(() => fillWith(value), [value]);
+  // Data model → field: the data model is the truth. A list is keyed by what it holds, not by which array it is.
+  const key = JSON.stringify(value);
+  useEffect(() => fillWith(JSON.parse(key) as FieldValue), [key]);
 
   // The server's message for the field shows at once, and goes when the field is edited.
   useEffect(() => showServerError(serverError), [serverError]);
@@ -199,6 +212,26 @@ const SelectField = defineComponent(SelectFieldApi, ({ props }) => (
   </BridgeField>
 ));
 
+/** A bound list as the component reads it: the chosen values, or none when the path holds no list. */
+const listOf = (value: unknown): string[] => (Array.isArray(value) ? (value as string[]) : []);
+
+const MultiSelectField = defineComponent(MultiSelectFieldApi, ({ props }) => {
+  const id = useComponentId();
+  const rule = useFormRules(id).rules.ruleOf(id);
+  return (
+    <BridgeField kind="A pick-several field" sync={{ value: listOf(props.value), setValue: props.setValue }}>
+      <RouxMultiSelectField
+        label={textOf(props.label)}
+        options={optionsOf(props.options) as readonly { value: string; label: string }[]}
+        placeholder={props.placeholder}
+        required={rule?.required ?? false}
+        maxItems={rule?.maxItems}
+        helperText={textOf(props.helperText) || undefined}
+      />
+    </BridgeField>
+  );
+});
+
 /**
  * One filter: the chosen chip's value is written to the data model; no Form is involved. Its label shows above the
  * chips as a field's does, and the chips centre in the height of an input, so a Row lines it up with the fields beside it.
@@ -219,4 +252,4 @@ const FilterChips = defineComponent(FilterChipsApi, ({ props }) => (
   </Flex>
 ));
 
-export const formComponents = [Form, InputField, SelectField, FilterChips];
+export const formComponents = [Form, InputField, SelectField, MultiSelectField, FilterChips];

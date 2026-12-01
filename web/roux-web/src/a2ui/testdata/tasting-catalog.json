@@ -45,6 +45,34 @@
       },
       "required": ["component", "label", "value", "options"]
     },
+    "MultiSelectField": {
+      "type": "object",
+      "properties": {
+        "component": {
+          "const": "MultiSelectField"
+        },
+        "label": {
+          "$ref": "common_types.json#/$defs/DynamicString",
+          "description": "Represents a string"
+        },
+        "value": {
+          "$ref": "common_types.json#/$defs/DynamicValue",
+          "description": "A value that can be a literal, a path, or a function call returning any type."
+        },
+        "options": {
+          "$ref": "common_types.json#/$defs/DynamicValue",
+          "description": "A value that can be a literal, a path, or a function call returning any type."
+        },
+        "placeholder": {
+          "type": "string"
+        },
+        "helperText": {
+          "$ref": "common_types.json#/$defs/DynamicString",
+          "description": "Represents a string"
+        }
+      },
+      "required": ["component", "label", "value", "options"]
+    },
     "FilterChips": {
       "type": "object",
       "properties": {
@@ -646,6 +674,9 @@
       "oneOf": [
         {
           "$ref": "#/components/SelectField"
+        },
+        {
+          "$ref": "#/components/MultiSelectField"
         },
         {
           "$ref": "#/components/FilterChips"

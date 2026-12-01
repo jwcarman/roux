@@ -8,7 +8,7 @@ import type { Wiring } from "./bind";
 import { fieldsOfSubmits } from "./forms";
 
 /** A field's rule: the input's schema, and what it says for the field to show (an asterisk, a `maxLength`). */
-export type FieldRuleOf = { rule: z.core.$ZodType; required: boolean; maxLength?: number };
+export type FieldRuleOf = { rule: z.core.$ZodType; required: boolean; maxLength?: number; maxItems?: number };
 
 /** A surface's field rules and server errors; a change to the errors tells the fields that read them. */
 export class FormRules {
@@ -20,8 +20,8 @@ export class FormRules {
   constructor(rules: ReadonlyMap<string, z.core.$ZodType> = new Map()) {
     for (const [componentId, rule] of rules) {
       // A schema that is not one of roux's rules shows as required, as checkForms reads it.
-      const { required, maxLength } = fieldRules.get(rule) ?? { required: true };
-      this.rules.set(componentId, { rule, required, maxLength });
+      const { required, maxLength, maxItems } = fieldRules.get(rule) ?? { required: true };
+      this.rules.set(componentId, { rule, required, maxLength, maxItems });
     }
   }
 

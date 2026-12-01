@@ -170,6 +170,19 @@ describe("surfaceTypes", () => {
     expect(types(column("root", ["c"]), chips)).toContain("when: string;");
   });
 
+  it("aMultiSelectFieldsValueIsAListOfStrings", () => {
+    const picker = {
+      id: "p",
+      component: "MultiSelectField",
+      label: "People",
+      value: at("/draft/people"),
+      options: at("/team/people"),
+    };
+    const out = types(column("root", ["p"]), picker);
+    expect(out).toContain("people: string[];");
+    expect(out).toContain("  team: {\n    people: {\n      value: string;\n      label: string;\n    }[];\n  };");
+  });
+
   it("aBoundFlagAndAMapAreTyped", () => {
     const out = types(
       column("root", ["b", "t"]),
