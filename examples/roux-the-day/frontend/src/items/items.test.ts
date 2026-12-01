@@ -2,8 +2,17 @@
 import { http, HttpResponse } from "msw";
 import { describe, expect, it } from "vitest";
 import { server } from "@jwcarman/roux-web/testing";
-import { choicesOf } from "./AssigneesField";
-import { bodyOf, deleteItem, itemQuery, itemSchema, teamQuery, updateItem, valuesOf, type ItemValues } from "./items";
+import {
+  assigneeOptions,
+  bodyOf,
+  deleteItem,
+  itemQuery,
+  itemSchema,
+  teamQuery,
+  updateItem,
+  valuesOf,
+  type ItemValues,
+} from "./items";
 
 type Fetch = (context: { signal: AbortSignal }) => Promise<unknown>;
 
@@ -118,21 +127,21 @@ describe("who may be chosen", () => {
       { id: "u-2", displayName: "Grace" },
     ];
     expect(
-      choicesOf(team, [
+      assigneeOptions(team, [
         { id: "u-2", name: "Grace", active: true },
         { id: "u-9", name: "Kay", active: false },
       ]),
     ).toEqual([
-      { id: "u-1", name: "Ada", active: true },
-      { id: "u-2", name: "Grace", active: true },
-      { id: "u-9", name: "Kay", active: false },
+      { value: "u-1", label: "Ada" },
+      { value: "u-2", label: "Grace" },
+      { value: "u-9", label: "Kay", inactive: true },
     ]);
-    expect(choicesOf(team)).toHaveLength(2);
+    expect(assigneeOptions(team)).toHaveLength(2);
   });
 
   it("lists a deactivated person once, as active, if they are back on the team", () => {
     expect(
-      choicesOf(
+      assigneeOptions(
         [
           { id: "u-1", displayName: "Ada" },
           { id: "u-9", displayName: "Kay" },
@@ -140,8 +149,8 @@ describe("who may be chosen", () => {
         [{ id: "u-9", name: "Kay", active: false }],
       ),
     ).toEqual([
-      { id: "u-1", name: "Ada", active: true },
-      { id: "u-9", name: "Kay", active: true },
+      { value: "u-1", label: "Ada" },
+      { value: "u-9", label: "Kay" },
     ]);
   });
 });

@@ -3,6 +3,7 @@ import { getJson, sendJson } from "@jwcarman/roux-web/api";
 import type { z } from "zod";
 import type { ItemDetail } from "../api";
 import { commandSchemas } from "../contract.gen";
+import type { MultiSelectOption } from "@jwcarman/roux-web/form";
 import type { PageDto } from "@jwcarman/roux-web/paging";
 import type { User } from "@jwcarman/roux-web/users";
 import { queryKeys } from "../queryKeys";
@@ -106,3 +107,15 @@ export const deleteItem = (id: string) =>
     mutationFn: () => itemsApi.remove(id),
     meta: { refreshes: [queryKeys.items.lists(), ...SURFACE_QUERIES] },
   });
+
+/** Who may be assigned: the team's active members, then anyone on the item since deactivated, kept but not offered. */
+export function assigneeOptions(
+  team: { id: string; displayName: string }[],
+  current: { id: string; name: string; active: boolean }[] = [],
+): MultiSelectOption[] {
+  const active: MultiSelectOption[] = team.map((member) => ({ value: member.id, label: member.displayName }));
+  const gone = current
+    .filter((person) => !person.active && !active.some((member) => member.value === person.id))
+    .map((person) => ({ value: person.id, label: person.name, inactive: true }));
+  return [...active, ...gone];
+}

@@ -5,7 +5,7 @@ import {
   type Locator,
   type Page,
 } from "@playwright/test";
-import { ownerEmail, signInByLink } from "./helpers";
+import { ownerEmail, ownerName, signInByLink } from "./helpers";
 
 /** Signs the owner in and opens Items from the nav, once the surface has its counts and its list. */
 async function openItems(page: Page, request: APIRequestContext) {
@@ -123,6 +123,20 @@ test("the owner adds an item for today, sees the counts move, and finds it by se
   await row.getByRole("link", { name: title }).click();
   await expect(page).toHaveURL(/\/items\/[0-9a-f-]{36}$/);
   await expect(page.getByRole("textbox", { name: "Title" })).toHaveValue(title);
+
+  // Assigned to: a chip per person; search, with a space typed, and pick.
+  const owner = page.getByRole("button", { name: `Remove ${ownerName}` });
+  await owner.click();
+  await expect(owner).toHaveCount(0);
+  await page
+    .getByRole("combobox", { name: /^Assigned to/ })
+    .pressSequentially(ownerName.slice(0, 7).toLowerCase());
+  await page.getByRole("option", { name: ownerName }).click();
+  await expect(owner).toBeVisible();
+  await page.getByRole("button", { name: "Save item" }).click();
+  await expect(
+    page.getByRole("status").filter({ hasText: "Item saved" }),
+  ).toBeVisible();
 });
 
 test("the list pages and sorts by title", async ({ page, request }) => {

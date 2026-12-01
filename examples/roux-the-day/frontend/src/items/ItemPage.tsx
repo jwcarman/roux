@@ -4,14 +4,13 @@ import { getRouteApi, Link as RouterLink, useNavigate } from "@tanstack/react-ro
 import { LuArrowLeft, LuTrash2 } from "react-icons/lu";
 import { useServerAction } from "@jwcarman/roux-web/api";
 import { notify, useConfirm } from "@jwcarman/roux-web/feedback";
-import { useSchemaForm } from "@jwcarman/roux-web/form";
+import { useSchemaForm, type MultiSelectOption } from "@jwcarman/roux-web/form";
 import { PageHeader } from "@jwcarman/roux-web/navigation";
 import type { ItemDetail } from "../api";
 import { ITEMS_WRITE } from "../permissions.gen";
 import { useMe } from "../routes/_signedIn";
-import { choicesOf } from "./AssigneesField";
 import { ItemFields } from "./ItemFields";
-import { deleteItem, itemQuery, itemSchema, teamQuery, updateItem, valuesOf } from "./items";
+import { assigneeOptions, deleteItem, itemQuery, itemSchema, teamQuery, updateItem, valuesOf } from "./items";
 
 const route = getRouteApi("/_signedIn/items/$itemId");
 
@@ -32,13 +31,13 @@ export function Item() {
       <PageHeader title={item.title}>{item.canDelete && <DeleteButton item={item} />}</PageHeader>
       {me.permissions.includes(ITEMS_WRITE) && team && (
         // Keyed by version: a save (or another's, after a 409) starts the form over from the item.
-        <ItemForm key={item.version} item={item} people={choicesOf(team, item.assignees)} />
+        <ItemForm key={item.version} item={item} people={assigneeOptions(team, item.assignees)} />
       )}
     </Stack>
   );
 }
 
-function ItemForm({ item, people }: Readonly<{ item: ItemDetail; people: ReturnType<typeof choicesOf> }>) {
+function ItemForm({ item, people }: Readonly<{ item: ItemDetail; people: MultiSelectOption[] }>) {
   const form = useSchemaForm({
     schema: itemSchema,
     defaultValues: valuesOf(item),

@@ -86,23 +86,18 @@ describe("/items/$itemId", () => {
     expect(screen.getByLabelText(/^Day/)).toHaveValue("2026-11-25");
     expect(screen.getByLabelText(/^Time/)).toHaveValue("10:30");
     expect(screen.getByLabelText(/^Notes/)).toHaveValue("two pages");
-    const who = screen.getByRole("group", { name: "Assigned to" });
-    expect(within(who).getByRole("checkbox", { name: "Grace Hopper" })).toBeChecked();
-    expect(within(who).getByRole("checkbox", { name: "Test User" })).not.toBeChecked();
-    expect(
-      within(who).getByRole("checkbox", {
-        name: "Kay Antonelli (deactivated)",
-      }),
-    ).toBeChecked();
+    expect(screen.getByRole("button", { name: "Remove Grace Hopper" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Remove Kay Antonelli (deactivated)" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Remove Test User" })).toBeNull();
     expect(screen.getByRole("link", { name: "All items" })).toHaveAttribute("href", "/items");
   });
 
   it("saves from the version it was read at, after replacing someone deactivated", async () => {
     const { user } = await open();
     await screen.findByLabelText(/^Title/);
-    const who = screen.getByRole("group", { name: "Assigned to" });
-    await user.click(within(who).getByText("Kay Antonelli (deactivated)"));
-    await user.click(within(who).getByText("Test User"));
+    await user.click(screen.getByRole("button", { name: "Remove Kay Antonelli (deactivated)" }));
+    await user.type(screen.getByRole("combobox", { name: /^Assigned to/ }), "us");
+    await user.click(screen.getByRole("option", { name: "Test User" }));
     await user.click(screen.getByText("Done"));
     await user.click(screen.getByRole("button", { name: "Save item" }));
     await waitFor(() => expect(saved).toHaveLength(1));
