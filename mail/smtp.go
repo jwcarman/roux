@@ -23,7 +23,7 @@ import (
 // SMTP delivers email over SMTP, encrypted, authenticating when Username is set. On port
 // 465 it speaks TLS from the first byte (implicit TLS, RFC 8314); on any other port (587, the
 // usual submission port) it upgrades with STARTTLS. Without either it sends only to a server on
-// this machine (Mailpit, on localhost:1025 for local development, offers neither), unless
+// this machine (a local test server such as Mailpit offers neither), unless
 // AllowPlaintext says the network between is trusted: a sign-in link sent in the clear can be
 // read and used.
 type SMTP struct {

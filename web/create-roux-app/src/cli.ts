@@ -27,7 +27,7 @@ export function main(argv: readonly string[], io: Io): number {
     `  cd ${directory}`,
     "  make dev",
     "",
-    "Then open http://localhost:5173 and sign in as owner@example.com: the link is in Mailpit, http://localhost:8025.",
+    "Then open http://localhost:5173 and sign in as owner@example.com: the link is in the inbox, http://localhost:5173/api/roux/inbox.",
     "",
     `Building with Claude Code? Open it in ${directory} and trust the folder: it installs roux's skill when you accept.`,
   ].forEach((line) => io.out(line));

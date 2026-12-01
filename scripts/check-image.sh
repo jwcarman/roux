@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 #
 # Runs the app template the way a new app runs it in Docker: `make up`'s compose stack (the image
-# built from the Dockerfile, Postgres and Mailpit beside it), then checks that the app is ready, that
-# its startup check reached the mail server, and that a sign-in email arrives in Mailpit.
+# built from the Dockerfile, Postgres beside it), then checks that the app is ready, that it says how
+# it delivers, and that a sign-in email arrives in its inbox.
 #
 # Usage: scripts/check-image.sh
 #
@@ -68,16 +68,13 @@ cat >"$WORK/ports.yaml" <<'EOF'
 services:
   postgres:
     ports: !reset []
-  mailpit:
-    ports: !override ["127.0.0.1::8025"]
   app:
     ports: !override ["127.0.0.1::8080"]
 EOF
 
 compose up -d --build --wait >"$WORK/up.log" 2>&1 || { cat "$WORK/up.log" >&2; fail "docker compose up failed"; }
-# Both are published on this machine only (ports.yaml), so plain HTTP never leaves it.
+# It is published on this machine only (ports.yaml), so plain HTTP never leaves it.
 app="http://127.0.0.1:$(compose port app 8080 | sed 's/.*://')"
-mailpit="http://127.0.0.1:$(compose port mailpit 8025 | sed 's/.*://')"
 
 for _ in $(seq 1 60); do
   curl -fs "$app/api/roux/readyz" >/dev/null && break
@@ -94,13 +91,13 @@ status="$(curl -s -b "$jar" -H "X-XSRF-TOKEN: $token" -H 'Content-Type: applicat
 [[ "$status" == 202 ]] || fail "asking for a sign-in email answered $status, not 202"
 
 for _ in $(seq 1 30); do
-  [[ "$(curl -fs "$mailpit/api/v1/messages" | python3 -c 'import json,sys; print(json.load(sys.stdin)["total"])')" -ge 1 ]] && break
+  curl -fs "$app/api/roux/inbox/messages?to=owner@example.com" | grep -q 'signin/link' && break
   sleep 1
 done
-curl -fs "$mailpit/api/v1/messages" | grep -q 'owner@example.com' || fail "no sign-in email reached Mailpit"
+curl -fs "$app/api/roux/inbox/messages?to=owner@example.com" | grep -q 'signin/link' || fail "no sign-in email reached the inbox"
 
 logs="$(compose logs app)"
-grep -q 'mail server ready' <<<"$logs" || fail "the startup mail check did not report the mail server ready"
+grep -q '"email":"inbox"' <<<"$logs" || fail "the app did not log that the inbox delivers its email"
 if grep -q '"level":"ERROR"' <<<"$logs"; then fail "the app logged an ERROR"; fi
 
-echo "the image builds, runs beside Postgres and Mailpit, and sends a sign-in email"
+echo "the image builds, runs beside Postgres, and sends a sign-in email to its inbox"

@@ -9,7 +9,6 @@
 //	            DATABASE_URL and TEST_DATABASE_URL
 //	smtp        host, port (and username with password, from): SMTP_ADDR, SMTP_USERNAME,
 //	            SMTP_PASSWORD, MAIL_FROM
-//	mailpit     uri, the Playwright suite's inbox: E2E_MAILPIT_URL
 //
 // A variable already set (not empty) always wins: a binding only fills what is unset. Other types
 // are ignored, as are names starting with a dot (Kubernetes' own files). A binding that cannot be
@@ -87,7 +86,6 @@ func (b binding) need(takes string, names ...string) error {
 var types = map[string]func(binding) ([][2]string, error){
 	"postgresql": postgresql,
 	"smtp":       smtp,
-	"mailpit":    mailpit,
 }
 
 func postgresql(b binding) ([][2]string, error) {
@@ -129,13 +127,6 @@ func smtp(b binding) ([][2]string, error) {
 	return pairs, nil
 }
 
-func mailpit(b binding) ([][2]string, error) {
-	if err := b.need("uri, Mailpit's web address", "uri"); err != nil {
-		return nil, err
-	}
-	return [][2]string{{"E2E_MAILPIT_URL", b.entry("uri")}}, nil
-}
-
 // read is every binding under root, in name order.
 func read(root string) ([]binding, error) {
 	dirs, err := os.ReadDir(root)
@@ -175,7 +166,7 @@ func readOne(name, path string) (binding, error) {
 	}
 	b.kind = b.entry("type")
 	if b.kind == "" {
-		return b, fmt.Errorf("binding %q has no type entry: every binding names its type (postgresql, smtp, mailpit, ...) in a file called type", name)
+		return b, fmt.Errorf("binding %q has no type entry: every binding names its type (postgresql, smtp, ...) in a file called type", name)
 	}
 	return b, nil
 }

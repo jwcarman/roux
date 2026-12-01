@@ -9,7 +9,7 @@
 # named its code. They take the place of the app's own specs (e2e/tests/helpers.ts is the fixture's).
 # It works on a copy of the run's directory: the generated files are first written as the app's roux
 # writes them, then the front end and the server are built and the server started,
-# as e2e/run.sh does, but on a port of its own (57243) beside eval-services.sh's Postgres and Mailpit,
+# as e2e/run.sh does, but on a port of its own (57243) beside eval-services.sh's Postgres,
 # so nothing on this machine's usual ports is touched.
 # Needs Docker, and the network for modules and Playwright's browser.
 #
@@ -70,7 +70,7 @@ else
     DATABASE_URL="$database_url" \
     OWNER_EMAIL=owner@example.test OWNER_NAME="Olive Owner" \
     ADDR="127.0.0.1:$APP_PORT" PUBLIC_URL="$url" EMAIL_RESEND_INTERVAL=1s \
-    SMTP_ADDR="localhost:$EVAL_SMTP_PORT" FRONTEND_DIR=frontend/dist LOG_FORMAT=text \
+    MAIL_PROVIDER=inbox SMS_PROVIDER=inbox FRONTEND_DIR=frontend/dist LOG_FORMAT=text \
     exec bin/accept-server) >"$work/app.log" 2>&1 &
   server=$!
   for _ in $(seq 1 60); do
@@ -82,8 +82,7 @@ else
     sleep 1
   done
   if $started; then
-    (cd "$app/e2e" && E2E_BASE_URL="$url" E2E_MAILPIT_URL="http://localhost:$EVAL_MAILPIT_PORT" \
-      E2E_OWNER_EMAIL=owner@example.test E2E_OWNER_NAME="Olive Owner" \
+    (cd "$app/e2e" && E2E_BASE_URL="$url" E2E_OWNER_EMAIL=owner@example.test E2E_OWNER_NAME="Olive Owner" \
       PLAYWRIGHT_JSON_OUTPUT_NAME="$work/playwright.json" \
       node_modules/.bin/playwright test --reporter=json) >"$work/playwright.log" 2>&1 || true
   else

@@ -56,7 +56,7 @@ web=$!
 # own, macOS can refuse the move and bash prints "child setpgid ... Operation not permitted").
 set +m
 
-echo "Open ${PUBLIC_URL:-the PUBLIC_URL in .env} (sign in as ${OWNER_EMAIL:-the OWNER_EMAIL in .env}; the link is in Mailpit, http://localhost:8025). Ctrl-C stops the server and Vite."
+echo "Open ${PUBLIC_URL:-the PUBLIC_URL in .env} (sign in as ${OWNER_EMAIL:-the OWNER_EMAIL in .env}; the link is in the inbox, ${PUBLIC_URL:-http://localhost:5173}/api/roux/inbox). Ctrl-C stops the server and Vite."
 
 # Wait for either to exit; polling because `wait -n` is not in the bash macOS ships.
 while kill -0 "$server" 2>/dev/null && kill -0 "$web" 2>/dev/null; do

@@ -184,7 +184,7 @@ jobs:
             template/frontend/coverage/lcov.info
 
   # The template's container image, run as `make up` runs it (scripts/check-image.sh): built from
-  # the Dockerfile, beside Postgres and Mailpit, ready, and sending a sign-in email.
+  # the Dockerfile, beside Postgres, ready, and sending a sign-in email to its inbox.
   image:
     runs-on: ubuntu-latest
     steps:
@@ -215,7 +215,7 @@ jobs:
       - name: roux-web's install
         working-directory: web
         run: npm ci --ignore-scripts
-      - name: The image, beside Postgres and Mailpit
+      - name: The image, beside Postgres
         run: scripts/check-image.sh
 
   # The example app, built in rounds to find what roux is missing (examples/roux-the-day/FINDINGS.md).

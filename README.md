@@ -42,7 +42,7 @@ make dev
 ```
 
 Open <http://localhost:5173> and sign in as `owner@example.com`: ask for a link, and open it from
-Mailpit at <http://localhost:8025>, which catches the app's email. You have sign-in, the first
+the inbox at <http://localhost:5173/api/roux/inbox>, where development keeps the app's emails and texts. You have sign-in, the first
 owner, a sidebar frame, Users, Settings and Appearance. Edit a page and it reloads; edit Go and the
 server rebuilds and restarts.
 

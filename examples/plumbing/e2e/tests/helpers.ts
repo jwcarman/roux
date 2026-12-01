@@ -5,46 +5,49 @@ import {
   type Page,
 } from "@playwright/test";
 
-export const mailpit = process.env.E2E_MAILPIT_URL ?? "http://localhost:8025";
+/** The app under test, where the inbox is: roux keeps every email and text there instead of delivering it. */
+export const baseURL = process.env.E2E_BASE_URL ?? "http://localhost:8099";
 export const ownerEmail = process.env.E2E_OWNER_EMAIL ?? "owner@example.test";
 /** What the app is called until the owner renames it: cmd/server/main.go's DisplayName. */
 export const appName = process.env.E2E_APP_NAME ?? "Northside Plumbing";
 export const ownerName = process.env.E2E_OWNER_NAME ?? "Olive Owner";
 
-interface MailpitSummary {
-  ID: string;
-  To: { Address: string }[];
+/** An email or text in the inbox (/api/roux/inbox/messages), newest first. */
+interface InboxMessage {
+  id: string;
+  messageId: string;
+  channel: "email" | "text";
+  to: string;
+  subject: string;
+  text: string;
+  html: string;
+  status: string;
+}
+
+/** The inbox's messages to the address or number, newest first. */
+async function inboxTo(
+  request: APIRequestContext,
+  address: string,
+): Promise<InboxMessage[]> {
+  const response = await request.get(
+    `${baseURL}/api/roux/inbox/messages?to=${encodeURIComponent(address)}`,
+  );
+  expect(response.ok()).toBeTruthy();
+  return (await response.json()) as InboxMessage[];
 }
 
 async function messagesTo(
   request: APIRequestContext,
   address: string,
 ): Promise<string[]> {
-  const response = await request.get(`${mailpit}/api/v1/messages`);
-  expect(response.ok()).toBeTruthy();
-  const { messages } = (await response.json()) as {
-    messages: MailpitSummary[];
-  };
-  return messages
-    .filter((m) =>
-      m.To.some((to) => to.Address.toLowerCase() === address.toLowerCase()),
-    )
-    .map((m) => m.ID);
+  return (await inboxTo(request, address)).map((m) => m.id);
 }
 
 const SIGN_IN_LINK = /https?:\/\/[^\s"'<>]+\/signin\/link#token=[^\s"'<>]+/;
 
 /** The first match of the pattern in a message's text or HTML: the whole match, or group 1 if it has one. */
-async function findIn(
-  request: APIRequestContext,
-  id: string,
-  pattern: RegExp,
-): Promise<string | undefined> {
-  const response = await request.get(`${mailpit}/api/v1/message/${id}`);
-  expect(response.ok()).toBeTruthy();
-  const message = (await response.json()) as { Text?: string; HTML?: string };
-  const body = `${message.Text ?? ""}\n${message.HTML ?? ""}`;
-  const match = pattern.exec(body);
+function findIn(message: InboxMessage, pattern: RegExp): string | undefined {
+  const match = pattern.exec(`${message.text}\n${message.html}`);
   return match?.[1] ?? match?.[0];
 }
 
@@ -69,9 +72,9 @@ async function nextMatch(
   await expect
     .poll(
       async () => {
-        for (const id of await messagesTo(request, address)) {
-          if (!seen.has(id)) {
-            found = await findIn(request, id, pattern);
+        for (const message of await inboxTo(request, address)) {
+          if (!seen.has(message.id)) {
+            found = findIn(message, pattern);
             if (found) {
               return found;
             }
@@ -79,7 +82,7 @@ async function nextMatch(
         }
         return undefined;
       },
-      { timeout, message: `${what} for ${address} in Mailpit` },
+      { timeout, message: `${what} for ${address} in the inbox` },
     )
     .toBeTruthy();
   return found!;
@@ -114,15 +117,12 @@ export async function nextCustomerLink(
     request,
     address,
     seen,
-    new RegExp(String.raw`https?://[^\s"'<>]+/customer/${document}/[A-Za-z0-9_-]+`),
+    new RegExp(
+      String.raw`https?://[^\s"'<>]+/customer/${document}/[A-Za-z0-9_-]+`,
+    ),
     `a link to the ${document}`,
     timeout,
   );
-}
-
-/** Where roux delivers a text in development: Mailpit, as an email to the number (E.164, no +) at sms.localhost. */
-export function textAddress(number: string): string {
-  return `${number.replace(/^\+/, "")}@sms.localhost`;
 }
 
 /** Waits for a text to the number (E.164), not in `seen`, that matches the pattern, and returns the match. */
@@ -133,14 +133,7 @@ export async function nextText(
   pattern: RegExp,
   timeout = 15_000,
 ): Promise<string> {
-  return nextMatch(
-    request,
-    textAddress(number),
-    seen,
-    pattern,
-    "a text",
-    timeout,
-  );
+  return nextMatch(request, number, seen, pattern, "a text", timeout);
 }
 
 /**
@@ -153,26 +146,28 @@ export async function expectEmailsNameApp(
   seen: Set<string>,
   subject: string,
 ) {
-  const ids = (await messagesTo(request, address)).filter(
-    (id) => !seen.has(id),
+  const messages = (await inboxTo(request, address)).filter(
+    (m) => !seen.has(m.id),
   );
-  expect(ids.length).toBeGreaterThan(0);
-  const messages = await Promise.all(
-    ids.map(async (id) => {
-      const response = await request.get(`${mailpit}/api/v1/message/${id}`);
-      expect(response.ok()).toBeTruthy();
-      return (await response.json()) as {
-        Subject?: string;
-        Text?: string;
-        HTML?: string;
-      };
-    }),
-  );
+  expect(messages.length).toBeGreaterThan(0);
   for (const message of messages) {
-    expect(message.Subject).toBe(subject);
-    expect(message.Text).toContain(appName);
-    expect(message.HTML).toContain(appName);
+    expect(message.subject).toBe(subject);
+    expect(message.text).toContain(appName);
+    expect(message.html).toContain(appName);
   }
+}
+
+/**
+ * Reports the latest email to the address as bounced, as the provider's webhook would: the message is
+ * bounced and the address suppressed, so the app refuses to email it again until it is corrected.
+ */
+export async function bounce(request: APIRequestContext, address: string) {
+  const [latest] = await inboxTo(request, address);
+  expect(latest, `an email to ${address} in the inbox`).toBeDefined();
+  const response = await request.post(
+    `${baseURL}/api/roux/inbox/${latest.id}/bounced`,
+  );
+  expect(response.ok()).toBeTruthy();
 }
 
 /** Opens an emailed link in the page, at the page's own base URL. */
@@ -188,7 +183,7 @@ export async function openLink(page: Page, link: string) {
 const HOME_HEADING = { name: /^(Welcome|Dashboard$)/, level: 2 };
 
 /**
- * Asks for a sign-in link on the sign-in page (already open), reads it from Mailpit and opens it
+ * Asks for a sign-in link on the sign-in page (already open), reads it from the inbox and opens it
  * in the same tab. Signing in lands on the start page, unless the visitor was sent to sign in from a page of
  * their own: then `landsOn` is that page's heading.
  */

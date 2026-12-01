@@ -43,7 +43,7 @@ describe("main", () => {
       "  cd acme-gym",
       "  make dev",
       "",
-      "Then open http://localhost:5173 and sign in as owner@example.com: the link is in Mailpit, http://localhost:8025.",
+      "Then open http://localhost:5173 and sign in as owner@example.com: the link is in the inbox, http://localhost:5173/api/roux/inbox.",
       "",
       "Building with Claude Code? Open it in acme-gym and trust the folder: it installs roux's skill when you accept.",
     ]);

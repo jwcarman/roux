@@ -1,13 +1,11 @@
 #!/usr/bin/env bash
-# Sourced by eval-acceptance.sh and check-roux-way.sh: Postgres and Mailpit for scoring a run, in
-# containers of their own (roux-eval-postgres, roux-eval-mailpit), started once and kept, on ports
-# of their own, so nothing on this machine's usual ports (5432, 8025, 8080) is touched.
+# Sourced by eval-acceptance.sh and check-roux-way.sh: Postgres for scoring a run, in a container of
+# its own (roux-eval-postgres), started once and kept, on a port of its own, so nothing on this
+# machine's usual ports (5432, 8080) is touched. The app keeps its emails and texts in its inbox.
 #
 #   eval_services              start them if they are not running
 #   eval_database <name>       a fresh, empty database: prints its URL
 EVAL_PG_PORT=57240
-EVAL_SMTP_PORT=57241
-EVAL_MAILPIT_PORT=57242
 
 eval_container() {
   local name="$1"
@@ -21,8 +19,6 @@ eval_container() {
 eval_services() {
   eval_container roux-eval-postgres -e POSTGRES_USER=app -e POSTGRES_PASSWORD=app -e POSTGRES_DB=app \
     -p "127.0.0.1:$EVAL_PG_PORT:5432" postgres:18
-  eval_container roux-eval-mailpit -p "127.0.0.1:$EVAL_SMTP_PORT:1025" \
-    -p "127.0.0.1:$EVAL_MAILPIT_PORT:8025" axllent/mailpit:v1.34.0
   local _
   for _ in $(seq 1 30); do
     docker exec roux-eval-postgres pg_isready -U app >/dev/null 2>&1 && return 0

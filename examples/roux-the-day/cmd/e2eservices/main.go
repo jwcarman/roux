@@ -1,19 +1,16 @@
 // Command e2eservices finds the Playwright suite's services for e2e/run.sh, the way the app finds its
 // own (app.LoadEnv: a variable set, then a service binding, then .env, then this machine's
-// make services): it makes the database app_e2e afresh on the Postgres server DATABASE_URL names,
-// checks that Mailpit answers at E2E_MAILPIT_URL, and prints both as shell assignments
-// (E2E_DATABASE_URL, E2E_MAILPIT_URL). It needs no Postgres client tools and no Docker.
+// make services): it makes the database app_e2e afresh on the Postgres server DATABASE_URL names and
+// prints it as a shell assignment (E2E_DATABASE_URL). It needs no Postgres client tools and no Docker.
 package main
 
 import (
 	"context"
 	"errors"
 	"fmt"
-	"net/http"
 	"net/url"
 	"os"
 	"strings"
-	"time"
 
 	"github.com/jackc/pgx/v5"
 
@@ -34,31 +31,11 @@ func services(ctx context.Context) (string, error) {
 	if err := app.LoadEnv(); err != nil {
 		return "", err
 	}
-	mailpit := app.Getenv("E2E_MAILPIT_URL", "http://localhost:8025")
-	if err := inbox(mailpit); err != nil {
-		return "", err
-	}
 	db, err := fresh(ctx, app.Getenv("DATABASE_URL", "postgres://app:app@localhost:5432/app"), "app_e2e")
 	if err != nil {
 		return "", err
 	}
-	return shellLines([][2]string{{"E2E_DATABASE_URL", db}, {"E2E_MAILPIT_URL", mailpit}}), nil
-}
-
-// inbox fails unless Mailpit's API answers at mailpit, where the suite reads the sign-in mail.
-func inbox(mailpit string) error {
-	client := http.Client{Timeout: 5 * time.Second}
-	res, err := client.Get(strings.TrimRight(mailpit, "/") + "/api/v1/info")
-	if err != nil {
-		return fmt.Errorf("no Mailpit at %s (%v): run make services for this machine's, or set E2E_MAILPIT_URL (and SMTP_ADDR) to the one to use", mailpit, err)
-	}
-	if err := res.Body.Close(); err != nil {
-		return fmt.Errorf("reading Mailpit's answer at %s: %w", mailpit, err)
-	}
-	if res.StatusCode != http.StatusOK {
-		return fmt.Errorf("%s answered %s, not as Mailpit does: set E2E_MAILPIT_URL to Mailpit's web address", mailpit, res.Status)
-	}
-	return nil
+	return shellLines([][2]string{{"E2E_DATABASE_URL", db}}), nil
 }
 
 // shellLines is each name=value as a line the shell reads back with eval, every value quoted.

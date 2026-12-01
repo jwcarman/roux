@@ -1,11 +1,10 @@
 #!/usr/bin/env bash
 #
 # The Playwright suite against the app as it is now: `make e2e`. cmd/e2eservices makes the database
-# app_e2e afresh on the Postgres server DATABASE_URL names and checks Mailpit at E2E_MAILPIT_URL;
-# then the server is built and started on port 8099, sending its mail to SMTP_ADDR, and the suite
-# runs there. `make dev`'s server and data are left alone. It starts nothing: each setting comes as
+# app_e2e afresh on the Postgres server DATABASE_URL names; then the server is built and
+# started on port 8099, its emails and texts kept in the inbox, and the suite runs there. `make dev`'s server and data are left alone. It starts nothing: each setting comes as
 # the app's do (a variable set, then a service binding, then .env), else `make services`' Postgres
-# and Mailpit on this machine. Arguments go to Playwright: `make e2e ARGS="tests/user.spec.ts"`.
+# on this machine. Arguments go to Playwright: `make e2e ARGS="tests/user.spec.ts"`.
 
 set -euo pipefail
 
@@ -15,7 +14,7 @@ URL="http://localhost:$PORT"
 OWNER_EMAIL=owner@example.test
 OWNER_NAME="Olive Owner"
 
-# E2E_DATABASE_URL and E2E_MAILPIT_URL; the assignment fails, and so this script, when they cannot be had.
+# E2E_DATABASE_URL; the assignment fails, and so this script, when it cannot be had.
 services="$(go run ./cmd/e2eservices)"
 eval "$services"
 make --no-print-directory frontend/dist/index.html
@@ -27,7 +26,7 @@ fi
 (cd e2e && node_modules/.bin/playwright install chromium >/dev/null)
 
 CODE_SECRET=e2e-only-code-secret-not-for-anything-else \
-  DATABASE_URL="$E2E_DATABASE_URL" SMTP_ALLOW_PLAINTEXT=true \
+  DATABASE_URL="$E2E_DATABASE_URL" MAIL_PROVIDER=inbox SMS_PROVIDER=inbox \
   OWNER_EMAIL="$OWNER_EMAIL" OWNER_NAME="$OWNER_NAME" \
   ADDR=":$PORT" PUBLIC_URL="$URL" EMAIL_RESEND_INTERVAL=1s \
   FRONTEND_DIR=frontend/dist LOG_FORMAT=text \
@@ -49,4 +48,4 @@ done
 curl -fs "$URL/api/roux/readyz" >/dev/null || { echo "error: the server was not ready at $URL within 60s (bin/e2e-server.log)" >&2; exit 1; }
 
 cd e2e
-E2E_BASE_URL="$URL" E2E_MAILPIT_URL="$E2E_MAILPIT_URL" E2E_OWNER_EMAIL="$OWNER_EMAIL" E2E_OWNER_NAME="$OWNER_NAME" node_modules/.bin/playwright test "$@"
+E2E_BASE_URL="$URL" E2E_OWNER_EMAIL="$OWNER_EMAIL" E2E_OWNER_NAME="$OWNER_NAME" node_modules/.bin/playwright test "$@"

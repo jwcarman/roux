@@ -7,7 +7,6 @@ import {
   openLink,
   ownerEmail,
   signInByLink,
-  textAddress,
 } from "./helpers";
 
 // Rounds three and four end to end: an accepted estimate becomes a job to schedule; the owner schedules it today
@@ -112,7 +111,7 @@ test("the owner schedules a sold job, the plumber checks in and out from a phone
     plumberPage.getByRole("heading", { name: customer }),
   ).toBeVisible();
   // On the way: one tap texts the customer when to expect them.
-  const texted = await inboxSnapshot(request, textAddress(customerPhone));
+  const texted = await inboxSnapshot(request, customerPhone);
   await plumberPage.getByRole("button", { name: "On my way" }).click();
   await plumberPage
     .getByRole("dialog", { name: "Tell the customer you're on the way" })

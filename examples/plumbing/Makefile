@@ -36,17 +36,17 @@ verify: ## every check, fastest first: static checks, the tests, the release bui
 	@echo "verify: the Playwright suite"
 	e2e/run.sh
 
-# Postgres and Mailpit, on this machine, for make dev, make e2e and make verify. Elsewhere, give
-# their addresses instead: DATABASE_URL, SMTP_ADDR and E2E_MAILPIT_URL (TEST_DATABASE_URL for make test).
-services: ## Postgres and Mailpit on this machine (http://localhost:8025): make e2e and make verify need them, or their addresses
-	docker compose up -d --wait postgres mailpit
+# Postgres, on this machine, for make dev, make e2e and make verify. Elsewhere, give its address
+# instead: DATABASE_URL (TEST_DATABASE_URL for make test).
+services: ## Postgres on this machine: make e2e and make verify need it, or its address
+	docker compose up -d --wait postgres
 
-# make dev is the working loop: Postgres and Mailpit, then the server under air (rebuilt when a Go file
+# make dev is the working loop: Postgres, then the server under air (rebuilt when a Go file
 # changes) and Vite (the pages, reloaded as you edit) together, at http://localhost:5173
 # (scripts/dev.sh). Its settings are for this machine, and each gives way to the environment:
 # OWNER_EMAIL=you@... make dev signs you in as yourself. A deployment makes its own CODE_SECRET
 # (openssl rand -base64 32).
-dev: services frontend/node_modules/.package-lock.json ## the live loop at http://localhost:5173: Postgres and Mailpit (http://localhost:8025), the server rebuilt when Go changes, Vite
+dev: services frontend/node_modules/.package-lock.json ## the live loop at http://localhost:5173: Postgres, the inbox at /api/roux/inbox, the server rebuilt when Go changes, Vite
 	scripts/dev.sh
 
 # An edited migration is refused on a database that applied the old one (pgdb's error names this target). Where
@@ -56,9 +56,9 @@ db-reset: ## start the dev database (plumbing, on the local Postgres) over: its 
 	docker compose exec -T postgres psql -U app -d postgres -v ON_ERROR_STOP=1 \
 		-c 'drop database if exists plumbing with (force)' -c 'create database plumbing owner app'
 
-up: ## the app in Docker at http://localhost:8080, as a deployment runs it: the image built, Postgres and Mailpit beside it
+up: ## the app in Docker at http://localhost:8080, as a deployment runs it: the image built, Postgres beside it
 	docker compose --profile app up -d --build --wait
-	@echo "Up at http://localhost:8080: sign in as $${OWNER_EMAIL:-owner@example.com}, the link is in Mailpit, http://localhost:8025. make down stops it."
+	@echo "Up at http://localhost:8080: sign in as $${OWNER_EMAIL:-owner@example.com}, the link is in the inbox, http://localhost:8080/api/roux/inbox. make down stops it."
 
 down: ## stop everything docker compose started; the database keeps its data
 	docker compose --profile app --profile oidc --profile otel stop

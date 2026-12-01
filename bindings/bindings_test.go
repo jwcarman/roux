@@ -9,7 +9,7 @@ import (
 
 // The variables a binding may set, cleared for each test (t.Setenv puts them back afterwards).
 var variables = []string{"DATABASE_URL", "TEST_DATABASE_URL", "SMTP_ADDR", "SMTP_USERNAME", "SMTP_PASSWORD",
-	"MAIL_FROM", "E2E_MAILPIT_URL"}
+	"MAIL_FROM"}
 
 func clean(t *testing.T) string {
 	t.Helper()
@@ -124,9 +124,9 @@ func TestAnSMTPBindingIsTheMailServer(t *testing.T) {
 
 func TestAnSMTPBindingNeedsNoLogin(t *testing.T) {
 	root := clean(t)
-	bind(t, root, "mail", "smtp", map[string]string{"host": "mailpit", "port": "1025"})
+	bind(t, root, "mail", "smtp", map[string]string{"host": "smtp.example.com", "port": "587"})
 	apply(t)
-	wantEnv(t, "SMTP_ADDR", "mailpit:1025")
+	wantEnv(t, "SMTP_ADDR", "smtp.example.com:587")
 	wantEnv(t, "SMTP_USERNAME", "")
 	wantEnv(t, "MAIL_FROM", "")
 }
@@ -136,13 +136,6 @@ func TestAnSMTPLoginIsBothOrNeither(t *testing.T) {
 	bind(t, root, "mail", "smtp", map[string]string{"host": "h", "port": "25", "username": "u"})
 	wantError(t, Apply(), "mail", "username", "password")
 	wantEnv(t, "SMTP_ADDR", "")
-}
-
-func TestAMailpitBindingIsTheSuitesInbox(t *testing.T) {
-	root := clean(t)
-	bind(t, root, "inbox", "mailpit", map[string]string{"uri": "http://mailpit:8025"})
-	apply(t)
-	wantEnv(t, "E2E_MAILPIT_URL", "http://mailpit:8025")
 }
 
 func TestUnknownTypesAndHiddenFilesAreIgnored(t *testing.T) {
@@ -183,8 +176,8 @@ func TestAMissingEntryIsAnErrorNamingTheBinding(t *testing.T) {
 
 func TestAnEmptyEntryIsMissing(t *testing.T) {
 	root := clean(t)
-	bind(t, root, "inbox", "mailpit", map[string]string{"uri": "\n"})
-	wantError(t, Apply(), `binding "inbox"`, "uri")
+	bind(t, root, "db", "postgresql", map[string]string{"uri": "\n"})
+	wantError(t, Apply(), `binding "db"`, "uri")
 }
 
 func TestABindingWithoutATypeIsAnError(t *testing.T) {
