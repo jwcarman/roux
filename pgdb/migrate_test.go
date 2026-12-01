@@ -72,6 +72,7 @@ func TestOrder(t *testing.T) {
 		{"bad name", []pgdb.Migration{mig("Bad_Name", nil, nil)}, "", "invalid migration name"},
 		{"double dash", []pgdb.Migration{mig("a--b", nil, nil)}, "", "invalid migration name"},
 		{"self reference", []pgdb.Migration{mig("a", []string{"a"}, nil)}, "", "after itself"},
+		{"before itself", []pgdb.Migration{mig("a", nil, []string{"a"})}, "", "before itself"},
 		{"cycle",
 			[]pgdb.Migration{mig("a", []string{"b"}, nil), mig("b", []string{"c"}, nil), mig("c", []string{"a"}, nil), mig("ok", nil, nil)},
 			"", "cycle among: a, b, c"},

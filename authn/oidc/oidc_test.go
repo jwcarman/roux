@@ -809,6 +809,8 @@ func TestTheConfigurationIsCheckedAtStartup(t *testing.T) {
 			{ID: "ms", Kind: oidc.KindOIDC, Issuer: "https://login.microsoftonline.com/common/v2.0", ClientID: "c"}}}, "shared endpoints"},
 		"an oauth2 provider with no subject attribute": {oidc.Config{PublicURL: "https://a.test", Providers: []oidc.Provider{
 			{ID: "gl", Kind: oidc.KindOAuth2, Issuer: "https://gl.test", ClientID: "c", AuthURL: "a", TokenURL: "t", UserInfoURL: "u"}}}, "subject attribute"},
+		"an oauth2 provider with no urls": {oidc.Config{PublicURL: "https://a.test", Providers: []oidc.Provider{
+			{ID: "gl", Kind: oidc.KindOAuth2, Issuer: "https://gl.test", ClientID: "c", SubjectAttribute: "id"}}}, "user-info URLs"},
 		"an unknown kind": {oidc.Config{PublicURL: "https://a.test", Providers: []oidc.Provider{{ID: "x", Kind: "saml", ClientID: "c"}}}, "kind must be"},
 	} {
 		t.Run(name, func(t *testing.T) {

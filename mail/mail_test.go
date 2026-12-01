@@ -144,6 +144,22 @@ func TestADefinitionThatCannotRenderStopsTheProgramNamingItsFile(t *testing.T) {
 			"emails/estimate-sent.txt":  files["emails/estimate-sent.txt"],
 			"emails/estimate-sent.html": {Data: []byte(`<p>hi</p>`)},
 		}, `{{define "body"}}`},
+		"a text that does not parse": {fstest.MapFS{
+			"emails/estimate-sent.txt":  {Data: []byte(`{{define "subject"}}Hi{{end`)},
+			"emails/estimate-sent.html": files["emails/estimate-sent.html"],
+		}, "estimate-sent.txt"},
+		"an html that does not parse": {fstest.MapFS{
+			"emails/estimate-sent.txt":  files["emails/estimate-sent.txt"],
+			"emails/estimate-sent.html": {Data: []byte(`{{define "body"}}<p>hi{{end`)},
+		}, "estimate-sent.html"},
+		"a value the text body reads that does not exist": {fstest.MapFS{
+			"emails/estimate-sent.txt":  {Data: []byte(`{{define "subject"}}Hi{{end}}{{.Values.Total}}`)},
+			"emails/estimate-sent.html": files["emails/estimate-sent.html"],
+		}, "Total"},
+		"a value the html reads that does not exist": {fstest.MapFS{
+			"emails/estimate-sent.txt":  files["emails/estimate-sent.txt"],
+			"emails/estimate-sent.html": {Data: []byte(`{{define "body"}}{{.Values.Total}}{{end}}`)},
+		}, "Total"},
 		"a value that does not exist": {fstest.MapFS{
 			"emails/estimate-sent.txt":  {Data: []byte(`{{define "subject"}}{{.Values.Total}}{{end}}`)},
 			"emails/estimate-sent.html": files["emails/estimate-sent.html"],

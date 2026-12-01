@@ -353,6 +353,16 @@ func TestMakingAKeyIsChecked(t *testing.T) {
 	post(with("extra", true)).Want(t, 201, "an unknown field is ignored")
 }
 
+func TestALifetimePastTheMaximumSaysTheMaximumInDays(t *testing.T) {
+	for maximum, want := range map[time.Duration]string{24 * time.Hour: "at most 1 day", 48 * time.Hour: "at most 2 days"} {
+		e := setup(t, func(c *apikey.Config) { c.MaxLifetime = maximum })
+		r := e.ada.Post("/api/roux/auth/me/api-keys", map[string]any{"name": "ci", "lifetime": "P3D", "scopes": []string{"report.read"}})
+		if r.StatusCode != 400 || !strings.Contains(string(r.Body), want) {
+			t.Errorf("a maximum of %v: %d %s, want it to say %q", maximum, r.StatusCode, r.Body, want)
+		}
+	}
+}
+
 func TestMakingOrRotatingNeedsASessionThatIsRecent(t *testing.T) {
 	e := setup(t)
 	id, _ := e.make("ci", "P30D", "report.read")

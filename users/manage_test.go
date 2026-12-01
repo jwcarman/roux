@@ -11,6 +11,7 @@ import (
 
 	"github.com/jwcarman/roux/activity"
 	"github.com/jwcarman/roux/authn/authntest"
+	"github.com/jwcarman/roux/authz"
 )
 
 // What OWNER holds in this environment: roux's identity permissions and users.*
@@ -62,6 +63,43 @@ func TestRenamingSomeone(t *testing.T) {
 		t.Fatalf("blank: %v", got)
 	}
 	owner.Put("/api/roux/users/"+uuid.NewString()+"/name", map[string]any{"displayName": "X", "version": 0}).Want(t, 404, "unknown")
+}
+
+func TestChangingTheRoleOfSomeoneWithTwoLeavesOnlyTheOneGiven(t *testing.T) {
+	f := setup(t)
+	ada := f.person("Ada", "ada@example.test", "USER")
+	coach, found, err := authz.FindRole(context.Background(), f.Pool, "COACH")
+	if err != nil || !found {
+		t.Fatalf("COACH: %v %v", found, err)
+	}
+	if err := authz.Assign(context.Background(), f.Pool, ada, coach.ID); err != nil {
+		t.Fatal(err)
+	}
+	r := f.SignedIn(f.owner).Put("/api/roux/users/"+ada.String()+"/role", map[string]string{"role": "COACH"})
+	if r.StatusCode != 200 || f.count(`select count(*) from roux_identity_role where identity_id = $1`, ada) != 1 {
+		t.Fatalf("%d %s", r.StatusCode, r.Body)
+	}
+	if f.count(`select count(*) from roux_identity_role where identity_id = $1 and role_id = $2`, ada, coach.ID) != 1 {
+		t.Fatal("the role given is the one held")
+	}
+}
+
+func TestARenameNeedsTheVersionItIsMadeFrom(t *testing.T) {
+	f := setup(t)
+	ada := f.person("Ada Lovelace", "ada@example.test", "USER")
+	owner := f.SignedIn(f.owner)
+	r := owner.Put("/api/roux/users/"+ada.String()+"/name", map[string]any{"displayName": "Ada King"})
+	if got := errorsOf(t, r); r.StatusCode != 400 || got["version"] != "Must not be empty" {
+		t.Fatalf("%d %s", r.StatusCode, r.Body)
+	}
+}
+
+func TestListingUsersByARoleThatDoesNotExistIsRefused(t *testing.T) {
+	f := setup(t)
+	r := f.SignedIn(f.owner).Get("/api/roux/users?role=NOBODY")
+	if got := errorsOf(t, r); r.StatusCode != 400 || got["role"] != "No such role" {
+		t.Fatalf("%d %s", r.StatusCode, r.Body)
+	}
 }
 
 func TestOnlyOneOfTwoRenamesFromTheSameVersionWins(t *testing.T) {

@@ -123,6 +123,17 @@ func TestLoadRefuses(t *testing.T) {
 		{"a permission and a link", `{"lookups": {"thing": {"permission": "users.read", "link": "thing", "result": "users.Member"}}}`, `it has a permission and a link`},
 		{"neither permission nor link", `{"lookups": {"thing": {"result": "users.Member"}}}`, `it names no permission`},
 		{"a link that is not a word", `{"types": {"R": {"id": "id"}}, "commands": {"like": {"link": "Thing Link", "input": {}, "result": "R"}}}`, `link "Thing Link" is a kind of link`},
+		{"types that are not an object", `{"types": 5}`, `types: must be an object`},
+		{"a field name not camelCase", `{"types": {"R": {"Id": "id"}}}`, `field names are camelCase`},
+		{"a choice with no words", `{"types": {"R": {"state": {"choice": []}}}}`, `a choice needs at least one word`},
+		{"a choice with an unknown key", `{"types": {"R": {"state": {"choice": ["Open"], "bogus": 1}}}}`, `unknown key "bogus"`},
+		{"a row that is a list", `{"types": {"R": {"id": "id"}}, "queries": {"rows": {"permission": "users.read", "row": "R[]"}}}`, `a row is one type's name`},
+		{"a negative page size", `{"types": {"R": {"id": "id"}}, "queries": {"rows": {"permission": "users.read", "row": "R", "pageSize": -1}}}`, `counts of rows, not below 0`},
+		{"an object as an input field", `{"types": {"R": {"id": "id"}}, "commands": {"add": {"permission": "users.read", "input": {"item": "R"}, "result": "R"}}}`, `an input field is a single value`},
+		{"a blank activity text", `{"types": {"R": {"id": "id"}}, "commands": {"add": {"permission": "users.read", "input": {}, "result": "R", "activity": {"type": "thing.added", "text": " ", "anchor": "result.id"}}}}`, `the text is the sentence the log shows`},
+		{"an anchor that is not a path", `{"types": {"R": {"id": "id"}}, "commands": {"add": {"permission": "users.read", "input": {}, "result": "R", "activity": {"type": "thing.added", "text": "Added", "anchor": "id"}}}}`, `the anchor is input.<field> or result.<field>`},
+		{"a related field that is not an id", `{"types": {"R": {"id": "id"}}, "commands": {"add": {"permission": "users.read", "input": {"title": "text"}, "result": "R", "activity": {"type": "thing.added", "text": "Added", "anchor": "result.id", "related": ["input.title"]}}}}`, `related input.title must be an id`},
+		{"a list as a placeholder", `{"types": {"R": {"id": "id"}}, "commands": {"add": {"permission": "users.read", "input": {"ids": "id[]"}, "result": "R", "activity": {"type": "thing.added", "text": "Added {input.ids}", "anchor": "result.id"}}}}`, `{input.ids} is not a single value`},
 		{"sorts with no default", `{"types": {"R": {"id": "id"}}, "queries": {"rows": {"permission": "users.read", "row": "R", "sorts": ["A"]}}}`, `defaultSort "" is not one of its sorts`},
 	}
 	for _, c := range cases {
@@ -154,5 +165,47 @@ func TestLoadRefusesAContractWithNoGoBesideIt(t *testing.T) {
 	}
 	if _, err := contract.Load(root); err == nil || !strings.Contains(err.Error(), "no Go package") {
 		t.Fatalf("error = %v", err)
+	}
+}
+
+// every is a command whose input takes each kind of field the generated Go converts, and whose
+// activity names one of each kind of placeholder.
+const every = `{
+  "permissions": {"things.write": "Add things"},
+  "types": {"Done": {"id": "id", "count": "integer", "at": "moment", "day": "date"}},
+  "commands": {
+    "addThing": {
+      "permission": "things.write",
+      "input": {
+        "title": "text", "ids": "integer[]", "ratios": "number[]", "flags": "boolean[]", "qty": "integer",
+        "weight": "number?", "on": "boolean?", "day": "date", "when": "moment?", "size": {"choice": ["small", "large"]},
+        "owner": "id?", "boss": "id", "ownerIds": "id[]", "note": {"type": "text", "min": 2, "max": 5}, "count": "integer"
+      },
+      "result": "Done",
+      "activity": {
+        "type": "thing.added",
+        "text": "{input.title} {input.qty} {input.weight} {input.on} {input.day} {input.when} {input.size} {input.owner} {input.count} {result.count} {result.at} {result.day}",
+        "anchor": "result.id",
+        "related": ["input.boss", "input.ownerIds"]
+      }
+    }
+  }
+}`
+
+func TestGoIsGeneratedForEveryKindOfFieldAndPlaceholder(t *testing.T) {
+	root := t.TempDir()
+	feature(t, root, "things", every)
+	set, err := contract.Load(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	src, err := contract.GoFile(set.Features[0])
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"strconv.FormatInt", "strconv.FormatFloat", "strconv.FormatBool", "time.DateOnly", "time.RFC3339", "related = append(related, w.clean.Boss"} {
+		if !strings.Contains(string(src), want) {
+			t.Errorf("the generated Go has no %q", want)
+		}
 	}
 }
