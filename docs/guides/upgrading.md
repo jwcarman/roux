@@ -127,7 +127,13 @@ another word, now fails `npm run build`, naming it.
 
 Answers that change: a required member other than text, missing, is `Must not be empty` (was `Must
 not be blank`), and a malformed date or time is `Is not in the expected format` (was `Invalid
-value`). A test that matched the old words names itself. The catalog is 0.5.0.
+value`). A test that matched the old words names itself.
+
+**Picking several.** roux-web's form has `MultiSelectField` (`f.MultiSelectField`, with
+`MultiSelectOption` and `MultiSelectFieldProps`), a search box and a chip per choice for a `list(...)`
+field, and the catalog has a primitive of the same name, so a surface's Form can send a list input.
+The catalog is 0.6.0. Nothing to change; a hand-written pick-several field (a checkbox per person)
+can become one (Roux The Day's Item page did).
 
 **The template's files.**
 

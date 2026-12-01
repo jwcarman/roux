@@ -149,6 +149,26 @@ surface writes no rule and no message:
   `Could not save` toast (`version: Must not be empty`), so nothing the server says goes unseen. An edit clears the field's message; the next
   submit replaces them all.
 
+A `MultiSelectField` fills a list input (`"assigneeIds": { "type": "id[]", "max": 50 }`): its value
+is a path holding the chosen values, and its `options` a list of `{value, label}`, literal or bound to
+a lookup's answer. Roux The Day's Add row assigns people from its `assignable` lookup:
+
+```json
+{
+  "id": "draftAssignees",
+  "component": "MultiSelectField",
+  "label": "Assigned to",
+  "value": { "@path": "/draft/assigneeIds" },
+  "options": { "@path": "/assignable/people" },
+  "placeholder": "Me"
+}
+```
+
+The binding reads `assignable: query("assignable")` and keeps `draft: local({ ..., assigneeIds: [] })`;
+the submit's context sends `"assigneeIds": { "@path": "/draft/assigneeIds" }`. The rule shows as a
+text field's does (an asterisk for a `min` of 1, `Must not be empty`), it offers no more once the
+list's `max` are chosen, and a reset after the save empties its chips without a message.
+
 A Form with no solid Button (a filter) has no submit, and its fields no rules. `<Surface>` checks
 every Form against its command when it starts, and refuses, naming the fix:
 
@@ -163,8 +183,12 @@ every Form against its command when it starts, and refuses, naming the fix:
 - `Form "addForm": its submit sends "colour", which addItem does not take`;
 - `InputField "draftGuests": addItem's "guests" is a number, which a field's text can't fill; make
   it text, a date, a time or a choice in the contract (a surface has no field for the rest yet)`: a
-  field fills only a text, date, time or choice input (a number, a list, a yes or no, a moment or an
+  field fills only a text, date, time or choice input (a number, a yes or no, a moment or an
   amount sent from the data, not a field, is fine);
+- `InputField "draftWho": addItem's "assigneeIds" is a list, which a field's text can't fill; draw a
+  MultiSelectField for it`;
+- `MultiSelectField "draftWho": addItem's "title" is text, which a MultiSelectField can't fill; it
+  sends a list (id[] in the contract)` (the same for a date, a time or a choice);
 - `Form "addForm": addItem needs "day"; add it to the submit's context`: a required input that
   neither the context nor the binding's `build` gives. A `build` that adds one (an id from the
   page) satisfies it.
@@ -360,5 +384,8 @@ This round, a surface can't do everything a hand-written page could:
 - **No detail surfaces, modals, tabs or composites.** A surface has no route parameters yet, so a
   screen about one record (Roux The Day's item page) stays React for now. A table's column can link
   to such a page.
-- **A field holds text.** It fills a text, date, time or choice input; a number, list, yes-or-no or
-  moment input has no field yet, and `<Surface>` refuses a field sent as one.
+- **A field holds text or a list.** `InputField` and `SelectField` fill a text, date, time or choice
+  input, `MultiSelectField` a list; a number, yes-or-no or moment input has no field yet, and
+  `<Surface>` refuses a field sent as one.
+- **A MultiSelectField's options are loaded whole.** It filters them in the browser; a list of
+  thousands (customers, products) needs a server-searched field, which roux does not have yet.

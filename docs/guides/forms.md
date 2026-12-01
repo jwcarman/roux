@@ -93,7 +93,7 @@ Their methods:
 | `.min(n)` | `number`, `integer` | at least `n` | `Must be at least {n}` | the contract's `min`: `problem.Range` |
 | `.max(n)` | `number`, `integer` | at most `n` | `Must be at most {n}` | the contract's `max`: `problem.Range` |
 | `.min(n)` | `list` | at least `n` items; required once `n` is 1 or more | `Must not be empty` (none), `Must be at least {n}` | the contract's list `min` |
-| `.max(n)` | `list` | at most `n` items | `Must be at most {n}` | the contract's list `max` |
+| `.max(n)` | `list` | at most `n` items; a `MultiSelectField` offers no more once `n` are chosen (`maxItems`) | `Must be at most {n}` | the contract's list `max` |
 | `.notInFuture()` | `date` | not after the organization's `today()` | `Must not be in the future` | the day after the organization's today, then `problem.MustNotBeInFuture` |
 | `.optional()` | all | may be left empty (a select at its placeholder); empty gives `null` | none | a nil pointer passes |
 
@@ -220,10 +220,12 @@ export const code = z
 export const open = z.boolean();
 ```
 
-`fieldRules` is a Zod registry of `FieldRule` (`{ required: boolean; maxLength?: number; kind? }`),
-looked up by the schema object a field's name leads to in the form's schema. `kind` is what the rule
+`fieldRules` is a Zod registry of `FieldRule` (`{ required: boolean; maxLength?: number; maxItems?: number; kind? }`),
+looked up by the schema object a field's name leads to in the form's schema. `maxItems` is a list's
+`.max(n)`, the most a `MultiSelectField` lets be chosen. `kind` is what the rule
 reads (`text`, `date`, `time`, `choice`, `number`, `list`, `boolean`, `moment`, `money`); every helper
-sets it, and a surface's field, which holds text, fills only a text, date, time or choice input. Fields read it; an app only adds to
+sets it. A surface's `InputField` or `SelectField`, which holds text, fills only a text, date, time or
+choice input; its `MultiSelectField` fills only a list. Fields read it; an app only adds to
 it as above.
 
 ## A form in a dialog
@@ -516,7 +518,7 @@ rendered inside `form.AppForm` they behave the same. Use the `form.` ones.
 
 Each field is rendered through `form.AppField`, whose child function gets the field (`f` above) with
 the components as properties: `f.InputField`, `f.TextAreaField`, `f.NumberField`, `f.SelectField`,
-`f.RadioGroupField`, `f.CheckboxField`. Every one takes the `FormFieldProps` it frames:
+`f.MultiSelectField`, `f.RadioGroupField`, `f.CheckboxField`. Every one takes the `FormFieldProps` it frames:
 
 | Prop | Meaning |
 | --- | --- |
@@ -534,6 +536,7 @@ reserved, so an error appearing does not move the buttons.
 | `TextAreaField` | `string` | any Chakra `Textarea` prop but the same five; `maxLength` from the schema. (`TextAreaFieldProps`) |
 | `NumberField` | `number \| undefined` (empty or unreadable is `undefined`, never `NaN`) | `min`, `max`, `step`; these limit the stepper only and are not read from the schema. (`NumberFieldProps`) |
 | `SelectField` | the chosen option's value, or `""` for the placeholder | `options`, `labels`, `placeholder` (`SelectFieldProps<V>`) |
+| `MultiSelectField` | `string[]`, the chosen values in the order chosen | `options: readonly MultiSelectOption[]`, `placeholder`, `maxItems` (`MultiSelectFieldProps`) |
 | `RadioGroupField` | `string` | `options: readonly Option[]` (`{ value, label }` with string values only), `orientation` (`"vertical"` default, or `"horizontal"`) (`RadioGroupFieldProps`) |
 | `CheckboxField` | `boolean` | none; its `label` sits beside the box. (`CheckboxFieldProps`) |
 
@@ -546,6 +549,30 @@ reserved, so an error appearing does not move the buttons.
   number or a boolean as much as a string.
 - `placeholder` is shown while nothing is chosen, and the value is then `""`. Use it with `oneOf` (its
   input takes `""`).
+
+`MultiSelectField` (pick several: a search box, each choice a chip with its own remove button):
+
+- `options` is every choice, loaded once; typing filters them in the browser, by label, ignoring
+  case. A `MultiSelectOption` is `{ value, label, inactive? }`. An `inactive` option is never
+  offered, but when already chosen it shows as a chip (`Kay Antonelli (deactivated)`) that can be
+  removed: someone deactivated stays visible on a record until replaced.
+- Its rule is a `list(...)`: `list(id()).min(1)` gives the required indicator and `Must not be
+  empty`; `.max(n)` stops it offering more once `n` are chosen (`maxItems` overrides it, rarely).
+- Text typed and not chosen is dropped when the field is left. A chosen value no option names shows
+  as its raw value, so nothing chosen is ever hidden.
+- It filters a list held in the browser, fine to a few hundred options. It does not search the
+  server.
+
+```tsx
+import type { MultiSelectOption } from "@jwcarman/roux-web/form";
+
+// The schema: assigneeIds: list(id()).min(1).max(50)
+const people: MultiSelectOption[] = team.map((member) => ({ value: member.id, label: member.displayName }));
+
+<form.AppField name="assigneeIds">
+  {(f) => <f.MultiSelectField label="Assigned to" options={people} placeholder="Search people" />}
+</form.AppField>
+```
 
 Every field type in one form: an event, with a label. The schema, in `src/events/events.ts` (with
 `eventsApi` and `createEvent` beside it, as in the labels module):

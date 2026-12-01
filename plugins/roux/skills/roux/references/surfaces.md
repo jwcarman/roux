@@ -71,11 +71,12 @@ Components (`a2ui-catalog.md` has their definitions): `Column`, `Row` (`children
 `sortDirection`, `emptyText`: `lists.md`), `CardList` (`rows`, `title`, `lines`, `badge`,
 `emptyText`), `Form` (`children`), `InputField` (`label`, `value`, `type` text/email/tel/date/time,
 `helperText`), `SelectField` (`label`, `value`, `options` `[{value, label}]`, `placeholder`,
-`helperText`), `FilterChips` (`label`, `value`, `options`; no
+`helperText`), `MultiSelectField` (`label`, `value` a path holding a list, `options` `[{value, label}]`
+literal or bound, `placeholder`, `helperText`; fills a list input), `FilterChips` (`label`, `value`, `options`; no
 `Form`), `Calendar` (`rows`, `views` of `day`/`workWeek`/`week`/`month`/`agenda`, `layouts` of
 `stacked`/`timeGrid`, `date`, `view`, `layout`, `from`, `to`, `fields` `{day, time?, title}`,
-`badge` `{field, tones}`, `link` `{to, params}`, `navigation`, `emptyText`). Every `InputField` and
-`SelectField` is inside a `Form`.
+`badge` `{field, tones}`, `link` `{to, params}`, `navigation`, `emptyText`). Every `InputField`,
+`SelectField` and `MultiSelectField` is inside a `Form`.
 
 A Calendar writes the first and last day it shows to `from` and `to` (always paths); its query takes
 `from`/`to` as `date?` args and the binding reads them: `query("items", { from: d.itemsArgs.from,

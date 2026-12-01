@@ -85,6 +85,9 @@ Template files:
   supplies).
 - Answers that change: a missing non-text member is `Must not be empty` (was `Must not be blank`); a
   malformed date or time is `Is not in the expected format` (was `Invalid value`).
+- New, nothing to change: `MultiSelectField` (`f.MultiSelectField`, `MultiSelectOption`,
+  `MultiSelectFieldProps`) picks several for a `list(...)` field, and the catalog (0.6.0) has it for
+  a surface's list input. A checkbox-per-person field can become one.
 - Replace `.claude/skills/roux/` with the fresh app's copy.
 
 ## 0.11.0 to 0.12.0

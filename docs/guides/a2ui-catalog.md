@@ -29,16 +29,16 @@ const prompt = rouxCatalog.promptEntries;        // each component's description
   `schema`). A renderer passes it to `createComponentImplementation`; the schema's type is the props it receives.
 - `rouxCatalog.componentApis` — the same APIs, in order.
 - `rouxCatalog.catalog()` — a new web_core `Catalog` of the components and A2UI v1.0's check functions, under
-  `CATALOG_ID` (`https://jwcarman.github.io/roux/a2ui/catalog-v1.json`). `CATALOG_VERSION` (`0.5.0`) is the catalog's
-  version (0.5.0: `InputField` and `SelectField` lost `required`, `serverError` and `@checks`; a field's rules
-  come from its command's input).
+  `CATALOG_ID` (`https://jwcarman.github.io/roux/a2ui/catalog-v1.json`). `CATALOG_VERSION` (`0.6.0`) is the catalog's
+  version (0.6.0: `MultiSelectField` is new; 0.5.0: `InputField` and `SelectField` lost `required`,
+  `serverError` and `@checks`; a field's rules come from its command's input).
 - `rouxCatalog.document` — the A2UI catalog document (JSON), with the typed definitions under
   `metadata.extensions.roux`.
 - `rouxCatalog.promptEntries` — a `PromptEntry` per component (`name`, `description`, `schema`): what a drawing
   agent reads about each one.
 
 `PRIMITIVES` is the list of definitions behind it: Column, Row, Heading, Text, Card, Stat, Button, DataTable,
-CardList, Form, InputField, SelectField, FilterChips and Calendar. Row and Column lay out like flexbox: `gap`, `justify` (start, center,
+CardList, Form, InputField, SelectField, MultiSelectField, FilterChips and Calendar. Row and Column lay out like flexbox: `gap`, `justify` (start, center,
 end, spaceBetween, spaceAround, spaceEvenly, stretch), `align` (start, center, end, stretch), and a child's
 `weight` (its share of the spare space). A Row's children share its width equally; once the Row sets `justify`,
 each takes its own width and `justify` places them, while a weighted child still grows.
@@ -62,6 +62,23 @@ or an empty list, in any format:
 
 ```json
 { "header": "At", "field": "at", "format": "time", "emptyText": "All day" }
+```
+
+`MultiSelectField` picks several: a search box, each choice a chip with its own remove button. `label`
+names it, `value` is bound to a path holding the chosen values (a list of text), `options` is a list of
+`{value, label}`, literal or bound to a lookup's answer, and `placeholder` and `helperText` are optional. It
+belongs in a `Form`, sent as a list input (`id[]` in the contract), whose rule it takes
+([Surfaces](surfaces.md#forms)):
+
+```json
+{
+  "id": "draftAssignees",
+  "component": "MultiSelectField",
+  "label": "Assigned to",
+  "value": { "@path": "/draft/assigneeIds" },
+  "options": { "@path": "/assignable/people" },
+  "placeholder": "Me"
+}
 ```
 
 `FilterChips` is one filter as a row of chips, one chosen at a time: `label` names the group and shows above the chips, like a field's label, `value` is bound to a

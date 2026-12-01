@@ -1,7 +1,7 @@
 # Forms: fields on a surface, rules in the contract
 
-A form is part of a surface (`feature.md` step 7): a `Form` holding `InputField`s and `SelectField`s
-bound to a `local` draft, and a solid `Button` whose event runs a command. The rules are the
+A form is part of a surface (`feature.md` step 7): a `Form` holding `InputField`s, `SelectField`s and
+`MultiSelectField`s bound to a `local` draft, and a solid `Button` whose event runs a command. The rules are the
 command's input in the contract (`cqrs.md`): the generated Go checks them on the server, and the
 generated `commandSchemas` are the same rules, in the same words, for the browser. A field takes its
 rule from the input it is sent as. This card is the fields, the rules on both sides, and the names
@@ -42,11 +42,16 @@ of the React form layer the catalog is built on.
 
 - `InputField`: `type` `text` (default), `email`, `tel`, `date` (`yyyy-mm-dd` in the draft), `time`
   (`HH:mm`). `SelectField`: `options` `[{ value, label }]` (values spelled as the contract's
-  `choice`), `placeholder`. Both: `label`, `value`, `helperText`.
+  `choice`), `placeholder`. `MultiSelectField` (pick several: a search box, a chip per choice) fills
+  a list input (`{ "type": "id[]", "max": 50 }`): `value` a path holding a list (`local` starts it
+  `[]`), `options` `[{ value, label }]` literal or bound to a lookup (`{ "@path": "/assignable/people" }`),
+  `placeholder`. All: `label`, `value`, `helperText`.
 - Every field is inside a `Form`, and the Form's solid Button's `context` sends its path. `<Surface>`
   refuses, naming the fix: `required`, `@checks` or `serverError` on a field; a field its submit
   doesn't send; two fields on one path; a context entry the command doesn't take; a required input
-  neither the context nor the binding's `build` gives; a submit bound to a page instead of a command.
+  neither the context nor the binding's `build` gives; a submit bound to a page instead of a command;
+  an `InputField` or `SelectField` sent as a list (`draw a MultiSelectField for it`), a
+  `MultiSelectField` sent as anything but a list; any field sent as a number, yes-or-no or moment.
 - A Form with no solid Button (a filter) has no submit: its fields have no rules.
 
 ## The rules on both sides
@@ -91,7 +96,7 @@ it matters when adding a primitive (`surfaces.md`).
   `.min(n)`, `.notInFuture()`, `.optional()`; `after(schema, { field, other, otherLabel })` for two
   in order. Rule types: `TextRule`, `DateRule`, `TimeRule`, `MomentRule`, `ChoiceRule`,
   `NumberRule`, `BooleanRule`, `ListRule`, `AfterRule`; `fieldRules` holds each schema's
-  `FieldRule` (`{ required, maxLength?, kind? }`; `kind` is what the rule reads: `text`, `date`, `time`,
+  `FieldRule` (`{ required, maxLength?, maxItems?, kind? }`; `maxItems` is a list's `.max(n)`; `kind` is what the rule reads: `text`, `date`, `time`,
   `choice`, `number`, `list`, `boolean`, `moment`, `money`).
 - A form outside a surface (roux's own pages) takes a command's rules the same way:
   `commandSchemas.updateItem.omit({ id: true, version: true })` is a page's schema.
@@ -101,8 +106,10 @@ it matters when adding a primitive (`surfaces.md`).
   long form's sections take a `SchemaForm<typeof schema>`, not `withForm` (which takes only
   `useAppForm` forms).
 - Fields: `InputField`, `TextAreaField`, `NumberField`, `SelectField` (values are `SelectValue`,
-  options `Option`), `RadioGroupField`, `CheckboxField`, `MoneyField`, with `InputFieldProps`,
-  `TextAreaFieldProps`, `NumberFieldProps`, `SelectFieldProps`, `RadioGroupFieldProps`,
+  options `Option`), `MultiSelectField` (a `list(...)` field's `string[]`; options
+  `MultiSelectOption` `{ value, label, inactive? }`, an inactive one shown when chosen, never offered;
+  `maxItems` from the rule), `RadioGroupField`, `CheckboxField`, `MoneyField`, with `InputFieldProps`,
+  `TextAreaFieldProps`, `NumberFieldProps`, `SelectFieldProps`, `MultiSelectFieldProps`, `RadioGroupFieldProps`,
   `CheckboxFieldProps`, `FormFieldProps`; `Form`, `SubmitButton`, `ResetButton`,
   `SubmittingIndicator`.
 - A custom control: `FormField` with `useFieldContext<T>()`; `useFormContext()`;
@@ -125,3 +132,5 @@ success (`feature.md` step 10).
   is a toast instead of showing under the field.
 - A draft member the event's `context` doesn't send: `<Surface>` refuses the field.
 - A `SelectField` option spelled differently from the contract's `choice`: every save is a `400`.
+- A checkbox per person for a list input: use `MultiSelectField`; a page loads its options once
+  (`f.MultiSelectField label="Assigned to" options={people}`).
