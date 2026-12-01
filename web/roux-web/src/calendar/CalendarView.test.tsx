@@ -138,7 +138,7 @@ describe("stacked", () => {
       within(monday)
         .getAllByRole("listitem")
         .map((li) => li.textContent),
-    ).toEqual(["All dayShip roux", "09:00Standup", "15:00Dentist"]);
+    ).toEqual(["All dayShip roux", "9:00 AMStandup", "3:00 PMDentist"]);
     expect(monday).toHaveAttribute("aria-current", "date");
     expect(screen.getAllByRole("region")).toHaveLength(7);
   });
@@ -355,10 +355,17 @@ describe("how it looks", () => {
     }
   });
 
-  it("shows a time to the minute", async () => {
+  it("shows a time to the minute, in the organization's locale", async () => {
     show({ items: [item("1", "2026-11-30", "09:00:00", "Standup")] });
     const standup = (await screen.findByText("Standup")).closest("li") as HTMLElement;
-    expect(standup).toHaveTextContent("09:00Standup");
+    expect(standup).toHaveTextContent("9:00 AMStandup");
+  });
+
+  it("shows a time in 24 hours where the locale does", async () => {
+    setOrganization(testOrganization({ weekStart: 1, today: TODAY, locale: "en-GB" }));
+    show({ items: [item("1", "2026-11-30", "15:00", "Dentist")] });
+    const dentist = (await screen.findByText("Dentist")).closest("li") as HTMLElement;
+    expect(dentist).toHaveTextContent("15:00Dentist");
   });
 
   it("marks today in Agenda", async () => {
@@ -524,20 +531,34 @@ describe("the time grid", () => {
   it("puts an item's time above its title, cut to one line, in its hour", async () => {
     grid();
     const dentist = (await screen.findByText("Dentist")).closest("li") as HTMLElement;
-    expect(dentist).toHaveTextContent("15:00Dentist");
+    expect(dentist).toHaveTextContent("3:00 PMDentist");
     expect(getComputedStyle(dentist).display).toBe("block");
     expect(getComputedStyle(dentist).paddingTop).toBe("2px");
     expect(rulesFor(within(dentist).getByText("Dentist"))).toContain("text-overflow:ellipsis");
   });
 
-  it("draws a row an hour, 00:00 to 23:00", async () => {
-    grid();
+  /** The hour labels down the side, with the locale's spaces made plain. */
+  const hourLabels = async () => {
     const hours = await screen.findByRole("group", { name: "Hours" });
-    const labels = Array.from(hours.querySelectorAll("[data-hour-label]")).map((l) => l.textContent);
+    return Array.from(hours.querySelectorAll("[data-hour-label]")).map((l) => l.textContent.replace(/\s/g, " "));
+  };
+
+  it("draws a row an hour, labelled in the organization's locale", async () => {
+    grid();
+    const labels = await hourLabels();
     expect(labels).toHaveLength(24);
-    expect(labels[0]).toBe("00:00");
-    expect(labels[9]).toBe("09:00");
-    expect(labels[23]).toBe("23:00");
+    expect(labels[0]).toBe("12 AM");
+    expect(labels[9]).toBe("9 AM");
+    expect(labels[13]).toBe("1 PM");
+    expect(labels[23]).toBe("11 PM");
+  });
+
+  it("labels the hours in 24 hours where the locale does", async () => {
+    setOrganization(testOrganization({ weekStart: 1, today: TODAY, locale: "en-GB" }));
+    grid();
+    const labels = await hourLabels();
+    expect(labels[0]).toBe("00");
+    expect(labels[13]).toBe("13");
   });
 
   it("puts an item in its hour, under its day", async () => {

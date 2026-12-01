@@ -2,6 +2,7 @@
 // tone's colour.
 import { Box, Link as ChakraLink, Text } from "@chakra-ui/react";
 import { Link as RouterLink } from "@tanstack/react-router";
+import { formatTime } from "../dates/format";
 import { TONES, type Tone } from "../surface/components/layout";
 
 /** An item, as the Calendar's adapter makes it from a row. `time` is `HH:mm` (or with seconds), null for all day. */
@@ -14,8 +15,8 @@ export type CalendarItemOf = {
   to?: { to: string; params: Record<string, string> };
 };
 
-/** The time an item shows: `09:00`, or All day. */
-export const timeOf = (item: CalendarItemOf): string => item.time?.slice(0, 5) ?? "All day";
+/** The time an item shows, in the organization's locale (`9:00 AM`, `09:00`), or All day. */
+export const timeOf = (item: CalendarItemOf): string => (item.time === null ? "All day" : formatTime(item.time));
 
 /** The title, as a link to the item's page when it has one. */
 export function ItemTitle({ item }: Readonly<{ item: CalendarItemOf }>) {

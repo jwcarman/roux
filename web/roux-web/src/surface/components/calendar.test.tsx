@@ -121,7 +121,7 @@ describe("Calendar", () => {
 
   it("shows each row's time, and all day for a row without one", async () => {
     show();
-    expect((await screen.findByText("Standup")).closest("li")).toHaveTextContent("09:00Standup");
+    expect((await screen.findByText("Standup")).closest("li")).toHaveTextContent("9:00 AMStandup");
     expect(screen.getByText("Offsite").closest("li")).toHaveTextContent("All dayOffsite");
   });
 

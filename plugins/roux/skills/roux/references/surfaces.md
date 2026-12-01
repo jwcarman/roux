@@ -82,7 +82,7 @@ A Calendar writes the first and last day it shows to `from` and `to` (always pat
 `from`/`to` as `date?` args and the binding reads them: `query("items", { from: d.itemsArgs.from,
 to: d.itemsArgs.to })`. The runtime fetches every page (no pager; 1,000 items at most). One entry in
 `views` (or `layouts`) fixes it; two or more give a switch, and `view` (or `layout`) is then a path.
-`timeGrid` puts each item in the hour it starts, all-day items in a strip on top.
+`timeGrid` puts each item in the hour it starts, all-day items in a strip on top; its hours and times are in the organization's locale (`9 AM`, `2:30 PM` for en-US).
 Bind `date` and `view` with `url(...)` so a link keeps them.
 
 A prop is bound with `{ "@path": "/draft/name" }`; a button's action is

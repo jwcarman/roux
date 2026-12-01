@@ -71,7 +71,7 @@ describe("/week", () => {
     });
     const monday = day("Monday, November 30");
     expect(within(monday).getByRole("link", { name: "Draft the agenda" })).toHaveAttribute("href", "/items/i-1");
-    expect(within(monday).getByText("10:30")).toBeInTheDocument();
+    expect(within(monday).getByText("10:30 AM")).toBeInTheDocument();
     expect(within(monday).getByText("All day")).toBeInTheDocument();
     expect(within(monday).getByText("Send the invitations").closest("li")).toHaveAttribute("data-tone", "success");
     expect(within(day("Friday, December 4")).getByRole("link", { name: "Order the venue" })).toBeInTheDocument();

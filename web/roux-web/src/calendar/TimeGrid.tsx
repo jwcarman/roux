@@ -5,13 +5,16 @@ import { useLayoutEffect, useRef } from "react";
 import { CalendarItem, type CalendarItemOf } from "./CalendarItem";
 import { DayHeading, DayLabel, dayName, isWeekend } from "./DayHeading";
 import type { DaysProps } from "./StackedDays";
+import { organization } from "../organization/organization";
 import { byHour, hourOf } from "./hours";
 
 const HOURS = Array.from({ length: 24 }, (_, hour) => hour);
 /** The hour the grid opens at, unless an item shown starts earlier. */
 const OPENS_AT = 8;
 
-const hourLabel = (hour: number): string => `${String(hour).padStart(2, "0")}:00`;
+/** An hour down the side, as the organization's locale writes one: `9 AM`, `09`. */
+const hourLabel = (hour: number): string =>
+  new Intl.DateTimeFormat(organization().locale, { hour: "numeric" }).format(new Date(2000, 0, 1, hour));
 
 export function TimeGrid({ days, items, today, onOpenDay }: Readonly<DaysProps>) {
   const columns = `3.5rem repeat(${days.length}, minmax(0, 1fr))`;
@@ -83,7 +86,7 @@ export function TimeGrid({ days, items, today, onOpenDay }: Readonly<DaysProps>)
             borderTopWidth={hour === 0 ? "0" : "1px"}
             borderColor="border.muted"
           >
-            <Text data-hour-label={hour} textStyle="2xs" color="fg.subtle" px="1" textAlign="end">
+            <Text data-hour-label={hour} textStyle="xs" color="fg.subtle" px="1" textAlign="end">
               {hourLabel(hour)}
             </Text>
             {shown.map(({ day, hours }) => (
