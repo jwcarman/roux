@@ -1,0 +1,133 @@
+package scaffold
+
+import (
+	"fmt"
+	"strings"
+
+	"github.com/jwcarman/roux/internal/contract"
+)
+
+// formFields is a field for each input, on base/<input>, and their ids (prefix + the input's name:
+// draftName).
+func formFields(prefix, base string, inputs []contract.Field) ([]obj, []string) {
+	var fields []obj
+	var ids []string
+	for _, in := range inputs {
+		spec, _ := fieldOf(in.Type)
+		id := prefix + pascalOf(in.Name)
+		field := obj{{"id", id}, {"component", spec.Component}, {"label", wordsOf(in.Name)}}
+		if spec.Type != "" {
+			field = append(field, kv{"type", spec.Type})
+		}
+		if spec.Component == "SelectField" {
+			field = append(field, kv{"placeholder", "Choose " + article(strings.ToLower(wordsOf(in.Name)))})
+		}
+		field = append(field, kv{"value", at(base + "/" + in.Name)})
+		if spec.Component == "SelectField" {
+			field = append(field, kv{"options", optionsOf(spec.Options)})
+		}
+		if spec.Component == "MultiSelectField" {
+			field = append(field, kv{"options", []obj{}})
+		}
+		fields = append(fields, field)
+		ids = append(ids, id)
+	}
+	return fields, ids
+}
+
+// submit is a Form's solid Button sending each path under base as the input of that name.
+func submit(id, label, event, base string, sends []string) obj {
+	context := obj{}
+	for _, name := range sends {
+		context = append(context, kv{name, at(base + "/" + name)})
+	}
+	return obj{{"id", id}, {"component", "Button"}, {"label", label}, {"action", obj{{"event", obj{{"name", event}, {"context", context}}}}}}
+}
+
+func namesOf(fields []contract.Field) []string {
+	names := make([]string, len(fields))
+	for i, f := range fields {
+		names[i] = f.Name
+	}
+	return names
+}
+
+// exampleObject is a TypeScript literal of the type, each field an example the server could answer:
+// a list empty, an optional object null, the version 0.
+func exampleObject(f contract.Feature, t contract.Type) string {
+	return tsObject(t.Fields, func(field contract.Field) string {
+		switch {
+		case field.Name == "version":
+			return "0"
+		case field.Type.List:
+			return "[]"
+		case field.Type.Kind == contract.Named && field.Type.Optional:
+			return "null"
+		case field.Type.Kind == contract.Named:
+			return exampleObject(f, typeOf(f, field.Type.Name))
+		default:
+			return tsValue(exampleOf(field.Name, field.Type, asAnswered))
+		}
+	})
+}
+
+// textLike is whether a field shows as the text it holds.
+func textLike(t contract.TypeRef) bool {
+	return t.Kind == contract.Text || t.Kind == contract.Email || t.Kind == contract.Phone
+}
+
+// findRow waits for the record's first shown text, or for the table when it has none.
+func findRow(t contract.Type) string {
+	for _, f := range t.Fields {
+		if shown(f) && textLike(f.Type) {
+			return fmt.Sprintf("    expect(await screen.findByText(%s, {}, { timeout: 5000 })).toBeInTheDocument();\n",
+				tsValue(exampleOf(f.Name, f.Type, asAnswered)))
+		}
+	}
+	return "    expect(await screen.findByRole(\"table\", {}, { timeout: 5000 })).toBeInTheDocument();\n"
+}
+
+// fill types an example into each input's field inside the container, as a person would.
+func fill(container string, inputs []contract.Field) string {
+	var b strings.Builder
+	for _, in := range inputs {
+		label := wordsOf(in.Name)
+		spec, _ := fieldOf(in.Type)
+		switch spec.Component {
+		case "CheckboxField":
+			fmt.Fprintf(&b, "    await userEvent.click(within(%s).getByText(%q));\n", container, label)
+		case "SelectField":
+			fmt.Fprintf(&b, "    await userEvent.selectOptions(within(%s).getByLabelText(/^%s/), %s);\n", container, label, tsValue(in.Type.Choice[0]))
+		case "MultiSelectField":
+			// Nothing to choose from until its options are bound: it is sent empty.
+		default:
+			fmt.Fprintf(&b, "    await userEvent.type(within(%s).getByLabelText(/^%s/), %s);\n", container, label, tsValue(fmt.Sprint(exampleOf(in.Name, in.Type, asTyped))))
+		}
+	}
+	return b.String()
+}
+
+// sentBody is what the command is sent once fill has typed each input: each as its rule reads it,
+// with extra members (an id from the route, a version) first.
+func sentBody(inputs []contract.Field, extra []string) string {
+	parts := append([]string{}, extra...)
+	for _, in := range inputs {
+		parts = append(parts, in.Name+": "+expected(in))
+	}
+	return "{ " + strings.Join(parts, ", ") + " }"
+}
+
+// expected is an input's value in the command's body after fill: a matcher where the browser's zone
+// decides it (a time, a moment) or the organization's currency does.
+func expected(in contract.Field) string {
+	switch {
+	case in.Type.List:
+		return "[]"
+	case in.Type.Kind == contract.Money:
+		return "expect.objectContaining({ minorUnits: 1250 })"
+	case in.Type.Kind == contract.Time || in.Type.Kind == contract.Moment:
+		return "expect.any(String)"
+	default:
+		return tsValue(exampleOf(in.Name, in.Type, asTyped))
+	}
+}

@@ -321,8 +321,8 @@ func withToken(link string, fields []Field) []Field {
 	return append([]Field{{Name: "token", Type: TypeRef{Kind: Text}}}, fields...)
 }
 
-// tsPermission is a permission's constant: upper case, dots as underscores, roux's prefix dropped.
-func tsPermission(permission string) string {
+// PermissionConstant is a permission's constant: upper case, dots as underscores, roux's prefix dropped.
+func PermissionConstant(permission string) string {
 	return strings.ToUpper(strings.ReplaceAll(strings.TrimPrefix(permission, "roux."), ".", "_"))
 }
 
@@ -340,7 +340,7 @@ func PermissionsFile(s Set) []byte {
 	b.WriteString("// Generated from the contract files by roux generate. Do not edit.\n\n")
 	names := make([]string, len(permissions))
 	for i, p := range permissions {
-		names[i] = tsPermission(p)
+		names[i] = PermissionConstant(p)
 		fmt.Fprintf(&b, "export const %s = %q;\n", names[i], p)
 	}
 	b.WriteString("\n/** Every permission there is: what the navigation's items may need. */\n")

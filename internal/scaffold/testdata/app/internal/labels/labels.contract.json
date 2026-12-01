@@ -1,0 +1,89 @@
+{
+  "permissions": {
+    "labels.read": "See the team's labels",
+    "labels.manage": "Add and change labels"
+  },
+  "types": {
+    "LabelRow": {
+      "id": "id",
+      "name": "text",
+      "colour": { "choice": ["gray", "red", "yellow", "green", "blue"] },
+      "createdByName": "text",
+      "uses": "integer",
+      "version": "integer"
+    },
+    "Label": {
+      "id": "id",
+      "name": "text",
+      "colour": { "choice": ["gray", "red", "yellow", "green", "blue"] },
+      "note": "text?",
+      "createdAt": "moment",
+      "version": "integer"
+    },
+    "NoteRow": { "id": "id", "text": "text" },
+    "Added": { "id": "id" },
+    "LabelChanged": { "id": "id" }
+  },
+  "queries": {
+    "labels": {
+      "permission": "labels.read",
+      "dependsOn": ["labelsChanged"],
+      "args": { "colour": { "choice": ["gray", "red", "yellow", "green", "blue"], "optional": true } },
+      "row": "LabelRow",
+      "sorts": ["NAME", "COLOUR", "CREATED_BY"],
+      "defaultSort": "NAME",
+      "search": true,
+      "pageSize": 25
+    },
+    "notes": {
+      "permission": "labels.read",
+      "args": { "labelId": "id" },
+      "row": "NoteRow",
+      "sorts": ["TEXT"],
+      "defaultSort": "TEXT"
+    },
+    "history": {
+      "permission": "labels.read",
+      "row": "NoteRow"
+    }
+  },
+  "lookups": {
+    "label": { "permission": "labels.read", "dependsOn": ["labelsChanged"], "args": { "id": "id" }, "result": "Label" },
+    "pair": { "permission": "labels.read", "args": { "id": "id", "other": "id" }, "result": "Label" }
+  },
+  "commands": {
+    "addLabel": {
+      "permission": "labels.manage",
+      "emits": ["labelsChanged"],
+      "input": {
+        "name": { "type": "text", "max": 40 },
+        "colour": { "choice": ["gray", "red", "yellow", "green", "blue"] }
+      },
+      "result": "Added"
+    },
+    "editLabel": {
+      "permission": "labels.manage",
+      "emits": ["labelsChanged"],
+      "input": {
+        "id": "id",
+        "name": { "type": "text", "max": 40 },
+        "colour": { "choice": ["gray", "red", "yellow", "green", "blue"] },
+        "note": "text?",
+        "version": "integer"
+      },
+      "result": "LabelChanged"
+    },
+    "renameLabel": {
+      "permission": "labels.manage",
+      "emits": ["labelsChanged"],
+      "input": { "id": "id", "title": "text", "version": "integer" },
+      "result": "LabelChanged"
+    },
+    "addNote": {
+      "permission": "labels.manage",
+      "emits": ["labelsChanged"],
+      "input": { "labelId": "id", "text": "text" },
+      "result": "Added"
+    }
+  }
+}

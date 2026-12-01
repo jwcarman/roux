@@ -1,0 +1,160 @@
+{
+  "id": "labels",
+  "components": [
+    {
+      "id": "root",
+      "component": "Column",
+      "children": [
+        "header",
+        "search",
+        "table"
+      ]
+    },
+    {
+      "id": "header",
+      "component": "Row",
+      "justify": "spaceBetween",
+      "align": "center",
+      "children": [
+        "title",
+        "adding"
+      ]
+    },
+    {
+      "id": "title",
+      "component": "Heading",
+      "text": "Labels",
+      "size": "xl"
+    },
+    {
+      "id": "adding",
+      "component": "Dialog",
+      "label": "New label",
+      "title": "Add a label",
+      "children": [
+        "addForm"
+      ]
+    },
+    {
+      "id": "addForm",
+      "component": "Form",
+      "children": [
+        "draftName",
+        "draftColour",
+        "add"
+      ]
+    },
+    {
+      "id": "draftName",
+      "component": "InputField",
+      "label": "Name",
+      "value": {
+        "@path": "/draft/name"
+      }
+    },
+    {
+      "id": "draftColour",
+      "component": "SelectField",
+      "label": "Colour",
+      "placeholder": "Choose a colour",
+      "value": {
+        "@path": "/draft/colour"
+      },
+      "options": [
+        {
+          "value": "gray",
+          "label": "Gray"
+        },
+        {
+          "value": "red",
+          "label": "Red"
+        },
+        {
+          "value": "yellow",
+          "label": "Yellow"
+        },
+        {
+          "value": "green",
+          "label": "Green"
+        },
+        {
+          "value": "blue",
+          "label": "Blue"
+        }
+      ]
+    },
+    {
+      "id": "add",
+      "component": "Button",
+      "label": "Add",
+      "action": {
+        "event": {
+          "name": "addLabel",
+          "context": {
+            "name": {
+              "@path": "/draft/name"
+            },
+            "colour": {
+              "@path": "/draft/colour"
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "search",
+      "component": "Form",
+      "children": [
+        "searchField"
+      ]
+    },
+    {
+      "id": "searchField",
+      "component": "InputField",
+      "label": "Search",
+      "type": "search",
+      "value": {
+        "@path": "/labelsArgs/search"
+      }
+    },
+    {
+      "id": "table",
+      "component": "DataTable",
+      "rows": {
+        "@path": "/labels"
+      },
+      "pageIndex": {
+        "@path": "/labelsArgs/pageIndex"
+      },
+      "sortBy": {
+        "@path": "/labelsArgs/sortBy"
+      },
+      "sortDirection": {
+        "@path": "/labelsArgs/sortDirection"
+      },
+      "emptyText": "No labels yet",
+      "columns": [
+        {
+          "header": "Name",
+          "field": "name",
+          "sort": "NAME"
+        },
+        {
+          "header": "Colour",
+          "field": "colour",
+          "format": "badge",
+          "sort": "COLOUR"
+        },
+        {
+          "header": "Created by name",
+          "field": "createdByName"
+        },
+        {
+          "header": "Uses",
+          "field": "uses",
+          "format": "number"
+        }
+      ]
+    }
+  ]
+}
