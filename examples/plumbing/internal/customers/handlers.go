@@ -35,7 +35,7 @@ func (Service) PropertyChoices(ctx context.Context, db page.Querier, _ *authn.Pr
 func (a AddCustomer) Validate() (AddCustomer, error) { return a, nil }
 
 func (s Service) AddCustomer(ctx context.Context, tx pgx.Tx, caller *authn.Principal, in AddCustomer) (CustomerAdded, error) {
-	id, err := s.Add(ctx, tx, caller, in.Name, in.Email, in.Phone, in.SendTexts != nil && *in.SendTexts,
+	id, err := s.Add(ctx, tx, caller, NewCustomer{Name: in.Name, Email: in.Email, Phone: in.Phone, SendTexts: in.SendTexts != nil && *in.SendTexts},
 		Address{Line: in.Address, City: in.City, PostalCode: in.PostalCode})
 	return CustomerAdded{ID: id}, err
 }

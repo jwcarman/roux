@@ -27,13 +27,21 @@ type Address struct {
 	Line, City, PostalCode, Note string
 }
 
+// NewCustomer is a customer to add: their name, an email address and a phone number when they
+// gave them, and whether they agreed to texts.
+type NewCustomer struct {
+	Name         string
+	Email, Phone *string
+	SendTexts    bool
+}
+
 // Add adds a customer with their first property.
-func (s Service) Add(ctx context.Context, tx pgx.Tx, caller *authn.Principal, name string, email, phone *string, sendTexts bool, first Address) (uuid.UUID, error) {
+func (s Service) Add(ctx context.Context, tx pgx.Tx, caller *authn.Principal, customer NewCustomer, first Address) (uuid.UUID, error) {
 	var id uuid.UUID
 	err := tx.QueryRow(ctx, `
 		insert into customer (name, email, phone, send_texts, created_at, created_by, modified_at, modified_by)
 		values ($1, $2, $3, $4, $5, $6, $5, $6) returning id`,
-		name, email, phone, sendTexts, s.Clock(), caller.IdentityID).Scan(&id)
+		customer.Name, customer.Email, customer.Phone, customer.SendTexts, s.Clock(), caller.IdentityID).Scan(&id)
 	if err != nil {
 		return uuid.Nil, err
 	}

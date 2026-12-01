@@ -143,7 +143,9 @@ func (e *EmailLink) Mount(_ context.Context, k *Kit) error {
 }
 
 // mountsFirst marks the mailer to mount before the app's features, which send mail from Mount.
-func (*EmailLink) mountsFirst() {}
+func (*EmailLink) mountsFirst() {
+	// Only a marker: Mount sets Kit.Mail, which the app's features read while they mount.
+}
 
 // mailCheckTimeout bounds the startup check of the mail server.
 const mailCheckTimeout = 10 * time.Second

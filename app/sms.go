@@ -26,7 +26,9 @@ func (*SMS) Name() string                 { return "sms" }
 func (*SMS) Migrations() []pgdb.Migration { return []pgdb.Migration{sms.Migration} }
 
 // mountsFirst marks texting to mount before the app's features, which send texts from Mount.
-func (*SMS) mountsFirst() {}
+func (*SMS) mountsFirst() {
+	// Only a marker: Mount sets Kit.SMS, which the app's features read while they mount.
+}
 
 // webhookPath is where Twilio reports replies and delivery: PUBLIC_URL + webhookPath is what to give it.
 const webhookPath = "/api/roux/sms/twilio"
