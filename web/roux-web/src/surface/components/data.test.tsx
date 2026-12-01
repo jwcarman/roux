@@ -393,6 +393,32 @@ describe("CardList", () => {
     expect(first.getByText("Unassigned").dataset.palette).toBe("orange");
   });
 
+  describe("keeps a card with its row", () => {
+    const cardList = [{ id: "root", component: "CardList", rows: { "@path": "/jobs" }, title: "name", lines: [] }];
+    const cardsOf = (container: HTMLElement) =>
+      Array.from(container.querySelectorAll('[data-component-id="root"] .chakra-card__root'));
+
+    it("by its id: the same card is kept when its text changes or it moves", () => {
+      const { view, write } = renderSurface(cardList, { jobs: pageOf(names, {}) });
+      const [ann, bo] = cardsOf(view.container);
+      write("/jobs", pageOf([{ ...names[1], name: "Bo D." }, names[0]], {}));
+      const [boNow, annNow] = cardsOf(view.container);
+      expect(boNow).toBe(bo);
+      expect(annNow).toBe(ann);
+      expect(boNow.textContent).toBe("Bo D.");
+    });
+
+    it("by its content when it has no id: the same card follows its row", () => {
+      const rows = [{ name: "Ann Lee" }, { name: "Bo Diaz" }];
+      const { view, write } = renderSurface(cardList, { jobs: pageOf(rows, {}) });
+      const [ann, bo] = cardsOf(view.container);
+      write("/jobs", pageOf([rows[1], rows[0]], {}));
+      const [boNow, annNow] = cardsOf(view.container);
+      expect(boNow).toBe(bo);
+      expect(annNow).toBe(ann);
+    });
+  });
+
   it("writes each line as its format says: a time of day, a moment where the organization is", () => {
     renderSurface(
       [

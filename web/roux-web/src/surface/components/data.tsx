@@ -80,6 +80,11 @@ export const isServerPage = (rows: unknown): rows is ServerPage =>
 /** A list's rows: the records of the page it is bound to (a query's answer), none while there is no page. */
 export const asRows = (rows: unknown): Record[] => (isServerPage(rows) ? rows.data : []);
 
+/** A row's React key: its id when it has one, else its content, which is all that tells two rows apart. */
+function rowKeyOf(row: Record): string {
+  return typeof row.id === "string" ? row.id : JSON.stringify(row);
+}
+
 /** A cell with nothing to show: no value, an empty string or an empty list. */
 const isEmpty = (value: unknown): boolean =>
   value == null || value === "" || (Array.isArray(value) && value.length === 0);
@@ -234,8 +239,8 @@ const CardList = defineComponent(CardListApi, ({ props }) => {
       {rows.length === 0 ? (
         <Text color="fg.muted">{props.emptyText ?? "Nothing yet"}</Text>
       ) : (
-        rows.map((row, i) => (
-          <OpenableCard key={i} link={props.link} row={row}>
+        rows.map((row) => (
+          <OpenableCard key={rowKeyOf(row)} link={props.link} row={row}>
             <Card.Body>
               <HStack justify="space-between" align="flex-start" gap="3">
                 <VStack align="stretch" gap="1" minW="0">

@@ -31,7 +31,7 @@ export default function BarDrawing({ data, series, ticks, stack, tickText, value
         <XAxis dataKey={chart.key("label")} interval={0} tickLine={false} axisLine={false} />
         <YAxis
           ticks={ticks}
-          domain={[0, ticks[ticks.length - 1]]}
+          domain={[0, ticks.at(-1) as number]}
           interval={0}
           tickLine={false}
           axisLine={false}

@@ -14,15 +14,23 @@ type Page = { data: unknown[]; pagination: Pagination };
  */
 export async function fetchRange(name: string, params: Record<string, unknown>, signal: AbortSignal): Promise<Page> {
   const data: unknown[] = [];
-  let page: Page;
-  let pageIndex = 0;
-  do {
-    page = await getJson<Page>(`queries/${name}`, {
-      params: { ...params, pageIndex, pageSize: MAX_PAGE_SIZE },
-      signal,
-    });
-    data.push(...page.data);
-    pageIndex += 1;
-  } while (page.pagination.hasNext && pageIndex < CALENDAR_MAX_PAGES);
+  const page = await fetchPagesFrom(name, params, signal, 0, data);
   return { data, pagination: { ...page.pagination, pageIndex: 0, pageSize: data.length } };
+}
+
+/** Each page from pageIndex on is fetched after the one before it, since only that one says whether another follows. */
+async function fetchPagesFrom(
+  name: string,
+  params: Record<string, unknown>,
+  signal: AbortSignal,
+  pageIndex: number,
+  data: unknown[],
+): Promise<Page> {
+  const page = await getJson<Page>(`queries/${name}`, {
+    params: { ...params, pageIndex, pageSize: MAX_PAGE_SIZE },
+    signal,
+  });
+  data.push(...page.data);
+  const next = pageIndex + 1;
+  return page.pagination.hasNext && next < CALENDAR_MAX_PAGES ? fetchPagesFrom(name, params, signal, next, data) : page;
 }

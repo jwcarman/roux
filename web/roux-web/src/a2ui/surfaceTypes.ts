@@ -95,6 +95,9 @@ function addField(fields: Map<string, Leaf>, component: SurfaceComponent, name: 
   fields.set(name, merged);
 }
 
+/** What walking a type parameter's props needs: the parameter, where fields are added, and the component walked. */
+type FieldWalk = { param: string; component: SurfaceComponent; add: (name: string, next: Leaf) => void };
+
 /**
  * The fields a type parameter's records must have: each `fieldOf(T)` a literal prop names. A field shown in a record
  * is a cell, typed by the record's `format` (an empty cell is null); one named without a record around it (a link's
@@ -102,35 +105,38 @@ function addField(fields: Map<string, Leaf>, component: SurfaceComponent, name: 
  */
 function fieldsOf(param: string, def: ComponentDef, component: SurfaceComponent): Map<string, TypeNode> {
   const fields = new Map<string, Leaf>();
-  const add = (name: string, next: Leaf): void => addField(fields, component, name, next);
-  const walk = (type: Type, value: unknown, cell: Leaf | undefined): void => {
-    switch (type.kind) {
-      case "fieldOf":
-        if (type.param === param && typeof value === "string") {
-          // A field named for what it holds (a row action's when, a yes or no) is that, and present.
-          add(value, type.holds === undefined ? (cell ?? leaf("string")) : leaf(SCALAR[type.holds]));
-        }
-        return;
-      case "array":
-      case "map":
-        if (isObject(value)) for (const item of Object.values(value)) walk(type.of, item, undefined);
-        return;
-      case "optional":
-        walk(type.of, value, cell);
-        return;
-      case "record":
-        if (isObject(value)) {
-          // A record with no format of its own takes its component's (a BarChart's series, its chart's); String() so
-          // neither reads as no format at all: a text cell.
-          const own = FORMAT[String(value.format ?? component.format)] ?? TEXT_CELL;
-          for (const [name, field] of Object.entries(type.fields)) walk(field, value[name], own);
-        }
-    }
-  };
+  const walk: FieldWalk = { param, component, add: (name, next) => addField(fields, component, name, next) };
   for (const [name, prop] of Object.entries(def.props)) {
-    if (prop.kind === "literal") walk(prop.type, component[name], undefined);
+    if (prop.kind === "literal") walkType(walk, prop.type, component[name], undefined);
   }
   return new Map(fields);
+}
+
+function walkType(walk: FieldWalk, type: Type, value: unknown, cell: Leaf | undefined): void {
+  switch (type.kind) {
+    case "fieldOf":
+      if (type.param === walk.param && typeof value === "string") {
+        // A field named for what it holds (a row action's when, a yes or no) is that, and present.
+        walk.add(value, type.holds === undefined ? (cell ?? leaf("string")) : leaf(SCALAR[type.holds]));
+      }
+      return;
+    case "array":
+    case "map":
+      if (isObject(value)) for (const item of Object.values(value)) walkType(walk, type.of, item, undefined);
+      return;
+    case "optional":
+      walkType(walk, type.of, value, cell);
+      return;
+    case "record":
+      if (isObject(value)) walkRecord(walk, type.fields, value);
+  }
+}
+
+function walkRecord(walk: FieldWalk, fields: Record<string, Type>, value: Record<string, unknown>): void {
+  // A record with no format of its own takes its component's (a BarChart's series, its chart's); String() so
+  // neither reads as no format at all: a text cell.
+  const own = FORMAT[String(value.format ?? walk.component.format)] ?? TEXT_CELL;
+  for (const [name, field] of Object.entries(fields)) walkType(walk, field, value[name], own);
 }
 
 /** What a path bound to a prop of this type must hold. */
@@ -268,37 +274,45 @@ function declaration(name: string, fields: Map<string, TypeNode>): string {
   return `export interface ${name} ${render(objectOf(fields), "")}`;
 }
 
+type Reading = { data: ObjectNode; sent: Event[]; rowSent: RowAction[] };
+
 /** What the surface's bound paths hold, by top-level path, and every event its components send. */
-function readComponents(
-  components: SurfaceComponent[],
-  byName: Map<string, ComponentDef>,
-): { data: ObjectNode; sent: Event[]; rowSent: RowAction[] } {
-  let data = object({});
-  const sent: Event[] = [];
-  const rowSent: RowAction[] = [];
+function readComponents(components: SurfaceComponent[], byName: Map<string, ComponentDef>): Reading {
+  const reading: Reading = { data: object({}), sent: [], rowSent: [] };
   for (const component of inTreeOrder(components, byName)) {
-    const def = byName.get(component.component) as ComponentDef;
-    for (const [name, prop] of Object.entries(def.props)) {
-      const value = component[name];
-      if (!prop.optional && value === undefined) {
-        throw new Error(
-          `${component.id} has no ${name}, which a ${component.component} always needs` +
-            (prop.kind === "bindable" ? `; bind it, e.g. "${name}": {"@path": "/${argsOf(component)}/${name}"}.` : "."),
-        );
-      }
-      if (prop.kind === "bindable" && isBinding(value)) {
-        data = mergeObjects(
-          "",
-          data,
-          boundNode(value["@path"], component.id, name, () => nodeOf(prop.type, def, component)),
-        );
-      }
-      const event = prop.kind === "event" ? eventOf(value) : undefined;
-      if (event !== undefined) sent.push(event);
-    }
-    rowSent.push(...rowActionsOf(def, component));
+    readComponent(reading, component, byName.get(component.component) as ComponentDef);
   }
-  return { data, sent, rowSent };
+  return reading;
+}
+
+function readComponent(reading: Reading, component: SurfaceComponent, def: ComponentDef): void {
+  for (const [name, prop] of Object.entries(def.props)) readProp(reading, component, def, name, prop);
+  reading.rowSent.push(...rowActionsOf(def, component));
+}
+
+function readProp(
+  reading: Reading,
+  component: SurfaceComponent,
+  def: ComponentDef,
+  name: string,
+  prop: PropShape,
+): void {
+  const value = component[name];
+  if (!prop.optional && value === undefined) {
+    throw new Error(
+      `${component.id} has no ${name}, which a ${component.component} always needs` +
+        (prop.kind === "bindable" ? `; bind it, e.g. "${name}": {"@path": "/${argsOf(component)}/${name}"}.` : "."),
+    );
+  }
+  if (prop.kind === "bindable" && isBinding(value)) {
+    reading.data = mergeObjects(
+      "",
+      reading.data,
+      boundNode(value["@path"], component.id, name, () => nodeOf(prop.type, def, component)),
+    );
+  }
+  const event = prop.kind === "event" ? eventOf(value) : undefined;
+  if (event !== undefined) reading.sent.push(event);
 }
 
 /** The node a path bound to a prop of this type adds to the data: the type, nested under each key of the path. */

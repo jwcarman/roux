@@ -386,13 +386,13 @@ function Live({
     keys.current.delete(action.name);
     await refetchAfter(event.command, wiring, client);
     successes.succeeded(action.sourceComponentId);
-    for (const step of event.onSuccess) {
+    await inOrder(event.onSuccess, (step) => {
       if ("reset" in step) write(step.reset, first.get(step.reset));
       else if ("set" in step) write(step.set, step.value);
       else if ("toast" in step) notify.success(step.toast);
       // The route and params were checked against the app's routes when the binding was compiled.
-      else await navigate({ to: step.navigate, params: step.params?.(answer.result) } as never);
-    }
+      else return navigate({ to: step.navigate, params: step.params?.(answer.result) } as never);
+    });
   }
 
   const ready = results.every((result, i) => result.data !== undefined || read(wiring.ports[i].path) !== undefined);
@@ -435,6 +435,14 @@ function Live({
  * for a list's item); any other refusal is roux's error toast, and a problem no field feeds is a line of it
  * ("version: ..."), so nothing the server said goes unseen.
  */
+/** Runs each step after the one before it has finished: a step that navigates is done before the next begins. */
+async function inOrder<T>(steps: readonly T[], run: (step: T) => unknown): Promise<void> {
+  const [step, ...rest] = steps;
+  if (step === undefined) return;
+  await run(step);
+  await inOrder(rest, run);
+}
+
 function showRefusal(error: unknown, fields: Map<string, string>, rules: FormRules): void {
   const problems = error instanceof ApiError ? (error.problem.errors ?? []) : [];
   const placed = new Map<string, string>();

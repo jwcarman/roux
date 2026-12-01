@@ -174,6 +174,16 @@ function checkFieldPaths(form: FormPlan): void {
 
 /** The Form's submit sends every field, only what its command takes, in kinds the fields can fill, and all it needs. */
 function checkSubmit(form: FormPlan, submit: FormSubmit, wired: CommandWiring, wiring: Wiring): void {
+  const { shape } = wiring.contract.commands[wired.command].input;
+  checkEveryFieldSent(form, submit);
+  checkOnlyWhatIsTaken(form, submit, wired, shape);
+  checkFieldsFill(form, submit, wired, shape);
+  checkEverythingNeeded(form, submit, wired, shape);
+}
+
+type InputShape = Wiring["contract"]["commands"][string]["input"]["shape"];
+
+function checkEveryFieldSent(form: FormPlan, submit: FormSubmit): void {
   const sent = new Set<string | undefined>(submit.inputs.values());
   for (const field of form.fields) {
     if (!sent.has(field.path)) {
@@ -182,12 +192,17 @@ function checkSubmit(form: FormPlan, submit: FormSubmit, wired: CommandWiring, w
       );
     }
   }
-  const { shape } = wiring.contract.commands[wired.command].input;
+}
+
+function checkOnlyWhatIsTaken(form: FormPlan, submit: FormSubmit, wired: CommandWiring, shape: InputShape): void {
   for (const key of submit.inputs.keys()) {
     if (!(key in shape)) {
       throw new Error(`Form "${form.formId}": its submit sends "${key}", which ${wired.command} does not take`);
     }
   }
+}
+
+function checkFieldsFill(form: FormPlan, submit: FormSubmit, wired: CommandWiring, shape: InputShape): void {
   for (const [key, path] of submit.inputs) {
     const field = form.fields.find((f) => f.path === path);
     const kind = fieldRules.get(shape[key])?.kind;
@@ -198,6 +213,9 @@ function checkSubmit(form: FormPlan, submit: FormSubmit, wired: CommandWiring, w
     // A text field fills every other kind, so the kind here is one DRAW names.
     throw new Error(`${what}, which a field's text can't fill; draw a ${DRAW[kind as keyof typeof DRAW]} for it`);
   }
+}
+
+function checkEverythingNeeded(form: FormPlan, submit: FormSubmit, wired: CommandWiring, shape: InputShape): void {
   const built = builtKeys(wired.build, submit.inputs.keys());
   if (built === null) return;
   const given = new Set([...submit.inputs.keys(), ...built]);

@@ -175,7 +175,7 @@ const BarChart = defineComponent(BarChartApi, ({ props }) => {
           </Table.Header>
           <Table.Body>
             {data.map((row, i) => (
-              <Table.Row key={i}>
+              <Table.Row key={row.label}>
                 <Table.Cell as="th" scope="row">
                   {labelOf(rows[i][props.x], props.xFormat)}
                 </Table.Cell>
