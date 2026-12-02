@@ -343,3 +343,17 @@ made overnight without James are marked *call*, for his review.
   list or a record page, its binding, route and route test from the contract; it refuses a fixed-order query, a
   list that needs a parent's id (a Card on the parent's page) and an edit without a version, naming the fix. The
   recipe's labels pages are written by it.
+
+## Round 9: measured on Haiku
+
+- **One session that builds a whole feature crosses 100K.** The eval case `app-customers-jobs` (customers, a
+  record page, jobs with a date, money and a status) on main, one Haiku run: 102 turns, $0.61, peak context
+  187K, 48 of its 62 requests over 100K. It was at 82K by its seventh request (the system prompt, SKILL.md and
+  eight references) and grew about 2K a request from the files it wrote and the builds it read. A smaller
+  skill lowers the floor; it cannot keep a whole feature in one session under the line. Open: the server and
+  its pages as separate sessions (Fabio's two blueprints), or the pages handed to a subagent.
+- **A lookup that reads a `date` into the contract's string fails at run time.** The run's `job` lookup
+  selected `scheduled_on` and scanned it into the generated `string`: pgx refuses ("cannot scan date ... into
+  *string"), a 500. A list's view says `to_char(day, 'YYYY-MM-DD')` (`lists.md`); nothing says it where a
+  lookup is written, and the sandbox's agent can't run the Go test that caught it. Open: the generated type
+  scans a date itself, or the recipe's lookup shows the `to_char`.
