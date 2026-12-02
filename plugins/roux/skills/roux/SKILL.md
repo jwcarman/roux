@@ -20,8 +20,10 @@ in `go.mod` and `@jwcarman/roux-web` in `frontend/package.json`; if older, tell 
   stays in context and costs every later request.
 - Read the side's start file whole (`feature.md` or `surfaces.md`) and nothing else first: each is
   complete for the common job.
-- Open another reference only at the step or task that names it, not ahead "to be safe". For one
-  fact, `grep -n` the reference instead of reading it.
+- Open another reference only at the step or task that names it, not ahead "to be safe". Read its
+  `## Contents` (the first ~20 lines), then only the section the task needs: `grep -n '^## '` for
+  its line, and read to the next `## `. A section named in a pointer ("`lists.md`, "Names"") is the
+  `##` heading to read.
 - Never read roux's source, `node_modules` or a generated file to learn an API: the references name
   every export. Run `go doc ./internal/<feature> Handlers` for the methods a contract wants; let the
   build and the check script name anything else.

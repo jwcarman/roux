@@ -29,6 +29,13 @@ All notable changes to this project are documented in this file. The format foll
 
 ### Changed
 
+- **The skill follows Anthropic's authoring best practices, checked.** Every reference over 100
+  lines opens with `## Contents` (each `##` heading and what it answers); SKILL.md says to read a
+  reference's Contents, then only its section. The list test (`list.Check`) is in the recipe's step 5,
+  so the common job needs no second file. `upgrading.md` lists releases newest first;
+  `app-setup.md` no longer names an old version. `plugins/roux/scripts/check-structure.mjs` (from
+  library-skill) runs in CI: frontmatter, SKILL.md under 500 lines, every reference linked, Contents
+  matching the headings, size labels.
 - **The skill is slimmer, and says how to read it.** SKILL.md opens with how to read the skill: one
   side at a time, its start file only, a reference opened at the step that needs it, and `go doc
   ./internal/<feature> Handlers` in place of reading generated files or `node_modules`. Each rule has

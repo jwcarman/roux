@@ -95,6 +95,8 @@ jobs:
             template/frontend/lint-tools/package-lock.json
       - name: Names in the guides and the skill
         run: node plugins/roux/scripts/check-guides.mjs
+      - name: The skill's structure (authoring best practices)
+        run: node plugins/roux/scripts/check-structure.mjs plugins/roux/skills/roux
       - name: The recipe, built into the template
         run: bash plugins/roux/scripts/check-recipe.sh
 

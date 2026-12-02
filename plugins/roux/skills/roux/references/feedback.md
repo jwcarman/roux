@@ -4,6 +4,16 @@ Toasts (`notify`), confirmations (`useConfirm`), buttons that run a mutation (`u
 controls that save on change (`optimisticMutation`), inline errors and error pages. A field's
 mistake is not feedback: it stays under the field.
 
+## Contents
+
+- Rules — toasts and confirmations through `notify`
+- Names — `@jwcarman/roux-web/feedback`
+- Example: remove after asking — a confirmation before a command
+- A control that saves on change — a switch or select that saves at once
+- Error pages — not found, forbidden, failed
+- Check — how to know it is done
+- Pitfalls — what goes wrong, and the fix
+
 ## Rules
 
 - Toast only through `notify`; never `toaster.create`, Chakra's toaster or `window.confirm`: `notify`

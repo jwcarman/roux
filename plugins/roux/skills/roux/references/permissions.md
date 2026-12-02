@@ -1,7 +1,16 @@
 # Permissions and roles
 
 Code checks permissions; roles are data (SQL migrations) that grant them. Adding a feature's
-permission is `feature.md` steps 1, 2 and 6; this card covers the rest.
+permission is `feature.md` steps 1, 2 and 6; this reference covers the rest.
+
+## Contents
+
+- Rules — permissions, never roles
+- Names — roles, `authz`, the browser
+- Steps: a new role — a migration and its grants
+- Example: keep the last administrator — refusing to remove the last one
+- Check — how to know it is done
+- Pitfalls — what goes wrong, and the fix
 
 ## Rules
 

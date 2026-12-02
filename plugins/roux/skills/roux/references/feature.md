@@ -6,6 +6,14 @@ module is `roux-app`: replace `label`/`Label`/`labels` with the feature's names 
 `roux-app` with the module line of the app's `go.mod`. In a grown app, copy the nearest feature's
 shape and use this for the order and the names. Its pages come after: `surfaces.md`.
 
+## Contents
+
+- Rules — SQL, migrations, where rules go
+- Steps — the recipe: table, contract, service, handlers, Go tests, turning it on, then the pages
+- Add a field to an existing feature — a new column through to the pages
+- Check — how to know it is done
+- Pitfalls — what goes wrong, and the fix
+
 ## Rules
 
 - SQL is constant text; values are always `$1` arguments: SQL built from what a request sent is an
@@ -360,7 +368,7 @@ func (s Service) EditLabel(ctx context.Context, tx pgx.Tx, caller *authn.Princip
 - A query is `GET /api/queries/<name>`; a command is `POST /api/commands/<name>`, answering
   `{result, events}`. After a command, pages refetch the queries that depend on what it emits.
 
-### 5. The Go test: `internal/labels/labels_test.go`
+### 5. The Go tests: `internal/labels/labels_test.go`, `list_test.go`
 
 <!-- file: internal/labels/labels_test.go -->
 ```go
@@ -500,8 +508,43 @@ func TestAnOwnerEditsALabelFromTheVersionTheyLoaded(t *testing.T) {
 - One test per behaviour: a success, the permission (`403`), each limit and `Validate` rule (`400`),
   each service rule, the list's filters, sorts and refusals. Nothing forces the Go paths, so write
   each. The tests need PostgreSQL: `TEST_DATABASE_URL`, else Docker. More: `tests.md`.
-- A feature with a query also gets its list test (`list.Check`, every sort both ways and the
-  search): copy `lists.md`, "Steps: the list's test" (two files).
+
+Each query also gets a list test: `list.Check` runs every sort both ways and the search against the
+database, so a misspelled view, column, sort or search field fails the build.
+`internal/labels/export_test.go`:
+
+<!-- file: internal/labels/export_test.go -->
+```go
+package labels
+
+// List is the labels list, for its test.
+var List = list
+```
+
+`internal/labels/list_test.go`:
+
+<!-- file: internal/labels/list_test.go -->
+```go
+package labels_test
+
+import (
+	"context"
+	"testing"
+
+	"github.com/jwcarman/roux/rouxtest"
+
+	"roux-app/internal/labels"
+)
+
+func TestTheListMatchesTheDatabase(t *testing.T) {
+	a := rouxtest.New(t, "labels")
+	a.Role("USER")
+	a.Migrate(labels.Module{}.Migrations()...)
+	if err := labels.List.Check(context.Background(), a.Pool); err != nil {
+		t.Fatal(err)
+	}
+}
+```
 
 ### 6. Turn it on: `cmd/server/modules.go`
 

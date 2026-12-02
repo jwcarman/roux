@@ -4,6 +4,26 @@ An upgrade has two halves: roux's packages (raise the versions, fix what fails) 
 template gave the app, which never change on their own. Do both, one release at a time, oldest
 first.
 
+## Contents
+
+- Rules — one release at a time
+- Steps — packages, template, check
+- 0.12.0 to 0.13.0
+- 0.11.0 to 0.12.0
+- 0.10.0 to 0.11.0
+- 0.9.0 to 0.10.0
+- 0.8.0 to 0.9.0
+- 0.7.0 to 0.8.0
+- 0.6.5 to 0.7.0
+- 0.6.3 to 0.6.5
+- 0.6.2 to 0.6.3
+- 0.6.1 to 0.6.2
+- 0.6.0 to 0.6.1
+- 0.5.0 to 0.6.0
+- 0.4.0 to 0.5.0
+- Check — how to know it is done
+- Pitfalls — what goes wrong, and the fix
+
 ## Rules
 
 - Upgrade one release at a time; each section assumes the one before.
@@ -23,40 +43,6 @@ first.
 3. The release's section below.
 4. Run the skill's `scripts/check.sh` until `check: ok`; then `make dev` starts and answers at
    <http://localhost:5173>.
-
-## 0.4.0 to 0.5.0
-
-Packages:
-
-- `historyQuery` → `activityQuery` (`@jwcarman/roux-web/activity`), same arguments.
-- A user's history shows only roux's `user.*` kinds: rename any app kind named `user.*`.
-- `OrganizationContext.weekStart` is required: a hand-built test context adds `weekStart: 0`.
-
-Template files:
-
-- Copy `.air.toml` and `scripts/dev.sh` (new).
-- `go get -tool github.com/air-verse/air@v1.67.4`, then `go mod tidy`.
-- `Makefile`: merge `dev` (runs `scripts/dev.sh`, prerequisite `frontend/node_modules/.package-lock.json`),
-  `lint` (the pinned `GOLANGCI_LINT_VERSION` and its `$(GOLANGCI_LINT)` rule), and the rules for
-  `frontend/node_modules/.package-lock.json` and `frontend/dist/index.html`.
-- `e2e/run.sh`: the front-end line is `make --no-print-directory frontend/dist/index.html`.
-- `frontend/vite.config.ts`: the `serverShell()` plugin, `server.port: 5173`, `strictPort: true`.
-- `frontend/index.html`: the theme script is `<script nonce="__CSP_NONCE__">`.
-- `.gitignore` `/tmp/`, `.dockerignore` `tmp`.
-
-## 0.5.0 to 0.6.0
-
-Packages:
-
-- `react-dom` is a peer of `@jwcarman/roux-web`: `npm install react-dom` in `frontend/` if missing.
-- `<TableView insetFooter>` is gone: delete the prop.
-- The theme's `depth` (`flat` | `raised`) is required on a save; roux migrates the stored theme. A
-  hand-built test theme adds `depth: "flat"`.
-- Surfaces, `cqrs`, `app.Config.Look`, `scope.Kinds`: new, optional; nothing to change.
-
-Template files:
-
-- `frontend/src/routes/_signedIn/-appearance.test.tsx`: the fixture's theme adds `depth: "flat"`.
 
 ## 0.12.0 to 0.13.0
 
@@ -216,6 +202,40 @@ Template files:
 
 - Nothing required. roux-web accepts `@testing-library/jest-dom` 7 or 8; the template moved to
   `^8.0.0` (needs Vitest 5), optional for an app.
+
+## 0.5.0 to 0.6.0
+
+Packages:
+
+- `react-dom` is a peer of `@jwcarman/roux-web`: `npm install react-dom` in `frontend/` if missing.
+- `<TableView insetFooter>` is gone: delete the prop.
+- The theme's `depth` (`flat` | `raised`) is required on a save; roux migrates the stored theme. A
+  hand-built test theme adds `depth: "flat"`.
+- Surfaces, `cqrs`, `app.Config.Look`, `scope.Kinds`: new, optional; nothing to change.
+
+Template files:
+
+- `frontend/src/routes/_signedIn/-appearance.test.tsx`: the fixture's theme adds `depth: "flat"`.
+
+## 0.4.0 to 0.5.0
+
+Packages:
+
+- `historyQuery` → `activityQuery` (`@jwcarman/roux-web/activity`), same arguments.
+- A user's history shows only roux's `user.*` kinds: rename any app kind named `user.*`.
+- `OrganizationContext.weekStart` is required: a hand-built test context adds `weekStart: 0`.
+
+Template files:
+
+- Copy `.air.toml` and `scripts/dev.sh` (new).
+- `go get -tool github.com/air-verse/air@v1.67.4`, then `go mod tidy`.
+- `Makefile`: merge `dev` (runs `scripts/dev.sh`, prerequisite `frontend/node_modules/.package-lock.json`),
+  `lint` (the pinned `GOLANGCI_LINT_VERSION` and its `$(GOLANGCI_LINT)` rule), and the rules for
+  `frontend/node_modules/.package-lock.json` and `frontend/dist/index.html`.
+- `e2e/run.sh`: the front-end line is `make --no-print-directory frontend/dist/index.html`.
+- `frontend/vite.config.ts`: the `serverShell()` plugin, `server.port: 5173`, `strictPort: true`.
+- `frontend/index.html`: the theme script is `<script nonce="__CSP_NONCE__">`.
+- `.gitignore` `/tmp/`, `.dockerignore` `tmp`.
 
 ## Check
 

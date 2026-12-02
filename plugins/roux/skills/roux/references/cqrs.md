@@ -3,6 +3,14 @@
 Purpose: every contract field type, limit, arg, sort and generated name `feature.md` step 2 doesn't
 show. Read it only for what the recipe lacks.
 
+## Contents
+
+- Rules — endpoints only in the contract, permissions, events, limits
+- Names — contract keys, generated Go and TypeScript, HTTP and refusals
+- Example — a lookup beside a query
+- Check — how to know it is done
+- Pitfalls — what goes wrong, and the fix
+
 ## Rules
 
 - Add an endpoint only by editing the contract, then `make generate`, then fixing what the compiler

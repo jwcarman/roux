@@ -3,11 +3,21 @@
 For a new app, the wiring, the shell (theme, sign-in, navigation, CSP) and the session. A template
 app already has all of it; read this when changing it.
 
+## Contents
+
+- Rules — versions, modules, settings
+- Steps: a new app — `npm create @jwcarman/roux-app`, first run
+- Names: the server — `cmd/server/main.go`, modules, the kit
+- Names: settings (environment variables) — every `ORG_*`, mail and secret setting
+- Names: the app root (`main.tsx`) — loading the organization, providers, router
+- Names: the shell — the served page, CSP, theme, navigation, guards
+- Check — how to know it is done
+- Pitfalls — what goes wrong, and the fix
+
 ## Rules
 
-- **Versions:** this skill describes roux **0.12.0** (the Go server): `github.com/jwcarman/roux` in `go.mod` and `@jwcarman/roux-web` in
-  `frontend/package.json`. If the project's versions are older, tell the user before anything else:
-  roux 0.3.0 and earlier were Spring Boot, and nothing here applies to them.
+- **Versions:** SKILL.md names the release this skill covers and how to tell the app's. roux 0.3.0
+  and earlier were Spring Boot: nothing here applies to them.
 - One stack: Go 1.27, `net/http`, pgx v5, PostgreSQL 17 with SQL migrations, React 19, Chakra UI
   v3, TanStack Router/Query/Form/Table, Zod 4, Vitest + MSW, Playwright.
 - The SPA and the API share one origin (one binary, or edge routing). Separate origins are not

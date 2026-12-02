@@ -8,6 +8,17 @@ queued in the command's transaction, delivered after it commits by the provider 
 names (Resend, SMTP, or the inbox in development), its status joinable per record
 (`roux_delivery`). The app's texts are the same shape: `sms.Define` and `Send`, through Twilio.
 
+## Contents
+
+- Rules — what the app may send and how
+- Names — roux's own emails
+- The app's own emails (package `github.com/jwcarman/roux/mail`) — templates, sending, the outbox
+- Texts (package `github.com/jwcarman/roux/sms`) — text messages
+- Emailed links (package `github.com/jwcarman/roux/links`) — a customer's page opened by a link
+- Steps: reword an email — changing roux's wording
+- Check — how to know it is done
+- Pitfalls — what goes wrong, and the fix
+
 ## Rules
 
 - Don't send sign-in links or codes from the app's own code: ask roux (the sign-in page; an

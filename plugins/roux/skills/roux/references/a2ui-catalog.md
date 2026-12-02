@@ -6,6 +6,17 @@ catalog document and the drawing prompt's entries are generated from them. Needs
 `@a2ui/web_core` and `"zod3": "npm:zod@^3.25.76"` installed beside roux-web; the template installs
 them.
 
+## Contents
+
+- Rules — how a primitive is defined and translated
+- Names — the catalog's exports
+- Example — a primitive end to end
+- Lowering — how a prop type becomes an A2UI dynamic value
+- Rendering — `surfaceComponents`, the Chakra implementation
+- Surfaces — where surfaces are covered
+- roux-web's React layer — lists, forms and problems in hand-written React
+- Pitfalls — what goes wrong, and the fix
+
 ## Rules
 
 - Never write an A2UI component schema by hand: define the component with `component(...)` and translate with
@@ -86,7 +97,7 @@ shows the page `rows` is bound to; paging writes `pageIndex`, a sortable header 
 
 A screen drawn from this catalog is a surface: its JSON (`SurfaceJson`), its generated types
 (`surfaceTypes`, the `roux-surface-types` bin), its binding (`bind`) and `<Surface>` are
-`surfaces.md`. A component the catalog lacks is added as a primitive (this card's "Rules").
+`surfaces.md`. A component the catalog lacks is added as a primitive (this reference's "Rules").
 
 ## roux-web's React layer
 

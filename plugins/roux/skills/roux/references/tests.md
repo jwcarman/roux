@@ -1,6 +1,6 @@
 # Go tests beyond the recipe
 
-The feature's Go test is `feature.md` step 5. This card covers the kit: the database, people and
+The feature's Go test is `feature.md` step 5. This reference covers the kit: the database, people and
 browsers, and time. The browser's tests are `screen-tests.md`.
 
 ## Rules

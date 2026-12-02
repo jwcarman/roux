@@ -5,6 +5,15 @@ roux's catalog (`<id>.surface.json`), its generated types (`<id>.surface.gen.ts`
 (`<id>.binding.ts`) mapping each path to a query or local value and each event to a command or a
 page; `<Surface>` renders it in a route. The example is `feature.md`'s `labels`.
 
+## Contents
+
+- Steps — `go tool roux new surface`, the nav entry
+- Adding a field to an existing page — after the server's field
+- Rules — tables, dialogs, row actions, editing a record, errors
+- Names — `bind`, data, events, `onSuccess`, the bin
+- Check — how to know it is done
+- Pitfalls — what goes wrong, and the fix
+
 ## Steps
 
 ### 1. The pages: `go tool roux new surface`
@@ -49,7 +58,7 @@ import { LuHouse, LuPalette, LuTag, LuUsers } from "react-icons/lu"; // LuTag ad
 },
 ```
 
-### Adding a field to an existing page
+## Adding a field to an existing page
 
 After the server (`feature.md`, "Add a field to an existing feature"):
 

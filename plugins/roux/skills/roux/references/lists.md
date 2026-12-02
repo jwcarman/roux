@@ -1,7 +1,7 @@
 # Lists: paged by the server
 
 Every list a screen shows is a contract query (`cqrs.md`) whose handler asks a `page.New` paginator
-for the page. `feature.md` builds one (`labels`); this card is the paging, the view, the query's
+for the page. `feature.md` builds one (`labels`); this reference is the paging, the view, the query's
 args and filters. The page draws it as a `DataTable` (`surfaces.md`, "Rules"; its props `components.md`).
 
 ## Rules
@@ -15,7 +15,8 @@ args and filters. The page draws it as a `DataTable` (`surfaces.md`, "Rules"; it
   `2026-11-24`), `to_char(at_time, 'HH24:MI')` for a time of day (`format: "time"`).
 - The row is the contract's type, generated with a `db` tag per field, its name in snake_case
   (`createdByName` is `created_by_name`): name the view's columns that way. No scan function.
-- The list's Go test runs `list.Check`, through an `export_test.go` (`var List = list`).
+- The list's Go test runs `list.Check`, through an `export_test.go` (`var List = list`): every sort
+  both ways and the search against the database (`feature.md` step 5 writes it).
 - SQL fragments in `page.New` and `page.Where` are string literals; values are always arguments
   (`?`). A variable or `fmt.Sprintf` result does not compile: `cannot use ... as page.sqlText
   value`. Write the SQL out; a choice between two fragments is two literals.
@@ -23,52 +24,12 @@ args and filters. The page draws it as a `DataTable` (`surfaces.md`, "Rules"; it
   `"from": "date?"`). An unknown parameter, or a value outside the choice, is a `400` on that
   parameter before the handler runs; one not sent is `nil`, no filter.
 
-## Steps: the list's test
-
-The list of `feature.md`'s `labels`, checked against the database (every sort, both ways, with a
-search), so a misspelled view, column, sort or search field fails the build.
-`internal/labels/export_test.go`:
-
-<!-- file: internal/labels/export_test.go -->
-```go
-package labels
-
-// List is the labels list, for its test.
-var List = list
-```
-
-and `internal/labels/list_test.go`:
-
-<!-- file: internal/labels/list_test.go -->
-```go
-package labels_test
-
-import (
-	"context"
-	"testing"
-
-	"github.com/jwcarman/roux/rouxtest"
-
-	"roux-app/internal/labels"
-)
-
-func TestTheListMatchesTheDatabase(t *testing.T) {
-	a := rouxtest.New(t, "labels")
-	a.Role("USER")
-	a.Migrate(labels.Module{}.Migrations()...)
-	if err := labels.List.Check(context.Background(), a.Pool); err != nil {
-		t.Fatal(err)
-	}
-}
-```
-
-Wire: `pageIndex` (0-based), `pageSize` (≤ 100), `sortBy`, `sortDirection` (`ASC`/`DESC`),
-`search`, then the args; answer `{ data, pagination: { pageIndex, pageSize, totalElementCount,
-totalPageCount, hasNext, hasPrevious } }`. An unknown `sortBy` is a 400 on `sortBy` ("Must be one of
-COLOUR, CREATED_BY, NAME").
-
 ## Names
 
+- Wire: `pageIndex` (0-based), `pageSize` (≤ 100), `sortBy`, `sortDirection` (`ASC`/`DESC`),
+  `search`, then the args; answer `{ data, pagination: { pageIndex, pageSize, totalElementCount,
+  totalPageCount, hasNext, hasPrevious } }`. An unknown `sortBy` is a 400 on `sortBy` ("Must be one
+  of COLOUR, CREATED_BY, NAME").
 - Go, `page`: `page.New`, `page.ListConfig[S, T]` (`From`, `Sorts`, `DefaultSort`,
   `DefaultPageSize` and `MaxPageSize` (for a list no contract query serves), `Search`; `T` a struct
   with a `db` tag per field, the contract's row), `page.Term`,

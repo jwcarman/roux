@@ -4,6 +4,15 @@ A record's history, or a feed across records: who did what, and when. The app sa
 a typed Go struct, in the transaction that makes the change; roux stores it with the actor and time,
 and the browser shows it with `ActivityList`.
 
+## Contents
+
+- Rules — what to record and how
+- The contract's activity line — a command's `activity` sentence
+- Names (package `github.com/jwcarman/roux/activity`) — the Go and browser names
+- Steps — a typed kind of change, recorded and shown
+- Check — how to know it is done
+- Pitfalls — what goes wrong, and the fix
+
 ## Rules
 
 - **A sentence made of the command's input and result is the command's `activity` line in its

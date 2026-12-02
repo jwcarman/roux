@@ -5,6 +5,16 @@ package `users`) keeps each one's display name in `roux_user`, serves the endpoi
 invite and manage them under `/api/roux/users`, and the template's `frontend/src/users/` pages use
 them. An app adds what its own people are, never a second user table.
 
+## Contents
+
+- Rules — what is a user; referring to people
+- Names — `users.*` checks and lookups
+- Example: a table that shares the user's id — a per-user table
+- Example: assigning people — members on a record
+- In the browser — `@jwcarman/roux-web/users`: the users client
+- Check — how to know it is done
+- Pitfalls — what goes wrong, and the fix
+
 ## Rules
 
 - Anything that signs in is a user; what never signs in is not. Pick a shape:

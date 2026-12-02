@@ -5,6 +5,15 @@ show. On the server it is a `*problem.Problem` returned as the handler's error. 
 field's problem shows under the field that sends it, and any other is roux's toast
 (`surfaces.md`, "Names").
 
+## Contents
+
+- Rules — problems, never error responses
+- Names — each situation, its problem and its answer
+- Refuse because of what another feature holds — checks across features
+- "Already done" is success — a repeat request
+- Check — how to know it is done
+- Pitfalls — what goes wrong, and the fix
+
 ## Rules
 
 - Return roux's problems (`github.com/jwcarman/roux/problem`); never write an error status or body

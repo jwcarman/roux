@@ -3,6 +3,14 @@
 The organization's time zone and locale are configuration; the server says what today is. Today,
 this month, default dates and "not in the future" are the organization's on both sides.
 
+## Contents
+
+- Rules — today, zones, storing dates
+- Names — settings, Go and browser names
+- Example — a service that needs today
+- Check — how to know it is done
+- Pitfalls — what goes wrong, and the fix
+
 ## Rules
 
 - Never a business date from `new Date()` (browser) or `time.Now()` (server): use `today()` in the
