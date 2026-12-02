@@ -60,4 +60,45 @@ signal, not proof.
 - Each run is one session, server and pages together. Fabio runs a server session and then a pages
   session, so its context per request is lower than one session's; a run under 100K here would be
   under it there.
-- The runs are billed to the Claude plan's usage, not an API key; the costs are API-equivalent.
+- The runs are billed to an API key (the login keychain's `anthropic-api-key`, read by `run-evals.sh`),
+  so the costs are what the API charged. (Written before the runs as the Claude plan's usage; the plan's
+  sign-in expired before the pilot.)
+
+## Results (2026-12-01, 19:09 to 19:49)
+
+Every run is here; none was rerun or dropped. Time is the session's, in seconds.
+
+| Arm | Case | Succeeded | Turns (mean, range) | Time | Cost USD | Peak context | Requests over 100K |
+|---|---|---|---|---|---|---|---|
+| 0.13.0 | locations | 1 of 3 | 37 (26–44) | 306 (240–365) | 0.222 (0.147–0.353) | 121K–165K | 50 of 102 |
+| main | locations | 1 of 3 | 23 (21–26) | 178 (165–190) | 0.034 (0.032–0.035) | 89K–96K | 0 of 58 |
+| 0.13.0 | customers and jobs | 2 of 3 | 58 (55–59) | 441 (417–478) | 0.517 (0.498–0.552) | 196K–208K | 98 of 124 |
+| main | customers and jobs | 1 of 3 | 73 (52–106) | 466 (398–559) | 0.606 (0.400–0.896) | 173K–235K | 128 of 157 |
+
+What failed:
+
+- **The agent's own Go tests, never run.** The eval's sandbox has no database, so the skill's `check.sh`
+  skips the Go tests and the agent stops without seeing them fail; the scorer has one. 0.13.0
+  locations 1 and 3 (a test listing as someone without the permission: 403), 0.13.0 customers 2 (a
+  search test expecting only "Bea" for `be`; "Mabel" matches too), main locations 1. In each of these
+  the app passed every hidden test. Fabio's builders have a database, so there these would most
+  likely have been found and fixed.
+- **A date scanned into a string (a 500), main customers 1 and 3.** Both runs added a `job` lookup
+  that scans `scheduled_on` (a `date`) into the contract's string; pgx refuses it. Both built that
+  lookup because a table row action types its `context` as strings, so "complete" can't send a job's
+  `version` from the jobs table, and the agent made a job page to get it (the pilot did the same).
+  Run 3 also failed two hidden tests through it.
+- **main locations 3:** its list left out `version`, so the edit test's update was refused.
+
+**The claim is not supported.** main succeeded less often on customers and jobs (1 of 3 against 2),
+cost more on it (0.606 against 0.517), and every main customers run went over 100K.
+
+What was seen besides:
+
+- **On one simple record, main's skill does what it was built for:** no request over 100K, 85% less
+  cost (0.034 against 0.222), 40% fewer turns, 42% less time.
+- **A whole feature in one session still crosses 100K on main** (peaks 173K to 235K), as the pilot
+  found. The extra cost on main comes with its extra turns; the row-action workaround (a job page, a
+  lookup, its tests) is a share of them.
+- Success here partly measures whether Haiku writes correct Go tests it cannot run. The next arm
+  should give the sandbox a database, as Fabio does, and rerun main with it.
