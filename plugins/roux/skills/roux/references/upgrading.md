@@ -8,6 +8,7 @@ first.
 
 - Rules — one release at a time
 - Steps — packages, template, check
+- 0.13.0 to 0.14.0
 - 0.12.0 to 0.13.0
 - 0.11.0 to 0.12.0
 - 0.10.0 to 0.11.0
@@ -43,6 +44,19 @@ first.
 3. The release's section below.
 4. Run the skill's `scripts/check.sh` until `check: ok`; then `make dev` starts and answers at
    <http://localhost:5173>.
+
+## 0.13.0 to 0.14.0
+
+- Packages: `go get github.com/jwcarman/roux@v0.14.0 && go mod tidy`; in `frontend/`
+  `npm install @jwcarman/roux-web@0.14.0 && npm run surfaces`, then the build.
+- A DataTable row action's `context` member now has its row field's type (a `number` column a
+  `number`, a column `when` narrows a `boolean`; `version` a `number`): delete a hand conversion
+  (`Number(context.seats)`); pass a field on as it is where `npm run build` names a string.
+- A `date` column reads into a `string` as `2026-11-24`: a view's `to_char(day, 'YYYY-MM-DD')` for a
+  contract `date` may become the column itself, under the same name.
+- Template files: none changed.
+- New, nothing to change: `go tool roux new surface` (`surfaces.md`, "Steps"); `draft(query(...))`
+  for an edit Form (`surfaces.md`, "Rules").
 
 ## 0.12.0 to 0.13.0
 

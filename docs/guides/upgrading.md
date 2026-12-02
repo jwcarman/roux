@@ -82,6 +82,36 @@ Upgrade one release at a time, oldest first: each section assumes the one before
 | --- | --- |
 | `frontend/src/routes/_signedIn/-appearance.test.tsx` | The theme in its fixture adds `depth: "flat"`. |
 
+## 0.13.0 to 0.14.0
+
+**The packages.** Raise both, then run `npm run surfaces` and the build:
+
+```bash
+go get github.com/jwcarman/roux@v0.14.0 && go mod tidy
+cd frontend && npm install @jwcarman/roux-web@0.14.0 && npm run surfaces
+```
+
+- **A row action sends each field as its row holds it.** In a surface's generated types, a
+  DataTable row action's `context` member now has the type of the row's field (a `number` column
+  is a `number`, a yes-or-no column `when` narrows is a `boolean`), and `version` is a `number`.
+  A binding that converted one by hand (`Number(context.seats)`) still compiles; delete the
+  conversion. A binding that passed one on as a string fails `npm run build` at its line: pass it
+  as it is.
+- **A `date` reads into a string.** `pgdb.Connect` reads a Postgres `date` into a `string` as
+  `"2026-11-24"`. A view that wrote `to_char(day, 'YYYY-MM-DD')` for a contract's `date` field may
+  select the column as it is (keep the name the row's `db` tag reads); a lookup scans a date column
+  straight into the contract's struct.
+
+**The template files.** Nothing changed.
+
+**New, nothing to change.**
+
+- `go tool roux new surface` starts a feature's list page from a query (`--query`, optional add
+  `--command`) or a record's page from a lookup (`--lookup`, optional edit `--command`): the
+  surface's JSON, its binding, the route and its route test ([Surfaces](surfaces.md)).
+- `draft(query(name, args))` in a binding is a copy of a record for a Form that edits it; an edit
+  dialog filled from a hand-written `local` can move to it.
+
 ## 0.12.0 to 0.13.0
 
 **The packages.** A feature's endpoints are declared in its contract file
