@@ -3,7 +3,7 @@
 Every refusal is a Problem Detail (`application/problem+json`) the browser already knows how to
 show. On the server it is a `*problem.Problem` returned as the handler's error. On a surface a
 field's problem shows under the field that sends it, and any other is roux's toast
-(`surfaces.md`, "What the runtime does").
+(`surfaces.md`, "Names").
 
 ## Rules
 

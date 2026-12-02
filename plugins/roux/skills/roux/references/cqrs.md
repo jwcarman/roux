@@ -1,46 +1,22 @@
-# cqrs: a feature's queries and commands
+# cqrs: the contract file in full
 
-A feature's reads and changes are its endpoints: a **query** (a paged list), a **lookup** (one
-value) and a **command** (a change). It declares them in its contract file,
-`internal/<feature>/<feature>.contract.json`; `make generate` (`go tool roux generate`) writes
-`contract.gen.go` (the types, `Handlers`, `Endpoints`) and the front end's `contract.gen.ts` and
-`permissions.gen.ts`. The feature's `Service` implements `Handlers`. The endpoints are **the app's
-ports**: `cqrs.Mount` is the HTTP adapter, a surface and its binding drive it from the browser, and
-Postgres is a driven adapter behind the domain service. The recipe (`feature.md` steps 2 to 4)
-builds a query and a command.
+What `feature.md` step 2 doesn't show: every field type and limit, args, sorts, the generated names,
+the HTTP answers and their refusals, idempotency. The recipe builds a query, a lookup and two
+commands; read this only for what it lacks.
 
 ## Rules
 
-- **The contract file is the one way to add an endpoint.** Never write `cqrs.Query`,
-  `cqrs.Lookup`, `cqrs.Command`, a row type, an args type, an input type or a permission constant
-  by hand: the contract declares them and `make generate` writes them. Edit the contract, run
-  `make generate`, then fix what the compiler names.
-- A handler is thin: the contract checked the shape and `Validate` the feature's rules, so it calls
-  the domain service, where the rules live (Roux The Day's `AddItem` → `items.Service.create`). A
-  rule in a handler is lost to every other adapter.
-- A command's handler receives a `pgx.Tx`: the one deliberate impurity. roux is Postgres-only, and
-  the command log must commit with the change, so the service writes in that transaction. Never
-  begin another.
-- Every endpoint has a name (camelCase, unique in the app; a command's is a verb) and a
-  `permission` the contract declares (or roux's, `app.RouxPermissions()`), or, for a customer's
-  page opened by an emailed link, a `link` (`email.md`, "Emailed links"): one of the two, never both.
-- A rule about one input field (required, a length, a number's range, a list's size) is the
-  contract's limit (`{ "type": "text", "max": 120 }`): the generated Go checks it and
-  `commandSchemas` gives it to the browser's forms, which take it from there (nothing to write for
-  them on the server). Never a check in `Validate`.
-- Each command's input type needs `Validate() (T, error)` (`cqrs.Input`), written beside the
-  handlers, for what the contract can't say (two fields in order, a list without repeats): it gets
-  the checked input (trimmed) and returns the one the handler gets, or a `problem.Validation` with
-  each violation's `Field` the input's JSON member. A command with no rules of its own returns
-  `(in, nil)`.
-- Name every type after its feature (`LabelRow`, not `Row`): the app's contract is one namespace,
-  and `make generate` refuses two of one name, naming both files.
-- Events: a command `emits` the events its success means; a query or lookup `dependsOn` the events
-  after which a screen refetches it. One event per kind of change (`labelsChanged`).
-- `cqrs.Module{}` is on in the template's `modules.go`, before every feature's module: it is the
-  command log's table. Add features after it.
-- Never edit `contract.gen.go`, `contract.gen.ts` or `permissions.gen.ts`; commit them. The
-  template's `rouxtest.Generated` test fails when one is stale, naming it.
+- **The contract file is the one way to add an endpoint**: edit it, run `make generate`, fix what
+  the compiler names. Never write `cqrs.Query`, `cqrs.Lookup`, `cqrs.Command`, a row, args, input
+  or permission constant by hand.
+- A command's handler gets the `pgx.Tx` the command log commits in: write in it, never begin
+  another, or a replay can repeat the change.
+- Every endpoint has a `permission` (the contract's, or roux's `app.RouxPermissions()`) or, for a
+  customer's page opened by an emailed link, a `link` (`email.md`): one, never both.
+- A command `emits` the events its success means; a query or lookup `dependsOn` the events after
+  which a page refetches it. One event per kind of change (`labelsChanged`).
+- `cqrs.Module{}` is on in the template's `modules.go`, before every feature's module (the command
+  log's table).
 
 ## The contract file
 
@@ -151,9 +127,8 @@ commit, not their edit.
 
 ## Stale writes
 
-`cqrs` has no version check of its own. A command that edits a record from the version it read
-takes `version` in its input, and its service compares it under `for update` and answers
-`problem.StaleVersion()` (a `409`) when it differs.
+`cqrs` has no version check of its own: the command takes `version` and its service compares it
+under `for update`, answering `problem.StaleVersion()` (`feature.md` step 3).
 
 ## Example
 
@@ -167,22 +142,12 @@ func (Service) LabelCount(ctx context.Context, db page.Querier, _ *authn.Princip
 }
 ```
 
-## Check
-
-`make generate`, then the compiler names each handler to write or fix. Go tests through
-`rouxtest`: `a.Migrate(cqrs.Module{}.Migrations()...)`, `cqrs.Mount(a.Kit(),
-labels.Endpoints(svc)...)`, then `GET /api/queries/...` and `POST /api/commands/...` with
-`a.SignedIn(...)` browsers: the permission (`403`), the shape and `Validate`'s rules (`400`), the
-service's rules, the args' refusals.
-
 ## Pitfalls
 
-- A command without `cqrs.Module{}`, or with it after the feature's module: no command log, a `500`.
-- A handler beginning its own transaction or using the pool: the change and the command log commit
-  apart, and a replay can repeat the change.
-- `Field` in a violation that is not the input's JSON member: the surface can't place the message
-  and toasts it instead.
+- `Field` in a violation that is not the input's JSON member: the page can't place the message and
+  toasts it instead.
 - A permission no role holds: start-up stops, naming the route.
 - A contract edited without `make generate`: `rouxtest.Generated` fails, naming the stale file.
-- A sort in the contract with no term in the paginator: a `500` when it is asked for.
-- An endpoint with both `permission` and `link`, or neither: `make generate` refuses it, naming it.
+- An endpoint with both `permission` and `link`, or neither: `make generate` refuses it.
+- A paginator's `DefaultPageSize` for a contract query: it does nothing; the contract's `pageSize`
+  is the size.

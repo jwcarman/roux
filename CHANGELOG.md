@@ -29,6 +29,14 @@ All notable changes to this project are documented in this file. The format foll
 
 ### Changed
 
+- **The skill is slimmer, and says how to read it.** SKILL.md opens with how to read the skill: one
+  side at a time, its start file only, a reference opened at the step that needs it, and `go doc
+  ./internal/<feature> Handlers` in place of reading generated files or `node_modules`. Each rule has
+  one home: `feature.md` (the recipe) keeps its code and drops what `cqrs.md` and SKILL.md say;
+  `cqrs.md` is the contract reference; `surfaces.md` keeps starting a page, binding, tables, dialogs
+  and editing, and the catalog's props move to a new `components.md`. `money.md` gives the exact
+  `ORG_CURRENCY` line for each file. A server session's first read (SKILL.md and `feature.md`) is
+  30K bytes, from 37K; a pages session's (SKILL.md and `surfaces.md`) 19K, from 33K.
 - **A row action sends each field as its row holds it**: `npm run surfaces` types a DataTable action's
   context from the row (a field a column shows has the column's type, `version` is a `number`, any other
   a text), where it typed every field a text. A row can send its record's version, so a versioned

@@ -150,7 +150,7 @@ names (Resend, SMTP, or the inbox in development), its status joinable per recor
   `app.PublicURL() + "/customer/<kind>/" + token`.
 - `links.Revoke(ctx, tx, now, kind, id)` when the record no longer stands (an invoice voided).
 - `links.Open` and `links.Link` (`Kind`, `Subject`) are what cqrs uses for a `"link"` endpoint
-  (`cqrs.md`, "Emailed links"); the app's handler just receives the `links.Link`.
+  ("The endpoints a link opens", below); the app's handler just receives the `links.Link`.
 - Table `roux_link` (cqrs's module brings it): `kind`, `subject`, `first_viewed_at`. Left join it to
   show the owner "Viewed by customer".
 - The page: `routes/customer.tsx` draws `PublicFrame` (`appName`, `logo`; `app-setup.md`), and

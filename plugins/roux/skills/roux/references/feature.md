@@ -1,43 +1,19 @@
 # Add a feature: the recipe
 
-A new resource's server side end to end: the table, the domain service, the feature's queries and
-commands (`cqrs`) and its Go tests. Its pages come after, from the contract: `surfaces.md`,
-"Starting a page". The example is `labels` (a name
-and a colour) in an app whose Go module is `roux-app`; replace `label`/`Label`/`labels` with the
-feature's names throughout, and `roux-app` with the module line of the app's `go.mod`.
-
-## First: find the nearest feature
-
-In a grown app, open the existing feature most like the new one (`internal/<feature>/` and
-`frontend/src/<feature>/`) and copy its files' shape. Use this recipe for the order, the exact roux
-names and the checks. In a new app there is none: follow it as written. The template ships the surfaces' setup (the
-A2UI SDK, the `surfaces` scripts, `src/surfaces.ts`, the empty `contract.gen.ts` and its test), so
-the first feature adds only its own files.
+A new resource's server side end to end: the table, the contract, the domain service, the handlers,
+the Go tests, and turning it on. The example is `labels` (a name and a colour) in an app whose Go
+module is `roux-app`: replace `label`/`Label`/`labels` with the feature's names throughout, and
+`roux-app` with the module line of the app's `go.mod`. In a grown app, copy the nearest feature's
+shape and use this for the order and the names. Its pages come after: `surfaces.md`.
 
 ## Rules
 
-- A feature is one Go package, `internal/<feature>/`, with its SQL in `migrations/` beside it. SQL
-  is constant text; values are always `$1` arguments (SQL built from what a request sent is an
-  injection).
-- **The contract is the feature's ports** (`<feature>.contract.json`, `cqrs.md`): its permissions,
-  types, queries and commands, as data. `make generate` writes the Go (`contract.gen.go`: the types,
-  the `Handlers` interface, `Endpoints`) and the front end's types; the feature's `Service`
-  implements `Handlers`, and `cqrs.Mount` serves them. A handler is thin: its input is already
-  checked (the contract's shape, then `Validate`), so it calls the domain service, where the rules
-  live (`Service.Add`). A command's handler gets the `pgx.Tx` because roux is Postgres-only and the
-  command log must commit with the change.
-- Refusals are `*problem.Problem` values returned as the error (`problem.Validation`,
-  `problem.InvalidField`, `problem.NotFound`, `problem.Conflict`). Never write an error response:
-  roux answers a problem as itself and anything else as a `500`. A field problem shows under its
-  field on the surface. Messages are shown verbatim: write them for people.
-- Every endpoint has a permission, never a role: roles are data the owner can change. Permissions
-  are granted in the feature's migration, by role name.
+- SQL is constant text; values are always `$1` arguments: SQL built from what a request sent is an
+  injection.
 - Never edit a migration that has run (roux keeps a checksum); add a new one. A dev database that
-  ran an edited one is refused at startup: `make db-reset` (its data goes) when the user says so. Never hand-edit a
-  generated file (`contract.gen.go`, `permissions.gen.ts`, `contract.gen.ts`, `*.surface.gen.ts`,
-  `routeTree.gen.ts`): `make generate`, the build and `npm run surfaces` rewrite them.
-- Time comes from the module's clock (`time.Now` when nil), today from the organization's zone
-  (`dates.md`), so tests set the time.
+  ran an edited one is refused at startup: `make db-reset` (its data goes) when the user says so.
+- A rule about the data (a unique name, a state a record must be in) is the service's, raised as a
+  `problem`; a rule about one field is the contract's limit; `Validate` is for the rest (step 4).
 
 ## Steps
 
@@ -158,33 +134,22 @@ Go that implements it is checked by the compiler.
 make generate
 ```
 
-- It writes `internal/labels/contract.gen.go`: the permission constants (`LabelsRead`,
-  `LabelsManage`) and `Permissions`, the event constants (`LabelsChanged`), the types (`LabelRow`,
-  `Label`, `Added`, `LabelChanged`), the args (`LabelsArgs`, `LabelArgs`), the sorts (`LabelsSort`,
-  `LabelsSortName`...), each command's clean input (`AddLabel`, `EditLabel`), the `Handlers` interface and `Endpoints(h Handlers)`. It also writes
-  `frontend/src/contract.gen.ts` and `frontend/src/permissions.gen.ts`. Never edit them; commit
-  them. `cmd/server`'s `rouxtest.Generated` test fails, naming the file, when one is stale.
-- Field types are `text`, `email`, `phone`, `integer`, `number`, `boolean`, `id`, `date` (`2026-11-24`), `time`
-  (`14:30`), `moment` (a timestamp), `delivery` (`roux_delivery.state`), `money` (`money.md`), a type the file names (`LabelRow`), or
-  `users.Member`; `?` is
-  optional, `[]` a list. A choice is `{ "choice": [...] }` (`"optional": true` for an optional one),
-  and its Go type is per owner (`LabelsArgsColour`, `AddLabelColour`, with a constant per word:
-  `AddLabelColourRed`). In TypeScript a command input's choice is `string`, as a form sends it.
-  A row reports what is stored, so its colour is `text`; the record its edit copies (`Label`) has
-  the command's choice, so the edit's field offers the same words.
-- A lookup is one record (`GET /api/queries/<name>?id=...`); a record's edit takes its `id` and the
-  `version` it was loaded at, and every other input is a field of the record, by name, so the page
-  can copy the record into its form.
-- The shape and limits are checked before your code runs: a required member missing, text blank
-  once trimmed, a choice outside its words, a date that is not one, text over its `max`, each a
-  `400` under its field, all at once. Text arrives trimmed; an optional one left blank is `nil`.
-  Args are single values; input fields are single values or lists of them.
-- A command input's field may be an object to give it limits: `{ "type": "text", "max": 40 }`
-  (`min` with a `max` for text; `min`, `max` for `integer`, `number` and lists, `"type": "id[]"`;
-  `"optional": true`). The same rules, in the same words, are the browser's: the generated
-  `commandSchemas` in `contract.gen.ts`, which a surface's form fields take.
-- Names are the app's one namespace: endpoints camelCase and unique, types named after the feature
-  (`LabelRow`, not `Row`). A clash fails `make generate`, naming both files.
+- It writes `internal/labels/contract.gen.go` (the permission constants `LabelsRead`,
+  `LabelsManage` and `Permissions`; the event `LabelsChanged`; the types; the args `LabelsArgs`; the
+  sorts `LabelsSortName`...; each command's checked input `AddLabel`, `EditLabel`; the `Handlers`
+  interface and `Endpoints`), `frontend/src/contract.gen.ts` and `frontend/src/permissions.gen.ts`.
+  Commit them; never open or edit them. `go doc ./internal/labels Handlers` prints the methods step 4
+  writes.
+- The contract's shape and limits are checked before your code runs, each a `400` under its field:
+  a required member missing, text blank once trimmed, a choice outside its words, text over its
+  `max`. Text arrives trimmed; an optional one left blank is `nil`. The browser's forms check the
+  same rules (`commandSchemas`).
+- A lookup is one record (`GET /api/queries/label?id=...`). A record's edit takes its `id`, the
+  `version` it was loaded at, and the record's other fields by name, so a page can copy the record
+  into its form. A row reports what is stored (`colour` is `text`); the record its edit copies has
+  the command's choice.
+- Every field type (`date`, `money`, `email`, lists...), limit and choice, and each generated name:
+  `cqrs.md`. Name types after the feature (`LabelRow`, not `Row`): a clash fails `make generate`.
 
 ### 3. The module and the domain service: `internal/labels/labels.go`, `internal/labels/service.go`
 
@@ -231,8 +196,6 @@ func (m Module) Mount(_ context.Context, k *app.Kit) error {
 
 - `After` must name `app-roles` (the migration that creates `USER`): without it the grant to `USER`
   may run first, finds no role, and grants nothing, silently.
-
-The feature's rules, whatever drives them: the endpoints today, an agent's tool or a job later.
 
 <!-- file: internal/labels/service.go -->
 ```go
@@ -339,15 +302,10 @@ func (s Service) Edit(ctx context.Context, tx pgx.Tx, caller *authn.Principal, i
 }
 ```
 
-- A record's edit is from the version the screen loaded: `for update` holds the row, a version
-  that moved on is `problem.StaleVersion()` (the screen says so and reloads), and the change bumps
-  it.
-- A rule about the data (a unique name, a state an item must be in) is the service's, raised as a
-  `problem`; a rule about the input alone is `Validate`'s (step 4).
-- The list is a `page.New` paginator over the view, sorted by the contract's `LabelsSort` words; a
-  sort the contract lists and the paginator lacks is a `500` when it is asked for, so give each a
-  term. The page sizes are the contract's (`pageSize`, `maxPageSize`; 20 and 100 when left out),
-  not the paginator's. Sorts, search and views: `lists.md`.
+- An edit is from the version the screen loaded: `for update` holds the row, a version that moved
+  on is `problem.StaleVersion()` (a `409`; the screen says so), and the change bumps it.
+- The list is a `page.New` paginator over the view, with a term for each of the contract's sorts (a
+  sort without one is a `500` when asked for). Page sizes are the contract's. More: `lists.md`.
 
 ### 4. The handlers: `internal/labels/handlers.go`
 
@@ -395,15 +353,12 @@ func (s Service) EditLabel(ctx context.Context, tx pgx.Tx, caller *authn.Princip
 ```
 
 - `Service` must implement `Handlers`: a method missing, or one whose signature differs from the
-  contract, fails to compile, naming it. A handler is thin: it calls the service, where the rules
-  live.
-- Each command's input type needs `Validate() (T, error)`: the feature's own rules about the input,
-  after the contract's shape and limits (two fields in order, a set of ids without repeats); it
-  returns the input the handler gets. A limit is the contract's `max`, never a check here. Its words
-  are roux's (`problem.MustBeAfter`, `problem.InvalidField`).
-- A query is `GET /api/queries/<name>` (roux's page parameters plus the args); a command is
-  `POST /api/commands/<name>` answering `{result, events}`. After a command, the screens refetch the
-  queries that depend on what it emits.
+  contract, fails to compile, naming it.
+- Each command's input needs `Validate() (T, error)`, for rules the contract can't say (two fields in
+  order, ids without repeats), in roux's words (`problem.MustBeAfter`, `problem.InvalidField`). With
+  none, it returns `(in, nil)`.
+- A query is `GET /api/queries/<name>`; a command is `POST /api/commands/<name>`, answering
+  `{result, events}`. After a command, pages refetch the queries that depend on what it emits.
 
 ### 5. The Go test: `internal/labels/labels_test.go`
 
@@ -539,16 +494,12 @@ func TestAnOwnerEditsALabelFromTheVersionTheyLoaded(t *testing.T) {
 }
 ```
 
-- `rouxtest.New(t, "labels")` is a fresh schema with roux's tables. `a.Role("USER")` creates the
-  app's role before the feature's migration grants to it; `cqrs.Module{}`'s migration makes the
-  command log.
-- `a.Person(name, role)` makes a member; `a.SignedIn(id)` is a browser signed in as them, with the
-  CSRF token. `Want(t, status, what)` fails with the body when the status differs; `.JSON(t)` and
-  `.Decode(t, &v)` read the answer.
-- One test per behaviour: a success, the permission (`403`), the input's rules (`400`), the
-  service's rules, and the query's filters, sorts and refusals. The frontend's 100% gate forces its
-  paths; nothing forces the Go ones, so write each.
-- The tests need PostgreSQL: `TEST_DATABASE_URL` if set, else a container per run (Docker).
+- `rouxtest.New(t, "labels")` is a fresh schema with roux's tables; `a.Role("USER")` creates the
+  app's role before the feature's migration grants to it. `a.Person(name, role)` makes a member,
+  `a.SignedIn(id)` a browser signed in as them; `Want(t, status, what)` fails with the body.
+- One test per behaviour: a success, the permission (`403`), each limit and `Validate` rule (`400`),
+  each service rule, the list's filters, sorts and refusals. Nothing forces the Go paths, so write
+  each. The tests need PostgreSQL: `TEST_DATABASE_URL`, else Docker. More: `tests.md`.
 
 ### 6. Turn it on: `cmd/server/modules.go`
 
@@ -597,26 +548,13 @@ building only the server stops here.
 
 ## Check
 
-From the app's root, run the skill's check script (`bash <skill base directory>/scripts/check.sh`)
-and fix what it reports until it ends `check: ok`. In the order the build needs, it runs `gofmt -w`,
-`make generate` (the contracts' Go and TypeScript), `go vet`, golangci-lint, the Go tests when a database is reachable, then the
-frontend: Prettier, `npm run surfaces` (the surfaces' types), its tests with the 100% coverage gate,
-its type-checked build (where a binding that misses something fails) and ESLint.
-
-When it says the Go tests were skipped (no `TEST_DATABASE_URL` and no Docker), say so to the user,
-and read each test against step 5: role names exist, bodies satisfy `Validate`, `a.Role` comes
-before `a.Migrate`.
+Run the skill's check script (SKILL.md, "Before you finish") until it ends `check: ok`.
 
 ## Pitfalls
 
-- Rules in a handler: it calls the service; a rule there is lost to every other adapter.
-- Go types written by hand for what the contract declares (a row, an input, a permission): the
-  contract's are generated; a second one clashes or drifts.
-- A command without `cqrs.Module{}` turned on (or turned on after the feature): the command log's
-  table is missing and every command is a `500`.
+- A command without `cqrs.Module{}` turned on before the feature: the command log's table is
+  missing and every command is a `500`.
 - A migration without `After: []string{"roux-users", "app-roles"}`, or `rouxtest.New` without
   `a.Role("USER")` before `a.Migrate(...)`: the grant to `USER` silently grants nothing.
-- A choice spelled differently in the contract and the surface's options: a `400`.
-- A type named like another feature's (`Row`, `Input`): `make generate` refuses it, naming both.
-- Test data that breaks your own rules: read each body against `Validate`.
-- SQL built with `+` from a value: always `$n` arguments.
+- A choice spelled differently in the contract and a page's options: a `400`.
+- Test data that breaks your own rules: read each body against the contract and `Validate`.

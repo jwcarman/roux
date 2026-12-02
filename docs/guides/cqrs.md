@@ -168,6 +168,9 @@ The Go, for the items above:
   `Now() time.Time`, the time the line is stamped with.
 - `Endpoints(h Handlers) []cqrs.Endpoint`, the endpoints `cqrs.Mount` serves.
 
+To see the methods a contract asks for without opening the generated file, run
+`go doc ./internal/labels Handlers`: it prints the interface, one line per method.
+
 The feature's service implements `Handlers` and its module mounts them:
 
 ```go

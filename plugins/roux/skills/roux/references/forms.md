@@ -1,10 +1,10 @@
 # Forms: fields on a surface, rules in the contract
 
-A form is part of a surface (`surfaces.md`): a `Form` holding `InputField`s, `SelectField`s and
-`MultiSelectField`s bound to a `local` draft, and a solid `Button` whose event runs a command. The rules are the
-command's input in the contract (`cqrs.md`): the generated Go checks them on the server, and the
-generated `commandSchemas` are the same rules, in the same words, for the browser. A field takes its
-rule from the input it is sent as. This card is the fields and the rules on both sides.
+A form is part of a surface (`surfaces.md`): a `Form` of fields bound to a draft, and a solid
+`Button` whose event runs a command. Its rules are the command's input in the contract: the
+generated Go checks them on the server, and the generated `commandSchemas` are the same rules, in
+the same words, for the browser. A field takes its rule from the input it is sent as. This card is
+each kind of field and the messages on both sides; editing a record's form is `surfaces.md`'s.
 
 ## Rules
 
@@ -82,13 +82,6 @@ if !in.endsOn.IsZero() && !in.startsOn.IsZero() && !in.endsOn.After(in.startsOn)
 	v = append(v, problem.Violation{Field: "endsOn", Message: problem.MustBeAfter("the start date")})
 }
 ```
-
-## Editing a record
-
-On a surface: a Dialog whose Form edits `draft(query(...))`, a copy of the record, and whose Button
-sends `version` from the draft (`surfaces.md`, "Editing a record"). The command's input takes the
-`version` and the service answers `problem.StaleVersion()` (`409`) when it no longer matches
-(`cqrs.md`, "Stale writes").
 
 ## Check
 

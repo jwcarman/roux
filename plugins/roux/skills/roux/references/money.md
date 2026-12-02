@@ -56,13 +56,16 @@ database, the wire and the browser. An app has one currency, `ORG_CURRENCY`.
    Optional: both columns nullable, `check ((price_currency is null) = (price_minor_units is null))`.
 2. Contract: `"price": "money"` on the row type and the command's input (`"money?"` when optional), then
    `make generate`. The checks (an amount, not negative, the organization's currency) are generated.
-3. `ORG_CURRENCY` set wherever the app runs: `scripts/dev.sh` (`default ORG_CURRENCY USD`),
-   `compose.yaml`'s app, `e2e/run.sh`. Without it the app stops at startup, naming the setting.
+3. `ORG_CURRENCY` set wherever the app runs (without it the app stops at startup, naming it). Three
+   lines, each beside its file's other settings:
+   - `scripts/dev.sh`, after `default OWNER_NAME Owner`: `default ORG_CURRENCY USD`
+   - `compose.yaml`, the `app` service's `environment`, after `OWNER_NAME`: `ORG_CURRENCY: USD`
+   - `e2e/run.sh`, in the server's settings, after `OWNER_NAME="$OWNER_NAME"`: `ORG_CURRENCY=USD`
 4. Service: write `in.Price.MinorUnits, in.Price.Currency` (for an optional one, `nil` for both when it
    is `nil`); the view's `price` column scans into the row's `money.Money`.
 5. Surface: a `MoneyField` sent as the input, its draft `""` (`surfaces.md`). A React form: `money()` in
    its schema, `moneyInputOf(record.price)` for its default, `f.MoneyField`.
-6. Table column: `format: "money"` (`surfaces.md`, "A table"); elsewhere `formatMoney(price)`.
+6. Table column: `format: "money"` (`components.md`); elsewhere `formatMoney(price)`.
 
 ## Check
 
