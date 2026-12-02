@@ -55,8 +55,33 @@ It refuses, writing nothing, what it can't draw, and says what to do instead: a 
 order (a `DataTable` sorts; give the query sorts, or show it another way), a query arg the route
 doesn't have (that list is a Card on its parent's page), a lookup of more than one arg, an edit
 without `version` or with an input the record lacks, an id input (a `SelectField` needs a choices
-lookup: draw it after), and a file that already exists. It never overwrites: what it writes is the
-app's from then on, edited like any other surface (below).
+lookup: draw it after), and a binding, route or test that already exists. It never overwrites: what
+it writes is the app's from then on, edited like any other surface (below).
+
+### A list page drawn first
+
+When a list page's surface already exists (a designer drew it, or it was written before the
+contract), `roux new surface` keeps it as it is and writes the binding, the route and the route's
+test from it: it prints `kept frontend/src/customers/customers.surface.json`. It reads what the
+surface binds, by name:
+
+| The surface | Must be | The binding |
+| --- | --- | --- |
+| A `DataTable`'s `rows` (`/customers`) | the query's name | `customers: query("customers", ...)` |
+| Its `pageIndex`, `sortBy`, `sortDirection` | `/customersArgs/<prop>` | a `local` at the query's `defaultSort` and `defaultSortDirection` |
+| A column's `sort` | one of the query's `sorts` | (checked only) |
+| A path under `/customersArgs/` | `search` (a query that searches) or one of its args | passed to the query, starting `""` |
+| A Button's event (`saveCustomer`) | the `--command` | `saveCustomer: command("saveCustomer", ...)` |
+| The paths that Button's `context` sends (`/draft/name`) | each named as an input of the command, under one path | `draft: local(...)`, each input's empty value |
+
+The route test then checks what that surface shows: it waits for a row's value in a column, checks
+the query was asked in its default order, and, for the Button, opens its Dialog by the Dialog's
+`label`, fills each field by the field's own `label`, clicks the Button by its `label` and checks
+the command was sent each value. A name that doesn't line up is refused before anything is written,
+naming the fix: *column "Name" sorts by "name", which is not one of the customers query's sorts
+(NAME, CREATED_AT): write "NAME"*; *the "Save customer" button sends saveCustomer, but the command
+is addCustomer: name the command saveCustomer in the contract (then make generate), or the event
+addCustomer*. A record page's surface is still drawn by the command, never kept.
 
 ## Setting up an app
 

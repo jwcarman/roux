@@ -43,20 +43,37 @@ func list(set contract.Set, req Request, things, param string) (Page, error) {
 	l := listPage{feature: q.feature, query: query, row: typeOf(q.feature, query.Row), add: add, route: req.Route, things: things}
 	dir := frontendDir(q.feature)
 	routes := "frontend/src/routes/_signedIn/" + things
-	return Page{
-		Files: []File{
-			{dir + "/" + query.Name + ".surface.json", l.surface()},
-			{dir + "/" + query.Name + ".binding.ts", []byte(l.binding())},
-			{routes + "/index.tsx", []byte(l.routeSource())},
-			{routes + "/-index.test.tsx", []byte(l.test())},
-		},
-		Next: []string{
-			"cd frontend && npm run surfaces",
-			fmt.Sprintf(`add to src/shell/nav.ts: { label: %q, to: %q, icon: <a Lucide icon>, permission: %q, description: "<what the page is for>" }`,
-				wordsOf(things), "/"+things, query.Permission),
-			"then the gates: npm run lint && npm run coverage && npm run build",
-		},
-	}, nil
+	surfacePath := dir + "/" + query.Name + ".surface.json"
+	page := Page{}
+	surface := l.surface()
+	if req.Existing != nil {
+		if kept, ok := req.Existing(surfacePath); ok {
+			surface, page.Kept = kept, surfacePath
+		}
+	}
+	doc, err := readSurface(surfacePath, surface)
+	if err != nil {
+		return Page{}, err
+	}
+	l.model, err = readList(surfacePath, doc, query, l.row, add)
+	if err != nil {
+		return Page{}, err
+	}
+	if page.Kept == "" {
+		page.Files = append(page.Files, File{surfacePath, surface})
+	}
+	page.Files = append(page.Files,
+		File{dir + "/" + query.Name + ".binding.ts", []byte(l.binding())},
+		File{routes + "/index.tsx", []byte(l.routeSource())},
+		File{routes + "/-index.test.tsx", []byte(l.test())},
+	)
+	page.Next = []string{
+		"cd frontend && npm run surfaces",
+		fmt.Sprintf(`add to src/shell/nav.ts: { label: %q, to: %q, icon: <a Lucide icon>, permission: %q, description: "<what the page is for>" }`,
+			wordsOf(things), "/"+things, query.Permission),
+		"then the gates: npm run lint && npm run coverage && npm run build",
+	}
+	return page, nil
 }
 
 type listPage struct {
@@ -65,6 +82,8 @@ type listPage struct {
 	row           contract.Type
 	add           *contract.Command
 	route, things string
+	// model is the page as its surface draws it: what the binding and test are written from.
+	model listModel
 }
 
 func (l listPage) args() string { return l.query.Name + "Args" }
@@ -138,55 +157,60 @@ func (l listPage) surface() []byte {
 }
 
 func (l listPage) binding() string {
-	name, pascal, args := l.query.Name, pascalOf(l.query.Name), l.args()
+	name, pascal, args, m := l.query.Name, pascalOf(l.query.Name), l.args(), l.model
 	var b strings.Builder
 	what := "the " + l.query.Name + " query"
-	if l.add != nil {
+	if m.add != nil {
 		what += " and the " + l.add.Name + " command"
 	}
 	fmt.Fprintf(&b, "// The %s surface (%s.surface.json) bound to %s.\n", name, name, what)
 	b.WriteString("import { bind } from \"../surfaces\";\n")
 	fmt.Fprintf(&b, "import type { %sSurfaceData, %sSurfaceEvents } from \"./%s.surface.gen\";\n\n", pascal, pascal, name)
+	var reads []string
+	if m.search {
+		reads = append(reads, "search")
+	}
+	reads = append(reads, m.filters...)
 	first := []string{}
-	if l.query.Search {
-		first = append(first, `search: ""`)
+	for _, r := range reads {
+		first = append(first, r+`: ""`)
 	}
 	first = append(first, "pageIndex: 0", fmt.Sprintf("sortBy: %q", l.query.DefaultSort), fmt.Sprintf("sortDirection: %q", l.direction()))
 	b.WriteString("/** The list's first page, in its default order. */\n")
 	fmt.Fprintf(&b, "const FIRST_ARGS = { %s };\n", strings.Join(first, ", "))
-	if l.add != nil {
+	if m.add != nil {
 		b.WriteString("/** The add form before anything is typed. */\n")
-		fmt.Fprintf(&b, "const EMPTY = %s;\n", tsObject(l.add.Input, func(f contract.Field) string { return tsValue(emptyOf(f.Type)) }))
+		parts := make([]string, len(m.add.sends))
+		for i, f := range m.add.sends {
+			parts[i] = f.segment + ": " + tsValue(emptyOf(f.input.Type))
+		}
+		fmt.Fprintf(&b, "const EMPTY = { %s };\n", strings.Join(parts, ", "))
 	}
 	tools := "d, query, local"
-	if l.add != nil {
+	if m.add != nil {
 		tools += ", command"
 	}
 	fmt.Fprintf(&b, "\n/** The %s, a page at a time", strings.ToLower(wordsOf(name)))
-	if l.add != nil {
+	if m.add != nil {
 		fmt.Fprintf(&b, "; %s is added in a dialog", article(l.singular()))
 	}
 	b.WriteString(". */\n")
 	fmt.Fprintf(&b, "export const %sBinding = bind<%sSurfaceData, %sSurfaceEvents>(({ %s }) => ({\n", name, pascal, pascal, tools)
 	b.WriteString("  data: {\n")
 	fmt.Fprintf(&b, "    %s: query(%q, {\n", name, name)
-	paging := []string{}
-	if l.query.Search {
-		paging = append(paging, "search")
-	}
-	for _, p := range append(paging, "pageIndex", "sortBy", "sortDirection") {
+	for _, p := range append(reads, "pageIndex", "sortBy", "sortDirection") {
 		fmt.Fprintf(&b, "      %s: d.%s.%s,\n", p, args, p)
 	}
 	b.WriteString("    }),\n")
 	fmt.Fprintf(&b, "    %s: local(FIRST_ARGS),\n", args)
-	if l.add != nil {
-		b.WriteString("    draft: local(EMPTY),\n")
+	if m.add != nil {
+		fmt.Fprintf(&b, "    %s: local(EMPTY),\n", m.add.local)
 	}
 	b.WriteString("  },\n")
-	if l.add != nil {
+	if m.add != nil {
 		b.WriteString("  events: {\n")
 		fmt.Fprintf(&b, "    %s: command(%q, (%s) => %s, {\n", l.add.Name, l.add.Name, camelOf(l.singular()), camelOf(l.singular()))
-		fmt.Fprintf(&b, "      onSuccess: [{ reset: d.draft }, { toast: %q }],\n", titleOf(l.singular())+" added")
+		fmt.Fprintf(&b, "      onSuccess: [{ reset: d.%s }, { toast: %q }],\n", m.add.local, titleOf(l.singular())+" added")
 		b.WriteString("    }),\n")
 		b.WriteString("  },\n")
 	} else {
@@ -218,14 +242,14 @@ func routeFile(id, up string, f contract.Feature, name, permission string) strin
 }
 
 func (l listPage) test() string {
-	name, row := l.query.Name, l.row
+	name, row, m := l.query.Name, l.row, l.model
 	permissions := []string{constantOf(l.query.Permission)}
-	if l.add != nil && l.add.Permission != l.query.Permission {
+	if m.add != nil && l.add.Permission != l.query.Permission {
 		permissions = append(permissions, constantOf(l.add.Permission))
 	}
 	var b strings.Builder
 	b.WriteString("// @vitest-environment jsdom\n")
-	if l.add != nil {
+	if m.add != nil {
 		b.WriteString("import { screen, waitFor, within } from \"@testing-library/react\";\n")
 		b.WriteString("import userEvent from \"@testing-library/user-event\";\n")
 	} else {
@@ -241,42 +265,61 @@ func (l listPage) test() string {
 	b.WriteString("import { renderRoute } from \"../../../testing/route\";\n\n")
 	fmt.Fprintf(&b, "const ROW: %s = %s;\n\n", row.Name, exampleObject(l.feature, row))
 	b.WriteString("let asked: URLSearchParams[];\n")
-	if l.add != nil {
+	if m.add != nil {
 		b.WriteString("let sent: unknown[];\n")
 	}
 	b.WriteString("\nbeforeEach(() => {\n  asked = [];\n")
-	if l.add != nil {
+	if m.add != nil {
 		b.WriteString("  sent = [];\n  document.cookie = \"XSRF-TOKEN=token\";\n")
 	}
 	b.WriteString("  server.use(\n")
 	fmt.Fprintf(&b, "    http.get(\"/api/queries/%s\", ({ request }) => {\n", name)
 	b.WriteString("      asked.push(new URL(request.url).searchParams);\n")
 	b.WriteString("      return HttpResponse.json(pageOf([ROW], {}));\n    }),\n")
-	if l.add != nil {
+	if m.add != nil {
 		fmt.Fprintf(&b, "    http.post(\"/api/commands/%s\", async ({ request }) => {\n", l.add.Name)
 		b.WriteString("      sent.push(await request.json());\n")
 		b.WriteString("      return HttpResponse.json({ result: { id: \"added-1\" }, events: [] });\n    }),\n")
 	}
 	b.WriteString("  );\n});\n\n")
+	shownRow := l.shownRow()
 	fmt.Fprintf(&b, "describe(%q, () => {\n", l.route)
 	fmt.Fprintf(&b, "  it(\"lists the %s, a page at a time in their default order\", async () => {\n", strings.ToLower(wordsOf(name)))
 	fmt.Fprintf(&b, "    renderRoute(%q, { permissions: [%s] });\n", l.route, constantOf(l.query.Permission))
-	b.WriteString(findRow(row))
+	b.WriteString(findRow(shownRow))
 	fmt.Fprintf(&b, "    expect(Object.fromEntries(asked[0])).toMatchObject({ pageIndex: \"0\", sortBy: %q, sortDirection: %q });\n", l.query.DefaultSort, l.direction())
 	b.WriteString("  });\n")
-	if l.add != nil {
+	if m.add != nil {
+		container := "document.body"
 		fmt.Fprintf(&b, "\n  it(\"adds %s\", async () => {\n", article(l.singular()))
 		fmt.Fprintf(&b, "    renderRoute(%q, { permissions: [%s] });\n", l.route, strings.Join(permissions, ", "))
-		b.WriteString(findRow(row))
-		fmt.Fprintf(&b, "    await userEvent.click(screen.getByRole(\"button\", { name: %q }));\n", "New "+l.singular())
-		fmt.Fprintf(&b, "    const dialog = await screen.findByRole(\"dialog\", { name: %q });\n", "Add "+article(l.singular()))
-		b.WriteString(fill("dialog", l.add.Input))
-		b.WriteString("    await userEvent.click(within(dialog).getByRole(\"button\", { name: \"Add\" }));\n")
-		fmt.Fprintf(&b, "    await waitFor(() => expect(sent).toEqual([%s]));\n", sentBody(l.add.Input, nil))
+		b.WriteString(findRow(shownRow))
+		if m.add.dialogLabel != "" {
+			container = "dialog"
+			fmt.Fprintf(&b, "    await userEvent.click(screen.getByRole(\"button\", { name: %q }));\n", m.add.dialogLabel)
+			fmt.Fprintf(&b, "    const dialog = await screen.findByRole(\"dialog\", { name: %q });\n", m.add.dialogTitle)
+		}
+		b.WriteString(fillFields(container, m.add.sends))
+		fmt.Fprintf(&b, "    await userEvent.click(within(%s).getByRole(\"button\", { name: %q }));\n", container, m.add.button)
+		fmt.Fprintf(&b, "    await waitFor(() => expect(sent).toEqual([%s]));\n", sentFrom(m.add.sends))
 		b.WriteString("  });\n")
 	}
 	b.WriteString("});\n")
 	return b.String()
+}
+
+// shownRow is the row as the table shows it: only the fields its columns show, so the test waits
+// for a value the page draws.
+func (l listPage) shownRow() contract.Type {
+	shownRow := contract.Type{Name: l.row.Name}
+	for _, c := range l.model.columns {
+		for _, f := range l.row.Fields {
+			if f.Name == c.field {
+				shownRow.Fields = append(shownRow.Fields, f)
+			}
+		}
+	}
+	return shownRow
 }
 
 // article is a singular with its indefinite article: "a label", "an estimate".

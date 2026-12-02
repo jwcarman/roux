@@ -11,6 +11,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"path/filepath"
 	"strings"
 
 	"github.com/jwcarman/roux/internal/contract"
@@ -101,6 +102,10 @@ func newSurface(args []string, dir string, stdout, stderr io.Writer, format scaf
 		_, _ = fmt.Fprintln(stderr, err)
 		return 1
 	}
+	req.Existing = func(path string) ([]byte, bool) {
+		content, err := os.ReadFile(filepath.Join(root, path))
+		return content, err == nil
+	}
 	page, err := scaffold.New(set, req)
 	if err == nil {
 		err = scaffold.Write(root, page, format)
@@ -108,6 +113,9 @@ func newSurface(args []string, dir string, stdout, stderr io.Writer, format scaf
 	if err != nil {
 		_, _ = fmt.Fprintln(stderr, err)
 		return 1
+	}
+	if page.Kept != "" {
+		_, _ = fmt.Fprintln(stdout, "kept "+page.Kept+": the rest is written from it")
 	}
 	for _, f := range page.Files {
 		_, _ = fmt.Fprintln(stdout, "wrote "+f.Path)

@@ -6,6 +6,18 @@ All notable changes to this project are documented in this file. The format foll
 
 ## [Unreleased]
 
+### Added
+
+- **`roux new surface` keeps a list page's surface that exists** (a designer drew it first) and
+  writes the binding, the route and the route's test from it, printing `kept <file>`. The binding
+  reads what the surface binds: the table's rows (the query), its paging (`/<query>Args/...`), a
+  search or filter arg, and the paths the Button's `context` sends (a `local` of the command's
+  input). The test checks what that surface shows, finding the Dialog, fields and Button by their
+  own labels. A name that doesn't line up with the contract (a column `sort` that isn't one of the
+  query's sorts, an event that isn't the `--command`, a context member the command doesn't take, a
+  field the Button doesn't send, a path it can't fill) is refused before anything is written, naming
+  the fix. A drawn page goes through the same reading, so its files are unchanged.
+
 ## [0.15.0] - 2026-12-01
 
 ### Added

@@ -82,6 +82,21 @@ Upgrade one release at a time, oldest first: each section assumes the one before
 | --- | --- |
 | `frontend/src/routes/_signedIn/-appearance.test.tsx` | The theme in its fixture adds `depth: "flat"`. |
 
+## 0.15.0 to 0.16.0
+
+**The packages.** Raise both:
+
+```bash
+go get github.com/jwcarman/roux@v0.16.0 && go mod tidy
+cd frontend && npm install @jwcarman/roux-web@0.16.0
+```
+
+**The template files.** Nothing changed.
+
+**New, nothing to change.** `go tool roux new surface` keeps a list page's surface that already
+exists and writes its binding, route and test from it ([A list page drawn
+first](surfaces.md#a-list-page-drawn-first)).
+
 ## 0.14.0 to 0.15.0
 
 **The packages.** Raise both:

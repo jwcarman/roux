@@ -2,6 +2,7 @@ package scaffold
 
 import (
 	"fmt"
+	"regexp"
 	"strings"
 
 	"github.com/jwcarman/roux/internal/contract"
@@ -89,36 +90,6 @@ func findRow(t contract.Type) string {
 	return "    expect(await screen.findByRole(\"table\", {}, { timeout: 5000 })).toBeInTheDocument();\n"
 }
 
-// fill types an example into each input's field inside the container, as a person would.
-func fill(container string, inputs []contract.Field) string {
-	var b strings.Builder
-	for _, in := range inputs {
-		label := wordsOf(in.Name)
-		spec, _ := fieldOf(in.Type)
-		switch spec.Component {
-		case "CheckboxField":
-			fmt.Fprintf(&b, "    await userEvent.click(within(%s).getByText(%q));\n", container, label)
-		case "SelectField":
-			fmt.Fprintf(&b, "    await userEvent.selectOptions(within(%s).getByLabelText(/^%s/), %s);\n", container, label, tsValue(in.Type.Choice[0]))
-		case "MultiSelectField":
-			// Nothing to choose from until its options are bound: it is sent empty.
-		default:
-			fmt.Fprintf(&b, "    await userEvent.type(within(%s).getByLabelText(/^%s/), %s);\n", container, label, tsValue(fmt.Sprint(exampleOf(in.Name, in.Type, asTyped))))
-		}
-	}
-	return b.String()
-}
-
-// sentBody is what the command is sent once fill has typed each input: each as its rule reads it,
-// with extra members (an id from the route, a version) first.
-func sentBody(inputs []contract.Field, extra []string) string {
-	parts := append([]string{}, extra...)
-	for _, in := range inputs {
-		parts = append(parts, in.Name+": "+expected(in))
-	}
-	return "{ " + strings.Join(parts, ", ") + " }"
-}
-
 // expected is an input's value in the command's body after fill: a matcher where the browser's zone
 // decides it (a time, a moment) or the organization's currency does. A matcher is typed any, which
 // lint refuses in an object literal, so it is cast to unknown.
@@ -133,4 +104,39 @@ func expected(in contract.Field) string {
 	default:
 		return tsValue(exampleOf(in.Name, in.Type, asTyped))
 	}
+}
+
+// fillFields types an example into each field the form sends, found by the label the surface gives
+// it, as a person would; an input no field edits is sent as first set.
+func fillFields(container string, sends []formField) string {
+	var b strings.Builder
+	for _, f := range sends {
+		label := "/^" + regexp.QuoteMeta(f.label) + "/"
+		switch f.component {
+		case "":
+		case "CheckboxField":
+			fmt.Fprintf(&b, "    await userEvent.click(within(%s).getByText(%q));\n", container, f.label)
+		case "SelectField":
+			fmt.Fprintf(&b, "    await userEvent.selectOptions(within(%s).getByLabelText(%s), %s);\n", container, label, tsValue(f.input.Type.Choice[0]))
+		case "MultiSelectField":
+			// Nothing to choose from until its options are bound: it is sent empty.
+		default:
+			fmt.Fprintf(&b, "    await userEvent.type(within(%s).getByLabelText(%s), %s);\n", container, label, tsValue(fmt.Sprint(exampleOf(f.input.Name, f.input.Type, asTyped))))
+		}
+	}
+	return b.String()
+}
+
+// sentFrom is what the command is sent once fillFields has filled the form: each input as its rule
+// reads it, one no field edits as first set.
+func sentFrom(sends []formField) string {
+	parts := make([]string, len(sends))
+	for i, f := range sends {
+		value := expected(f.input)
+		if f.component == "" || f.component == "MultiSelectField" {
+			value = tsValue(emptyOf(f.input.Type))
+		}
+		parts[i] = f.input.Name + ": " + value
+	}
+	return "{ " + strings.Join(parts, ", ") + " }"
 }

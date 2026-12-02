@@ -18,6 +18,9 @@ import (
 // record's edit).
 type Request struct {
 	Route, Query, Lookup, Command string
+	// Existing reads a file of the app (a path relative to its module root) when it exists: a list
+	// page's surface that does is kept, and the rest is written from it. Nil: nothing exists.
+	Existing func(path string) ([]byte, bool)
 }
 
 // File is one file the page writes, its path relative to the app's module root.
@@ -29,7 +32,9 @@ type File struct {
 // Page is what a request writes, and what to do next, in order.
 type Page struct {
 	Files []File
-	Next  []string
+	// Kept is the surface the page was written from, left as it was ("" when it was drawn).
+	Kept string
+	Next []string
 }
 
 // New makes the page a request asks for from the app's contracts, or refuses it, naming the fix.

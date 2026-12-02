@@ -135,6 +135,35 @@ func TestNewSurfaceWritesAListPageAndSaysWhatIsNext(t *testing.T) {
 	}
 }
 
+func TestNewSurfaceKeepsASurfaceThatExistsAndWritesTheRestFromIt(t *testing.T) {
+	root := labelsModule(t)
+	surface := filepath.Join(root, "frontend/src/labels/labels.surface.json")
+	drawn := `{"id":"labels","components":[{"id":"root","component":"Column","children":["table"]},` +
+		`{"id":"table","component":"DataTable","rows":{"@path":"/labels"},"pageIndex":{"@path":"/labelsArgs/pageIndex"},` +
+		`"sortBy":{"@path":"/labelsArgs/sortBy"},"sortDirection":{"@path":"/labelsArgs/sortDirection"},` +
+		`"columns":[{"header":"Label","field":"name","sort":"NAME"}]}]}`
+	if err := os.MkdirAll(filepath.Dir(surface), 0o750); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(surface, []byte(drawn), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	var out, errs bytes.Buffer
+	if code := runWith([]string{"new", "surface", "/labels", "--query", "labels"}, root, &out, &errs, noFormat); code != 0 {
+		t.Fatalf("exit %d: %s", code, errs.String())
+	}
+	if !strings.Contains(out.String(), "kept frontend/src/labels/labels.surface.json: the rest is written from it") ||
+		strings.Contains(out.String(), "wrote frontend/src/labels/labels.surface.json") {
+		t.Errorf("out = %s", out.String())
+	}
+	if got, _ := os.ReadFile(surface); string(got) != drawn {
+		t.Errorf("the surface changed:\n%s", got)
+	}
+	if _, err := os.Stat(filepath.Join(root, "frontend/src/labels/labels.binding.ts")); err != nil {
+		t.Error(err)
+	}
+}
+
 func TestNewSurfaceRefusesNamingTheFix(t *testing.T) {
 	var out, errs bytes.Buffer
 	args := []string{"new", "surface", "/labels", "--query", "lables"}

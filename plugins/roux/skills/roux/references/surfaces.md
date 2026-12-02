@@ -40,6 +40,12 @@ npm run surfaces
   list as a Card on its parent's page), an edit without `version`, a file that exists.
 - Edit the written files as the app's own; after each change to a surface's JSON, run
   `npm run surfaces`. A component the generated page lacks: `components.md`.
+- A list page whose surface already exists (drawn by a designer): run the same command. It keeps
+  the surface (`kept ...`) and writes the binding, route and route test from it. Names must line up:
+  the table's `rows` is `/<query>`, its paging `/<query>Args/...`, each column `sort` one of the
+  query's `sorts` (`NAME`, not `name`), the Button's event is the `--command`, and its `context` sends
+  each input by its name from one path (`/draft/<input>`). On a refusal, change what it names (the
+  surface's word, or the contract's command name, then `make generate`) and run it again.
 
 ### 2. The nav entry: `frontend/src/shell/nav.ts`
 

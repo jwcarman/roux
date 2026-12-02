@@ -8,6 +8,7 @@ first.
 
 - Rules — one release at a time
 - Steps — packages, template, check
+- 0.15.0 to 0.16.0
 - 0.14.0 to 0.15.0
 - 0.13.0 to 0.14.0
 - 0.12.0 to 0.13.0
@@ -45,6 +46,14 @@ first.
 3. The release's section below.
 4. Run the skill's `scripts/check.sh` until `check: ok`; then `make dev` starts and answers at
    <http://localhost:5173>.
+
+## 0.15.0 to 0.16.0
+
+- Packages: `go get github.com/jwcarman/roux@v0.16.0 && go mod tidy`; in `frontend/`
+  `npm install @jwcarman/roux-web@0.16.0`. Nothing else changes.
+- Template files: none changed.
+- New: `go tool roux new surface` keeps a list page's surface that exists and writes the rest from
+  it (`surfaces.md`, "Steps").
 
 ## 0.14.0 to 0.15.0
 

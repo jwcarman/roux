@@ -51,7 +51,7 @@ func TestWriteRefusesAnExistingFileAndWritesNothing(t *testing.T) {
 	}
 	called := false
 	err := Write(root, aPage(), func(string, []string) error { called = true; return nil })
-	want := "frontend/src/labels/labels.binding.ts already exists: roux new surface writes a page once; edit it, or move it away to scaffold again"
+	want := "frontend/src/labels/labels.binding.ts already exists: roux new surface writes a page's binding, route and test once; edit them (a surface that exists is kept, and the rest written from it)"
 	if err == nil || err.Error() != want {
 		t.Fatalf("error = %v, want %q", err, want)
 	}

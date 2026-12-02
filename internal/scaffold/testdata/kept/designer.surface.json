@@ -1,0 +1,14 @@
+{"id":"customers","components":[
+{"id":"root","component":"Column","gap":16,"children":["header","table"]},
+{"id":"header","component":"Row","align":"center","justify":"spaceBetween","children":["title","newCustomer"]},
+{"id":"title","component":"Heading","size":"xl","text":"Customers"},
+{"id":"newCustomer","component":"Dialog","label":"New customer","title":"New customer","children":["customerForm"]},
+{"id":"customerForm","component":"Form","children":["fName","fPhone","fEmail","fAddress","saveBtn"]},
+{"id":"fName","component":"InputField","type":"text","label":"Name","value":{"@path":"/draft/name"}},
+{"id":"fPhone","component":"InputField","type":"tel","label":"Phone","value":{"@path":"/draft/phone"},"helperText":"A phone number or an email is needed."},
+{"id":"fEmail","component":"InputField","type":"email","label":"Email","value":{"@path":"/draft/email"}},
+{"id":"fAddress","component":"InputField","type":"text","label":"Address","value":{"@path":"/draft/address"}},
+{"id":"saveBtn","component":"Button","label":"Save customer","variant":"solid","action":{"event":{"name":"saveCustomer","context":{"name":{"@path":"/draft/name"},"email":{"@path":"/draft/email"},"phone":{"@path":"/draft/phone"},"address":{"@path":"/draft/address"}}}}},
+{"id":"table","component":"DataTable","rows":{"@path":"/customers"},"sortBy":{"@path":"/customersArgs/sortBy"},"sortDirection":{"@path":"/customersArgs/sortDirection"},"pageIndex":{"@path":"/customersArgs/pageIndex"},
+ "columns":[{"sort":"name","field":"name","header":"Name"},{"field":"phone","header":"Phone","emptyText":"No phone"},{"field":"email","header":"Email","emptyText":"No email"},{"field":"address","header":"Address"},{"sort":"createdAt","field":"createdAt","format":"moment","header":"Added"}],
+ "emptyText":"No customers yet. Use New customer to add the first one."}]}

@@ -18,7 +18,7 @@ func Write(root string, page Page, format Formatter) error {
 	var existing []string
 	for _, f := range page.Files {
 		if _, err := os.Stat(filepath.Join(root, f.Path)); err == nil {
-			existing = append(existing, f.Path+" already exists: roux new surface writes a page once; edit it, or move it away to scaffold again")
+			existing = append(existing, f.Path+" already exists: roux new surface writes a page's binding, route and test once; edit them (a surface that exists is kept, and the rest written from it)")
 		}
 	}
 	if len(existing) > 0 {

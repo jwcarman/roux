@@ -1,0 +1,30 @@
+{
+  "permissions": { "customers.read": "See the customers", "customers.manage": "Add customers" },
+  "types": {
+    "CustomerRow": { "id": "id", "name": "text", "phone": "text", "email": "text", "address": "text", "createdAt": "moment" },
+    "Added": { "id": "id" }
+  },
+  "queries": {
+    "customers": {
+      "permission": "customers.read", "dependsOn": ["customersChanged"], "row": "CustomerRow",
+      "sorts": ["NAME", "CREATED_AT"], "defaultSort": "CREATED_AT", "defaultSortDirection": "DESC", "pageSize": 25
+    }
+  },
+  "commands": {
+    "saveCustomer": {
+      "permission": "customers.manage", "emits": ["customersChanged"],
+      "input": {
+        "name": { "type": "text", "max": 120, "optional": true },
+        "phone": { "type": "phone", "optional": true },
+        "email": { "type": "email", "optional": true },
+        "address": { "type": "text", "max": 200, "optional": true }
+      },
+      "result": "Added"
+    },
+    "addCustomer": {
+      "permission": "customers.manage", "emits": ["customersChanged"],
+      "input": { "name": { "type": "text", "max": 120 } },
+      "result": "Added"
+    }
+  }
+}
