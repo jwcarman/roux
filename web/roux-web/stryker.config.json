@@ -5,6 +5,7 @@
     "configFile": "vite.config.ts"
   },
   "coverageAnalysis": "perTest",
+  "concurrency": 9,
   "mutate": [
     "src/**/*.{ts,tsx}",
     "!src/testing/{contracts,css,fakeServer,location,router,validationMessages}.*",

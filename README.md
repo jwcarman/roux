@@ -182,7 +182,8 @@ For the web packages, run in `web/` with `-w @jwcarman/roux-web` or `-w @jwcarma
 (after `npm ci` there and in `web/lint-tools`): `npm run format:check`, `lint`, `typecheck`,
 `coverage`, `build`, and `npm run mutate` for mutation testing. Mutation testing is incremental:
 Stryker keeps each mutant's result in `.mutation-history/` (git-ignored) and re-tests only what
-changed. In CI the `Mutation` workflow caches it between runs.
+changed. It runs here, not in CI, because a full run outlasts a GitHub runner's six hours: keep the
+directory, and run it before pushing a change to either package and before a release.
 
 The template is checked the same way: `make check` in `template/`, and `npm run format:check`,
 `lint`, `coverage` and `build` in `template/frontend/`. The docs site builds with

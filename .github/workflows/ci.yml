@@ -31,9 +31,9 @@ jobs:
         with:
           go-version-file: go.mod
           cache: false
-      # Go's module and build caches, golangci-lint's, and the linter: saved after every run (the key
-      # holds the run's id) and restored from this job's latest, so each run starts from the last one's
-      # compile, even after go.sum changes.
+      # Go's module and build caches, golangci-lint's, and the linter: one cache per go.sum, saved when it
+      # changes and started from the last one's. Not one per run: those filled the repository's 10 GB
+      # of caches and evicted Mutation's history.
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
@@ -41,9 +41,8 @@ jobs:
             ~/go/bin
             ~/.cache/go-build
             ~/.cache/golangci-lint
-          key: go-go-${{ runner.os }}-${{ hashFiles('go.sum') }}-${{ github.run_id }}-${{ github.run_attempt }}
+          key: go-go-${{ runner.os }}-${{ hashFiles('go.sum') }}
           restore-keys: |
-            go-go-${{ runner.os }}-${{ hashFiles('go.sum') }}-
             go-go-${{ runner.os }}-
       - name: Formatting
         run: make fmt
@@ -71,9 +70,9 @@ jobs:
         with:
           go-version-file: template/go.mod
           cache: false
-      # Go's module and build caches, golangci-lint's, and the linter: saved after every run (the key
-      # holds the run's id) and restored from this job's latest, so each run starts from the last one's
-      # compile, even after go.sum changes.
+      # Go's module and build caches, golangci-lint's, and the linter: one cache per go.sum, saved when it
+      # changes and started from the last one's. Not one per run: those filled the repository's 10 GB
+      # of caches and evicted Mutation's history.
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
@@ -81,9 +80,8 @@ jobs:
             ~/go/bin
             ~/.cache/go-build
             ~/.cache/golangci-lint
-          key: go-skill-${{ runner.os }}-${{ hashFiles('template/go.sum') }}-${{ github.run_id }}-${{ github.run_attempt }}
+          key: go-skill-${{ runner.os }}-${{ hashFiles('template/go.sum') }}
           restore-keys: |
-            go-skill-${{ runner.os }}-${{ hashFiles('template/go.sum') }}-
             go-skill-${{ runner.os }}-
       # The recipe's script installs roux-web and the copied app with npm ci: npm's download cache
       # spares the downloads.
@@ -114,9 +112,9 @@ jobs:
         with:
           go-version-file: template/go.mod
           cache: false
-      # Go's module and build caches, golangci-lint's, and the linter: saved after every run (the key
-      # holds the run's id) and restored from this job's latest, so each run starts from the last one's
-      # compile, even after go.sum changes.
+      # Go's module and build caches, golangci-lint's, and the linter: one cache per go.sum, saved when it
+      # changes and started from the last one's. Not one per run: those filled the repository's 10 GB
+      # of caches and evicted Mutation's history.
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
@@ -124,9 +122,8 @@ jobs:
             ~/go/bin
             ~/.cache/go-build
             ~/.cache/golangci-lint
-          key: go-template-${{ runner.os }}-${{ hashFiles('template/go.sum') }}-${{ github.run_id }}-${{ github.run_attempt }}
+          key: go-template-${{ runner.os }}-${{ hashFiles('template/go.sum') }}
           restore-keys: |
-            go-template-${{ runner.os }}-${{ hashFiles('template/go.sum') }}-
             go-template-${{ runner.os }}-
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         id: node
@@ -193,9 +190,9 @@ jobs:
         with:
           go-version-file: go.mod
           cache: false
-      # Go's module and build caches, golangci-lint's, and the linter: saved after every run (the key
-      # holds the run's id) and restored from this job's latest, so each run starts from the last one's
-      # compile, even after go.sum changes.
+      # Go's module and build caches, golangci-lint's, and the linter: one cache per go.sum, saved when it
+      # changes and started from the last one's. Not one per run: those filled the repository's 10 GB
+      # of caches and evicted Mutation's history.
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
@@ -203,9 +200,8 @@ jobs:
             ~/go/bin
             ~/.cache/go-build
             ~/.cache/golangci-lint
-          key: go-image-${{ runner.os }}-${{ hashFiles('go.sum', 'template/go.sum') }}-${{ github.run_id }}-${{ github.run_attempt }}
+          key: go-image-${{ runner.os }}-${{ hashFiles('go.sum', 'template/go.sum') }}
           restore-keys: |
-            go-image-${{ runner.os }}-${{ hashFiles('go.sum', 'template/go.sum') }}-
             go-image-${{ runner.os }}-
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
@@ -230,9 +226,9 @@ jobs:
         with:
           go-version-file: examples/roux-the-day/go.mod
           cache: false
-      # Go's module and build caches, golangci-lint's, and the linter: saved after every run (the key
-      # holds the run's id) and restored from this job's latest, so each run starts from the last one's
-      # compile, even after go.sum changes.
+      # Go's module and build caches, golangci-lint's, and the linter: one cache per go.sum, saved when it
+      # changes and started from the last one's. Not one per run: those filled the repository's 10 GB
+      # of caches and evicted Mutation's history.
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
@@ -240,9 +236,8 @@ jobs:
             ~/go/bin
             ~/.cache/go-build
             ~/.cache/golangci-lint
-          key: go-roux-the-day-${{ runner.os }}-${{ hashFiles('examples/roux-the-day/go.sum') }}-${{ github.run_id }}-${{ github.run_attempt }}
+          key: go-roux-the-day-${{ runner.os }}-${{ hashFiles('examples/roux-the-day/go.sum') }}
           restore-keys: |
-            go-roux-the-day-${{ runner.os }}-${{ hashFiles('examples/roux-the-day/go.sum') }}-
             go-roux-the-day-${{ runner.os }}-
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         id: node
@@ -309,9 +304,9 @@ jobs:
         with:
           go-version-file: examples/plumbing/go.mod
           cache: false
-      # Go's module and build caches, golangci-lint's, and the linter: saved after every run (the key
-      # holds the run's id) and restored from this job's latest, so each run starts from the last one's
-      # compile, even after go.sum changes.
+      # Go's module and build caches, golangci-lint's, and the linter: one cache per go.sum, saved when it
+      # changes and started from the last one's. Not one per run: those filled the repository's 10 GB
+      # of caches and evicted Mutation's history.
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
@@ -319,9 +314,8 @@ jobs:
             ~/go/bin
             ~/.cache/go-build
             ~/.cache/golangci-lint
-          key: go-plumbing-${{ runner.os }}-${{ hashFiles('examples/plumbing/go.sum') }}-${{ github.run_id }}-${{ github.run_attempt }}
+          key: go-plumbing-${{ runner.os }}-${{ hashFiles('examples/plumbing/go.sum') }}
           restore-keys: |
-            go-plumbing-${{ runner.os }}-${{ hashFiles('examples/plumbing/go.sum') }}-
             go-plumbing-${{ runner.os }}-
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         id: node

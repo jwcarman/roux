@@ -66,6 +66,18 @@ describe("form bridge", () => {
     expect(shownBy("name")).not.toContain("Must not be blank");
   });
 
+  it("a reset takes away a message still showing", async () => {
+    const surface = renderSurface(components, data(), undefined, rules());
+    const email = screen.getByLabelText(/^Email/);
+    await userEvent.type(email, "ann");
+    await userEvent.tab();
+    expect(shownBy("email")).toMatch(/valid email address/);
+    // The app empties the draft while the field still shows its message: it starts fresh, with none.
+    surface.write("/draft/email", "");
+    await waitFor(() => expect(shownBy("email")).not.toMatch(/valid email address/));
+    expect(shownBy("email")).not.toContain("Must not be blank");
+  });
+
   it("shows only the first failing check", () => {
     renderSurface(components, data(), undefined, rules());
     const email = screen.getByLabelText(/^Email/);

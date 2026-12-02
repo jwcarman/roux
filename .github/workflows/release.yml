@@ -39,9 +39,8 @@ jobs:
             ~/go/bin
             ~/.cache/go-build
             ~/.cache/golangci-lint
-          key: go-go-${{ runner.os }}-${{ hashFiles('go.sum') }}-
+          key: go-go-${{ runner.os }}-${{ hashFiles('go.sum') }}
           restore-keys: |
-            go-go-${{ runner.os }}-${{ hashFiles('go.sum') }}-
             go-go-${{ runner.os }}-
       - name: Check the changelog has the release
         env:

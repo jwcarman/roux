@@ -20,6 +20,11 @@ describe("themeSchema", () => {
     expect(themeSchema.safeParse({ ...THEME, brandColor: "#FF8800" }).success).toBe(true);
   });
 
+  it("takes an app name of up to 60 characters, as the server does", () => {
+    expect(themeSchema.safeParse({ ...THEME, appName: "x".repeat(60) }).success).toBe(true);
+    expect(themeSchema.safeParse({ ...THEME, appName: "x".repeat(61) }).success).toBe(false);
+  });
+
   it("takes flat and raised depth only", () => {
     expect(themeSchema.safeParse({ ...THEME, depth: "raised" }).success).toBe(true);
     expect(themeSchema.safeParse({ ...THEME, depth: "flat" }).success).toBe(true);

@@ -5,6 +5,7 @@
     "configFile": "vite.config.ts"
   },
   "coverageAnalysis": "perTest",
+  "concurrency": 9,
   "mutate": ["src/**/*.ts", "!src/**/*.test.ts", "!src/bin.ts"],
   "reporters": ["clear-text", "progress", "html"],
   "thresholds": {
