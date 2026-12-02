@@ -137,8 +137,9 @@ func (m *Method) send(h *authn.Host) api.HandlerFunc {
 		address := readStrings(r, "email")["email"]
 		// The work outlives the request, but stays in its trace and logging context.
 		ctx := context.WithoutCancel(r.Context())
-		w.WriteHeader(http.StatusAccepted)
+		// Counted before the answer: whoever has the 202 and calls Wait waits for this send too.
 		m.wg.Add(1)
+		w.WriteHeader(http.StatusAccepted)
 		go func() {
 			defer m.wg.Done()
 			m.Issue(ctx, address)

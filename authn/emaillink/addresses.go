@@ -128,8 +128,9 @@ func (m *Method) askForAddress(h *authn.Host, w http.ResponseWriter, r *http.Req
 		replaces = &id
 	}
 	ctx := context.WithoutCancel(r.Context())
-	w.WriteHeader(http.StatusAccepted)
+	// Counted before the answer: whoever has the 202 and calls Wait waits for this send too.
 	m.wg.Add(1)
+	w.WriteHeader(http.StatusAccepted)
 	go func() {
 		defer m.wg.Done()
 		slog.InfoContext(ctx, "email address requested", "outcome", m.requestAddress(ctx, p.IdentityID, f["address"], replaces))

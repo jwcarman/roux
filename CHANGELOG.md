@@ -48,6 +48,12 @@ All notable changes to this project are documented in this file. The format foll
 - A contract command or lookup with no `result` is refused naming it ("command add has no result: name
   the type it answers"), not "there is no type named".
 
+### Fixed
+
+- **A sign-in or address email accepted just before shutdown is no longer lost**: the email-link
+  method counts a send before it answers 202, so `Method.Wait` waits for it. It counted the send after
+  answering, so a `Wait` right after the answer could return first (and its tests failed under load).
+
 ## [0.13.0] - 2026-12-01
 
 ### Added
