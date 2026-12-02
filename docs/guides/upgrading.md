@@ -82,6 +82,24 @@ Upgrade one release at a time, oldest first: each section assumes the one before
 | --- | --- |
 | `frontend/src/routes/_signedIn/-appearance.test.tsx` | The theme in its fixture adds `depth: "flat"`. |
 
+## 0.14.0 to 0.15.0
+
+**The packages.** Raise both:
+
+```bash
+go get github.com/jwcarman/roux@v0.15.0 && go mod tidy
+cd frontend && npm install @jwcarman/roux-web@0.15.0
+```
+
+Nothing else changes: a contract without the new key generates the same code.
+
+**The template files.** Nothing changed.
+
+**New.** A contract query's `"defaultSortDirection": "DESC"` answers newest first when no
+`sortDirection` is asked for ([Queries and commands](cqrs.md)). A list that opens newest first
+today because its page starts `sortDirection: "DESC"` can say so in the contract instead: add the
+key, run `make generate`, and keep the page's `local` in step with it.
+
 ## 0.13.0 to 0.14.0
 
 **The packages.** Raise both, then run `npm run surfaces` and the build:

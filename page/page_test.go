@@ -3,6 +3,7 @@ package page_test
 import (
 	"math"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/jwcarman/roux/page"
@@ -58,6 +59,25 @@ func TestResolveRefusesADirectionItDoesNotKnow(t *testing.T) {
 		if _, err := cfg.Resolve(nil, nil, "NAME", dir); err == nil {
 			t.Errorf("%q was accepted", dir)
 		}
+	}
+}
+
+func TestARequestWithoutADirectionTakesTheDefaultSortDirection(t *testing.T) {
+	cfg := page.Config{SortFields: []string{"MADE"}, DefaultSort: "MADE", DefaultSortDirection: page.Desc}
+	req, err := cfg.Resolve(nil, nil, "", "")
+	if err != nil || req.Direction != page.Desc {
+		t.Fatalf("no direction: got %+v %v, want DESC", req, err)
+	}
+	req, err = cfg.Resolve(nil, nil, "MADE", page.Asc)
+	if err != nil || req.Direction != page.Asc {
+		t.Fatalf("an asked direction: got %+v %v, want ASC", req, err)
+	}
+}
+
+func TestADefaultSortDirectionItDoesNotKnowIsRefused(t *testing.T) {
+	cfg := page.Config{SortFields: []string{"MADE"}, DefaultSort: "MADE", DefaultSortDirection: "desc"}
+	if _, err := cfg.Resolve(nil, nil, "", ""); err == nil || !strings.Contains(err.Error(), `DefaultSortDirection "desc"`) {
+		t.Fatalf("err = %v", err)
 	}
 }
 

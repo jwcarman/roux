@@ -27,6 +27,7 @@
       "row": "ThingRow",
       "sorts": ["NAME"],
       "defaultSort": "NAME",
+      "defaultSortDirection": "DESC",
       "search": true,
       "pageSize": 2,
       "maxPageSize": 3

@@ -312,6 +312,12 @@ func (r *reader) checkSorts(where string, q Query) {
 	case len(q.Sorts) > 0 && !slices.Contains(q.Sorts, q.DefaultSort):
 		r.bad(where, "defaultSort %q is not one of its sorts %v", q.DefaultSort, q.Sorts)
 	}
+	switch {
+	case q.DefaultSortDirection != "" && q.DefaultSortDirection != "ASC" && q.DefaultSortDirection != "DESC":
+		r.bad(where, "defaultSortDirection %q is ASC or DESC: the direction a page is in when none is asked for (DESC for newest first)", q.DefaultSortDirection)
+	case len(q.Sorts) == 0 && q.DefaultSortDirection != "":
+		r.bad(where, "defaultSortDirection %q needs sorts and a defaultSort; a query in a fixed order has none", q.DefaultSortDirection)
+	}
 }
 
 func (r *reader) checkCommand(named map[string]bool, c Command) {

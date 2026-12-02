@@ -92,6 +92,8 @@ type Query struct {
 	Row         string
 	Sorts       []string
 	DefaultSort string
+	// DefaultSortDirection is the direction when none is asked for: "ASC", "DESC", or "" for ASC.
+	DefaultSortDirection string
 	// PageSize and MaxPageSize are a page's size when none is asked for, and the most it may
 	// be; page's defaults (20 and 100) when zero.
 	PageSize, MaxPageSize int

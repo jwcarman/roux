@@ -1004,7 +1004,12 @@ func (g *goGen) queryEndpoint(q Query) {
 	kind, key, param, arg := g.opener("Query", q.Permission, q.Link)
 	g.p(endpointOpen, kind, wire, q.Row)
 	g.p("Name: %q, %s, DependsOn: []string{%s},", q.Name, key, quoted(q.DependsOn))
-	g.p("Paging: page.Config{SortFields: []string{%s}, DefaultSort: %q, DefaultSize: %d, MaxSize: %d, NoTiebreak: true},", quoted(q.Sorts), q.DefaultSort, q.PageSize, q.MaxPageSize)
+	direction := ""
+	if q.DefaultSortDirection != "" {
+		// Written only when the contract sets one, so a contract without it generates as before.
+		direction = fmt.Sprintf(", DefaultSortDirection: %q", q.DefaultSortDirection)
+	}
+	g.p("Paging: page.Config{SortFields: []string{%s}, DefaultSort: %q%s, DefaultSize: %d, MaxSize: %d, NoTiebreak: true},", quoted(q.Sorts), q.DefaultSort, direction, q.PageSize, q.MaxPageSize)
 	searchName, wName := "_", "_"
 	call := "ctx, db, " + arg + ", req"
 	if q.Search {

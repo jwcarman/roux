@@ -97,8 +97,8 @@ with `tableSearchOf` (below).
 ## The server
 
 A list is declared once, as a package variable, with `page.New`; the contract query reads the page
-request with its own rules (its `sorts`, `defaultSort`, `pageSize` and `maxPageSize`) and its
-handler asks the list for a page. The paginator writes the count, the search,
+request with its own rules (its `sorts`, `defaultSort`, `defaultSortDirection`, `pageSize` and
+`maxPageSize`) and its handler asks the list for a page. The paginator writes the count, the search,
 the `ORDER BY` (with `id` last, so rows never move between pages), `LIMIT` and `OFFSET`; the app
 writes the SQL particular to it: the view, and each filter.
 

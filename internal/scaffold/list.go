@@ -151,7 +151,7 @@ func (l listPage) binding() string {
 	if l.query.Search {
 		first = append(first, `search: ""`)
 	}
-	first = append(first, "pageIndex: 0", fmt.Sprintf("sortBy: %q", l.query.DefaultSort), `sortDirection: "ASC"`)
+	first = append(first, "pageIndex: 0", fmt.Sprintf("sortBy: %q", l.query.DefaultSort), fmt.Sprintf("sortDirection: %q", l.direction()))
 	b.WriteString("/** The list's first page, in its default order. */\n")
 	fmt.Fprintf(&b, "const FIRST_ARGS = { %s };\n", strings.Join(first, ", "))
 	if l.add != nil {
@@ -262,7 +262,7 @@ func (l listPage) test() string {
 	fmt.Fprintf(&b, "  it(\"lists the %s, a page at a time in their default order\", async () => {\n", strings.ToLower(wordsOf(name)))
 	fmt.Fprintf(&b, "    renderRoute(%q, { permissions: [%s] });\n", l.route, constantOf(l.query.Permission))
 	b.WriteString(findRow(row))
-	fmt.Fprintf(&b, "    expect(Object.fromEntries(asked[0])).toMatchObject({ pageIndex: \"0\", sortBy: %q, sortDirection: \"ASC\" });\n", l.query.DefaultSort)
+	fmt.Fprintf(&b, "    expect(Object.fromEntries(asked[0])).toMatchObject({ pageIndex: \"0\", sortBy: %q, sortDirection: %q });\n", l.query.DefaultSort, l.direction())
 	b.WriteString("  });\n")
 	if l.add != nil {
 		fmt.Fprintf(&b, "\n  it(\"adds %s\", async () => {\n", article(l.singular()))
@@ -294,4 +294,12 @@ func camelOf(words string) string {
 		parts[i] = titleOf(parts[i])
 	}
 	return strings.Join(parts, "")
+}
+
+// direction is the order the list opens in: the contract's defaultSortDirection, else ASC.
+func (l listPage) direction() string {
+	if l.query.DefaultSortDirection == "" {
+		return "ASC"
+	}
+	return l.query.DefaultSortDirection
 }

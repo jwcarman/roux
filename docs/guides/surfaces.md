@@ -323,6 +323,8 @@ export const itemsBinding = bind<ItemsSurfaceData, ItemsSurfaceEvents>(({ d, que
 - A table's `pageIndex`, `sortBy` and `sortDirection` are the paths its pager and sortable headers
   write, and its query reads the same paths: that is how Next page reaches the server. A query
   declared with `cqrs.NoArgs` still takes these (and `pageSize`, `search`); it takes no filters.
+  Their `local` starts at the query's `defaultSort` and `defaultSortDirection` (`roux new surface`
+  writes both from the contract).
 - `data` names every top-level path. `query(name, args)` fills it from a query or lookup; each arg
   is a value, or a path the arg is read from. `local(initial)` is a value the surface keeps itself.
   `url(param, initial)` is a text value kept in the URL's search parameter `param`: it starts from

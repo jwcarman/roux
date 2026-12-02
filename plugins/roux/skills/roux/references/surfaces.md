@@ -86,7 +86,8 @@ After the server (`feature.md`, "Add a field to an existing feature"):
 - Bind every `DataTable`'s `pageIndex`, `sortBy` and `sortDirection` to `/<rows>Args/...`, start them
   in a `local`, and pass all three to its query (`query("items", { pageIndex: d.itemsArgs.pageIndex,
   sortBy: d.itemsArgs.sortBy, sortDirection: d.itemsArgs.sortDirection })`): `<Surface>` throws when
-  the query doesn't read one.
+  the query doesn't read one. Start them at the contract's `defaultSort` and `defaultSortDirection`
+  (the generator does); a newest-first list changes the contract, not the page (`lists.md`).
 - Give a column `sort` only from the contract query's `sorts`. Link a list's first column to its
   record's page (`link: {to, params}`): the whole row then opens it.
 - Search: an `InputField` bound to `/<x>Args/search`, passed as the query's `search`. Filter: a

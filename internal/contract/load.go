@@ -84,16 +84,17 @@ type file struct {
 }
 
 type queryJSON struct {
-	Permission  string          `json:"permission"`
-	Link        string          `json:"link"`
-	DependsOn   []string        `json:"dependsOn"`
-	Args        json.RawMessage `json:"args"`
-	Row         string          `json:"row"`
-	Sorts       []string        `json:"sorts"`
-	DefaultSort string          `json:"defaultSort"`
-	Search      bool            `json:"search"`
-	PageSize    int             `json:"pageSize"`
-	MaxPageSize int             `json:"maxPageSize"`
+	Permission           string          `json:"permission"`
+	Link                 string          `json:"link"`
+	DependsOn            []string        `json:"dependsOn"`
+	Args                 json.RawMessage `json:"args"`
+	Row                  string          `json:"row"`
+	Sorts                []string        `json:"sorts"`
+	DefaultSort          string          `json:"defaultSort"`
+	DefaultSortDirection string          `json:"defaultSortDirection"`
+	Search               bool            `json:"search"`
+	PageSize             int             `json:"pageSize"`
+	MaxPageSize          int             `json:"maxPageSize"`
 }
 
 type lookupJSON struct {
@@ -200,7 +201,7 @@ func (r *reader) queries(f *Feature, raw json.RawMessage) {
 			where := "query " + kv.key
 			r.opener(where, q.Permission, q.Link)
 			f.Queries = append(f.Queries, Query{Name: kv.key, Permission: q.Permission, Link: q.Link, DependsOn: q.DependsOn,
-				Args: r.fields(where+" args", q.Args, false), Row: q.Row, Sorts: q.Sorts, DefaultSort: q.DefaultSort, Search: q.Search,
+				Args: r.fields(where+" args", q.Args, false), Row: q.Row, Sorts: q.Sorts, DefaultSort: q.DefaultSort, DefaultSortDirection: q.DefaultSortDirection, Search: q.Search,
 				PageSize: q.PageSize, MaxPageSize: q.MaxPageSize})
 		}
 	}

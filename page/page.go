@@ -36,8 +36,10 @@ type Config struct {
 	MaxSize     int      // default 100
 	SortFields  []string // allowlist of sortBy values, e.g. "ID", "NAME" (case-sensitive)
 	DefaultSort string   // used when sortBy is absent; must be in SortFields
-	Tiebreaker  string   // unique field appended to every sort; default "ID"
-	NoTiebreak  bool     // disable the tiebreaker
+	// DefaultSortDirection is used when sortDirection is absent: ASC, DESC, or "" for ASC.
+	DefaultSortDirection Direction
+	Tiebreaker           string // unique field appended to every sort; default "ID"
+	NoTiebreak           bool   // disable the tiebreaker
 }
 
 // UnknownSortError reports a sortBy value outside the allowlist.
@@ -69,7 +71,7 @@ type Request struct {
 // Resolve applies jpa-utils' rules: a missing/negative index becomes 0; a
 // missing size becomes the default and any size is clamped to [1, MaxSize]; a
 // blank sortBy falls back to DefaultSort; an unknown sortBy is an error, and so is a direction
-// other than ASC, DESC or none (ASC).
+// other than ASC, DESC or none (DefaultSortDirection, else ASC).
 func (c Config) Resolve(index, size *int, sortBy string, dir Direction) (Request, error) {
 	defSize, maxSize := c.DefaultSize, c.MaxSize
 	if defSize <= 0 {
@@ -81,7 +83,14 @@ func (c Config) Resolve(index, size *int, sortBy string, dir Direction) (Request
 	req := Request{Direction: dir}
 	switch dir {
 	case "":
-		req.Direction = Asc
+		switch c.DefaultSortDirection {
+		case "":
+			req.Direction = Asc
+		case Asc, Desc:
+			req.Direction = c.DefaultSortDirection
+		default:
+			return Request{}, fmt.Errorf("page: DefaultSortDirection %q is not %s or %s", c.DefaultSortDirection, Asc, Desc)
+		}
 	case Asc, Desc:
 	default:
 		return Request{}, fmt.Errorf("page: unknown sort direction %q (want %s or %s)", dir, Asc, Desc)

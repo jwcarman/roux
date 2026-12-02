@@ -29,6 +29,14 @@ type Service struct {
 	notes  []NoteThing
 	prices []PriceThing
 	likes  []string
+	asked  page.Request
+}
+
+// Asked is the page request the things query last got.
+func (s *Service) Asked() page.Request {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.asked
 }
 
 func (s *Service) Now() time.Time { return s.Clock() }
@@ -36,6 +44,7 @@ func (s *Service) Now() time.Time { return s.Clock() }
 func (s *Service) Things(_ context.Context, _ page.Querier, _ *authn.Principal, req page.Request, search string, args ThingsArgs) (page.Page[ThingRow], error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	s.asked = req
 	var out []ThingRow
 	for _, r := range s.rows {
 		switch {

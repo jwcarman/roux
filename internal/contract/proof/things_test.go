@@ -245,6 +245,18 @@ func TestAQueryWithNoSortsIsInAFixedOrderAndMayAnswerActivity(t *testing.T) {
 	wren.Get("/api/queries/thingHistory?id="+id+"&sortBy=NAME").Want(t, 400, "a sort it does not take")
 }
 
+func TestAQueryAskedWithoutADirectionTakesTheContractsDefaultSortDirection(t *testing.T) {
+	svc, wren := setupWith(t)
+	wren.Get("/api/queries/things").Want(t, 200, "things")
+	if got := svc.Asked().Direction; got != page.Desc {
+		t.Errorf("no sortDirection: %q, want DESC", got)
+	}
+	wren.Get("/api/queries/things?sortDirection=ASC").Want(t, 200, "things, ascending")
+	if got := svc.Asked().Direction; got != page.Asc {
+		t.Errorf("sortDirection=ASC: %q, want ASC", got)
+	}
+}
+
 func TestAQuerysPageSizesAreTheContracts(t *testing.T) {
 	_, wren := setup(t)
 	var pg struct {

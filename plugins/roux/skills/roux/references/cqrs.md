@@ -46,7 +46,9 @@ The contract's keys:
   `min`/`max` apply to `text` (characters once trimmed; `min` needs `max`), `integer`, `number` and
   lists (the count). Write optional once (`"text?"` or `"optional": true`); a list is never optional.
 - A query's `sorts` (UPPER_CASE) need a `defaultSort` among them; with none it is in a fixed order
-  and refuses `sortBy`. `search: true` takes `search`. `pageSize`, `maxPageSize`: its page sizes
+  and refuses `sortBy`. `defaultSortDirection`: `"ASC"` (when left out) or `"DESC"`, the order when
+  no `sortDirection` is asked for. Newest first: `"sorts": ["CREATED", ...], "defaultSort":
+  "CREATED", "defaultSortDirection": "DESC"`, the `CREATED` term on the view's `created_at`. `search: true` takes `search`. `pageSize`, `maxPageSize`: its page sizes
   (20 and 100 when left out).
 - A command's `activity` line: `activity-log.md`.
 

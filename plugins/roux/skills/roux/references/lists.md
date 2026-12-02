@@ -9,6 +9,9 @@ args and filters. The page draws it as a `DataTable` (`surfaces.md`, "Rules"; it
 - Never page, sort or filter a list in the browser: the query pages it (its contract's `sorts`,
   `defaultSort` and `pageSize`; the paginator is `page.ListConfig[<Query>Sort, <Row>]` with a term
   per sort).
+- Put a list's default order in the contract, never in the page: newest first is `"defaultSort":
+  "CREATED", "defaultSortDirection": "DESC"` (`cqrs.md`, "Names"). The query answers that way when
+  no `sortDirection` is asked for, and `roux new surface` opens the page that way.
 - Give each list a view with one row per record and every column it shows, sorts by or searches:
   joined and computed values sort and search like any column. The view also gives each column in
   the form the row answers: a `date` column as it is (it reads into the row's string as

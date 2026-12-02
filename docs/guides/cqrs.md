@@ -83,9 +83,12 @@ Roux The Day's items, shortened:
   an optional one.
 - **queries**: `args` (single values: they arrive as query parameters), the `row` type (a type the
   file names, or `activity.Entry` for a history or a feed), the `sorts` a client may ask for
-  (UPPER_CASE words) and the `defaultSort`, whether it takes a `search`, and the `pageSize` and
+  (UPPER_CASE words) and the `defaultSort`, the `defaultSortDirection` when none is asked for
+  (`"ASC"`, the default, or `"DESC"`), whether it takes a `search`, and the `pageSize` and
   `maxPageSize` (20 and 100 when left out). A query with no `sorts` is in a fixed order (a history,
-  newest first) and refuses a `sortBy`.
+  newest first) and refuses a `sortBy`. A list newest first is a sort on its created-at column with
+  `"defaultSort": "CREATED", "defaultSortDirection": "DESC"`: the query answers newest first when
+  no `sortDirection` is asked for, and `roux new surface` opens its page that way.
 - **lookups**: `args` and the `result` type.
 - **commands**: the `input` (single values or lists of them, each field a word or an object with
   its [limits](#limits)), the `result` type, the events it `emits`, and optionally an `activity`

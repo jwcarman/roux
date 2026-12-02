@@ -137,6 +137,8 @@ func TestLoadRefuses(t *testing.T) {
 		{"a related field that is not an id", `{"types": {"R": {"id": "id"}}, "commands": {"add": {"permission": "users.read", "input": {"title": "text"}, "result": "R", "activity": {"type": "thing.added", "text": "Added", "anchor": "result.id", "related": ["input.title"]}}}}`, `related input.title must be an id`},
 		{"a list as a placeholder", `{"types": {"R": {"id": "id"}}, "commands": {"add": {"permission": "users.read", "input": {"ids": "id[]"}, "result": "R", "activity": {"type": "thing.added", "text": "Added {input.ids}", "anchor": "result.id"}}}}`, `{input.ids} is not a single value`},
 		{"a list of deliveries", `{"types": {"R": {"id": "id", "deliveries": "delivery[]"}}}`, `a delivery is one record's state`},
+		{"a default sort direction in lower case", `{"types": {"R": {"id": "id"}}, "queries": {"rows": {"permission": "users.read", "row": "R", "sorts": ["A"], "defaultSort": "A", "defaultSortDirection": "desc"}}}`, `defaultSortDirection "desc" is ASC or DESC`},
+		{"a default sort direction with no sorts", `{"types": {"R": {"id": "id"}}, "queries": {"rows": {"permission": "users.read", "row": "R", "defaultSortDirection": "DESC"}}}`, `defaultSortDirection "DESC" needs sorts`},
 		{"sorts with no default", `{"types": {"R": {"id": "id"}}, "queries": {"rows": {"permission": "users.read", "row": "R", "sorts": ["A"]}}}`, `defaultSort "" is not one of its sorts`},
 	}
 	for _, c := range cases {

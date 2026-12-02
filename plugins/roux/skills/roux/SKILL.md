@@ -11,7 +11,7 @@ contract file (`<feature>.contract.json`) plus Go; its pages are surfaces (A2UI 
 TypeScript binding). Names are roux's own (`Handlers`, `problem.InvalidField`, `page.New`, `bind`):
 take them from these references, never from general Go or React knowledge.
 
-Covers roux **0.14.0** and later, in an app made by `create-roux-app`. Check `github.com/jwcarman/roux`
+Covers roux **0.15.0** and later, in an app made by `create-roux-app`. Check `github.com/jwcarman/roux`
 in `go.mod` and `@jwcarman/roux-web` in `frontend/package.json`; if older, tell the user first.
 
 ## Reading this skill

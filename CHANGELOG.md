@@ -6,6 +6,14 @@ All notable changes to this project are documented in this file. The format foll
 
 ## [Unreleased]
 
+### Added
+
+- **A list's default direction**: a contract query's `"defaultSortDirection": "DESC"` (beside its
+  `defaultSort`) answers newest first when no `sortDirection` is asked for, and `roux new surface`
+  opens the page and writes its route test that way. `ASC` when left out, so existing contracts
+  generate and behave as before. `make generate` refuses any other value, and one on a query with no
+  sorts, naming the fix. `page.Config` has the matching `DefaultSortDirection`.
+
 ## [0.14.0] - 2026-12-01
 
 ### Added

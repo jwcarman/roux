@@ -972,7 +972,7 @@ func Endpoints(h Handlers) []cqrs.Endpoint {
 	return []cqrs.Endpoint{
 		cqrs.Query[thingsArgsWire, ThingRow]{
 			Name: "things", Permission: ThingsRead, DependsOn: []string{"thingsChanged"},
-			Paging: page.Config{SortFields: []string{"NAME"}, DefaultSort: "NAME", DefaultSize: 2, MaxSize: 3, NoTiebreak: true},
+			Paging: page.Config{SortFields: []string{"NAME"}, DefaultSort: "NAME", DefaultSortDirection: "DESC", DefaultSize: 2, MaxSize: 3, NoTiebreak: true},
 			Run: func(ctx context.Context, db page.Querier, caller *authn.Principal, req page.Request, search string, w thingsArgsWire) (page.Page[ThingRow], error) {
 				args, err := w.parse()
 				if err != nil {

@@ -82,6 +82,21 @@ func TestListLeavesOutAnOptionalFilter(t *testing.T) {
 	}
 }
 
+func TestListStartsInTheContractsDefaultSortDirection(t *testing.T) {
+	set := labels(t)
+	set.Features[0].Queries[0].DefaultSortDirection = "DESC"
+	page, err := New(set, Request{Route: "/labels", Query: "labels"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if binding := contentOf(t, page, "labels.binding.ts"); !strings.Contains(binding, `sortDirection: "DESC"`) {
+		t.Errorf("the binding doesn't start newest first:\n%s", binding)
+	}
+	if test := contentOf(t, page, "-index.test.tsx"); !strings.Contains(test, `sortDirection: "DESC"`) {
+		t.Errorf("the route test doesn't expect DESC:\n%s", test)
+	}
+}
+
 func TestListRefuses(t *testing.T) {
 	for _, c := range []struct {
 		name string
