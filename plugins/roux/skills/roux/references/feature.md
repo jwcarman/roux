@@ -500,6 +500,8 @@ func TestAnOwnerEditsALabelFromTheVersionTheyLoaded(t *testing.T) {
 - One test per behaviour: a success, the permission (`403`), each limit and `Validate` rule (`400`),
   each service rule, the list's filters, sorts and refusals. Nothing forces the Go paths, so write
   each. The tests need PostgreSQL: `TEST_DATABASE_URL`, else Docker. More: `tests.md`.
+- A feature with a query also gets its list test (`list.Check`, every sort both ways and the
+  search): copy `lists.md`, "Steps: the list's test" (two files).
 
 ### 6. Turn it on: `cmd/server/modules.go`
 
@@ -531,7 +533,7 @@ the `addLabel` command and their types) were written by `make generate` in step 
 
 ### Next: the pages
 
-The server is done; its pages come from the contract: `surfaces.md`, "Starting a page". A session
+The server is done; its pages come from the contract: `surfaces.md`, "Steps". A session
 building only the server stops here.
 
 ## Add a field to an existing feature
@@ -544,7 +546,7 @@ building only the server stops here.
    that name in snake_case).
 3. The compiler names every handler and caller the change breaks: fix each.
 4. A Go test for the new rule's refusal.
-5. The pages: `surfaces.md`, "Adding a field to a page".
+5. The pages: `surfaces.md`, "Adding a field to an existing page".
 
 ## Check
 

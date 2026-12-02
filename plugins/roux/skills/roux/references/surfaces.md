@@ -115,7 +115,7 @@ After the server (`feature.md`, "Add a field to an existing feature"):
     or a refresh should keep: a calendar's date and view. A detail page's arg is `param("customerId")`,
     the route's `$customerId` (a text arg only; a route without it is refused at render, naming the fix).
     `draft(query(name, args))` (a `DraftSource`): a copy of a record a lookup answers, for a Form
-    that edits it ("Editing a record" below).
+    that edits it ("Rules": editing a record).
   - `events`: every event is `command(name, (context, route) => input, { onSuccess? })` (`route`:
     the page's `$params` by name; a detail page's command reads `route.customerId`, never a
     context path to the record's id),

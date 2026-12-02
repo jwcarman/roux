@@ -2,7 +2,7 @@
 
 Every list a screen shows is a contract query (`cqrs.md`) whose handler asks a `page.New` paginator
 for the page. `feature.md` builds one (`labels`); this card is the paging, the view, the query's
-args and filters. The page draws it as a `DataTable` (`surfaces.md`, "A table").
+args and filters. The page draws it as a `DataTable` (`surfaces.md`, "Rules"; its props `components.md`).
 
 ## Rules
 

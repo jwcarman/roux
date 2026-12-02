@@ -86,8 +86,7 @@ shows the page `rows` is bound to; paging writes `pageIndex`, a sortable header 
 
 A screen drawn from this catalog is a surface: its JSON (`SurfaceJson`), its generated types
 (`surfaceTypes`, the `roux-surface-types` bin), its binding (`bind`) and `<Surface>` are
-`surfaces.md`. A component the catalog lacks is added as a primitive (`surfaces.md`, "Adding a
-primitive").
+`surfaces.md`. A component the catalog lacks is added as a primitive (this card's "Rules").
 
 ## roux-web's React layer
 

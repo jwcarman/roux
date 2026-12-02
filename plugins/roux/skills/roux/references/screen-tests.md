@@ -1,6 +1,6 @@
 # Screen tests: Vitest and Playwright
 
-`roux new surface` writes each page's route test (`surfaces.md`, "Starting a page"). This card
+`roux new surface` writes each page's route test (`surfaces.md`, "Steps"). This card
 covers the kit for extending it: MSW answers, problems, the session, route tests, and the
 Playwright suite. The Go tests are `tests.md`.
 
