@@ -6,6 +6,8 @@ All notable changes to this project are documented in this file. The format foll
 
 ## [Unreleased]
 
+## [0.16.0] - 2026-12-01
+
 ### Added
 
 - **`roux new surface` keeps a list page's surface that exists** (a designer drew it first) and
@@ -1192,7 +1194,8 @@ First release: the contracts every roux application shares, on both the Java and
 - Java 25 and Spring Boot 4.1.
 - React, Chakra UI and the TanStack libraries are peer dependencies of `@jwcarman/roux-web`.
 
-[Unreleased]: https://github.com/jwcarman/roux/compare/v0.15.0...HEAD
+[Unreleased]: https://github.com/jwcarman/roux/compare/v0.16.0...HEAD
+[0.16.0]: https://github.com/jwcarman/roux/releases/tag/v0.16.0
 [0.15.0]: https://github.com/jwcarman/roux/releases/tag/v0.15.0
 [0.14.0]: https://github.com/jwcarman/roux/releases/tag/v0.14.0
 [0.13.0]: https://github.com/jwcarman/roux/releases/tag/v0.13.0
