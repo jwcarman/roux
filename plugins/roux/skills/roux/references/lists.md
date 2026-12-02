@@ -11,8 +11,8 @@ args and filters. The page draws it as a `DataTable` (`surfaces.md`, "A table").
   per sort).
 - Give each list a view with one row per record and every column it shows, sorts by or searches:
   joined and computed values sort and search like any column. The view also gives each column in
-  the form the row answers: `to_char(day, 'YYYY-MM-DD')` for a date (`format: "date"`),
-  `to_char(at_time, 'HH24:MI')` for a time of day (`format: "time"`).
+  the form the row answers: a `date` column as it is (it reads into the row's string as
+  `2026-11-24`), `to_char(at_time, 'HH24:MI')` for a time of day (`format: "time"`).
 - The row is the contract's type, generated with a `db` tag per field, its name in snake_case
   (`createdByName` is `created_by_name`): name the view's columns that way. No scan function.
 - The list's Go test runs `list.Check`, through an `export_test.go` (`var List = list`).

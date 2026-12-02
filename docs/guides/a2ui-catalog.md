@@ -75,11 +75,15 @@ in the organization's time zone: `Dec 1, 2026, 9:30 AM`), `badge`, `list` or `bo
 `number` columns line up at the end of their cells, heading and all, as a ledger's do. A DataTable's `actions` are
 buttons at the end of each row: each sends its `event` carrying the row's fields its `context` names (`{key: field}`),
 and `when`, a yes-or-no field of the row, shows it only where that field is true. `npm run surfaces` types the event's
-context from the row, and refuses an event sent with two different contexts:
+context from the row: a field a column shows has the column's type, `version` is the number a record's version is, and
+any other field is a text (an id). It refuses an event sent with two different contexts:
 
 ```json
 "actions": [{ "label": "Retire", "event": "retirePriceItem", "context": { "id": "id" }, "when": "canRetire" }]
 ```
+
+So a row can send its record's version to a command that checks it, with no page of its own:
+`{ "label": "Complete", "event": "completeJob", "context": { "id": "id", "version": "version" }, "when": "canComplete" }`.
 
 A column's `link` makes its cells links to an app route, `{ "to": "/customers/$customerId", "params": { "customerId":
 "id" } }`, and a click anywhere else on the row (not on a button, link or field in it) opens the first link column's

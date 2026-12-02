@@ -33,7 +33,7 @@ them.
   solid Button; `adds: false` drops the plus (a Dialog that changes the record, not adds one), `variant`
   solid/outline/ghost as a Button's. A DataTable column's `format`:
   `text`, `number`, `money` (both end-aligned), `date`, `time`, `moment` (an instant in the organization's zone), `badge`, `list`, `boolean` (`Yes`/`No`), `delivery` (a contract `delivery`: Delivered, Sent, Sending, Not delivered, toned); its `actions` are row buttons
-  (`{label, event, context: {key: field}, when?: booleanField}`); a click on a row opens its first `link` column's
+  (`{label, event, context: {key: field}, when?: booleanField}`; each field sent as its column types it, `version` a number, others text); a click on a row opens its first `link` column's
   route, so link the record's page on its first column. A DataList (`record` bound to one record, `items: [{label,
   field, format?, emptyText?, hideWhenEmpty?, tones?, detail?}]`) shows a detail page's fields, a dash for a missing one;
   `hideWhenEmpty: true` leaves an item out until it has a value (an "Accepted by" not yet accepted);

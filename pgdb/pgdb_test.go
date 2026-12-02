@@ -120,3 +120,27 @@ func TestAMomentReadsBackInUTC(t *testing.T) {
 		t.Errorf("at = %v (%v)", at, at.Location())
 	}
 }
+
+// A date reads into a string as the wire answers it ("2026-11-17"), so a lookup scans a date column
+// straight into the contract's field; into a time.Time it is still midnight UTC.
+func TestADateReadsIntoAStringAsTheWireAnswersIt(t *testing.T) {
+	pool := pgtest.Pool(t, "pgdb_date")
+	ctx := context.Background()
+	var day string
+	var missing *string
+	var at time.Time
+	err := pool.QueryRow(ctx, `select date '2026-11-17', null::date, date '2026-11-17'`).Scan(&day, &missing, &at)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if day != "2026-11-17" || missing != nil || at.Format(time.RFC3339) != "2026-11-17T00:00:00Z" {
+		t.Errorf("day = %q, missing = %v, at = %v", day, missing, at)
+	}
+	var later, earlier string
+	if err := pool.QueryRow(ctx, `select 'infinity'::date, '-infinity'::date`).Scan(&later, &earlier); err != nil {
+		t.Fatal(err)
+	}
+	if later != "infinity" || earlier != "-infinity" {
+		t.Errorf("later = %q, earlier = %q", later, earlier)
+	}
+}

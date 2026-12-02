@@ -75,7 +75,9 @@ Register(k, Service{
 
 - **A date is a `date` column**, read and written as a `time.Time` at midnight UTC, and answered as
   `"2026-11-24"` (`d.Format(time.DateOnly)`). Arithmetic on it is `d.AddDate(0, 0, n)`; the
-  Monday of its week is `d.AddDate(0, 0, -(int(d.Weekday())+6)%7)`.
+  Monday of its week is `d.AddDate(0, 0, -(int(d.Weekday())+6)%7)`. `pgdb.Connect` also reads a
+  `date` straight into a string as `"2026-11-24"`, so a lookup scans one into the contract's field
+  as it is.
 - **A time of day is a `time` column**, read into a `pgtype.Time` and answered as `"18:30"`. It is
   a wall-clock time in the organization's zone, never converted.
 - **A moment is a `timestamptz` column** and a `time.Time`, answered as an ISO string (Go's JSON).

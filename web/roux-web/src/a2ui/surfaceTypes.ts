@@ -14,7 +14,8 @@ export type SurfaceJson = { id: string; components: SurfaceComponent[] };
 type PropShape = ComponentDef["props"][string];
 type Type = Extract<PropShape, { type: unknown }>["type"];
 
-type Leaf = { kind: "leaf"; ts: string; nullable: boolean };
+/** A leaf `named` only (a row action's context, a link's param) is whatever another use types it, a text otherwise. */
+type Leaf = { kind: "leaf"; ts: string; nullable: boolean; named?: true };
 type ObjectNode = { kind: "object"; fields: Map<string, TypeNode> };
 type TypeNode = ObjectNode | { kind: "array"; of: TypeNode } | { kind: "map"; of: TypeNode } | Leaf;
 
@@ -64,6 +65,9 @@ function absoluteKeys(path: string, reader: string): string[] {
 /** A row action: the event a row's button sends, with the row's fields it carries (key to field). */
 type RowAction = { event: string; context: Record<string, unknown> };
 
+/** A row action as read from its table, with its table's row: the fields it sends, typed as the row holds them. */
+type RowSent = RowAction & { row: Map<string, TypeNode> };
+
 /**
  * A component's row actions (a DataTable's literal `actions`), as the catalog checked them; none when it has none. A
  * Card's `actions` are its children's ids, not row actions.
@@ -78,8 +82,12 @@ function eventOf(value: unknown): Event | undefined {
   return value.event as Event;
 }
 
-/** The leaf two uses share, if they share a type; a value either use requires present is present. */
+/**
+ * The leaf two uses share, if they share a type; a value either use requires present is present. A use that only
+ * names the field (it must be there to send or link with) takes the other's type, present.
+ */
 function sharedLeaf(a: Leaf, b: Leaf): Leaf | undefined {
+  if (a.named || b.named) return { ...(a.named ? b : a), nullable: false };
   return a.ts === b.ts ? leaf(a.ts, a.nullable && b.nullable) : undefined;
 }
 
@@ -118,7 +126,7 @@ function walkType(walk: FieldWalk, type: Type, value: unknown, cell: Leaf | unde
       if (type.param === walk.param && typeof value === "string") {
         // A field named for what it holds (a row action's when, a yes or no) is that, and present; text (a
         // DataList item's detail) is a text the record may lack, so it may be null.
-        walk.add(value, holding(type.holds, cell));
+        walk.add(value, holding(type.holds, cell, value));
       }
       return;
     case "array":
@@ -133,9 +141,14 @@ function walkType(walk: FieldWalk, type: Type, value: unknown, cell: Leaf | unde
   }
 }
 
-function holding(holds: string | undefined, cell: Leaf | undefined): Leaf {
-  if (holds === undefined) return cell ?? leaf("string");
-  return holds === "text" ? TEXT_CELL : leaf(SCALAR[holds]);
+/**
+ * What a named field holds. One only named (a row action's context, a link's param) is what another use types it; a
+ * record's version is the number it is everywhere in roux, so a row's button can send it back.
+ */
+function holding(holds: string | undefined, cell: Leaf | undefined, name: string): Leaf {
+  if (holds !== undefined) return holds === "text" ? TEXT_CELL : leaf(SCALAR[holds]);
+  if (cell !== undefined) return cell;
+  return name === "version" ? leaf("number") : { ...leaf("string"), named: true };
 }
 
 function walkRecord(walk: FieldWalk, fields: Record<string, Type>, value: Record<string, unknown>): void {
@@ -280,7 +293,7 @@ function declaration(name: string, fields: Map<string, TypeNode>): string {
   return `export interface ${name} ${render(objectOf(fields), "")}`;
 }
 
-type Reading = { data: ObjectNode; sent: Event[]; rowSent: RowAction[] };
+type Reading = { data: ObjectNode; sent: Event[]; rowSent: RowSent[] };
 
 /** What the surface's bound paths hold, by top-level path, and every event its components send. */
 function readComponents(components: SurfaceComponent[], byName: Map<string, ComponentDef>): Reading {
@@ -293,7 +306,10 @@ function readComponents(components: SurfaceComponent[], byName: Map<string, Comp
 
 function readComponent(reading: Reading, component: SurfaceComponent, def: ComponentDef): void {
   for (const [name, prop] of Object.entries(def.props)) readProp(reading, component, def, name, prop);
-  reading.rowSent.push(...rowActionsOf(def, component));
+  // A table with row actions has one type parameter, its row; each field an action sends is one of it.
+  reading.rowSent.push(
+    ...rowActionsOf(def, component).map((action) => ({ ...action, row: fieldsOf(def.generics[0], def, component) })),
+  );
 }
 
 function readProp(
@@ -346,8 +362,8 @@ function versionBeside(data: ObjectNode, keys: string[]): TypeNode | undefined {
   return version;
 }
 
-/** What each event carries: a row action's row fields, each a row's text (an id), and an event's context. */
-function eventsOf(data: ObjectNode, sent: Event[], rowSent: RowAction[]): Map<string, TypeNode> {
+/** What each event carries: a row action's row fields, as its rows type them, and an event's context. */
+function eventsOf(data: ObjectNode, sent: Event[], rowSent: RowSent[]): Map<string, TypeNode> {
   const events = new Map<string, TypeNode>();
   const setEvent = (name: string, node: TypeNode): void => {
     const earlier = events.get(name);
@@ -356,9 +372,13 @@ function eventsOf(data: ObjectNode, sent: Event[], rowSent: RowAction[]): Map<st
     }
     events.set(name, node);
   };
-  // A row action carries row fields, each a row's text (an id): the generator typed the rows to have them.
-  for (const { event, context } of rowSent) {
-    setEvent(event, objectOf(new Map(Object.keys(context).map((key): [string, TypeNode] => [key, leaf("string")]))));
+  // A row action carries row fields, each as its row holds it: the generator typed the rows to have them.
+  for (const { event, context, row } of rowSent) {
+    const fields = Object.entries(context).map(([key, field]): [string, TypeNode] => [
+      key,
+      row.get(String(field)) as TypeNode,
+    ]);
+    setEvent(event, objectOf(new Map(fields)));
   }
   for (const { name, context = {} } of sent) {
     const fields = Object.entries(context).map(([key, value]): [string, TypeNode] => {

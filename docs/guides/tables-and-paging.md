@@ -108,21 +108,20 @@ Give each list a view shaped for it: one row per record, with every column the l
 by or searches, and an `id`. Joined and computed values (a person's name, the first of several
 assignees, a count) are columns of the view, so sorting and searching by them is no different
 from any other column. The view's columns are the contract row's fields, in snake_case and in the
-form the row answers them, so the page is the row with nothing to map: a date as `2026-11-24` is
-`to_char(day, 'YYYY-MM-DD')`, a time of day as `10:30` is `to_char(at_time, 'HH24:MI')`, a choice
-is a `case`. The `date` and `time` columns the filters and sorts use sit beside them under names
-of their own:
+form the row answers them, so the page is the row with nothing to map: a `date` column is itself
+(`pgdb.Connect` reads a date into a string as `2026-11-24`), a time of day as `10:30` is
+`to_char(at_time, 'HH24:MI')`, a choice is a `case`. The `time` column the filters and sorts use
+sits beside it under a name of its own:
 
 ```sql
 -- The items list reads this: ItemRow's columns, then what the filters, sorts and search use.
 create view item_list as
 select i.id, i.title,
-       to_char(i.day, 'YYYY-MM-DD')                 as day,
+       i.day,
        to_char(i.at_time, 'HH24:MI')                as at,
        coalesce(a.names, '{}')                      as assignee_names,
        case when i.done then 'Done' else 'Open' end as status,
        i.version, i.notes, i.done,
-       i.day                                        as day_date,
        i.at_time,
        coalesce(a.ids, '{}')                        as assignee_ids,
        a.names[1]                                   as first_assignee_name
@@ -145,7 +144,7 @@ cannot change or drop one; a changed view is `drop view` and `create view` in a 
 var list = page.New(page.ListConfig[ItemsSort, ItemRow]{
 	From: "item_list",
 	Sorts: map[ItemsSort][]page.Term{
-		ItemsSortDay:      {page.By("day_date"), page.By("at_time").NullsFirst()},
+		ItemsSortDay:      {page.By("day"), page.By("at_time").NullsFirst()},
 		ItemsSortTitle:    {page.By("lower(title)")},
 		ItemsSortAssignee: {page.By("lower(first_assignee_name)")},
 	},
@@ -202,7 +201,7 @@ var list = page.New(page.ListConfig[ItemsSort, ItemRow]{
 func (s Service) List(ctx context.Context, req page.Request, f Filter) (page.Page[ItemRow], error) {
 	filters := []page.Filter{
 		page.WhereIf(f.Done != nil, "done = ?", f.Done),
-		page.WhereIf(f.From != nil, "day_date >= ?", f.From),
+		page.WhereIf(f.From != nil, "day >= ?", f.From),
 	}
 	if f.Assignee != nil {
 		filters = append(filters, page.Where("assignee_ids && ?", []uuid.UUID{*f.Assignee}))

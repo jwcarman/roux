@@ -407,7 +407,9 @@ retirePriceItem: command("retirePriceItem", (row) => row, { onSuccess: [{ toast:
 ```
 
 `when` names a yes-or-no field of the row: the button shows only where it is true, so the server's
-row says what may be done (`canRetire`, `canRestore`). Two actions, or an action and a Button, that
+row says what may be done (`canRetire`, `canRestore`). The context sends each field as the row holds
+it: a row's `version` is a number, so a command that checks the version (`completeJob {id,
+version}`) runs from the row, with no page of its own. Two actions, or an action and a Button, that
 send one event with different contexts are refused by `npm run surfaces`.
 
 A table that can't reach its next page is refused, never drawn with a dead pager. `npm run

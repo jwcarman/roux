@@ -23,8 +23,16 @@ All notable changes to this project are documented in this file. The format foll
   file. The recipe's labels pages are now written by it.
 - `npm run surfaces` lets a context send `version` beside the fields it edits (`/xDraft/version`), typed
   a `number`.
+- **A `date` reads into a string**: `pgdb.Connect` reads a Postgres `date` into a `string` as
+  `"2026-11-17"`, what a contract's date field holds, so a lookup scans a date column straight into
+  the contract's struct (pgx refused it, a 500). A list's view needs no `to_char` for a date.
 
 ### Changed
+
+- **A row action sends each field as its row holds it**: `npm run surfaces` types a DataTable action's
+  context from the row (a field a column shows has the column's type, `version` is a `number`, any other
+  a text), where it typed every field a text. A row can send its record's version, so a versioned
+  command (`completeJob {id, version}`) runs from the table, with no page of its own.
 
 - **The skill is read by side.** A server session reads only server references, and a screens session
   only screen ones. The index in `SKILL.md` has a table for the server (`feature.md` first), the

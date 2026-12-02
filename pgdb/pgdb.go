@@ -36,10 +36,11 @@ func Connect(ctx context.Context, url string) (*pgxpool.Pool, error) {
 	// unless telemetry is enabled). SQL text is recorded; bind parameters are not.
 	cfg.ConnConfig.Tracer = otelpgx.NewTracer()
 	// A moment (timestamptz) reads back in UTC, not the machine's zone: the same JSON and the same test
-	// results on a laptop and in a container.
+	// results on a laptop and in a container. A date also reads into a string, as the wire answers it.
 	cfg.AfterConnect = func(_ context.Context, conn *pgx.Conn) error {
 		conn.TypeMap().RegisterType(&pgtype.Type{Name: "timestamptz", OID: pgtype.TimestamptzOID,
 			Codec: &pgtype.TimestamptzCodec{ScanLocation: time.UTC}})
+		conn.TypeMap().RegisterType(&pgtype.Type{Name: "date", OID: pgtype.DateOID, Codec: dateCodec{}})
 		return nil
 	}
 	pool, err := pgxpool.NewWithConfig(ctx, cfg)

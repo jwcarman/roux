@@ -87,6 +87,34 @@ describe("surfaceTypes", () => {
     expect(out).toContain("  copyLine: {\n    lineId: string;\n    estimateId: string;\n  };\n");
   });
 
+  it("aRowActionSendsARowsVersionAsTheNumberItIs", () => {
+    const withActions = {
+      ...table("t", [{ header: "Title", field: "title" }]),
+      actions: [{ label: "Complete", event: "completeJob", context: { id: "id", version: "version" } }],
+    };
+    const out = types(column("root", ["t"]), withActions);
+    expect(out).toContain("      title: string | null;\n      id: string;\n      version: number;\n");
+    expect(out).toContain("  completeJob: {\n    id: string;\n    version: number;\n  };\n");
+  });
+
+  it("aRowActionSendsAFieldAColumnShowsAsTheColumnTypesIt", () => {
+    const withActions = {
+      ...table("t", [{ header: "Seats", field: "seats", format: "number" }]),
+      actions: [{ label: "Book", event: "book", context: { seats: "seats" } }],
+    };
+    const out = types(column("root", ["t"]), withActions);
+    expect(out).toContain("      seats: number;\n");
+    expect(out).toContain("  book: {\n    seats: number;\n  };\n");
+  });
+
+  it("aRowActionsWhenNarrowsAYesOrNoColumnToPresent", () => {
+    const withActions = {
+      ...table("t", [{ header: "Done", field: "done", format: "boolean" }]),
+      actions: [{ label: "Reopen", event: "reopen", context: { id: "id" }, when: "done" }],
+    };
+    expect(types(column("root", ["t"]), withActions)).toContain("      done: boolean;\n");
+  });
+
   it("aRowActionSentWithAnotherContextElsewhereIsRefused", () => {
     const action = (context: Record<string, string>) => ({
       ...table("t", [{ header: "Name", field: "name" }]),

@@ -283,7 +283,9 @@ export const newCustomerBinding = bind<NewCustomerSurfaceData, NewCustomerSurfac
   icon); one solid action per page, the others `"variant": "outline"`.
 - A row's commands are the DataTable's `actions`: `{label, event, context: {key: field}, when?}`;
   bind the event with `command(...)` as any other. `when` is a yes-or-no row field (`canRetire`):
-  let the server's row say what may be done.
+  let the server's row say what may be done. A row sends its `version` as a number:
+  `context: {id: "id", version: "version"}` runs a versioned command (`completeJob`) from the table,
+  so don't build a record page just to get the version.
 
 ## Editing a record
 
