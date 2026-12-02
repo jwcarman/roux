@@ -35,8 +35,10 @@ All notable changes to this project are documented in this file. The format foll
   one home: `feature.md` (the recipe) keeps its code and drops what `cqrs.md` and SKILL.md say;
   `cqrs.md` is the contract reference; `surfaces.md` keeps starting a page, binding, tables, dialogs
   and editing, and the catalog's props move to a new `components.md`. `money.md` gives the exact
-  `ORG_CURRENCY` line for each file. A server session's first read (SKILL.md and `feature.md`) is
-  30K bytes, from 37K; a pages session's (SKILL.md and `surfaces.md`) 19K, from 33K.
+  `ORG_CURRENCY` line for each file. Each card is in one order (purpose, rules with their
+  reasons, names, steps, example, check, pitfalls), written for an agent. A server session's first
+  read (SKILL.md and `feature.md`) is 28K bytes, from 37K; a pages session's (SKILL.md and
+  `surfaces.md`) 16K, from 33K.
 - **A row action sends each field as its row holds it**: `npm run surfaces` types a DataTable action's
   context from the row (a field a column shows has the column's type, `version` is a `number`, any other
   a text), where it typed every field a text. A row can send its record's version, so a versioned

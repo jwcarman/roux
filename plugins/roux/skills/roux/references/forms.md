@@ -1,32 +1,24 @@
 # Forms: fields on a surface, rules in the contract
 
-A form is part of a surface (`surfaces.md`): a `Form` of fields bound to a draft, and a solid
-`Button` whose event runs a command. Its rules are the command's input in the contract: the
-generated Go checks them on the server, and the generated `commandSchemas` are the same rules, in
-the same words, for the browser. A field takes its rule from the input it is sent as. This card is
-each kind of field and the messages on both sides; editing a record's form is `surfaces.md`'s.
+Purpose: each kind of form field, the contract rule it takes, and the message both sides show. A
+record's edit form: `surfaces.md`.
 
 ## Rules
 
-- A rule about one input (required, length, a number's range, a list's size, a choice's words) is
-  the contract's: `{ "type": "text", "max": 120 }`. Never a field's prop, never `Validate`.
-- A form's values live in a `local` (`/draft`); the submit Button's event `context` sends each
-  field's path as one of the command's inputs (`"title": { "@path": "/draft/title" }`), and the
-  binding's `command(name, build, { onSuccess: [{ reset: d.draft }] })` clears the draft after a
-  save.
-- Each field shows its input's rule: an asterisk when required, the longest text it takes, its
-  message on blur in the server's words. The submit waits until every field passes.
-- The server's message for an input shows under the field that sends it (`assigneeIds.0` under the
-  field sending `assigneeIds`); one no field sends is roux's `Could not save` toast. An edit clears
-  the field's message; the next submit replaces them all.
-- Each value goes as its rule reads it: text trimmed, an optional one left blank as `null` (`nil` in
-  Go).
-- `Validate` (the command's `cqrs.Input`) is for rules the contract can't say: two fields in
-  order, an input checked against another. A rule about stored data (a unique name, a state) is the
-  domain service's, raised as `problem.InvalidField(field, message)`; both show under the field.
-- Messages are roux's words: in Go the `problem` constants and functions, never retyped text.
+- Put a one-input rule (required, length, range, a list's size, a choice's words) in the contract
+  (`{ "type": "text", "max": 120 }`), never on a field or in `Validate`: the browser checks the
+  contract's rules before sending, the server after.
+- Bind fields to the draft (`/draft`) and send each field's path in the submit Button's `context`
+  (`"title": { "@path": "/draft/title" }`): a field takes its rule from the input it is sent as.
+- Clear the draft after a save with `onSuccess: [{ reset: d.draft }]`.
+- Use `Validate` only for what the contract can't say (two fields in order, one input against
+  another); raise a rule about stored data (a unique name, a state) in the domain service as
+  `problem.InvalidField(field, message)`. Both show under the field.
+- Use roux's messages (`problem` constants and functions in Go), never retyped text: the browser
+  matches them.
+- Pick the field by the input's kind (below): `<Surface>` refuses a mismatch, naming the field to draw.
 
-## Fields
+## Names
 
 ```json
 {
@@ -59,7 +51,7 @@ each kind of field and the messages on both sides; editing a record's form is `s
   `NumberField`, `CheckboxField`, `MoneyField` or `DateTimeField` sent as anything but its own kind.
 - A Form with no solid Button (a filter) has no submit: its fields have no rules.
 
-## The rules on both sides
+### The messages on both sides
 
 | The contract | The browser and the server say |
 | --- | --- |
@@ -74,8 +66,10 @@ each kind of field and the messages on both sides; editing a record's form is `s
 | `{ "type": "id[]", "min": 1, "max": n }` | `Must not be empty`, `Must be at least n`, `Must be at most n` |
 | two fields in order, in `Validate` → `problem.MustBeAfter("the start date")` | `Must be after the start date` (the server's) |
 
-Two fields in order, in `Validate`, when both are present and valid (an empty field is left to its
-own rule):
+## Example
+
+Two fields in order, in `Validate`, only when both are present and valid (an empty field is left to
+its own rule):
 
 ```go
 if !in.endsOn.IsZero() && !in.startsOn.IsZero() && !in.endsOn.After(in.startsOn) {
