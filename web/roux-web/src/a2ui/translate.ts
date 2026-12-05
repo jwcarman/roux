@@ -6,6 +6,8 @@
 import { Catalog, type ComponentApi } from "@a2ui/web_core";
 import { CommonSchemas, V10_VALIDATION_FUNCTION_IMPLEMENTATIONS } from "@a2ui/web_core/v1_0";
 import { z } from "zod3";
+import type { ComponentExtension } from "@jwcarman/a2ui-surface-schema";
+import { ROUX_VALUE_TYPES, valueSchemaOf } from "./annotations";
 import type { ChildPropsOf, ComponentDef, PropsOf } from "./builder";
 import type { PropShape, Type } from "./types";
 
@@ -119,6 +121,12 @@ function baseSchema(prop: PropShape): z.ZodTypeAny {
   }
 }
 
+/** A component's valueSchema annotation as its API's metadata, which the catalog document carries; none without one. */
+function annotated(def: ComponentDef): { metadata?: { extensions: { com_jwcarman_valueSchema: ComponentExtension } } } {
+  const annotation = valueSchemaOf(def);
+  return annotation === undefined ? {} : { metadata: { extensions: { com_jwcarman_valueSchema: annotation } } };
+}
+
 /** Translates component definitions into web_core APIs, a catalog and its A2UI document. */
 export function toA2ui<const Defs extends readonly ComponentDef[]>(
   defs: Defs,
@@ -136,6 +144,7 @@ export function toA2ui<const Defs extends readonly ComponentDef[]>(
   const componentApis: DescribedApi[] = defs.map((def) => ({
     name: def.name,
     description: def.description,
+    ...annotated(def),
     schema: z.object({
       ...Object.fromEntries(Object.entries(def.props).map(([name, prop]) => [name, propSchema(prop)])),
       ...childProps,
@@ -146,7 +155,12 @@ export function toA2ui<const Defs extends readonly ComponentDef[]>(
   const json = catalog().toJson() as Record<string, unknown> & { components: Record<string, unknown> };
   const document = {
     ...json,
-    metadata: { extensions: { roux: { version: options.version, components: [...defs] } } },
+    metadata: {
+      extensions: {
+        roux: { version: options.version, components: [...defs] },
+        com_jwcarman_valueSchema: { version: "1", types: ROUX_VALUE_TYPES },
+      },
+    },
   };
   const promptEntries = defs.map((def) => ({
     name: def.name,

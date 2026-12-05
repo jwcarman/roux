@@ -24,6 +24,8 @@ function withoutAdditions(document: Record<string, unknown>): Record<string, unk
   const components = structuredClone(rest.components) as Components;
   for (const [name, schema] of Object.entries(components)) {
     delete schema.properties.weight;
+    // roux's own addition: each component's valueSchema annotation (annotations.test.ts).
+    delete (schema as { metadata?: unknown }).metadata;
     if (name === "DataTable") {
       const paging = ["pageIndex", "sortBy", "sortDirection"];
       const required = (schema as unknown as { required: string[] }).required;
@@ -52,7 +54,7 @@ const accepts = (name: string, props: unknown) =>
   (rouxCatalog.apis[name as keyof typeof rouxCatalog.apis].schema as unknown as z.ZodTypeAny).safeParse(props).success;
 
 describe("roux's primitives", () => {
-  it("are tasting's catalog, plus Row and Column's layout, a child's weight and a DataTable's required paging, less a field's rules", () => {
+  it("are tasting's catalog, plus Row and Column's layout, a child's weight, a DataTable's required paging and annotations, less a field's rules", () => {
     expect(withoutAdditions(rouxCatalog.document)).toEqual(withoutRemovals(golden));
   });
 

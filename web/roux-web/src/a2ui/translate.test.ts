@@ -7,6 +7,7 @@ import {
   type DynamicValue,
 } from "@a2ui/web_core/v1_0";
 import { describe, expect, expectTypeOf, it } from "vitest";
+import { ROUX_VALUE_TYPES } from "./annotations";
 import type { z } from "zod3";
 import {
   array,
@@ -265,5 +266,44 @@ describe("toA2ui", () => {
     expect(() => toA2ui([heading, heading], OPTS)).toThrow(
       'Two components are named "Heading"; give each its own name.',
     );
+  });
+});
+
+describe("the catalog document's valueSchema annotations", () => {
+  it("lets a2ui-surface-schema type a table's page of rows by its columns, with no problems", async () => {
+    const { surfaceSchema } = await import("@jwcarman/a2ui-surface-schema");
+    const { rouxCatalog } = await import("./primitives");
+    const components = [
+      {
+        id: "root",
+        component: "DataTable",
+        rows: { "@path": "/jobs" },
+        pageIndex: { "@path": "/args/pageIndex" },
+        sortBy: { "@path": "/args/sortBy" },
+        sortDirection: { "@path": "/args/sortDirection" },
+        columns: [{ header: "Total", field: "total", format: "money" }],
+      },
+    ];
+    const result = surfaceSchema(rouxCatalog.document as never, components, { problems: "collect" });
+    expect(result.problems).toEqual([]);
+    expect(result.populate).toMatchObject({
+      properties: {
+        jobs: {
+          properties: {
+            data: { items: { properties: { total: { title: "Money", type: ["object", "null"] } } } },
+            pagination: { title: "Pagination" },
+          },
+        },
+      },
+    });
+  });
+
+  it("declares roux's value types on the document", async () => {
+    const { rouxCatalog } = await import("./primitives");
+    const { metadata } = rouxCatalog.document as { metadata: { extensions: Record<string, unknown> } };
+    expect(metadata.extensions.com_jwcarman_valueSchema).toEqual({
+      version: "1",
+      types: ROUX_VALUE_TYPES,
+    });
   });
 });
