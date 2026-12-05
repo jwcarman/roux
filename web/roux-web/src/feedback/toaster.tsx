@@ -1,7 +1,11 @@
 import { Toaster as ChakraToaster, createToaster, Portal, Stack, Toast } from "@chakra-ui/react";
 
-/** The app's one toaster; show toasts through `notify`, not this directly. */
-export const toaster = createToaster({ placement: "bottom-end", pauseOnPageIdle: true });
+/**
+ * The app's one toaster; show toasts through `notify`, not this directly. Toasts sit at the top
+ * centre: at the bottom they cover a dialog's or drawer's footer buttons, and at the top end the
+ * page header's action.
+ */
+export const toaster = createToaster({ placement: "top", pauseOnPageIdle: true });
 
 /**
  * Where toasts appear, mounted once beside the app. A failure is an alert, announced at once; any

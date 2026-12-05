@@ -44,9 +44,9 @@ if (error instanceof ApiError) {
   `useSchemaForm` and `useServerAction` show for a refusal ([Errors](errors.md#in-the-browser-what-the-user-sees)),
   so call it only where you handle an `ApiError` yourself.
 
-Toasts appear at the bottom right (`bottom-end`; inset on small screens) and pause while the page is
-idle. A failure toast is an alert (`role="alert"`, announced at once); any other is a status
-(`role="status"`, announced when the reader is idle).
+Toasts appear at the top centre (`top`; inset on small screens), clear of a dialog's buttons and the
+page header's action, and pause while the page is idle. A failure toast is an alert (`role="alert"`,
+announced at once); any other is a status (`role="status"`, announced when the reader is idle).
 
 Write titles as the outcome in plain words, naming the thing: `Order the venue is done`, `Label saved`,
 `Could not remove Urgent`. A save made through `useSchemaForm` or `useServerAction` toasts its

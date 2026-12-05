@@ -8,6 +8,9 @@ All notable changes to this project are documented in this file. The format foll
 
 ### Changed
 
+- **Toasts appear at the top centre** (they were at the bottom right), where they no longer cover
+  a dialog's or drawer's footer buttons, the page's main action, or (on a phone) a form's submit
+  button.
 - **Each database test gets a database of its own, copied from a template** migrated once per set
   of migrations (pgtestdb), in milliseconds rather than a migration run; a failed test keeps its
   database and logs its address. Without `TEST_DATABASE_URL`, one PostgreSQL container serves every

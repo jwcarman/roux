@@ -19,8 +19,8 @@ function styleIn(media: string, element: Element): string {
 describe("toaster", () => {
   afterEach(() => act(() => toaster.remove()));
 
-  it("shows toasts at the bottom end, and pauses them while the page is idle", () => {
-    expect(toaster.attrs.placement).toBe("bottom-end");
+  it("shows toasts at the top centre, clear of footer buttons, and pauses them while the page is idle", () => {
+    expect(toaster.attrs.placement).toBe("top");
     expect(toaster.attrs.pauseOnPageIdle).toBe(true);
   });
 
