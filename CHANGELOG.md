@@ -8,6 +8,10 @@ All notable changes to this project are documented in this file. The format foll
 
 ### Changed
 
+- **A2UI 0.17**: roux-web's peer range for `@a2ui/react` and `@a2ui/web_core` is now `^0.17.0`
+  (was `^0.16.1`); the template's `frontend/package.json` asks for 0.17.0. Nothing roux uses
+  changed: 0.17's breaking changes are to renderer function calls inside `callRendererFunction`,
+  the removed `MAX_FUNC_CALL_DEPTH`, and deeply nested message batches.
 - **Toasts appear at the top centre** (they were at the bottom right), where they no longer cover
   a dialog's or drawer's footer buttons, the page's main action, or (on a phone) a form's submit
   button.
