@@ -29,6 +29,8 @@
     "@fontsource-variable/inter": "^5.3.0",
     "@fontsource-variable/lora": "^5.3.0",
     "@fontsource-variable/nunito": "^5.3.0",
+    "@jwcarman/a2ui-chakra": "^0.4.0",
+    "@jwcarman/a2ui-chakra-charts": "^0.4.0",
     "@jwcarman/roux-web": "file:../../../web/roux-web",
     "@tanstack/react-form": "^1.33.5",
     "@tanstack/react-query": "^5.107.1",
@@ -45,6 +47,7 @@
     "zod3": "npm:zod@^3.25.76"
   },
   "devDependencies": {
+    "@jwcarman/a2ui-surface-schema": "^0.4.0",
     "@stryker-mutator/core": "10.1.1",
     "@stryker-mutator/vitest-runner": "10.1.1",
     "@tanstack/router-plugin": "^1.169.0",
