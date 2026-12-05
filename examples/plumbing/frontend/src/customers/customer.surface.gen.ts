@@ -19,11 +19,11 @@ export interface CustomerSurfaceData {
   estimates: {
     data: {
       reference: string | null;
-      id: string;
       propertyLabel: string | null;
       status: string | null;
       expiresOn: IsoDate | null;
       total: Money | null;
+      id: string;
     }[];
     pagination: Pagination;
   };

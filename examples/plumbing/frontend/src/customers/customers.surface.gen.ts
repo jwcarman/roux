@@ -21,11 +21,11 @@ export interface CustomersSurfaceData {
   customers: {
     data: {
       name: string | null;
-      id: string;
       firstAddress: string | null;
       phone: string | null;
       email: string | null;
       propertyCount: number | null;
+      id: string;
     }[];
     pagination: Pagination;
   };

@@ -82,9 +82,6 @@ export interface InvoiceSurfaceData {
 
 /** What each of the invoice surface's events carries. */
 export interface InvoiceSurfaceEvents {
-  removeInvoiceLine: {
-    id: string;
-  };
   sendInvoice: Record<string, never>;
   resendInvoice: Record<string, never>;
   recordPayment: {
@@ -104,5 +101,8 @@ export interface InvoiceSurfaceEvents {
     unitPrice: string;
     quantity: number | null;
     taxable: boolean;
+  };
+  removeInvoiceLine: {
+    id: string;
   };
 }

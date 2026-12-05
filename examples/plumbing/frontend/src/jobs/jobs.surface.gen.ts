@@ -6,10 +6,10 @@ export interface JobsSurfaceData {
   waiting: {
     data: {
       reference: string | null;
-      id: string;
       customerName: string | null;
       propertyLabel: string | null;
       work: string | null;
+      id: string;
     }[];
     pagination: Pagination;
   };

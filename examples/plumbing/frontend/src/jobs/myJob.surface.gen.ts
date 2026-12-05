@@ -14,7 +14,7 @@ export interface MyJobSurfaceData {
     status: string | null;
     arrivedAt: string | null;
     doneAt: string | null;
-    work: string[];
+    work: string[] | null;
   };
   onMyWayDraft: {
     minutes: string;

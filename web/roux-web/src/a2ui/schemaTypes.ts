@@ -8,7 +8,7 @@ import type { JsonSchema } from "@jwcarman/a2ui-surface-schema";
 const NAMED = new Set(["Money", "IsoDate", "Pagination"]);
 
 /** Keywords that change a type's shape and are not read: a schema with one is refused. */
-const REFUSED = ["not", "allOf", "if", "then", "else", "$ref", "patternProperties", "prefixItems", "dependentSchemas"];
+const REFUSED = ["not", "if", "then", "else", "$ref", "patternProperties", "prefixItems", "dependentSchemas"];
 
 const PRIMITIVE: Record<string, string> = {
   string: "string",
@@ -25,6 +25,13 @@ export function typeOf(schema: JsonSchema, indent: string): string {
   for (const keyword of REFUSED) {
     if (keyword in schema) throw new Error(`roux-surface-types can't write ${keyword} as TypeScript`);
   }
+  // Two uses of one path, both required: one type if they agree, refused (naming both) if they don't.
+  const all = schema.allOf as JsonSchema[] | undefined;
+  if (all !== undefined) {
+    const [first, ...rest] = [...new Set(all.map((member) => typeOf(member, indent)))];
+    if (rest.length > 0) throw new Error(`One path is used as ${first} in one place and ${rest[0]} in another.`);
+    return first ?? "unknown";
+  }
   const union = (schema.anyOf ?? schema.oneOf) as JsonSchema[] | undefined;
   if (union !== undefined) return unionOf(union.map((member) => typeOf(member, indent)));
   if (Array.isArray(schema.enum)) return unionOf(schema.enum.map((value) => JSON.stringify(value)));
@@ -38,7 +45,8 @@ export function typeOf(schema: JsonSchema, indent: string): string {
 function shapeOf(type: string, schema: JsonSchema, indent: string): string {
   if (type === "array") {
     const item = typeOf((schema.items ?? {}) as JsonSchema, indent);
-    return item.includes(" | ") ? `(${item})[]` : `${item}[]`;
+    // Only a union at the top needs parentheses: an object's fields may hold unions of their own.
+    return !item.startsWith("{") && item.includes(" | ") ? `(${item})[]` : `${item}[]`;
   }
   if (type === "object") return objectOf(schema, indent);
   return PRIMITIVE[type] ?? "unknown";

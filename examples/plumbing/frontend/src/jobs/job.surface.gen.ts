@@ -11,7 +11,7 @@ export interface JobSurfaceData {
     customerName: string | null;
     propertyLabel: string | null;
     propertyNote: string | null;
-    work: string[];
+    work: string[] | null;
     status: string | null;
     cancelReason: string | null;
     day: IsoDate | null;

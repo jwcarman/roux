@@ -6,10 +6,10 @@ export interface InvoicesSurfaceData {
   ready: {
     data: {
       reference: string | null;
-      id: string;
       customerName: string | null;
       work: string | null;
       doneAt: string | null;
+      id: string;
     }[];
     pagination: Pagination;
   };
@@ -28,13 +28,13 @@ export interface InvoicesSurfaceData {
   invoices: {
     data: {
       reference: string | null;
-      id: string;
       customerName: string | null;
       jobReference: string | null;
       status: string | null;
       dueOn: IsoDate | null;
       total: Money | null;
       balance: Money | null;
+      id: string;
     }[];
     pagination: Pagination;
   };

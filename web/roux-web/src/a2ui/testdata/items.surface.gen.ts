@@ -22,9 +22,9 @@ export interface ItemsSurfaceData {
       day: IsoDate | null;
       at: string | null;
       title: string | null;
-      id: string;
-      assigneeNames: string[];
+      assigneeNames: string[] | null;
       status: string | null;
+      id: string;
     }[];
     pagination: Pagination;
   };

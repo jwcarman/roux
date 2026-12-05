@@ -32,16 +32,16 @@ export interface PriceBookSurfaceData {
 
 /** What each of the priceBook surface's events carries. */
 export interface PriceBookSurfaceEvents {
-  retirePriceItem: {
-    id: string;
-  };
-  restorePriceItem: {
-    id: string;
-  };
   addPriceItem: {
     name: string;
     description: string;
     price: string;
     taxable: boolean;
+  };
+  retirePriceItem: {
+    id: string;
+  };
+  restorePriceItem: {
+    id: string;
   };
 }

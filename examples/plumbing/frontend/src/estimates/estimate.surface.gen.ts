@@ -14,9 +14,9 @@ export interface EstimateSurfaceData {
     expiresOn: IsoDate | null;
     viewedAt: string | null;
     delivery: string | null;
-    deliveryNote: string | null;
     signedBy: string | null;
     declineReason: string | null;
+    deliveryNote: string | null;
     subtotal: Money | null;
     tax: Money | null;
     total: Money | null;
@@ -60,9 +60,6 @@ export interface EstimateSurfaceData {
 
 /** What each of the estimate surface's events carries. */
 export interface EstimateSurfaceEvents {
-  removeLine: {
-    id: string;
-  };
   sendEstimate: Record<string, never>;
   resendEstimate: Record<string, never>;
   acceptEstimate: Record<string, never>;
@@ -77,5 +74,8 @@ export interface EstimateSurfaceEvents {
     unitPrice: string;
     quantity: number | null;
     taxable: boolean;
+  };
+  removeLine: {
+    id: string;
   };
 }

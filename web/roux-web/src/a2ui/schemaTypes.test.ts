@@ -62,7 +62,7 @@ describe("typeOf", () => {
 
   it("refuses a keyword that changes a type's shape, naming it", () => {
     expect(() => typeOf({ not: { type: "string" } }, "")).toThrow("roux-surface-types can't write not as TypeScript");
-    expect(() => typeOf({ allOf: [] }, "")).toThrow("can't write allOf");
+    expect(() => typeOf({ if: {} }, "")).toThrow("can't write if");
   });
 });
 
@@ -72,6 +72,22 @@ describe("declaration", () => {
     expect(declaration("Data", schema)).toBe("export interface Data {\n  a: string;\n}");
     expect(declaration("Events", { type: "object", properties: {} })).toBe(
       "export type Events = Record<string, never>;",
+    );
+  });
+});
+
+describe("an array of objects whose fields are unions", () => {
+  it("needs no parentheses", () => {
+    const row = { type: "object", properties: { a: { type: ["string", "null"] } }, required: ["a"] };
+    expect(typeOf({ type: "array", items: row }, "")).toBe("{\n  a: string | null;\n}[]");
+  });
+});
+
+describe("two uses of one path (allOf)", () => {
+  it("are one type when they agree, and refused naming both when they don't", () => {
+    expect(typeOf({ allOf: [{ type: "string" }, { type: "string" }] }, "")).toBe("string");
+    expect(() => typeOf({ allOf: [{ type: "string" }, { type: "number" }] }, "")).toThrow(
+      "One path is used as string in one place and number in another.",
     );
   });
 });

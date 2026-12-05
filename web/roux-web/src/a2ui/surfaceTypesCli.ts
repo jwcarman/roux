@@ -1,6 +1,7 @@
 // The logic of the `roux-surface-types` bin, with its file access passed in so tests can drive it. The bin
 // (`bin/roux-surface-types.mjs`) only supplies the real file system and the process's arguments and exit code.
-import { PRIMITIVES, rouxCatalog } from "./primitives";
+import type { CatalogDocument } from "@jwcarman/a2ui-surface-schema";
+import { rouxCatalog } from "./primitives";
 import { surfaceTypes, type SurfaceJson } from "./surfaceTypes";
 
 /**
@@ -65,7 +66,7 @@ function generate(file: string, check: boolean, io: SurfaceTypesIo): boolean {
   const generated = `${file.slice(0, -SURFACE_SUFFIX.length)}.surface.gen.ts`;
   const surface = JSON.parse(source) as SurfaceJson;
   checkProps(surface);
-  const text = surfaceTypes(surface, PRIMITIVES);
+  const text = surfaceTypes(surface, rouxCatalog.document as unknown as CatalogDocument);
   if (check) {
     if (io.read(generated) === text) return true;
     io.error(`${generated} is stale; run roux-surface-types ${file}`);

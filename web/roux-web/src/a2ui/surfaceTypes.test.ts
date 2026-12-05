@@ -27,7 +27,13 @@ import {
   type ComponentDef,
 } from "./builder";
 import { PRIMITIVES } from "./primitives";
-import { surfaceTypes, type SurfaceComponent, type SurfaceJson } from "./surfaceTypes";
+import type { CatalogDocument } from "@jwcarman/a2ui-surface-schema";
+import { surfaceTypes as typesOf, type SurfaceComponent, type SurfaceJson } from "./surfaceTypes";
+import { toA2ui } from "./translate";
+
+/** The surface's types against a catalog of `defs`, as roux's own catalog document carries them. */
+const surfaceTypes = (s: SurfaceJson, defs: readonly ComponentDef[]): string =>
+  typesOf(s, toA2ui(defs, { catalogId: "test", version: "0" }).document as unknown as CatalogDocument);
 
 const at = (path: string) => ({ "@path": path });
 const column = (id: string, children: string[]): SurfaceComponent => ({ id, component: "Column", children });
@@ -81,7 +87,7 @@ describe("surfaceTypes", () => {
     };
     const out = types(column("root", ["t"]), withActions);
     expect(out).toContain(
-      "      name: string | null;\n      id: string;\n      canRemove: boolean;\n      estimateId: string;\n",
+      "      name: string | null;\n      id: string;\n      estimateId: string;\n      canRemove: boolean;\n",
     );
     expect(out).toContain("  removeLine: {\n    id: string;\n  };\n");
     expect(out).toContain("  copyLine: {\n    lineId: string;\n    estimateId: string;\n  };\n");
@@ -209,7 +215,7 @@ describe("surfaceTypes", () => {
       "d: IsoDate | null;",
       "m: Money | null;",
       "t: string | null;",
-      "l: string[];",
+      "l: string[] | null;",
       "b: string | null;",
       "x: string | null;",
       "n: number | null;",
@@ -224,7 +230,7 @@ describe("surfaceTypes", () => {
       { header: "T", field: "t", format: "time", emptyText: "All day" },
       { header: "L", field: "l", format: "list", emptyText: "Nobody" },
     ]);
-    expect(out).toContain("      t: string | null;\n      l: string[];\n");
+    expect(out).toContain("      t: string | null;\n      l: string[] | null;\n");
   });
 
   it("aLinkParamIsAStringField", () => {
@@ -327,7 +333,7 @@ describe("surfaceTypes", () => {
       },
     );
     expect(out).toContain(
-      "export interface DemoSurfaceEvents {\n  save: {\n    name: string;\n    fixed: string;\n    count: number;\n    on: boolean;\n    odd: unknown;\n  };\n}\n",
+      'export interface DemoSurfaceEvents {\n  save: {\n    name: string;\n    fixed: "x";\n    count: 2;\n    on: true;\n    odd: null;\n  };\n}\n',
     );
   });
 
@@ -342,9 +348,12 @@ describe("surfaceTypes", () => {
     const out = types(column("root", ["name", "go"]), name, send("/draft/version"));
     expect(out).toContain("  draft: {\n    name: string;\n    version: number;\n  };\n");
     expect(out).toContain("  save: {\n    name: string;\n    version: number;\n  };\n");
-    for (const path of ["/draft/versoin", "/elsewhere/version", "/draft/name/version"]) {
+    expect(() => types(column("root", ["name", "go"]), name, send("/draft/name/version"))).toThrow(
+      "conflictingTypes: /draft/name is used as",
+    );
+    for (const path of ["/draft/versoin", "/elsewhere/version"]) {
       expect(() => types(column("root", ["name", "go"]), name, send(path))).toThrow(
-        `save's context reads ${path}, which nothing on the surface shows or edits; bind it to a path a component uses.`,
+        `demo: ${path} has no type: nothing on the surface shows or edits it (bound by go); bind it to a path a component uses.`,
       );
     }
   });
@@ -372,11 +381,15 @@ describe("surfaceTypes", () => {
       label: "Go",
       action: { event: { name: "save", context: { x: at(path) } } },
     });
-    for (const path of ["/draft/nme", "/nowhere/deeper", "/draft/name/x"]) {
+    for (const path of ["/draft/nme", "/nowhere/deeper"]) {
       expect(() => types(column("root", ["name", "go"]), name, send(path))).toThrow(
-        `save's context reads ${path}, which nothing on the surface shows or edits; bind it to a path a component uses.`,
+        `demo: ${path} has no type: nothing on the surface shows or edits it (bound by go); bind it to a path a component uses.`,
       );
     }
+    // Under a field the surface edits as text, a path makes that field an object too.
+    expect(() => types(column("root", ["name", "go"]), name, send("/draft/name/x"))).toThrow(
+      "conflictingTypes: /draft/name is used as",
+    );
   });
 
   it("onlyTheTypesTheTextUsesAreImported", () => {
@@ -401,7 +414,7 @@ describe("surfaceTypes", () => {
       action: { event: { name: "save", context } },
     });
     expect(() => types(column("root", ["a", "b"]), button("a", { x: "1" }), button("b", { x: 1 }))).toThrow(
-      "save is sent with different contexts in different places; give each its own event name.",
+      'eventContextsDiffer: "save" is sent with different contexts: { x: string } by a, { x: number } by b; give each its own event name.',
     );
     expect(() => types(column("root", ["a", "b"]), button("a", { x: "1" }), button("b", { x: "1" }))).not.toThrow();
   });
@@ -410,7 +423,7 @@ describe("surfaceTypes", () => {
     const input = { id: "i", component: "InputField", label: "D", value: at("/draft/day") };
     const stat = { id: "s", component: "Stat", label: "D", value: at("/draft/day") };
     expect(() => types(column("root", ["i", "s"]), input, stat)).toThrow(
-      "/draft/day is used as string in one place and number in another.",
+      'conflictingTypes: /draft/day is used as {"type":"string"} (i.value) and as {"type":"number"} (s.value)',
     );
   });
 
@@ -418,7 +431,7 @@ describe("surfaceTypes", () => {
     const input = { id: "i", component: "InputField", label: "D", value: at("/a") };
     const deeper = { id: "j", component: "InputField", label: "D", value: at("/a/b") };
     expect(() => types(column("root", ["i", "j"]), input, deeper)).toThrow(
-      /^\/a is used as string in one place and \{\n {2}b: string;\n\} in another\.$/,
+      'conflictingTypes: /a is used as {"type":"string"} (i.value) and as an object (j.value)',
     );
   });
 
@@ -429,7 +442,7 @@ describe("surfaceTypes", () => {
         table("a", [{ header: "X", field: "x", format: "date" }]),
         table("b", [{ header: "X", field: "x", format: "money" }]),
       );
-    expect(clash).toThrow("/rows/data/*/x is used as IsoDate | null in one place and Money | null in another.");
+    expect(clash).toThrow(/conflictingTypes: \/rows\/data\/\*\/x is used as \{"title":"IsoDate"/);
   });
 
   it("twoTablesOnOnePathMergeTheirFields", () => {
@@ -450,15 +463,13 @@ describe("surfaceTypes", () => {
 
   it("aPathOfNoKeysIsAnError", () => {
     const input = { id: "i", component: "InputField", label: "D", value: at("/") };
-    expect(() => types(column("root", ["i"]), input)).toThrow(
-      'i binds value to "/", which names nothing; use a path like "/name".',
-    );
+    expect(() => types(column("root", ["i"]), input)).toThrow('emptyPath: i binds "/", which names nothing.');
   });
 
   it("aRelativePathIsAnError", () => {
     const input = { id: "i", component: "InputField", label: "D", value: at("name") };
     expect(() => types(column("root", ["i"]), input)).toThrow(
-      'i.value reads "name", a relative path; surfaces bind absolute paths like "/draft/name".',
+      'outsideTemplate: i reads "name", a relative path outside a template; write it as "/name".',
     );
   });
 
@@ -470,16 +481,15 @@ describe("surfaceTypes", () => {
       action: { event: { name: "go", context: { n: at("name") } } },
     };
     expect(() => types(column("root", ["b"]), button)).toThrow(
-      `go's context reads "name", a relative path; surfaces bind absolute paths like "/draft/name".`,
+      'outsideTemplate: b reads "name", a relative path outside a template; write it as "/name".',
     );
   });
 
-  it("aTemplateChildListIsAnError", () => {
+  it("aTemplateChildListTypesItsRecords", () => {
     const root = { id: "root", component: "Column", children: { componentId: "row", path: "/people" } };
     const row = { id: "row", component: "Text", text: at("name") };
-    expect(() => types(root, row)).toThrow(
-      "root's children repeat /people as a template, which surfaces don't support yet; list the children by id.",
-    );
+    // a2ui-surface-schema types a template's records by the relative paths its children read.
+    expect(types(root, row)).toContain("  people: {\n    name: string;\n  }[];\n");
   });
 
   it("anActionThatIsNotAnEventIsIgnored", () => {
@@ -567,8 +577,10 @@ describe("surfaceTypes", () => {
     const names = ["text", "email", "url", "phone", "id", "time", "date", "number", "integer", "boolean", "money"];
     const defs = { text, email, url, phone, id, time, date, number, integer, boolean, money };
     let probe = component("Probe").describe("Every scalar.");
-    for (const name of names) probe = probe.prop(name, bindable(defs[name as keyof typeof defs]));
-    const bound = Object.fromEntries(names.map((name) => [name, at(`/${name}`)]));
+    // A prop named id would replace the component's own id: the id scalar is bound as anId.
+    const prop = (name: string) => (name === "id" ? "anId" : name);
+    for (const name of names) probe = probe.prop(prop(name), bindable(defs[name as keyof typeof defs]));
+    const bound = Object.fromEntries(names.map((name) => [prop(name), at(`/${name}`)]));
     const out = surfaceTypes({ id: "demo", components: [{ id: "root", component: "Probe", ...bound }] }, [
       probe.build(),
     ]);
@@ -636,20 +648,16 @@ describe("surfaceTypes", () => {
       surfaceTypes({ id: "demo", components: [{ id: "root", component: "Probe", ...filled, ...props }] }, [probe]);
     const same = make({ m: at("/p"), n: at("/p"), a: at("/q"), b: at("/q") });
     expect(same).toContain("  p: Record<string, string>;\n  q: IsoDate[];\n");
-    expect(() => make({ m: at("/p"), n: at("/p/k") })).toThrow(
-      /^\/p is used as Record<string, string> in one place and \{\n {2}k: Record<string, string>;\n\} in another\.$/,
-    );
-    expect(() => make({ a: at("/q"), t: at("/q") })).toThrow(
-      "/q is used as IsoDate[] in one place and string in another.",
-    );
-    expect(() => make({ a: at("/q"), b: at("/q/z") })).toThrow(/^\/q is used as IsoDate\[\] in one place and \{/);
+    expect(() => make({ m: at("/p"), n: at("/p/k") })).toThrow("conflictingTypes: /p is used as");
+    expect(() => make({ a: at("/q"), t: at("/q") })).toThrow("conflictingTypes: /q is used as");
+    expect(() => make({ a: at("/q"), b: at("/q/z") })).toThrow("conflictingTypes: /q is used as");
   });
 
   it("anObjectBeforeALeafIsAnError", () => {
     const deeper = { id: "j", component: "InputField", label: "D", value: at("/a/b") };
     const input = { id: "i", component: "InputField", label: "D", value: at("/a") };
     expect(() => types(column("root", ["j", "i"]), deeper, input)).toThrow(
-      /^\/a is used as \{\n {2}b: string;\n\} in one place and string in another\.$/,
+      'conflictingTypes: /a is used as an object (j.value) and as {"type":"string"} (i.value)',
     );
   });
 
@@ -659,7 +667,7 @@ describe("surfaceTypes", () => {
         { header: "A", field: "x", format: "money" },
         { header: "B", field: "x", format: "date" },
       ]),
-    ).toThrow('t uses the field "x" as Money | null in one place and IsoDate | null in another.');
+    ).toThrow(/conflictingTypes: \/x is used as \{"title":"Money"/);
   });
 
   it("aFieldShownInTwoFormatsIsAnError", () => {
@@ -668,7 +676,7 @@ describe("surfaceTypes", () => {
         { header: "A", field: "x", format: "date" },
         { header: "B", field: "x", format: "money" },
       ]),
-    ).toThrow('t uses the field "x" as IsoDate | null in one place and Money | null in another.');
+    ).toThrow(/conflictingTypes: \/x is used as \{"title":"IsoDate"/);
   });
 
   it("aLinkParamStaysAStringWhateverTheOrder", () => {
@@ -702,7 +710,7 @@ describe("surfaceTypes", () => {
     expect(out).toContain("      d: IsoDate | null;\n");
   });
 
-  it("aBindingOnAPropThatCannotTakeOneIsIgnored", () => {
+  it("aBindingOnALiteralPropIsAnErrorAndAnEventInATextIsNoEvent", () => {
     const A = param("A");
     const odd = component("Odd")
       .generic(A)
@@ -715,21 +723,42 @@ describe("surfaceTypes", () => {
       {
         id: "demo",
         components: [
-          // `named` holds a plain string: not a field of the rows. `size` is literal, so its binding is no path.
-          { id: "root", component: "Odd", rows: at("/r"), named: "name", size: at("/ignored") },
+          // `named` holds a plain string: not a field of the rows.
+          { id: "root", component: "Odd", rows: at("/r"), named: "name" },
           { id: "other", component: "Heading", text: { event: { name: "ghost" } } },
         ],
       },
       [odd, ...PRIMITIVES],
     );
-    expect(out).toContain("  r: {\n    data: number[];");
-    expect(out).not.toContain("ignored");
+    expect(out).toContain("  r: {\n    data: Record<string, never>[];");
     expect(out).not.toContain("ghost");
+    const sized = { id: "root", component: "Odd", rows: at("/r"), named: "name", size: at("/size") };
+    expect(() => surfaceTypes({ id: "demo", components: [sized] }, [odd])).toThrow(
+      "unexpectedBinding: root binds a value the catalog says must be written literally.",
+    );
     const bound = surfaceTypes(
       { id: "demo", components: [{ id: "root", component: "Odd", rows: at("/r"), named: at("/n") }] },
       [odd],
     );
     expect(bound).toContain("  n: string;\n");
+  });
+
+  it("aComponentTheCatalogLeavesOutIsAnErrorNamingIt", () => {
+    const accordion = { id: "a", component: "Accordion", title: at("/title") };
+    expect(() => types(column("root", ["a"]), accordion)).toThrow("Accordion");
+  });
+
+  it("aPathNothingTypesIsAnErrorNamingThePathAndItsComponent", () => {
+    const show = { id: "show", component: "Stat", label: "S", value: at("/shown") };
+    const go = {
+      id: "go",
+      component: "Button",
+      label: "Go",
+      action: { event: { name: "go", context: { x: at("/lost") } } },
+    };
+    expect(() => types(column("root", ["show", "go"]), show, go)).toThrow(
+      "demo: /lost has no type: nothing on the surface shows or edits it (bound by go); bind it to a path a component uses.",
+    );
   });
 
   it("aSurfaceBindingNothingHasEmptyTypes", () => {
@@ -747,9 +776,9 @@ describe("surfaceTypes", () => {
     );
   });
 
-  it("aPathNeedsNoNestingToBeQuoted", () => {
+  it("aKeyThatIsNoIdentifierIsQuotedAndANumberedSegmentIsAnArrayIndex", () => {
     const input = { id: "i", component: "InputField", label: "D", value: at("/a-b/9") };
-    expect(types(column("root", ["i"]), input)).toContain('  "a-b": {\n    "9": string;\n  };\n');
+    expect(types(column("root", ["i"]), input)).toContain('  "a-b": string[];\n');
   });
 
   // Fields follow first use walking the tree from the root, so a child counts where its parent puts it: each of
@@ -813,7 +842,7 @@ describe("surfaceTypes", () => {
       .build();
     const root = { id: "root", component: "Probe", m: at("/p"), d: at("/p") };
     expect(() => surfaceTypes({ id: "demo", components: [root] }, [probe])).toThrow(
-      "/p/* is used as string in one place and IsoDate in another.",
+      "One path is used as Record<string, string> in one place and Record<string, IsoDate> in another.",
     );
   });
 
@@ -835,18 +864,10 @@ describe("surfaceTypes", () => {
         },
         [{ ...probe, props: { ...probe.props, children: { kind: "children", optional: true } } }],
       );
-    expect(() => two({ t: at("/q") }, { a: at("/q") })).toThrow(
-      "/q is used as string in one place and IsoDate[] in another.",
-    );
-    expect(() => two({ t: at("/q") }, { m: at("/q") })).toThrow(
-      "/q is used as string in one place and Record<string, string> in another.",
-    );
-    expect(() => two({ a: at("/q") }, { m: at("/q") })).toThrow(
-      "/q is used as IsoDate[] in one place and Record<string, string> in another.",
-    );
-    expect(() => two({ m: at("/q") }, { a: at("/q") })).toThrow(
-      "/q is used as Record<string, string> in one place and IsoDate[] in another.",
-    );
+    expect(() => two({ t: at("/q") }, { a: at("/q") })).toThrow("conflictingTypes: /q is used as");
+    expect(() => two({ t: at("/q") }, { m: at("/q") })).toThrow("conflictingTypes: /q is used as");
+    expect(() => two({ a: at("/q") }, { m: at("/q") })).toThrow("conflictingTypes: /q is used as");
+    expect(() => two({ m: at("/q") }, { a: at("/q") })).toThrow("conflictingTypes: /q is used as");
   });
 
   it("aComponentNoOneReachesIsStillTyped", () => {

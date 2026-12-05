@@ -34,7 +34,7 @@ function generated(): string {
 }
 
 describe("roux-surface-types", () => {
-  it("reportsATemplateChildListAsAnError", () => {
+  it("reportsATemplateWhoseChildIsMissing", () => {
     const template = {
       id: "items",
       components: [{ id: "root", component: "Column", children: { componentId: "row", path: "/people" } }],
@@ -42,7 +42,7 @@ describe("roux-surface-types", () => {
     const run = setup({ [JSON_FILE]: JSON.stringify(template) });
     expect(runSurfaceTypes([JSON_FILE], run.io)).toBe(1);
     expect(run.err).toEqual([
-      `${JSON_FILE}: root's children repeat /people as a template, which surfaces don't support yet; list the children by id.`,
+      `${JSON_FILE}: items is not a surface roux can type:\nmissingChild: root lists the child "row", which the surface doesn't define.`,
     ]);
     expect(run.written).toEqual({});
   });
@@ -142,7 +142,9 @@ describe("roux-surface-types", () => {
     const bad = JSON.stringify({ id: "items", components: [{ id: "g", component: "Grid" }] });
     const run = setup({ [JSON_FILE]: bad });
     expect(runSurfaceTypes([JSON_FILE], run.io)).toBe(1);
-    expect(run.err).toEqual([`${JSON_FILE}: g is a "Grid", which the catalog doesn't define.`]);
+    expect(run.err).toEqual([
+      `${JSON_FILE}: items is not a surface roux can type:\nunknownComponent: g is a "Grid", which the catalog doesn't define.`,
+    ]);
     expect(run.written).toEqual({});
   });
 

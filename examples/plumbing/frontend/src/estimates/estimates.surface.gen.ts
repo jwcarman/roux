@@ -13,12 +13,12 @@ export interface EstimatesSurfaceData {
   estimates: {
     data: {
       reference: string | null;
-      id: string;
       customerName: string | null;
       propertyLabel: string | null;
       status: string | null;
       expiresOn: IsoDate | null;
       total: Money | null;
+      id: string;
     }[];
     pagination: Pagination;
   };
