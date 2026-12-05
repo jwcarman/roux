@@ -1,0 +1,251 @@
+{
+  "id": "items",
+  "components": [
+    {
+      "id": "root",
+      "component": "Column",
+      "children": ["title", "counts", "filters", "table", "addCard"]
+    },
+    {
+      "id": "title",
+      "component": "Heading",
+      "text": "Items"
+    },
+    {
+      "id": "counts",
+      "component": "Row",
+      "children": ["openCard", "overdueCard", "todayCard"]
+    },
+    {
+      "id": "openCard",
+      "component": "Card",
+      "child": "openStat"
+    },
+    {
+      "id": "openStat",
+      "component": "Stat",
+      "label": "Open",
+      "value": {
+        "@path": "/counts/open"
+      }
+    },
+    {
+      "id": "overdueCard",
+      "component": "Card",
+      "child": "overdueStat"
+    },
+    {
+      "id": "overdueStat",
+      "component": "Stat",
+      "label": "Overdue",
+      "value": {
+        "@path": "/counts/overdue"
+      }
+    },
+    {
+      "id": "todayCard",
+      "component": "Card",
+      "child": "todayStat"
+    },
+    {
+      "id": "todayStat",
+      "component": "Stat",
+      "label": "Today",
+      "value": {
+        "@path": "/counts/today"
+      }
+    },
+    {
+      "id": "filters",
+      "component": "Card",
+      "child": "filterRow"
+    },
+    {
+      "id": "filterRow",
+      "component": "Row",
+      "children": ["search", "when", "status", "assignee"]
+    },
+    {
+      "id": "search",
+      "component": "TextField",
+      "label": "Search",
+      "value": {
+        "@path": "/itemsArgs/search"
+      }
+    },
+    {
+      "id": "when",
+      "component": "Select",
+      "label": "When",
+      "value": {
+        "@path": "/itemsArgs/when"
+      },
+      "options": [
+        {
+          "value": "all",
+          "label": "Any time"
+        },
+        {
+          "value": "overdue",
+          "label": "Overdue"
+        },
+        {
+          "value": "today",
+          "label": "Today"
+        },
+        {
+          "value": "week",
+          "label": "This week"
+        }
+      ]
+    },
+    {
+      "id": "status",
+      "component": "Select",
+      "label": "Status",
+      "value": {
+        "@path": "/itemsArgs/status"
+      },
+      "options": [
+        {
+          "value": "",
+          "label": "Any status"
+        },
+        {
+          "value": "open",
+          "label": "Open"
+        },
+        {
+          "value": "done",
+          "label": "Done"
+        }
+      ]
+    },
+    {
+      "id": "assignee",
+      "component": "Select",
+      "label": "Assigned to",
+      "value": {
+        "@path": "/itemsArgs/assignee"
+      },
+      "options": [
+        {
+          "value": "anyone",
+          "label": "Anyone"
+        },
+        {
+          "value": "me",
+          "label": "Mine"
+        }
+      ]
+    },
+    {
+      "id": "table",
+      "component": "DataTable",
+      "rows": {
+        "@path": "/items"
+      },
+      "pageIndex": {
+        "@path": "/itemsArgs/pageIndex"
+      },
+      "sortBy": {
+        "@path": "/itemsArgs/sortBy"
+      },
+      "sortDirection": {
+        "@path": "/itemsArgs/sortDirection"
+      },
+      "emptyText": "No items yet",
+      "columns": [
+        {
+          "header": "Day",
+          "field": "day",
+          "format": "date",
+          "sort": "DAY"
+        },
+        {
+          "header": "Time",
+          "field": "at",
+          "format": "time"
+        },
+        {
+          "header": "Title",
+          "field": "title",
+          "sort": "TITLE",
+          "link": {
+            "to": "/items/$itemId",
+            "params": {
+              "itemId": "id"
+            }
+          }
+        },
+        {
+          "header": "Assigned to",
+          "field": "assigneeNames",
+          "format": "list",
+          "sort": "ASSIGNEE"
+        },
+        {
+          "header": "Status",
+          "field": "status",
+          "format": "badge",
+          "tones": {
+            "Done": "success"
+          }
+        }
+      ]
+    },
+    {
+      "id": "addCard",
+      "component": "Card",
+      "title": "Add item",
+      "child": "addForm"
+    },
+    {
+      "id": "addForm",
+      "component": "Form",
+      "child": "addFields",
+      "submit": "add",
+      "actions": ["add"]
+    },
+    {
+      "id": "addFields",
+      "component": "Column",
+      "children": ["draftTitle", "draftDay"]
+    },
+    {
+      "id": "draftTitle",
+      "component": "TextField",
+      "label": "Title",
+      "value": {
+        "@path": "/draft/title"
+      }
+    },
+    {
+      "id": "draftDay",
+      "component": "DateTimeInput",
+      "label": "Day",
+      "type": "date",
+      "value": {
+        "@path": "/draft/day"
+      }
+    },
+    {
+      "id": "add",
+      "component": "Button",
+      "label": "Add item",
+      "action": {
+        "event": {
+          "name": "addItem",
+          "context": {
+            "title": {
+              "@path": "/draft/title"
+            },
+            "day": {
+              "@path": "/draft/day"
+            }
+          }
+        }
+      }
+    }
+  ]
+}

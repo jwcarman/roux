@@ -1,19 +1,21 @@
-// Test helper: a surface of the roux catalog's implementations, as a frame renders it.
+// Test helper: a surface of the roux catalog's implementations, as <Surface> renders it.
 import { A2uiSurface } from "@a2ui/react";
 import { MessageProcessor } from "@a2ui/web_core";
 import { act, render } from "@testing-library/react";
+import type { z } from "zod";
 import { CATALOG_ID } from "../a2ui";
 import { setOrganization, testOrganization } from "../organization";
 import { ThemeProvider } from "../theme";
-import type { z } from "zod";
 import { surfaceComponents } from "./components";
-import { FormRules, FormRulesContext } from "./formRules";
+import { FormRules } from "./formRules";
+import { SurfaceProviders } from "./Surface";
 
 const SURFACE = "test";
 
 /**
  * The surface's element, to render in whatever the test needs around it (a router), its data model's read and write,
- * and its fields' rules (`fieldRules`: each field's rule by component id, as <Surface> takes them from the contract).
+ * and its fields' rules (`fieldRules`: each field's rule by the path its value is bound to, as <Surface> takes them
+ * from the contract).
  */
 export function startSurface(
   components: Record<string, unknown>[],
@@ -33,13 +35,13 @@ export function startSurface(
   const rules = new FormRules(new Map(Object.entries(fieldRules)));
   return {
     element: (
-      <FormRulesContext.Provider value={rules}>
+      <SurfaceProviders rules={rules}>
         <A2uiSurface surface={surface} />
-      </FormRulesContext.Provider>
+      </SurfaceProviders>
     ),
     rules,
-    /** Shows the server's messages, by field component id, as a refused submit does. */
-    serverErrors: (errors: Record<string, string>) => act(() => rules.setErrors(new Map(Object.entries(errors)))),
+    /** Shows the server's messages, by field path, as a refused submit does. */
+    serverErrors: (errors: Record<string, string>) => act(() => rules.setErrors(errors)),
     read: (path: string): unknown => surface.dataModel.get(path),
     /** Calls `onChange` with each later change to the data at `path`. */
     watch: (path: string, onChange: (value: unknown) => void) => {

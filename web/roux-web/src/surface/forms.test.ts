@@ -1,14 +1,14 @@
 import { describe, expect, it } from "vitest";
 import type { SurfaceComponent, SurfaceJson } from "../a2ui/surfaceTypes";
-import itemsSurface from "../a2ui/testdata/items.surface.json";
+import itemsSurface from "./testdata/items.surface.json";
 import { z } from "zod";
 import { boolean, date, integer, list, id, moment, money, number, oneOf, text, time } from "../form/rules";
 import { checkForms, fieldsOfSubmits, formsOf } from "./forms";
 import type { Wiring } from "./bind";
 import { commandSchemas, contract } from "./testdata/items.contract";
 
-const title = { id: "title", component: "InputField", label: "Title", value: { "@path": "/draft/title" } };
-const day = { id: "day", component: "InputField", label: "Day", type: "date", value: { "@path": "/draft/day" } };
+const title = { id: "title", component: "TextField", label: "Title", value: { "@path": "/draft/title" } };
+const day = { id: "day", component: "DateTimeInput", label: "Day", type: "date", value: { "@path": "/draft/day" } };
 const add = (context: Record<string, unknown>, more: Record<string, unknown> = {}) => ({
   id: "add",
   component: "Button",
@@ -18,13 +18,16 @@ const add = (context: Record<string, unknown>, more: Record<string, unknown> = {
 });
 const BOTH = { title: { "@path": "/draft/title" }, day: { "@path": "/draft/day" } };
 
+/** A Form holding `components`: its fields in a Column, its first Button its submit, in its actions. */
 function surface(...components: Record<string, unknown>[]): SurfaceJson {
-  const ids = components.map((c) => c.id as string);
+  const buttons = components.filter((c) => c.component === "Button").map((c) => c.id as string);
+  const fields = components.filter((c) => c.component !== "Button").map((c) => c.id as string);
   return {
     id: "test",
     components: [
       { id: "root", component: "Column", children: ["form"] },
-      { id: "form", component: "Form", children: ids },
+      { id: "form", component: "Form", child: "fields", submit: buttons[0], actions: buttons },
+      { id: "fields", component: "Column", children: fields },
       ...(components as SurfaceComponent[]),
     ],
   };
@@ -57,23 +60,21 @@ describe("formsOf", () => {
       ]),
     });
     expect(addForm?.fields.map((f) => [f.componentId, f.kind, f.path])).toEqual([
-      ["draftTitle", "InputField", "/draft/title"],
-      ["draftDay", "InputField", "/draft/day"],
+      ["draftTitle", "TextField", "/draft/title"],
+      ["draftDay", "DateTimeInput", "/draft/day"],
     ]);
   });
 
-  it("finds a Form with no solid Button: a filter, with no submit", () => {
-    const filter = formsOf(itemsSurface).find((f) => f.formId === "filterForm");
-    expect(filter?.submit).toBeUndefined();
-    expect(filter?.fields.map((f) => f.componentId)).toEqual(["search", "when", "status", "assignee"]);
+  it("leaves filters, fields outside any Form, out", () => {
+    expect(formsOf(itemsSurface).map((f) => f.formId)).toEqual(["addForm"]);
   });
 
-  it("looks inside a Row in the Form, and skips an outline Button and a literal context entry", () => {
+  it("looks inside the Form's child and actions, takes the Button its submit names, and skips a literal context entry", () => {
     const forms = formsOf({
       id: "t",
       components: [
-        { id: "form", component: "Form", children: ["row"] },
-        { id: "row", component: "Row", children: ["title", "cancel", "add"] },
+        { id: "form", component: "Form", child: "row", submit: "add", actions: ["cancel", "add"] },
+        { id: "row", component: "Row", children: ["title"] },
         title,
         {
           id: "cancel",
@@ -88,8 +89,9 @@ describe("formsOf", () => {
     expect(forms).toEqual([
       {
         formId: "form",
+        submitId: "add",
         submit: { buttonId: "add", event: "addItem", inputs: new Map([["title", "/draft/title"]]) },
-        fields: [{ componentId: "title", kind: "InputField", path: "/draft/title" }],
+        fields: [{ componentId: "title", kind: "TextField", path: "/draft/title" }],
       },
     ]);
   });
@@ -101,14 +103,14 @@ describe("formsOf", () => {
 });
 
 describe("fieldsOfSubmits", () => {
-  it("maps each submit's inputs to the fields that send them; a filter has no submit", () => {
+  it("maps each submit's inputs to the paths of the fields that send them", () => {
     expect(fieldsOfSubmits(itemsSurface)).toEqual(
       new Map([
         [
           "addItem",
           new Map([
-            ["title", "draftTitle"],
-            ["day", "draftDay"],
+            ["title", "/draft/title"],
+            ["day", "/draft/day"],
           ]),
         ],
       ]),
@@ -117,14 +119,15 @@ describe("fieldsOfSubmits", () => {
 
   it("leaves out an input sent from a path no field holds", () => {
     const fromData = add({ title: { "@path": "/draft/title" }, day: { "@path": "/today" } });
-    expect(fieldsOfSubmits(surface(title, fromData)).get("addItem")).toEqual(new Map([["title", "title"]]));
+    expect(fieldsOfSubmits(surface(title, fromData)).get("addItem")).toEqual(new Map([["title", "/draft/title"]]));
   });
 
   it("skips a child id the surface lacks, and a template's children", () => {
     const forms = formsOf({
       id: "t",
       components: [
-        { id: "form", component: "Form", children: ["gone", "title", "list"] },
+        { id: "form", component: "Form", child: "fields", submit: "add" },
+        { id: "fields", component: "Column", children: ["gone", "title", "list"] },
         title,
         { id: "list", component: "Column", children: { path: "/rows", componentId: "title" } },
       ] as SurfaceComponent[],
@@ -134,21 +137,40 @@ describe("fieldsOfSubmits", () => {
 });
 
 describe("checkForms", () => {
+  it("refuses a Form whose submit names no Button inside it, naming the Form", () => {
+    const form = (submit?: string): SurfaceJson => ({
+      id: "t",
+      components: [
+        { id: "root", component: "Column", children: ["form", "outside"] },
+        { id: "form", component: "Form", child: "title", ...(submit && { submit }) },
+        title,
+        add(BOTH, { id: "outside" }),
+      ] as SurfaceComponent[],
+    });
+    const fix = 'set "submit" to the id of the Button that saves it, and put that Button in the Form\'s actions';
+    expect(() => checkForms(form("outside"), wiring())).toThrow(
+      `Form "form": its submit "outside" names no Button inside it; ${fix}`,
+    );
+    expect(() => checkForms(form(), wiring())).toThrow(
+      `Form "form": its submit null names no Button inside it; ${fix}`,
+    );
+  });
+
   it("passes a Form whose submit sends every field to its command", () => {
     expect(() => checkForms(surface(title, day, add(BOTH)), wiring())).not.toThrow();
     expect(() => checkForms(itemsSurface, wiring())).not.toThrow();
   });
 
-  it.each(["required", "@checks", "serverError"])("refuses a field's %s: rules come from the contract", (prop) => {
+  it.each(["required", "serverError"])("refuses a field's %s: rules come from the contract", (prop) => {
     expect(() => checkForms(surface({ ...title, [prop]: true }, day, add(BOTH)), wiring())).toThrow(
-      `InputField "title": "${prop}" is gone: a field's rules come from its command's input in the contract`,
+      `TextField "title": "${prop}" is gone: a field's rules come from its command's input in the contract`,
     );
   });
 
-  it("refuses a SelectField's serverError too, in or out of a Form", () => {
-    const select = { id: "pick", component: "SelectField", label: "Pick", serverError: { "@path": "/e" } };
+  it("refuses a Select's serverError too, in or out of a Form", () => {
+    const select = { id: "pick", component: "Select", label: "Pick", serverError: { "@path": "/e" } };
     expect(() => checkForms({ id: "t", components: [select] as SurfaceComponent[] }, wiring())).toThrow(
-      `SelectField "pick": "serverError" is gone: a field's rules come from its command's input in the contract`,
+      `Select "pick": "serverError" is gone: a field's rules come from its command's input in the contract`,
     );
   });
 
@@ -163,8 +185,6 @@ describe("checkForms", () => {
 
   it.each([
     ["text", text().max(9)],
-    ["date", date()],
-    ["time", time().optional()],
     ["choice", oneOf(["a", "b"])],
     ["id", id()],
   ])("passes a field sent as a %s input", (_, rule) => {
@@ -172,79 +192,88 @@ describe("checkForms", () => {
   });
 
   it.each([
-    ["a number", integer(), "NumberField"],
-    ["a number", number().optional(), "NumberField"],
-    ["a yes or no", boolean(), "CheckboxField"],
-    ["an amount of money", money(), "MoneyField"],
-    ["a moment", moment().optional(), "DateTimeField"],
+    ["date", date()],
+    ["time", time().optional()],
+  ])("passes a DateTimeInput of type %s sent as that input", (type, rule) => {
+    const at = { ...title, component: "DateTimeInput", type };
+    expect(() => checkForms(surface(at, day, add(BOTH)), takes(rule))).not.toThrow();
+  });
+
+  it.each([
+    ["a number", integer(), "NumberInput"],
+    ["a number", number().optional(), "NumberInput"],
+    ["a yes or no", boolean(), "Checkbox"],
+    ["an amount of money", money(), "MoneyInput"],
+    ["a moment", moment().optional(), 'DateTimeInput with "type": "datetime"'],
+    ["a date", date(), 'DateTimeInput with "type": "date"'],
   ])("refuses a text field sent as %s input, naming the field to draw", (kind, rule, draw) => {
     expect(() => checkForms(surface(title, day, add(BOTH)), takes(rule))).toThrow(
-      `InputField "title": addItem's "title" is ${kind}, which a field's text can't fill; draw a ${draw} for it`,
+      `TextField "title": addItem's "title" is ${kind}, which a TextField can't fill; draw a ${draw} for it`,
     );
   });
 
-  const estimate = { ...title, component: "NumberField" };
-  const done = { ...title, component: "CheckboxField" };
+  const estimate = { ...title, component: "NumberInput" };
+  const done = { ...title, component: "Checkbox" };
 
   it.each([
     ["an integer", estimate, integer()],
     ["an optional number", estimate, number().optional()],
     ["a yes or no", done, boolean()],
-  ])("passes a NumberField or CheckboxField sent as %s input", (_, field, rule) => {
+  ])("passes a NumberInput or Checkbox sent as %s input", (_, field, rule) => {
     expect(() => checkForms(surface(field, day, add(BOTH)), takes(rule))).not.toThrow();
   });
 
   it.each([
     ["text", text().max(9)],
     ["a yes or no", boolean()],
-  ])("refuses a NumberField sent as %s input", (kind, rule) => {
+  ])("refuses a NumberInput sent as %s input", (kind, rule) => {
     expect(() => checkForms(surface(estimate, day, add(BOTH)), takes(rule))).toThrow(
-      `NumberField "title": addItem's "title" is ${kind}, which a NumberField can't fill; it sends a number (integer or number in the contract)`,
+      `NumberInput "title": addItem's "title" is ${kind}, which a NumberInput can't fill; it sends a number (integer or number in the contract)`,
     );
   });
 
   it.each([
     ["text", text().max(9)],
     ["a number", integer()],
-  ])("refuses a CheckboxField sent as %s input", (kind, rule) => {
+  ])("refuses a Checkbox sent as %s input", (kind, rule) => {
     expect(() => checkForms(surface(done, day, add(BOTH)), takes(rule))).toThrow(
-      `CheckboxField "title": addItem's "title" is ${kind}, which a CheckboxField can't fill; it sends a yes or no (boolean in the contract)`,
+      `Checkbox "title": addItem's "title" is ${kind}, which a Checkbox can't fill; it sends a yes or no (boolean in the contract)`,
     );
   });
 
-  const price = { ...title, component: "MoneyField" };
-  const when = { ...title, component: "DateTimeField" };
+  const price = { ...title, component: "MoneyInput" };
+  const when = { ...title, component: "DateTimeInput", type: "datetime" };
 
   it.each([
     ["an amount of money", price, money()],
     ["an optional amount", price, money().optional()],
     ["a moment", when, moment()],
     ["an optional moment", when, moment().optional()],
-  ])("passes a MoneyField or DateTimeField sent as %s input", (_, field, rule) => {
+  ])("passes a MoneyInput or DateTimeInput sent as %s input", (_, field, rule) => {
     expect(() => checkForms(surface(field, day, add(BOTH)), takes(rule))).not.toThrow();
   });
 
   it.each([
     ["text", text().max(9)],
     ["a number", integer()],
-  ])("refuses a MoneyField sent as %s input", (kind, rule) => {
+  ])("refuses a MoneyInput sent as %s input", (kind, rule) => {
     expect(() => checkForms(surface(price, day, add(BOTH)), takes(rule))).toThrow(
-      `MoneyField "title": addItem's "title" is ${kind}, which a MoneyField can't fill; it sends an amount of money (money in the contract)`,
+      `MoneyInput "title": addItem's "title" is ${kind}, which a MoneyInput can't fill; it sends an amount of money (money in the contract)`,
     );
   });
 
   it.each([
     ["text", text().max(9)],
     ["a date", date()],
-  ])("refuses a DateTimeField sent as %s input", (kind, rule) => {
+  ])("refuses a datetime DateTimeInput sent as %s input", (kind, rule) => {
     expect(() => checkForms(surface(when, day, add(BOTH)), takes(rule))).toThrow(
-      `DateTimeField "title": addItem's "title" is ${kind}, which a DateTimeField can't fill; it sends a moment (moment in the contract)`,
+      `DateTimeInput "title": addItem's "title" is ${kind}, which a DateTimeInput can't fill; it sends a moment (moment in the contract)`,
     );
   });
 
   const people = {
     id: "people",
-    component: "MultiSelectField",
+    component: "CheckboxGroup",
     label: "People",
     value: { "@path": "/draft/people" },
     options: [],
@@ -260,7 +289,7 @@ describe("checkForms", () => {
     },
   });
 
-  it("passes a MultiSelectField sent as a list input", () => {
+  it("passes a CheckboxGroup sent as a list input", () => {
     expect(() => checkForms(surface(title, day, people, add(SENDS_PEOPLE)), takesPeople(list(id())))).not.toThrow();
   });
 
@@ -268,7 +297,7 @@ describe("checkForms", () => {
     const tags = { ...title, value: { "@path": "/draft/people" } };
     const sends = add({ title: { "@path": "/draft/people" }, day: { "@path": "/draft/day" } });
     expect(() => checkForms(surface(tags, day, sends), takes(list(id())))).toThrow(
-      `InputField "title": addItem's "title" is a list, which a field's text can't fill; draw a MultiSelectField for it`,
+      `TextField "title": addItem's "title" is a list, which a TextField can't fill; draw a CheckboxGroup for it`,
     );
   });
 
@@ -277,9 +306,9 @@ describe("checkForms", () => {
     ["a date", date()],
     ["a time", time()],
     ["a choice", oneOf(["a", "b"])],
-  ])("refuses a MultiSelectField sent as %s input", (kind, rule) => {
+  ])("refuses a CheckboxGroup sent as %s input", (kind, rule) => {
     expect(() => checkForms(surface(title, day, people, add(SENDS_PEOPLE)), takesPeople(rule))).toThrow(
-      `MultiSelectField "people": addItem's "people" is ${kind}, which a MultiSelectField can't fill; it sends a list (id[] in the contract)`,
+      `CheckboxGroup "people": addItem's "people" is ${kind}, which a CheckboxGroup can't fill; it sends a list (id[] in the contract)`,
     );
   });
 
@@ -337,14 +366,14 @@ describe("checkForms", () => {
 
   it("refuses a field its submit does not send", () => {
     expect(() => checkForms(surface(title, day, add({ title: { "@path": "/draft/title" } })), wiring())).toThrow(
-      `InputField "day": no submit of its Form sends /draft/day; add it to the submit's context, or move the field out of the Form`,
+      `DateTimeInput "day": no submit of its Form sends /draft/day; add it to the submit's context, or move the field out of the Form`,
     );
   });
 
   it("refuses two fields on one path", () => {
     const again = { ...day, id: "day2" };
     expect(() => checkForms(surface(title, day, again, add(BOTH)), wiring())).toThrow(
-      `InputField "day" and InputField "day2" are both bound to /draft/day; a path is one field's`,
+      `DateTimeInput "day" and DateTimeInput "day2" are both bound to /draft/day; a path is one field's`,
     );
   });
 
@@ -364,7 +393,7 @@ describe("checkForms", () => {
   it("refuses a field whose value is not bound to a path", () => {
     const literal = { ...title, value: "Milk" };
     expect(() => checkForms(surface(literal, day, add(BOTH)), wiring())).toThrow(
-      `InputField "title": its value is not bound to a path; bind it with { "@path": "/..." }`,
+      `TextField "title": its value is not bound to a path; bind it with { "@path": "/..." }`,
     );
   });
 

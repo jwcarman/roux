@@ -7,11 +7,12 @@ import { renderSurface, startSurface } from "../testSurface";
 import { CommandSuccesses, CommandSuccessesContext } from "./dialog";
 
 const newCustomer = [
-  { id: "root", component: "Row", justify: "spaceBetween", children: ["page"] },
+  { id: "root", component: "Row", children: ["page"] },
   { id: "page", component: "Text", text: "Customers" },
   { id: "add", component: "Dialog", label: "New customer", title: "Add a customer", children: ["addForm"] },
-  { id: "addForm", component: "Form", children: ["name", "save"] },
-  { id: "name", component: "InputField", label: "Name", value: { "@path": "/draft/name" } },
+  { id: "addForm", component: "Form", child: "addFields", submit: "save", actions: ["save"] },
+  { id: "addFields", component: "Column", children: ["name"] },
+  { id: "name", component: "TextField", label: "Name", value: { "@path": "/draft/name" } },
   {
     id: "save",
     component: "Button",
@@ -81,20 +82,18 @@ describe("Dialog", () => {
     expect(button("Correct times").className).not.toBe(button("Same").className);
   });
 
-  it("ends its Form with Cancel, then the Form's submit, at the bottom right", async () => {
+  it("ends with its own Cancel, after its Form's submit", async () => {
     renderDialog();
     await open();
     const dialog = await screen.findByRole("dialog");
 
-    const cancel = within(dialog).getByRole("button", { name: "Cancel" });
-    const footer = cancel.parentElement as HTMLElement;
     expect(
-      within(footer)
+      within(dialog)
         .getAllByRole("button")
-        .map((button) => button.textContent),
-    ).toEqual(["Cancel", "Add customer"]);
-    expect(getComputedStyle(footer).justifyContent).toBe("flex-end");
-    expect(cancel).toHaveAttribute("type", "button");
+        .map((button) => button.textContent)
+        .filter((text) => text === "Add customer" || text === "Cancel"),
+    ).toEqual(["Add customer", "Cancel"]);
+    expect(within(dialog).getByRole("button", { name: "Cancel" })).toHaveAttribute("type", "button");
   });
 
   it("closes on Cancel without sending anything", async () => {
@@ -197,12 +196,6 @@ describe("Dialog", () => {
     act(() => latest.succeeded("save"));
 
     await waitFor(() => expect(screen.getByRole("dialog")).toHaveAttribute("data-state", "closed"));
-  });
-
-  it("in a Row, takes its own width and lines up as a Button does", () => {
-    renderDialog();
-    const slot = screen.getByRole("button", { name: "New customer" }).closest("[data-row-slot]");
-    expect(slot).toHaveAttribute("data-row-button", "");
   });
 });
 

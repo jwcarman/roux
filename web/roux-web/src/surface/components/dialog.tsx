@@ -1,9 +1,9 @@
 // A Dialog: a button that opens its children over the page, closed again by a command its children send.
 import { Button, CloseButton, Dialog, Portal, VStack } from "@chakra-ui/react";
 import { LuPlus } from "react-icons/lu";
-import { createContext, useContext, useEffect, useRef, useState } from "react";
+import { createContext, useContext, useEffect, useState } from "react";
 import { rouxCatalog } from "../../a2ui";
-import { buildChildren, CloseDialogContext, defineComponent, useComponentId } from "./component";
+import { buildChildren, CloseDialogContext, defineComponent, useComponentId, useSurfaceModel } from "./component";
 
 const { Dialog: DialogApi } = rouxCatalog.apis;
 
@@ -32,19 +32,16 @@ const DialogC = defineComponent(DialogApi, ({ props, buildChild }) => {
   const [open, setOpen] = useState(false);
   // Made once, so the fields under it are not redrawn when it is.
   const [close] = useState(() => () => setOpen(false));
-  const body = useRef<HTMLDivElement>(null);
+  const { componentsModel } = useSurfaceModel();
   const successes = useContext(CommandSuccessesContext);
   const opens = useContext(DialogOpensContext);
   // A command sent from inside it (its Form's submit) closes it once it succeeds; one from elsewhere leaves it be.
   useEffect(
     () =>
       successes?.subscribe((source) => {
-        const inside = [...(body.current?.querySelectorAll<HTMLElement>("[data-component-id]") ?? [])].some(
-          (element) => element.dataset.componentId === source,
-        );
-        if (inside) setOpen(false);
+        if (descendants(componentsModel, id).has(source)) setOpen(false);
       }),
-    [successes],
+    [successes, componentsModel, id],
   );
   if (props.when === false) return null;
   return (
@@ -71,13 +68,18 @@ const DialogC = defineComponent(DialogApi, ({ props, buildChild }) => {
             <Dialog.Header>
               <Dialog.Title>{props.title}</Dialog.Title>
             </Dialog.Header>
-            <Dialog.Body ref={body}>
+            <Dialog.Body>
               <CloseDialogContext.Provider value={close}>
                 <VStack align="stretch" gap="4">
                   {buildChildren(props.children, buildChild)}
                 </VStack>
               </CloseDialogContext.Provider>
             </Dialog.Body>
+            <Dialog.Footer>
+              <Button variant="outline" onClick={close}>
+                Cancel
+              </Button>
+            </Dialog.Footer>
             <Dialog.CloseTrigger asChild>
               <CloseButton size="sm" aria-label="Close" />
             </Dialog.CloseTrigger>
@@ -87,5 +89,20 @@ const DialogC = defineComponent(DialogApi, ({ props, buildChild }) => {
     </Dialog.Root>
   );
 });
+
+/** Every component under `id`, by the children the surface's components name. */
+function descendants(
+  components: ReturnType<typeof useSurfaceModel>["componentsModel"],
+  id: string,
+  found = new Set<string>(),
+): Set<string> {
+  for (const child of components.getChildIds(id)) {
+    if (!found.has(child)) {
+      found.add(child);
+      descendants(components, child, found);
+    }
+  }
+  return found;
+}
 
 export const dialogComponents = [DialogC];

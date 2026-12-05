@@ -4,14 +4,16 @@
 import { A2uiSurface } from "@a2ui/react";
 import { CommandSuccesses, CommandSuccessesContext, DialogOpensContext } from "./components/dialog";
 import { DataModel, MessageProcessor, type ActionPayload } from "@a2ui/web_core";
-import { Button, Skeleton, Stack } from "@chakra-ui/react";
+import { Button, Skeleton, Stack, useChakraContext } from "@chakra-ui/react";
+import { A2uiChakraProvider, A2uiFormProvider } from "@jwcarman/a2ui-chakra";
 import { keepPreviousData, useQueries, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { useNavigate, useRouter, useRouterState } from "@tanstack/react-router";
-import { useEffect, useMemo, useReducer, useRef, useState } from "react";
+import { useEffect, useMemo, useReducer, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { z } from "zod";
 import { CATALOG_ID, type SurfaceJson } from "../a2ui";
 import { rangeOf, validDate, type CalendarViewName } from "../calendar/range";
-import { today } from "../organization/organization";
+import { organization, today } from "../organization/organization";
+import { fieldRules } from "../form/rules";
 import { ApiError, getJson, isSessionLost, sendJson } from "../api/client";
 import { refusalToast } from "../api/serverAction";
 import { useWidePage } from "../navigation/AppShell";
@@ -22,7 +24,7 @@ import { wiringOf, type Arg, type Binding, type CommandWiring, type Port, type U
 import { surfaceComponents } from "./components";
 import { copyOf, draftPlans, draftsOfDialogs, type DraftPlan } from "./drafts";
 import { checkForms, fieldsOfSubmits } from "./forms";
-import { FormRulesContext, formRulesOf, type FormRules } from "./formRules";
+import { asText, formRulesOf, type FormRules } from "./formRules";
 
 type Write = (path: string, value: unknown) => void;
 
@@ -242,10 +244,24 @@ function Answer({ data, path, write }: Readonly<{ data: unknown; path: string; w
   return null;
 }
 
-/** `value` as `rule` reads it (text trimmed, an optional blank as null), or as it is when the rule refuses it. */
-function readBy(rule: z.core.$ZodType, value: unknown): unknown {
-  const read = z.safeParse(rule, value);
+/** `held` (the value as a page's field holds it) as `rule` reads it, or `value` as it is when the rule refuses it. */
+function readBy(rule: z.core.$ZodType, held: unknown, value: unknown): unknown {
+  const read = z.safeParse(rule, held);
   return read.success ? read.data : value;
+}
+
+/** Each field of a submit (input → path) whose value breaks its rule: its message, by its path. */
+function brokenFields(
+  fields: Map<string, string> | undefined,
+  rules: FormRules,
+  read: (path: string) => unknown,
+): Record<string, string> {
+  const broken: Record<string, string> = {};
+  for (const path of fields?.values() ?? []) {
+    const message = rules.rulesFor(path)?.validate?.(read(path));
+    if (message !== undefined) broken[path] = message;
+  }
+  return broken;
 }
 
 /** The input a problem's field names: its first segment (`assigneeIds` for `assigneeIds.0`). */
@@ -293,7 +309,7 @@ function Live({
     checkPaging(surface, wiring);
     checkCalendars(surface, wiring);
     checkForms(surface, wiring);
-    const drafts = draftPlans(surface, wiring);
+    const drafts = draftPlans(wiring);
     return {
       ...start(surface, wiring, startSearch),
       rules: formRulesOf(surface, wiring),
@@ -305,11 +321,11 @@ function Live({
   const { model, read, write, first, rules, submits, drafts } = live;
   // Each draft's record, as its query last answered it.
   const [records] = useState(() => new Map<string, unknown>());
-  const copy = (draft: DraftPlan, record: unknown): void => write(draft.path, copyOf(draft, record));
+  const copy = (draft: DraftPlan, record: unknown): void => write(draft.path, copyOf(record));
   // A draft is copied from its record when the record first comes; later answers leave what is typed alone.
   const [onRecord] = useState(() => (path: string, record: unknown) => {
     records.set(path, record);
-    if (live.read(path) === undefined) live.write(path, copyOf(live.drafts.get(path) as DraftPlan, record));
+    if (live.read(path) === undefined) live.write(path, copyOf(record));
   });
   // A Dialog whose Form edits a draft opens on a fresh copy of its record: an edit cancelled before is gone.
   const [dialogOpens] = useState(() => ({
@@ -382,10 +398,20 @@ function Live({
 
   async function run(action: ActionPayload, event: CommandWiring) {
     const { shape } = wiring.contract.commands[event.command].input;
-    // Each entry as its input's rule reads it: text trimmed, an optional blank as null. One the rule refuses (the
-    // fields were checked, so not a field's) goes as it is, for the server to answer.
+    // A Form's fields are checked first: a field breaking its rule shows its message and nothing is sent.
+    const broken = brokenFields(submits.get(action.name), rules, read);
+    if (Object.keys(broken).length > 0) {
+      rules.setErrors(broken);
+      return;
+    }
+    // Each entry as its input's rule reads it (text trimmed, an optional blank as null, an amount's text as money),
+    // from the value as a page's field would hold it. One the rule refuses (the fields were checked, so not a
+    // field's) goes as it is, for the server to answer.
     const context = Object.fromEntries(
-      Object.entries(action.context).map(([key, value]) => [key, key in shape ? readBy(shape[key], value) : value]),
+      Object.entries(action.context).map(([key, value]) => [
+        key,
+        key in shape ? readBy(shape[key], asText(fieldRules.get(shape[key])?.kind, value), value) : value,
+      ]),
     );
     // A build that throws is the binding's mistake, not the server's refusal: it says so, naming the event.
     let input: unknown;
@@ -396,7 +422,7 @@ function Live({
       return;
     }
     // The last submit's messages go as this one starts, so the same message again shows again.
-    rules.setErrors(new Map());
+    rules.setErrors({});
     const key = keys.current.get(action.name) ?? crypto.randomUUID();
     keys.current.set(action.name, key);
     let answer: { result: unknown };
@@ -452,13 +478,13 @@ function Live({
         </Stack>
       )}
       {ready ? (
-        <FormRulesContext.Provider value={rules}>
+        <SurfaceProviders rules={rules}>
           <CommandSuccessesContext.Provider value={successes}>
             <DialogOpensContext.Provider value={dialogOpens}>
               <A2uiSurface surface={model} />
             </DialogOpensContext.Provider>
           </CommandSuccessesContext.Provider>
-        </FormRulesContext.Provider>
+        </SurfaceProviders>
       ) : (
         !failure && <Loading />
       )}
@@ -481,10 +507,10 @@ async function inOrder<T>(steps: readonly T[], run: (step: T) => unknown): Promi
 
 function showRefusal(error: unknown, fields: Map<string, string>, rules: FormRules): void {
   const problems = error instanceof ApiError ? (error.problem.errors ?? []) : [];
-  const placed = new Map<string, string>();
-  for (const [input, componentId] of fields) {
+  const placed: Record<string, string> = {};
+  for (const [input, path] of fields) {
     const said = problems.find((problem) => inputOf(problem.field) === input);
-    if (said) placed.set(componentId, said.message);
+    if (said) placed[path] = said.message;
   }
   rules.setErrors(placed);
   const unplaced = problems.filter((problem) => !fields.has(inputOf(problem.field)));
@@ -534,6 +560,23 @@ function UrlSync({ urls, live }: Readonly<{ urls: UrlPath[]; live: ReturnType<ty
     return () => subscriptions.forEach((subscription) => subscription.unsubscribe());
   }, [urls, live, navigate, router, page]);
   return null;
+}
+
+/**
+ * What a2ui-chakra's components read: the app's theme, the organization's locale, time zone and currency, and each
+ * field's rules and server error by its path.
+ */
+export function SurfaceProviders({ rules, children }: Readonly<{ rules: FormRules; children: ReactNode }>) {
+  const system = useChakraContext();
+  const errors = useSyncExternalStore(rules.subscribe, rules.errorsNow);
+  const { locale, timeZone, currency } = organization();
+  return (
+    <A2uiChakraProvider system={system} locale={locale} timeZone={timeZone} currency={currency ?? "USD"}>
+      <A2uiFormProvider rulesFor={rules.rulesFor} errors={errors} clearError={rules.clearError}>
+        {children}
+      </A2uiFormProvider>
+    </A2uiChakraProvider>
+  );
 }
 
 function Loading() {

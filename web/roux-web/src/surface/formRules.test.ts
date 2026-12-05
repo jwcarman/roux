@@ -1,10 +1,11 @@
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 import type { SurfaceJson } from "../a2ui/surfaceTypes";
-import itemsSurface from "../a2ui/testdata/items.surface.json";
-import { text } from "../form/rules";
+import { integer, money, text, time } from "../form/rules";
+import { setOrganization, testOrganization } from "../organization";
 import type { Wiring } from "./bind";
-import { FormRules, formRulesOf } from "./formRules";
+import { asText, FormRules, formRulesOf } from "./formRules";
+import itemsSurface from "./testdata/items.surface.json";
 import { commandSchemas, contract } from "./testdata/items.contract";
 
 const wiringWith = (events: Wiring["events"]): Wiring => ({
@@ -17,28 +18,43 @@ const wiringWith = (events: Wiring["events"]): Wiring => ({
 });
 const toAdd = { command: "addItem", build: (c: Record<string, unknown>) => c, onSuccess: [] };
 
+beforeEach(() => setOrganization(testOrganization()));
+
 describe("FormRules", () => {
-  it("shows what a rule says: required, and a longest text", () => {
+  it("shows what a rule says, by the field's path: required, and a longest text", () => {
     const rules = new FormRules(
       new Map<string, z.core.$ZodType>([
-        ["title", text().max(5)],
-        ["notes", text().optional()],
-        ["plain", z.string()],
+        ["/draft/title", text().max(5)],
+        ["/draft/notes", text().optional()],
+        ["/draft/plain", z.string()],
       ]),
     );
-    expect(rules.ruleOf("title")).toMatchObject({ required: true, maxLength: 5 });
-    expect(rules.ruleOf("notes")).toMatchObject({ required: false, maxLength: undefined });
+    expect(rules.rulesFor("/draft/title")).toMatchObject({ required: true, maxLength: 5 });
+    expect(rules.rulesFor("/draft/notes")).toMatchObject({ required: false, maxLength: undefined });
     // Not one of roux's rules: shown as required, as checkForms reads it.
-    expect(rules.ruleOf("plain")).toMatchObject({ required: true });
-    expect(rules.ruleOf("nothing")).toBeUndefined();
+    expect(rules.rulesFor("/draft/plain")).toMatchObject({ required: true });
+    expect(rules.rulesFor("/draft/nothing")).toBeUndefined();
   });
 
-  it("names the first problem with a value, and none for a field with no rule", () => {
-    const rules = new FormRules(new Map([["title", text().max(3)]]));
-    expect(rules.problemOf("title", " ")).toBe("Must not be blank");
-    expect(rules.problemOf("title", "abcd")).toBe("Must be between 1 and 3 characters");
-    expect(rules.problemOf("title", "abc")).toBeUndefined();
-    expect(rules.problemOf("search", "")).toBeUndefined();
+  it("checks a value as a page's field holds it, so a surface says what a page form says", () => {
+    const rules = new FormRules(
+      new Map<string, z.core.$ZodType>([
+        ["/t", text().max(3)],
+        ["/n", integer()],
+        ["/m", money().positive()],
+        ["/at", time()],
+      ]),
+    );
+    const check = (path: string, value: unknown) => rules.rulesFor(path)?.validate?.(value);
+    expect(check("/t", " ")).toBe("Must not be blank");
+    expect(check("/t", "abcd")).toBe("Must be between 1 and 3 characters");
+    expect(check("/t", undefined)).toBe(check("/t", ""));
+    expect(check("/t", "abc")).toBeUndefined();
+    expect(check("/n", 2)).toBeUndefined();
+    expect(check("/n", null)).toBe(check("/n", undefined));
+    expect(check("/m", { minorUnits: 15000, currency: "USD" })).toBeUndefined();
+    expect(check("/m", { minorUnits: 0, currency: "USD" })).toBe("Must be more than 0");
+    expect(check("/at", "09:30:00")).toBeUndefined();
   });
 
   it("tells its readers when the server's messages change, until they stop reading", () => {
@@ -46,34 +62,50 @@ describe("FormRules", () => {
     const told = vi.fn<() => void>();
     const stop = rules.subscribe(told);
 
-    rules.setErrors(new Map([["title", "Taken"]]));
-    expect(rules.errorOf("title")).toBe("Taken");
+    rules.setErrors({ "/draft/title": "Taken" });
+    expect(rules.errorsNow()).toEqual({ "/draft/title": "Taken" });
     expect(told).toHaveBeenCalledTimes(1);
 
-    rules.clearError("day");
+    rules.clearError("/draft/day");
     expect(told).toHaveBeenCalledTimes(1);
-    rules.clearError("title");
-    expect(rules.errorOf("title")).toBeUndefined();
+    rules.clearError("/draft/title");
+    expect(rules.errorsNow()).toEqual({});
     expect(told).toHaveBeenCalledTimes(2);
 
     stop();
-    rules.setErrors(new Map([["title", "Taken"]]));
+    rules.setErrors({ "/draft/title": "Taken" });
     expect(told).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe("asText", () => {
+  it("holds a value as a page's field does, by the rule's kind", () => {
+    expect(asText("money", { minorUnits: 15000, currency: "USD" })).toBe("150.00");
+    expect(asText("money", null)).toBe("");
+    expect(asText("number", 3)).toBe(3);
+    expect(asText("number", null)).toBeUndefined();
+    expect(asText("time", "14:30:00")).toBe("14:30");
+    expect(asText("text", undefined)).toBe("");
+    expect(asText("boolean", undefined)).toBe(false);
+    expect(asText("list", undefined)).toEqual([]);
+    expect(asText(undefined, { any: 1 })).toEqual({ any: 1 });
   });
 });
 
 describe("formRulesOf", () => {
   const surface = itemsSurface as SurfaceJson;
 
-  it("gives each field of a bound submit its input's rule, and a filter's fields none", () => {
+  it("gives each field of a bound submit its input's rule, by its path, and a filter's fields none", () => {
     const rules = formRulesOf(surface, wiringWith({ addItem: toAdd }));
-    expect(rules.ruleOf("draftTitle")?.rule).toBe(commandSchemas.addItem.shape.title);
-    expect(rules.ruleOf("draftDay")?.rule).toBe(commandSchemas.addItem.shape.day);
-    expect(rules.ruleOf("search")).toBeUndefined();
+    const title = rules.rulesFor("/draft/title");
+    expect(title?.required).toBe(true);
+    expect(title?.validate?.("")).toBe(z.safeParse(commandSchemas.addItem.shape.title, "").error?.issues[0].message);
+    expect(rules.rulesFor("/draft/day")).toBeDefined();
+    expect(rules.rulesFor("/itemsArgs/search")).toBeUndefined();
   });
 
   it("gives no rules to the fields of a submit left for later or bound to a page", () => {
-    expect(formRulesOf(surface, wiringWith({})).ruleOf("draftTitle")).toBeUndefined();
-    expect(formRulesOf(surface, wiringWith({ addItem: { navigate: "/" } })).ruleOf("draftTitle")).toBeUndefined();
+    expect(formRulesOf(surface, wiringWith({})).rulesFor("/draft/title")).toBeUndefined();
+    expect(formRulesOf(surface, wiringWith({ addItem: { navigate: "/" } })).rulesFor("/draft/title")).toBeUndefined();
   });
 });

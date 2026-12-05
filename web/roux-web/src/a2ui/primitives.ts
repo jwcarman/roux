@@ -40,8 +40,8 @@ const Dialog = component("Dialog")
   .describe(
     "A button (label, after a plus icon) that opens a dialog (title) over the page holding its children: how a list's page adds a " +
       'record ("New customer", holding the add Form). It closes when a command one of its Buttons sends ' +
-      "succeeds; Cancel, Escape and its close button close it without sending. Its Form's solid Button sits at the " +
-      "bottom right with a Cancel beside it, which the Dialog adds: give the Form no Cancel of its own. Put it in " +
+      "succeeds; Cancel, Escape and its close button close it without sending. The Dialog adds the Cancel at its " +
+      "foot: give its Form no Cancel of its own, only its submit Button in the Form's actions. Put it in " +
       "the page's header Row, beside the Heading. when, bound to a yes-or-no value, shows it only while that is " +
       'true ({"@path": "/estimate/canEdit"}). A Dialog that acts on the record instead of adding one ("Schedule", ' +
       '"Correct times") is adds: false, which drops the plus; variant is a Button\'s (solid, outline, ghost).',

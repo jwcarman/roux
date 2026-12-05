@@ -27,11 +27,11 @@ const items: SurfaceJson = {
   components: [
     { id: "root", component: "Column", children: ["open", "filters", "table", "addForm", "supplier", "period"] },
     { id: "open", component: "Stat", label: "Open", value: at("/counts/open") },
-    { id: "filters", component: "Form", children: ["search", "status"] },
-    { id: "search", component: "InputField", label: "Search", value: at("/itemsArgs/search") },
+    { id: "filters", component: "Row", children: ["search", "status"] },
+    { id: "search", component: "TextField", label: "Search", value: at("/itemsArgs/search") },
     {
       id: "status",
-      component: "SelectField",
+      component: "Select",
       label: "Status",
       value: at("/itemsArgs/status"),
       options: [
@@ -48,10 +48,11 @@ const items: SurfaceJson = {
       sortDirection: at("/itemsArgs/sortDirection"),
       columns: [{ header: "Title", field: "title", sort: "TITLE" }],
     },
-    { id: "addForm", component: "Form", children: ["draftTitle", "draftDay", "draftNotes", "add"] },
-    { id: "draftTitle", component: "InputField", label: "Title", value: at("/draft/title") },
-    { id: "draftDay", component: "InputField", label: "Day", type: "date", value: at("/draft/day") },
-    { id: "draftNotes", component: "InputField", label: "Notes", value: at("/draft/notes") },
+    { id: "addForm", component: "Form", child: "addFields", submit: "add", actions: ["add"] },
+    { id: "addFields", component: "Column", children: ["draftTitle", "draftDay", "draftNotes"] },
+    { id: "draftTitle", component: "TextField", label: "Title", value: at("/draft/title") },
+    { id: "draftDay", component: "DateTimeInput", label: "Day", type: "date", value: at("/draft/day") },
+    { id: "draftNotes", component: "TextField", label: "Notes", value: at("/draft/notes") },
     {
       id: "add",
       component: "Button",
@@ -107,10 +108,10 @@ const cards: SurfaceJson = {
   id: "cards",
   components: [
     { id: "root", component: "Column", children: ["filters", "list"] },
-    { id: "filters", component: "Form", children: ["status"] },
+    { id: "filters", component: "Row", children: ["status"] },
     {
       id: "status",
-      component: "SelectField",
+      component: "Select",
       label: "Status",
       value: at("/itemsArgs/status"),
       options: [
@@ -718,16 +719,16 @@ describe("Surface", () => {
         invalidFields({ day: "Must not be in the past", title: "Taken", "title.0": "Not this one" }),
       ),
     );
-    const { container } = renderItems();
+    renderItems();
     await screen.findByText("Apples");
 
     await userEvent.click(screen.getByRole("button", { name: "Add item" }));
 
-    const under = (id: string) => container.querySelector(`[data-component-id="${id}"]`)?.textContent ?? "";
-    await waitFor(() => expect(under("draftDay")).toContain("Must not be in the past"));
-    expect(under("draftTitle")).toContain("Taken");
-    expect(under("draftTitle")).not.toContain("Not this one");
-    expect(under("draftTitle")).not.toContain("Must not be in the past");
+    const under = (label: RegExp) => screen.getByLabelText(label).closest('[data-part="root"]')?.textContent ?? "";
+    await waitFor(() => expect(under(/^Day/)).toContain("Must not be in the past"));
+    expect(under(/^Title/)).toContain("Taken");
+    expect(under(/^Title/)).not.toContain("Not this one");
+    expect(under(/^Title/)).not.toContain("Must not be in the past");
   });
 
   it("theSameProblemOnTheNextSubmitShowsAgain", async () => {
@@ -856,7 +857,7 @@ describe("Surface", () => {
       components: items.components.map((c) => (c.id === "draftTitle" ? { ...c, required: true } : c)),
     };
     expect(() => renderWithProviders(<Surface surface={required} binding={itemsBinding()} />)).toThrow(
-      `InputField "draftTitle": "required" is gone`,
+      `TextField "draftTitle": "required" is gone`,
     );
   });
 
