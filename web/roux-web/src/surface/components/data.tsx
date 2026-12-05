@@ -28,7 +28,7 @@ import type { ReactNode } from "react";
 import type { z } from "zod3";
 import { rouxCatalog } from "../../a2ui";
 import { TableView } from "../../table";
-import { defineComponent, formatValue, TONES, useComponentId, useSurfaceModel, type Tone } from "./layout";
+import { defineComponent, formatValue, TONES, useComponentId, useSurfaceModel, type Tone } from "./component";
 
 const { CardList: CardListApi, DataList: DataListApi, DataTable: DataTableApi } = rouxCatalog.apis;
 
@@ -50,7 +50,7 @@ const DELIVERY: { [state: string]: { words: string; tone: Tone } } = {
   delivered: { words: "Delivered", tone: "success" },
   sent: { words: "Sent", tone: "neutral" },
   sending: { words: "Sending", tone: "neutral" },
-  not_delivered: { words: "Not delivered", tone: "danger" },
+  not_delivered: { words: "Not delivered", tone: "error" },
 };
 
 /** A delivery state in roux's words and tone; a state roux does not know shows as it is, neutral. */
@@ -322,7 +322,7 @@ function ItemValue({ item, record }: Readonly<{ item: Items[number]; record: Rec
   );
   if (item.detail === undefined || isEmpty(record[item.detail])) return cell;
   const { words, tone } = shownAs(item, record[item.field]);
-  const alert = tone === "danger" || tone === "warning";
+  const alert = tone === "error" || tone === "warning";
   const color = alert ? `${TONES[tone]}.fg` : "fg.muted";
   const Icon = alert ? LuCircleAlert : LuInfo;
   return (

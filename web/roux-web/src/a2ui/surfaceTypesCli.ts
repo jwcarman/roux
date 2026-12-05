@@ -82,9 +82,15 @@ function generate(file: string, check: boolean, io: SurfaceTypesIo): boolean {
  * a value of the wrong kind): the page checks each component with the same schema and would refuse to draw.
  */
 function checkProps(surface: SurfaceJson): void {
-  const apis: Record<string, { schema: { safeParse(value: unknown): SafeParse } } | undefined> = rouxCatalog.apis;
+  const apis = new Map<string, { safeParse(value: unknown): SafeParse }>(
+    rouxCatalog.definition.collections.flatMap((collection) =>
+      collection.apis.map((api) => [api.name, api.schema as { safeParse(value: unknown): SafeParse }] as const),
+    ),
+  );
   for (const component of surface.components) {
-    const read = apis[component.component]?.schema.safeParse(component);
+    // A component's schema is its props: the id and the component name are the surface's, not the component's.
+    const props = Object.fromEntries(Object.entries(component).filter(([key]) => key !== "id" && key !== "component"));
+    const read = apis.get(component.component)?.safeParse(props);
     if (read !== undefined && !read.success) {
       const said = read.error.issues.map((issue) => `${issue.path.join(".")}: ${issue.message}`).join("; ");
       throw new Error(`${component.id} (${component.component}) is not what the catalog allows: ${said}`);

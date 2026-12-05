@@ -1,5 +1,9 @@
-// roux's A2UI primitives: the components the renderer implements and the drawing agent draws with. Everything above
-// them (composites, screens) is built from these.
+// roux's catalog: a2ui-chakra's components (and a2ui-chakra-charts' BarChart) for everything generic, and roux's own
+// six, which know roux's server: a page's paging and sorting, rows' links, a calendar's range, a dialog closed by a
+// command's success. roux's six are an a2ui-chakra extension, so the catalog is one document and one renderer.
+import { FAMILIES, defineChakraCatalog, type ChakraCatalogDefinition } from "@jwcarman/a2ui-chakra/catalog";
+import { BarChartApi, charts } from "@jwcarman/a2ui-chakra-charts/catalog";
+import { ROUX_VALUE_TYPES } from "./annotations";
 import {
   array,
   bindable,
@@ -7,14 +11,11 @@ import {
   children,
   component,
   date,
-  event,
   fieldOf,
   integer,
   literal,
   list,
   map,
-  nullable,
-  number,
   oneOf,
   optional,
   options,
@@ -22,68 +23,12 @@ import {
   record,
   text,
 } from "./builder";
-import { toA2ui } from "./translate";
+import { toA2ui, type A2uiCatalog } from "./translate";
 
 export const CATALOG_ID = "https://jwcarman.github.io/roux/a2ui/catalog-v1.json";
-export const CATALOG_VERSION = "0.14.0";
+export const CATALOG_VERSION = "0.15.0";
 
-const tone = oneOf(["neutral", "info", "success", "warning", "danger"]);
-const justify = optional(
-  literal(oneOf(["start", "center", "end", "spaceBetween", "spaceAround", "spaceEvenly", "stretch"])),
-);
-const align = optional(literal(oneOf(["start", "center", "end", "stretch"])));
-const weight = optional(literal(number));
-
-const Column = component("Column")
-  .prop("children", children())
-  .prop("gap", optional(literal(number)))
-  .prop("justify", justify)
-  .prop("align", align)
-  .childProp("weight", weight)
-  .describe(
-    "Stacks its children vertically. The usual root of a screen. " +
-      "justify places the children along the column (spaceBetween pushes them to the top and bottom); align lines " +
-      "them up across it. A child's weight (1, 2, ...) gives it that many shares of the spare height.",
-  )
-  .build();
-
-const Row = component("Row")
-  .prop("children", children())
-  .prop("gap", optional(literal(number)))
-  .prop("justify", justify)
-  .prop("align", align)
-  .childProp("weight", weight)
-  .describe(
-    "Lays its children side by side; wraps on narrow screens. Children share the width equally, unless justify is " +
-      "set: then each takes its own width and justify places them (end for buttons on the right, spaceBetween to " +
-      "push them to the edges). align lines them up vertically. A child's weight (1, 2, ...) gives it that many " +
-      "shares of the width. A Button in a Row takes its own width and lines up with the bottom of the fields beside it.",
-  )
-  .build();
-
-const Heading = component("Heading")
-  .prop("text", bindable(text))
-  .prop("size", optional(literal(oneOf(["sm", "md", "lg", "xl", "2xl"]))))
-  .describe("A heading. Use size xl for the screen's title (one per screen).")
-  .build();
-
-const Text = component("Text")
-  .prop("text", bindable(text))
-  .prop("muted", optional(literal(boolean)))
-  .describe("A paragraph. muted for secondary text such as a screen's one-line explanation.")
-  .build();
-
-const Card = component("Card")
-  .prop("title", optional(bindable(text)))
-  .prop("tone", optional(literal(oneOf(["neutral", "warning", "danger"]))))
-  .prop("children", children())
-  .prop("actions", optional(children()))
-  .describe(
-    'A bordered panel with an optional title; groups related content. tone colors the border: warning or danger for "needs attention" groups. ' +
-      "actions are Buttons or Dialogs drawn at the right of its header, beside the title: what adds to or acts on what " +
-      'the Card holds (a Properties Card\'s "New property" Dialog).',
-  )
-  .build();
+const tone = oneOf(["neutral", "info", "success", "warning", "error"]);
 
 const Dialog = component("Dialog")
   .prop("label", bindable(text))
@@ -100,32 +45,6 @@ const Dialog = component("Dialog")
       "the page's header Row, beside the Heading. when, bound to a yes-or-no value, shows it only while that is " +
       'true ({"@path": "/estimate/canEdit"}). A Dialog that acts on the record instead of adding one ("Schedule", ' +
       '"Correct times") is adds: false, which drops the plus; variant is a Button\'s (solid, outline, ghost).',
-  )
-  .build();
-
-const StatValue = param("V");
-const Stat = component("Stat")
-  .generic(StatValue)
-  .prop("label", bindable(text))
-  .prop("value", bindable(StatValue))
-  .prop("format", optional(literal(oneOf(["number", "money"]))))
-  .prop("tone", optional(literal(oneOf(["accent", "danger"]))))
-  .rule("value is money when format is money, otherwise a number")
-  .describe(
-    'One headline number with a label, e.g. "Customers 42". format money expects {minorUnits, currency}. tone colors the number: accent for the app color, danger for red; a zero or empty value stays plain, so danger on "Overdue" lights up only when something is overdue. Put each Stat in its own Card inside a Row.',
-  )
-  .build();
-
-const Button = component("Button")
-  .prop("label", bindable(text))
-  .prop("action", event())
-  .prop("variant", optional(literal(oneOf(["solid", "outline", "ghost"]))))
-  .prop("disabled", optional(bindable(boolean)))
-  .prop("when", optional(bindable(boolean)))
-  .describe(
-    "A button. Its action is an event the app handles (name it as a verb: saveCustomer, sendInvoice). when, bound " +
-      "to a yes-or-no value of the record, shows it only while that is true: what the record allows now " +
-      '({"@path": "/estimate/canSend"}), as a DataTable action\'s when does for a row.',
   )
   .build();
 
@@ -183,7 +102,7 @@ const DataTable = component("DataTable")
       "delivery for a contract field of kind delivery (roux_delivery's state): Delivered, Sent, Sending or " +
       "Not delivered, as a badge in roux's tones. " +
       'emptyText is what a column shows for a missing value (null, "" or an empty list), e.g. "All day" for a time column. ' +
-      'tones colors badges by value: {"Unassigned": "warning", "Done": "success"} (neutral, info, success, warning, danger). ' +
+      'tones colors badges by value: {"Unassigned": "warning", "Done": "success"} (neutral, info, success, warning, error). ' +
       "actions are buttons at the end of each row: each sends its event (a command the app binds) carrying row fields, " +
       'context {key: field}: {"label": "Remove", "event": "removeLine", "context": {"id": "id"}, "when": "canRemove"}; ' +
       "when names a yes-or-no field of the row, and the button shows only where it is true.",
@@ -256,132 +175,13 @@ const DataList = component("DataList")
   )
   .build();
 
-const ChartRow = param("T");
-const BarChart = component("BarChart")
-  .generic(ChartRow)
-  .prop("rows", bindable(array(ChartRow)))
-  .prop("x", literal(fieldOf(ChartRow)))
-  .prop("xFormat", optional(literal(oneOf(["text", "month", "date"]))))
-  .prop(
-    "series",
-    literal(
-      array(
-        record({
-          label: text,
-          field: fieldOf(ChartRow),
-          tone: optional(oneOf(["accent", "neutral", "info", "success", "warning", "danger"])),
-        }),
-      ),
-    ),
-  )
-  .prop("format", literal(oneOf(["number", "money"])))
-  .prop("stacked", optional(literal(boolean)))
-  .prop("emptyText", optional(bindable(text)))
-  .rule("every series field is money when format is money, otherwise a number")
-  .describe(
-    "Bars for a few numbers per label, from a lookup's list of rows (not a page): money by month, estimates won " +
-      "against lost. x names the field each bar group is labelled by; xFormat month writes a first-of-month date " +
-      "as its month, date as a date. Each series is one bar per row, its field a number (format number) or money " +
-      "(format money); tone colors it (accent, the app's color, for the first by default; success and danger for " +
-      "good and bad). stacked piles a row's series into one bar. Put it in a Card titled with what it shows; " +
-      "rows with nothing to show give emptyText.",
-  )
-  .build();
-
-const Form = component("Form")
-  .prop("children", children())
-  .describe(
-    "Holds input fields and the button that saves them. Every InputField must be inside a Form. " +
-      "Its one solid Button is its submit: its event's context sends each field's path as a command input, and a click " +
-      "or Enter in a field checks every field against its input's rule, then runs the action only if all pass. " +
-      "An outline or ghost Button (a Cancel) runs its own action and never on Enter.",
-  )
-  .build();
-
-const InputField = component("InputField")
-  .prop("label", bindable(text))
-  .prop("value", bindable(text))
-  .prop("type", optional(literal(oneOf(["text", "email", "tel", "url", "search", "date", "time"]))))
-  .prop("helperText", optional(bindable(text)))
-  .describe(
-    "A labelled text input bound to a data-model path, inside a Form. Its rules (required, length, format) are those " +
-      "of the command input its path is sent as by the Form's submit; the server's message for it shows under it.",
-  )
-  .build();
-
-const SelectField = component("SelectField")
-  .prop("label", bindable(text))
-  .prop("value", bindable(text))
-  .prop("options", bindable(options(text)))
-  .prop("placeholder", optional(literal(text)))
-  .prop("helperText", optional(bindable(text)))
-  .describe(
-    "A labelled drop-down of choices, bound to a data-model path. options is a list of {value, label} " +
-      "(literal, or bound to a list in the data). Must be inside a Form; its rules are its command input's, as InputField's.",
-  )
-  .build();
-
-const MultiSelectField = component("MultiSelectField")
-  .prop("label", bindable(text))
-  .prop("value", bindable(array(text)))
-  .prop("options", bindable(options(text)))
-  .prop("placeholder", optional(literal(text)))
-  .prop("helperText", optional(bindable(text)))
-  .describe(
-    "A labelled pick-several field: a search box, each choice a chip, bound to a data-model path holding a list. " +
-      "options is a list of {value, label} (literal, or bound to a list in the data). Must be inside a Form; its " +
-      "rules are its command input's, a list's.",
-  )
-  .build();
-
-const NumberField = component("NumberField")
-  .prop("label", bindable(text))
-  .prop("value", bindable(nullable(number)))
-  .prop("helperText", optional(bindable(text)))
-  .describe(
-    "A labelled number input bound to a data-model path holding a number, or null while empty. Must be inside a " +
-      "Form; its rules are its command input's, an integer or a number.",
-  )
-  .build();
-
-const CheckboxField = component("CheckboxField")
-  .prop("label", bindable(text))
-  .prop("value", bindable(boolean))
-  .prop("helperText", optional(bindable(text)))
-  .describe(
-    "A labelled checkbox bound to a data-model path holding true or false. Must be inside a Form; its rules are " +
-      "its command input's, a boolean.",
-  )
-  .build();
-
-const MoneyField = component("MoneyField")
-  .prop("label", bindable(text))
-  .prop("value", bindable(text))
-  .prop("helperText", optional(bindable(text)))
-  .describe(
-    "A labelled amount of money, typed as text beside the organization's currency symbol, bound to a data-model " +
-      "path holding that text. Must be inside a Form; its rules are its command input's, money.",
-  )
-  .build();
-
-const DateTimeField = component("DateTimeField")
-  .prop("label", bindable(text))
-  .prop("value", bindable(text))
-  .prop("helperText", optional(bindable(text)))
-  .describe(
-    "A labelled date and time, typed and shown in the organization's time zone, bound to a data-model path holding " +
-      'the instant (ISO, "2026-11-30T14:30:00.000Z") or "" while empty. Must be inside a Form; its rules are its ' +
-      "command input's, a moment.",
-  )
-  .build();
-
 const FilterChips = component("FilterChips")
   .prop("label", bindable(text))
   .prop("value", bindable(text))
   .prop("options", literal(options(text)))
   .describe(
     "One filter as a row of chips, one chosen at a time, bound to a data-model path; options is a list of " +
-      "{value, label}. Use for a short fixed list (up to about five); use SelectField for longer or growing " +
+      "{value, label}. Use for a short fixed list (up to about five); use Select for longer or growing " +
       "lists. Needs no Form.",
   )
   .build();
@@ -422,31 +222,72 @@ const Calendar = component("Calendar")
   )
   .build();
 
-/** roux's primitives, in the order the drawing prompt lists them. */
-export const PRIMITIVES = [
-  SelectField,
-  MultiSelectField,
-  NumberField,
-  CheckboxField,
-  MoneyField,
-  DateTimeField,
-  FilterChips,
-  CardList,
-  DataList,
-  BarChart,
-  Column,
-  Row,
-  Heading,
-  Text,
-  Card,
-  Dialog,
-  Stat,
-  Button,
-  DataTable,
-  Form,
-  InputField,
-  Calendar,
-] as const;
+/** roux's own components, in the order the drawing prompt lists them. */
+export const PRIMITIVES = [FilterChips, CardList, DataList, Dialog, DataTable, Calendar] as const;
 
-/** roux's catalog, translated for the A2UI SDK. */
-export const rouxCatalog = toA2ui(PRIMITIVES, { catalogId: CATALOG_ID, version: CATALOG_VERSION });
+/** The a2ui-chakra components roux draws with; every other a2ui-chakra component is left out. */
+const FROM_CHAKRA = new Set([
+  "Column",
+  "Row",
+  "Card",
+  "Heading",
+  "Text",
+  "TextField",
+  "NumberInput",
+  "MoneyInput",
+  "DateTimeInput",
+  "Checkbox",
+  "Select",
+  "CheckboxGroup",
+  "Form",
+  "Button",
+  "Stat",
+]);
+
+/** a2ui-chakra-charts' guidance, cut to the one chart roux offers. */
+function barChartInstructions(): string {
+  const lines = (charts.instructions ?? "").split("\n");
+  const lead = (lines[0] ?? "").replace(" Choose by the question:", "");
+  const bar = lines
+    .find((line) => line.startsWith("- BarChart:"))
+    ?.replace(/^- /, "")
+    .replace(/ BarList:.*$/, "");
+  const rest = lines.filter((line) => !line.startsWith("- ") && line !== lines[0]);
+  return [lead, bar, ...rest].filter((line) => line !== undefined && line !== "").join("\n");
+}
+
+const own = toA2ui(PRIMITIVES, { catalogId: CATALOG_ID, version: CATALOG_VERSION });
+
+const definition: ChakraCatalogDefinition = defineChakraCatalog({
+  id: CATALOG_ID,
+  dateTime: "instant",
+  excludeComponents: Object.values(FAMILIES)
+    .flatMap((family) => family.apis.map((api) => api.name))
+    .filter((name) => !FROM_CHAKRA.has(name)),
+  extensions: [
+    { ...charts, apis: [BarChartApi], instructions: barChartInstructions() },
+    {
+      name: "roux",
+      apis: own.componentApis,
+      instructions: PRIMITIVES.map((def) => `${def.name}: ${def.description}`).join("\n"),
+    },
+  ],
+});
+
+/**
+ * roux's catalog: its own six as web_core APIs, the a2ui-chakra definition the renderer and the drawing prompt are
+ * built from, and the A2UI document, carrying roux's typed definitions and valueSchema types.
+ */
+export const rouxCatalog: A2uiCatalog<typeof PRIMITIVES> & { definition: ChakraCatalogDefinition } = {
+  ...own,
+  definition,
+  document: {
+    ...definition.catalog.toJson(),
+    metadata: {
+      extensions: {
+        roux: { version: CATALOG_VERSION, components: [...PRIMITIVES] },
+        com_jwcarman_valueSchema: { version: "1", types: ROUX_VALUE_TYPES },
+      },
+    },
+  },
+};

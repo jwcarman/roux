@@ -7,7 +7,7 @@ import { CalendarView, type CalendarItemOf } from "../../calendar/CalendarView";
 import { rangeOf, validDate, type CalendarLayout, type CalendarViewName } from "../../calendar/range";
 import { useToday } from "../../organization/useToday";
 import { asRows, isServerPage } from "./data";
-import { defineComponent, formatValue, useComponentId, type Tone } from "./layout";
+import { defineComponent, formatValue, useComponentId, type Tone } from "./component";
 
 const { Calendar: CalendarApi } = rouxCatalog.apis;
 

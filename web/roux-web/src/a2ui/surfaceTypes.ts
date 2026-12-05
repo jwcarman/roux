@@ -69,6 +69,19 @@ function isRecord(schema: JsonSchema | undefined): boolean {
   return fields.some((field) => field !== "version");
 }
 
+/**
+ * Every path of the data required: an app's binding supplies them all, a query's result or a draft's first values,
+ * so a surface never reads a key that may be missing.
+ */
+function requireAll(schema: JsonSchema): void {
+  const properties = schema.properties as Record<string, JsonSchema> | undefined;
+  if (properties !== undefined) {
+    schema.required = Object.keys(properties);
+    Object.values(properties).forEach(requireAll);
+  }
+  if (typeof schema.items === "object" && schema.items !== null) requireAll(schema.items as JsonSchema);
+}
+
 /** Each component's bound paths, by path, for naming what binds an untyped one. */
 function bindersOf(components: SurfaceComponent[]): Map<string, string> {
   const binders = new Map<string, string>();
@@ -223,6 +236,7 @@ export function surfaceTypes(surface: SurfaceJson, catalog: CatalogDocument): st
     typed.set(path, type);
   }
 
+  requireAll(data);
   narrowSent(surface.components, data);
   const events = derived.events as Record<string, ObjectSchema>;
   allSent(events);

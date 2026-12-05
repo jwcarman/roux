@@ -38,8 +38,14 @@ export function typeOf(schema: JsonSchema, indent: string): string {
   if ("const" in schema) return JSON.stringify(schema.const);
   const types = (Array.isArray(schema.type) ? schema.type : [schema.type]).filter((t) => t !== undefined) as string[];
   if (types.length === 0) return "unknown";
-  const title = typeof schema.title === "string" && NAMED.has(schema.title) ? schema.title : undefined;
+  const title = typeof schema.title === "string" && NAMED.has(schema.title) ? schema.title : moneyShaped(schema);
   return unionOf(types.map((type) => (type === "null" ? "null" : (title ?? shapeOf(type, schema, indent)))));
+}
+
+/** "Money" for an untitled amount (a2ui-chakra's): an object of just minorUnits and currency. */
+function moneyShaped(schema: JsonSchema): string | undefined {
+  const keys = Object.keys(schema.properties ?? {}).sort();
+  return keys.join() === "currency,minorUnits" ? "Money" : undefined;
 }
 
 function shapeOf(type: string, schema: JsonSchema, indent: string): string {

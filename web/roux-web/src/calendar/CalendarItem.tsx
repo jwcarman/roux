@@ -3,7 +3,7 @@
 import { Box, Link as ChakraLink, Text } from "@chakra-ui/react";
 import { Link as RouterLink } from "@tanstack/react-router";
 import { formatTime } from "../dates/format";
-import { TONES, type Tone } from "../surface/components/layout";
+import { TONES, type Tone } from "../surface/components/component";
 
 /** An item, as the Calendar's adapter makes it from a row. `time` is `HH:mm` (or with seconds), null for all day. */
 export type CalendarItemOf = {

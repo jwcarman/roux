@@ -91,3 +91,17 @@ describe("two uses of one path (allOf)", () => {
     );
   });
 });
+
+describe("an amount without a title", () => {
+  it("is Money when it holds just minorUnits and currency", () => {
+    const amount = {
+      type: "object",
+      properties: { minorUnits: { type: "integer" }, currency: { type: "string", pattern: "^[A-Z]{3}$" } },
+      required: ["minorUnits", "currency"],
+    };
+    expect(typeOf(amount, "")).toBe("Money");
+    expect(typeOf({ ...amount, type: ["object", "null"] }, "")).toBe("Money | null");
+    const more = { ...amount, properties: { ...amount.properties, note: { type: "string" } } };
+    expect(typeOf(more, "")).not.toBe("Money");
+  });
+});

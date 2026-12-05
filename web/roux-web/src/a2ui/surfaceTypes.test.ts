@@ -26,9 +26,10 @@ import {
   param,
   type ComponentDef,
 } from "./builder";
-import { PRIMITIVES } from "./primitives";
+import { DRAWN } from "./testdata/drawnComponents";
 import type { CatalogDocument } from "@jwcarman/a2ui-surface-schema";
 import { surfaceTypes as typesOf, type SurfaceComponent, type SurfaceJson } from "./surfaceTypes";
+import { rouxCatalog } from "./primitives";
 import { toA2ui } from "./translate";
 
 /** The surface's types against a catalog of `defs`, as roux's own catalog document carries them. */
@@ -49,7 +50,7 @@ const table = (id: string, columns: unknown[], rows = "/rows"): SurfaceComponent
 const without = (component: SurfaceComponent, prop: string): SurfaceComponent =>
   Object.fromEntries(Object.entries(component).filter(([key]) => key !== prop)) as SurfaceComponent;
 const surface = (...components: SurfaceComponent[]): SurfaceJson => ({ id: "demo", components });
-const types = (...components: SurfaceComponent[]) => surfaceTypes(surface(...components), PRIMITIVES);
+const types = (...components: SurfaceComponent[]) => surfaceTypes(surface(...components), DRAWN);
 const rowsOf = (columns: unknown[]) => types(column("root", ["t"]), table("t", columns));
 
 const calendar = (extra: Record<string, unknown> = {}): SurfaceComponent => ({
@@ -193,7 +194,7 @@ describe("surfaceTypes", () => {
   it("typesTheItemsSurface", () => {
     const read = (name: string) => readFileSync(new URL(`testdata/${name}`, import.meta.url), "utf8");
     const items = JSON.parse(read("items.surface.json")) as SurfaceJson;
-    expect(surfaceTypes(items, PRIMITIVES)).toBe(read("items.surface.gen.ts"));
+    expect(surfaceTypes(items, DRAWN)).toBe(read("items.surface.gen.ts"));
   });
 
   it("aColumnFieldIsNullable", () => {
@@ -517,7 +518,7 @@ describe("surfaceTypes", () => {
 
   it("anIdThatIsNotAWordIsAnError", () => {
     for (const id of ["", "my-items", "1st"]) {
-      expect(() => surfaceTypes({ id, components: [] }, PRIMITIVES)).toThrow(
+      expect(() => surfaceTypes({ id, components: [] }, DRAWN)).toThrow(
         `Surface id "${id}" must be letters and digits, starting with a letter.`,
       );
     }
@@ -728,7 +729,7 @@ describe("surfaceTypes", () => {
           { id: "other", component: "Heading", text: { event: { name: "ghost" } } },
         ],
       },
-      [odd, ...PRIMITIVES],
+      [odd, ...DRAWN],
     );
     expect(out).toContain("  r: {\n    data: Record<string, never>[];");
     expect(out).not.toContain("ghost");
@@ -761,8 +762,31 @@ describe("surfaceTypes", () => {
     );
   });
 
+  it("typesASurfaceDrawnWithTheRealCatalogEveryPathRequired", () => {
+    const surface: SurfaceJson = {
+      id: "demo",
+      components: [
+        { id: "root", component: "Column", children: ["form", "owed"] },
+        { id: "form", component: "Form", child: "fields", submit: "save" },
+        { id: "fields", component: "Column", children: ["name", "save"] },
+        { id: "name", component: "TextField", label: "Name", value: at("/draft/name") },
+        {
+          id: "save",
+          component: "Button",
+          label: "Save",
+          action: { event: { name: "save", context: { name: at("/draft/name") } } },
+        },
+        { id: "owed", component: "Stat", label: "Owed", value: at("/owed"), format: "money" },
+      ],
+    };
+    const out = typesOf(surface, rouxCatalog.document as unknown as CatalogDocument);
+    expect(out).toContain('import type { Money } from "@jwcarman/roux-web/surface";');
+    expect(out).toContain("  owed: Money;\n  draft: {\n    name: string;\n  };\n");
+    expect(out).toContain("  save: {\n    name: string;\n  };\n");
+  });
+
   it("aSurfaceBindingNothingHasEmptyTypes", () => {
-    expect(surfaceTypes({ id: "plain", components: [] }, PRIMITIVES)).toBe(
+    expect(surfaceTypes({ id: "plain", components: [] }, DRAWN)).toBe(
       [
         "// Generated from plain.surface.json and the typed catalog. Do not edit.",
         "",
@@ -793,10 +817,10 @@ describe("surfaceTypes", () => {
 
   it("aSingleChildIsFollowed", () => {
     const props: ComponentDef["props"] = { content: { kind: "child", optional: false } };
-    const wrap = { ...PRIMITIVES[0], name: "Wrap", props };
+    const wrap = { ...DRAWN[0], name: "Wrap", props };
     const out = surfaceTypes(
       { id: "demo", components: [{ id: "root", component: "Wrap", content: "wanted" }, early, wanted] },
-      [wrap, ...PRIMITIVES],
+      [wrap, ...DRAWN],
     );
     firstIsWanted(out);
   });
@@ -804,7 +828,7 @@ describe("surfaceTypes", () => {
   it("aChildThatIsNotAnIdIsIgnored", () => {
     expect(() => types(column("root", [1, "wanted"] as unknown as string[]), wanted)).not.toThrow();
     const props: ComponentDef["props"] = { content: { kind: "child", optional: false } };
-    const wrap = { ...PRIMITIVES[0], name: "Wrap", props };
+    const wrap = { ...DRAWN[0], name: "Wrap", props };
     const loose = { id: "root", component: "Wrap", content: 1 };
     expect(() => surfaceTypes({ id: "demo", components: [loose] }, [wrap])).not.toThrow();
   });

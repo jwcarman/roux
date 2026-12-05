@@ -1,10 +1,11 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from "vitest";
-import { PRIMITIVES } from "../../a2ui";
+import { rouxCatalog } from "../../a2ui";
 import { surfaceComponents } from ".";
 
 describe("surfaceComponents", () => {
-  it("implements every primitive in the roux catalog", () => {
-    expect([...surfaceComponents.components.keys()].sort()).toEqual(PRIMITIVES.map((p) => p.name).sort());
+  it("implements every component in the roux catalog's document", () => {
+    const names = Object.keys(rouxCatalog.document.components as Record<string, unknown>);
+    expect([...surfaceComponents.components.keys()].sort()).toEqual(names.sort());
   });
 });

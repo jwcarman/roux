@@ -3,7 +3,7 @@ import { Button, CloseButton, Dialog, Portal, VStack } from "@chakra-ui/react";
 import { LuPlus } from "react-icons/lu";
 import { createContext, useContext, useEffect, useRef, useState } from "react";
 import { rouxCatalog } from "../../a2ui";
-import { buildChildren, CloseDialogContext, defineComponent, useComponentId } from "./layout";
+import { buildChildren, CloseDialogContext, defineComponent, useComponentId } from "./component";
 
 const { Dialog: DialogApi } = rouxCatalog.apis;
 

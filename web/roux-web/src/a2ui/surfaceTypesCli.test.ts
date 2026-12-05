@@ -51,23 +51,23 @@ describe("roux-surface-types", () => {
     const surface = {
       id: "items",
       components: [
-        { id: "root", component: "Form", children: ["search"] },
-        { id: "search", component: "InputField", label: "Search", type: "password", value: { "@path": "/q" } },
+        { id: "root", component: "Column", children: ["search"] },
+        { id: "search", component: "TextField", label: "Search", type: "search", value: { "@path": "/q" } },
       ],
     };
     const run = setup({ [JSON_FILE]: JSON.stringify(surface) });
     expect(runSurfaceTypes([JSON_FILE], run.io)).toBe(1);
     expect(run.err).toEqual([
-      `${JSON_FILE}: search (InputField) is not what the catalog allows: type: Invalid enum value. ` +
-        `Expected 'text' | 'email' | 'tel' | 'url' | 'search' | 'date' | 'time', received 'password'`,
+      `${JSON_FILE}: search (TextField) is not what the catalog allows: type: Invalid enum value. ` +
+        `Expected 'text' | 'email' | 'password' | 'multiline' | 'tel' | 'url', received 'search'`,
     ]);
     expect(run.written).toEqual({});
   });
 
-  it("takesASearchAndAUrlField", () => {
+  it("takesAPasswordAndAUrlField", () => {
     const field = (id: string, type: string) => ({
       id,
-      component: "InputField",
+      component: "TextField",
       label: id,
       type,
       value: { "@path": `/${id}` },
@@ -75,8 +75,8 @@ describe("roux-surface-types", () => {
     const surface = {
       id: "items",
       components: [
-        { id: "root", component: "Form", children: ["q", "site"] },
-        field("q", "search"),
+        { id: "root", component: "Column", children: ["q", "site"] },
+        field("q", "password"),
         field("site", "url"),
       ],
     };
@@ -107,7 +107,7 @@ describe("roux-surface-types", () => {
   it("writesTheGeneratedFileBesideTheSurface", () => {
     const run = setup({ [JSON_FILE]: SURFACE });
     expect(runSurfaceTypes([JSON_FILE], run.io)).toBe(0);
-    expect(run.written[GEN_FILE]).toContain("export interface ItemsSurfaceData {\n  n: number;\n}");
+    expect(run.written[GEN_FILE]).toContain("export interface ItemsSurfaceData {\n  n: string | number;\n}");
     expect(run.out).toEqual([`wrote ${GEN_FILE}`]);
     expect(run.err).toEqual([]);
   });

@@ -660,7 +660,7 @@ describe("DataList", () => {
     renderSurface(
       list([
         { label: "Owed", field: "owed", format: "money" },
-        { label: "Status", field: "status", format: "badge", tones: { Late: "danger" } },
+        { label: "Status", field: "status", format: "badge", tones: { Late: "error" } },
       ]),
       { customer },
     );
@@ -694,13 +694,13 @@ describe("DataList", () => {
     });
   });
 
-  it("marks a detail behind a warning or danger value as an alert, and behind any other value as information", () => {
+  it("marks a detail behind a warning or error value as an alert, and behind any other value as information", () => {
     renderSurface(
       list([
         { label: "Delivery", field: "delivery", format: "delivery", detail: "why" },
-        { label: "Status", field: "status", format: "badge", tones: { Late: "danger" }, detail: "why" },
+        { label: "Status", field: "status", format: "badge", tones: { Late: "error" }, detail: "why" },
         { label: "Stage", field: "status", format: "badge", tones: { Late: "warning" }, detail: "why" },
-        { label: "Plain", field: "status", tones: { Late: "danger" }, detail: "why" },
+        { label: "Plain", field: "status", tones: { Late: "error" }, detail: "why" },
         { label: "Untoned", field: "status", format: "badge", detail: "why" },
         { label: "Owed", field: "owed", format: "money", detail: "why" },
       ]),

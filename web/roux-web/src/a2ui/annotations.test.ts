@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { ROUX_VALUE_TYPES, valueSchemaOf } from "./annotations";
 import type { ComponentDef } from "./builder";
-import { PRIMITIVES } from "./primitives";
+import { DRAWN } from "./testdata/drawnComponents";
 
-const def = (name: string): ComponentDef => PRIMITIVES.find((d) => d.name === name) as ComponentDef;
+const def = (name: string): ComponentDef => DRAWN.find((d) => d.name === name) as ComponentDef;
 
 /** A table cell: typed by its record's format, null when empty. */
 const CELL_CASES = { date: "date", number: "number", money: "money", list: "textList", boolean: "boolean" };

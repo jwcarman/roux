@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from "vitest";
 import { contrastRatio } from "./brandPalette";
-import { TONES } from "../surface/components/layout";
+import { TONES } from "../surface/components/component";
 import { createThemeSystem, DEFAULT_THEME, PALETTES, type ShellTheme } from "./theme";
 
 type Mode = "light" | "dark";
