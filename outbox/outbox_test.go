@@ -10,18 +10,14 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/jwcarman/roux/outbox"
-	"github.com/jwcarman/roux/pgdb"
 	"github.com/jwcarman/roux/pgtest"
 )
 
 var noon = time.Date(2026, 12, 1, 12, 0, 0, 0, time.UTC)
 
-func migrated(t *testing.T, schema string) *pgxpool.Pool {
+func migrated(t *testing.T) *pgxpool.Pool {
 	t.Helper()
-	pool := pgtest.Pool(t, schema)
-	if err := pgdb.Migrate(context.Background(), pool, outbox.Migration); err != nil {
-		t.Fatal(err)
-	}
+	pool := pgtest.Pool(t, outbox.Migration)
 	return pool
 }
 
@@ -53,7 +49,7 @@ func update(t *testing.T, pool *pgxpool.Pool, id uuid.UUID, s outbox.Status, rea
 }
 
 func TestUpdateOnlyMovesForward(t *testing.T) {
-	pool := migrated(t, "outbox_forward")
+	pool := migrated(t)
 	id := message(t, pool, outbox.About{Kind: "estimate", ID: uuid.New()}, "email", "dana@example.com", noon)
 	update(t, pool, id, outbox.Delivered, "")
 	update(t, pool, id, outbox.Sent, "")
@@ -64,7 +60,7 @@ func TestUpdateOnlyMovesForward(t *testing.T) {
 }
 
 func TestUpdateBeforeSentStillLands(t *testing.T) {
-	pool := migrated(t, "outbox_early")
+	pool := migrated(t)
 	id := message(t, pool, outbox.About{Kind: "estimate", ID: uuid.New()}, "text", "+16145550142", noon)
 	update(t, pool, id, outbox.Delivered, "")
 	if got := status(t, pool, id); got != outbox.Delivered {
@@ -73,7 +69,7 @@ func TestUpdateBeforeSentStillLands(t *testing.T) {
 }
 
 func TestUpdateOfAnUnknownIDIsIgnored(t *testing.T) {
-	pool := migrated(t, "outbox_unknown")
+	pool := migrated(t)
 	id := message(t, pool, outbox.About{Kind: "estimate", ID: uuid.New()}, "email", "dana@example.com", noon)
 	update(t, pool, uuid.New(), outbox.Delivered, "")
 	if got := status(t, pool, id); got != outbox.Queued {
@@ -106,7 +102,7 @@ func text(s *string) string {
 }
 
 func TestDeliveryRollup(t *testing.T) {
-	pool := migrated(t, "outbox_rollup")
+	pool := migrated(t)
 	const email, phone = "dana@exmaple.com", "+16145550142"
 	bounced := "Email to dana@exmaple.com bounced"
 	cases := []struct {
@@ -161,7 +157,7 @@ func TestAboutCheck(t *testing.T) {
 }
 
 func TestTheLatestMessageWinsATieOnTheClock(t *testing.T) {
-	pool := migrated(t, "outbox_tie")
+	pool := migrated(t)
 	about := outbox.About{Kind: "estimate", ID: uuid.New()}
 	first := message(t, pool, about, "email", "dana@example.com", noon)
 	update(t, pool, first, outbox.Bounced, "mailbox does not exist")

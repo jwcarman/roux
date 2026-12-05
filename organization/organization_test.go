@@ -115,7 +115,7 @@ func TestCalendarChecksItsSettings(t *testing.T) {
 }
 
 func TestOrganizationEndpoint(t *testing.T) {
-	env := authntest.New(t, "organization")
+	env := authntest.New(t)
 	cal, err := organization.NewCalendar("America/New_York", "en-US", env.Clock.Now)
 	if err != nil {
 		t.Fatal(err)

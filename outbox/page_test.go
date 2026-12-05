@@ -25,9 +25,9 @@ type page struct {
 	replies []string
 }
 
-func inboxPage(t *testing.T, schema string) *page {
+func inboxPage(t *testing.T) *page {
 	t.Helper()
-	p := &page{mux: api.NewMux(), pool: migrated(t, schema)}
+	p := &page{mux: api.NewMux(), pool: migrated(t)}
 	p.inbox = &outbox.Inbox{Pool: p.pool, Clock: func() time.Time { return noon }}
 	outbox.InboxRoutes(p.mux, p.inbox, outbox.InboxActions{
 		Bounce: func(ctx context.Context, id uuid.UUID, address string) error {
@@ -70,7 +70,7 @@ func (p *page) serve(r *http.Request) *httptest.ResponseRecorder {
 }
 
 func TestTheInboxListsWhatWasSent(t *testing.T) {
-	p := inboxPage(t, "outbox_page_list")
+	p := inboxPage(t)
 	p.received(t, "email", "dana@example.com")
 	p.received(t, "text", "+16145550142")
 	w := p.serve(httptest.NewRequest(http.MethodGet, "/api/roux/inbox/messages?to=Dana@Example.com", nil))
@@ -88,7 +88,7 @@ func TestTheInboxListsWhatWasSent(t *testing.T) {
 }
 
 func TestTheInboxPageShowsEachMessage(t *testing.T) {
-	p := inboxPage(t, "outbox_page_html")
+	p := inboxPage(t)
 	p.received(t, "email", "dana@example.com")
 	p.received(t, "text", "+16145550142")
 	w := p.serve(httptest.NewRequest(http.MethodGet, "/api/roux/inbox", nil))
@@ -106,7 +106,7 @@ func TestTheInboxPageShowsEachMessage(t *testing.T) {
 }
 
 func TestTheInboxButtonsMoveTheMessage(t *testing.T) {
-	p := inboxPage(t, "outbox_page_actions")
+	p := inboxPage(t)
 	email, emailMsg := p.received(t, "email", "dana@example.com")
 	delivered, deliveredMsg := p.received(t, "email", "lee@example.com")
 	text, textMsg := p.received(t, "text", "+16145550142")

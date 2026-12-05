@@ -2,7 +2,6 @@ package pgdb_test
 
 import (
 	"context"
-	"net/url"
 	"os"
 	"strings"
 	"testing"
@@ -102,23 +101,14 @@ func TestOrder(t *testing.T) {
 	}
 }
 
-// schemaURL is the test database's URL in a schema of the test's own, made afresh: migrations
-// write schema_history, which other packages' tests write too when they share public.
-func schemaURL(t *testing.T, schema string) string {
+// emptyURL is the address of an empty database of the test's own, for a test that migrates it itself.
+func emptyURL(t *testing.T) string {
 	t.Helper()
-	pgtest.Pool(t, schema) // makes the schema, empty
-	u, err := url.Parse(pgtest.URL(t))
-	if err != nil {
-		t.Fatal(err)
-	}
-	q := u.Query()
-	q.Set("search_path", schema)
-	u.RawQuery = q.Encode()
-	return u.String()
+	return pgtest.Pool(t).Config().ConnString()
 }
 
 func TestMigrate(t *testing.T) {
-	dsn := schemaURL(t, "pgdb_migrate")
+	dsn := emptyURL(t)
 	ctx := context.Background()
 	pool, err := pgdb.Connect(ctx, dsn)
 	if err != nil {
@@ -177,7 +167,7 @@ func TestMigrate(t *testing.T) {
 // Several "instances" (each with its own pool) migrate at once. The SQL is not
 // idempotent, so any failure of mutual exclusion shows up as "already exists".
 func TestMigrateConcurrentInstances(t *testing.T) {
-	dsn := schemaURL(t, "pgdb_migrate_concurrent")
+	dsn := emptyURL(t)
 	ctx := context.Background()
 	admin, err := pgdb.Connect(ctx, dsn)
 	if err != nil {
@@ -222,7 +212,7 @@ func TestMigrateConcurrentInstances(t *testing.T) {
 // lock-table designs). The lock belongs to the database session, so when that
 // session dies, waiting instances proceed with no manual cleanup.
 func TestMigrateLockReleasedWhenHolderDies(t *testing.T) {
-	dsn := schemaURL(t, "pgdb_migrate_lock")
+	dsn := emptyURL(t)
 	ctx := context.Background()
 	pool, err := pgdb.Connect(ctx, dsn)
 	if err != nil {

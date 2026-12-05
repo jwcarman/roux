@@ -12,7 +12,7 @@ import (
 )
 
 func TestInboxKeepsEachMessage(t *testing.T) {
-	pool := migrated(t, "outbox_inbox")
+	pool := migrated(t)
 	clock := noon
 	inbox := &outbox.Inbox{Pool: pool, Clock: func() time.Time { return clock }}
 	ctx := context.Background()

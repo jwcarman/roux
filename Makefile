@@ -1,5 +1,5 @@
 # The checks, fastest first; the first failure stops the run.
-# Database tests use TEST_DATABASE_URL when set, otherwise a Postgres container each (needs Docker).
+# Database tests use TEST_DATABASE_URL when set, otherwise one Postgres container the run shares (needs Docker).
 
 # golangci-lint, exactly this version, downloaded the first time `make lint` needs it, so the lint
 # never depends on what a machine has installed. It is fetched once per machine, not per app: into

@@ -14,16 +14,12 @@ import (
 	"github.com/jwcarman/roux/authn"
 	"github.com/jwcarman/roux/authn/authntest"
 	"github.com/jwcarman/roux/authz"
-	"github.com/jwcarman/roux/pgdb"
 	"github.com/jwcarman/roux/pgtest"
 )
 
 func setup(t *testing.T) (*pgxpool.Pool, authz.Service) {
 	t.Helper()
-	pool := pgtest.Pool(t, "rbac")
-	if err := pgdb.Migrate(context.Background(), pool, authn.Migration, authz.Migration); err != nil {
-		t.Fatal(err)
-	}
+	pool := pgtest.Pool(t, authn.Migration, authz.Migration)
 	return pool, authz.Service{Pool: pool}
 }
 
@@ -186,10 +182,10 @@ func TestInvitableRoles(t *testing.T) {
 }
 
 func TestInvitableRolesEndpoint(t *testing.T) {
-	env := authntest.New(t, "rbac_endpoint")
+	env := authntest.New(t)
 	inv, _ := authz.NewInvitable([]string{"USER", "COACH"})
 	authz.RegisterInvitable(env.Mux, env.Host, inv)
-	empty := authntest.New(t, "rbac_endpoint_empty")
+	empty := authntest.New(t)
 	authz.RegisterInvitable(empty.Mux, empty.Host, authz.Invitable{})
 	env.Serve()
 	empty.Serve()

@@ -13,7 +13,7 @@ import (
 // roux-users gives every app to_money: a contract's money result is one column, to_money(minor_units, currency): pgx reads it into money.Money,
 // and a null amount (no minor units) into a nil *money.Money.
 func TestToMoneyIsAColumnPgxReadsIntoMoney(t *testing.T) {
-	a := rouxtest.New(t, "users_to_money")
+	a := rouxtest.New(t)
 	ctx := context.Background()
 	for _, stmt := range []string{
 		`create table priced (name text, price_minor_units bigint not null, price_currency text not null,

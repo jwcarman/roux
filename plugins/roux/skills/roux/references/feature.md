@@ -386,13 +386,10 @@ import (
 	"roux-app/internal/labels"
 )
 
-// setup is the labels' endpoints over a fresh schema, with Olive (OWNER) and Ada (USER) signed in.
+// setup is the labels' endpoints over a database of the test's own, with Olive (OWNER) and Ada (USER) signed in.
 func setup(t *testing.T) (owner, user *authntest.Browser) {
 	t.Helper()
-	a := rouxtest.New(t, "labels")
-	a.Role("USER") // the app's own role, before labels grants to it
-	a.Migrate(cqrs.Module{}.Migrations()...)
-	a.Migrate(labels.Module{}.Migrations()...)
+	a := rouxtest.New(t, rouxtest.Roles("USER"), cqrs.Module{}, labels.Module{})
 	cqrs.Mount(a.Kit(), labels.Endpoints(labels.Service{Clock: a.Clock.Now})...)
 	a.Serve()
 	return a.SignedIn(a.Person("Olive Owner", "OWNER")), a.SignedIn(a.Person("Ada Lovelace", "USER"))
@@ -502,8 +499,9 @@ func TestAnOwnerEditsALabelFromTheVersionTheyLoaded(t *testing.T) {
 }
 ```
 
-- `rouxtest.New(t, "labels")` is a fresh schema with roux's tables; `a.Role("USER")` creates the
-  app's role before the feature's migration grants to it. `a.Person(name, role)` makes a member,
+- `rouxtest.New(t, rouxtest.Roles("USER"), cqrs.Module{}, labels.Module{})` is a database of the
+  test's own with roux's tables, the app's role (before the feature's migration grants to it) and
+  the modules' migrations, copied from a template migrated once. `a.Person(name, role)` makes a member,
   `a.SignedIn(id)` a browser signed in as them; `Want(t, status, what)` fails with the body.
 - One test per behaviour: a success, the permission (`403`), each limit and `Validate` rule (`400`),
   each service rule, the list's filters, sorts and refusals. Nothing forces the Go paths, so write
@@ -537,9 +535,7 @@ import (
 )
 
 func TestTheListMatchesTheDatabase(t *testing.T) {
-	a := rouxtest.New(t, "labels")
-	a.Role("USER")
-	a.Migrate(labels.Module{}.Migrations()...)
+	a := rouxtest.New(t, rouxtest.Roles("USER"), labels.Module{})
 	if err := labels.List.Check(context.Background(), a.Pool); err != nil {
 		t.Fatal(err)
 	}
@@ -600,6 +596,6 @@ Run the skill's check script (SKILL.md, "Before you finish") until it ends `chec
 - A command without `cqrs.Module{}` turned on before the feature: the command log's table is
   missing and every command is a `500`.
 - A migration without `After: []string{"roux-users", "app-roles"}`, or `rouxtest.New` without
-  `a.Role("USER")` before `a.Migrate(...)`: the grant to `USER` silently grants nothing.
+  `rouxtest.Roles("USER")`: the grant to `USER` silently grants nothing.
 - A choice spelled differently in the contract and a page's options: a `400`.
 - Test data that breaks your own rules: read each body against the contract and `Validate`.

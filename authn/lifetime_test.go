@@ -10,7 +10,7 @@ import (
 )
 
 func TestASessionEndsAtItsLifetimeHoweverBusyItIs(t *testing.T) {
-	env := authntest.New(t, "authn_lifetime")
+	env := authntest.New(t)
 	env.Serve()
 	b := env.SignedIn(env.Identity())
 	// A request every 20 minutes keeps it from idling out; 12 hours in, it ends anyway.
@@ -23,7 +23,7 @@ func TestASessionEndsAtItsLifetimeHoweverBusyItIs(t *testing.T) {
 }
 
 func TestASessionLifetimeCanBeSet(t *testing.T) {
-	env := authntest.NewWithConfig(t, "authn_lifetime_set", authntest.NewClock(), func(c *authn.Config) {
+	env := authntest.NewWithConfig(t, authntest.NewClock(), func(c *authn.Config) {
 		c.SessionLifetime = time.Hour
 	}, nil)
 	env.Serve()
@@ -37,7 +37,7 @@ func TestASessionLifetimeCanBeSet(t *testing.T) {
 }
 
 func TestSigningInClearsSessionsDeadForAMonth(t *testing.T) {
-	env := authntest.New(t, "authn_purge")
+	env := authntest.New(t)
 	env.Serve()
 	id := env.Identity()
 	sessions := func() int {
@@ -61,7 +61,7 @@ func TestSigningInClearsSessionsDeadForAMonth(t *testing.T) {
 }
 
 func TestALongIdleTimeoutKeepsItsSessionsThroughAPurge(t *testing.T) {
-	env := authntest.NewWithConfig(t, "authn_purge_long", authntest.NewClock(), func(c *authn.Config) {
+	env := authntest.NewWithConfig(t, authntest.NewClock(), func(c *authn.Config) {
 		c.SessionTimeout = 45 * 24 * time.Hour
 		c.SessionLifetime = 90 * 24 * time.Hour
 	}, nil)

@@ -23,10 +23,7 @@ type fx struct {
 
 func setup(t *testing.T) *fx {
 	t.Helper()
-	a := rouxtest.New(t, "items")
-	a.Role("USER") // the app's own role (cmd/server's migration), before items grants to it
-	a.Migrate(cqrs.Module{}.Migrations()...)
-	a.Migrate(items.Module{}.Migrations()...)
+	a := rouxtest.New(t, rouxtest.Roles("USER"), cqrs.Module{}, items.Module{})
 	f := &fx{App: a, zone: "America/New_York"}
 	svc := items.Service{Clock: a.Clock.Now, Zone: func() string { return f.zone }}
 	cqrs.Mount(a.Kit(), items.Endpoints(svc)...)

@@ -16,7 +16,7 @@ var defaults = spa.Theme{AppName: "Acme Fitness", Palette: "gray", BrandColor: "
 
 func setup(t *testing.T) (*authntest.Env, theme.Service) {
 	t.Helper()
-	env := authntest.New(t, "theme", theme.Migration)
+	env := authntest.New(t, theme.Migration)
 	svc := theme.Service{Pool: env.Pool, Defaults: defaults, Clock: env.Clock.Now}
 	theme.Register(env.Mux, env.Host, svc)
 	return env, svc
@@ -233,7 +233,7 @@ func TestThePageCarriesTheSavedTheme(t *testing.T) {
 }
 
 func TestCurrentAnswersDefaultDepthWhenUnchosen(t *testing.T) {
-	env := authntest.New(t, "theme", theme.Migration)
+	env := authntest.New(t, theme.Migration)
 	d := defaults
 	d.Depth = "raised"
 	svc := theme.Service{Pool: env.Pool, Defaults: d, Clock: env.Clock.Now}

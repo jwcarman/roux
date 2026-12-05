@@ -15,10 +15,7 @@ import (
 // setup is the customers' endpoints over a fresh schema, with Olive (OWNER) and Pat (USER) signed in.
 func setup(t *testing.T) (*rouxtest.App, *authntest.Browser, *authntest.Browser) {
 	t.Helper()
-	a := rouxtest.New(t, "customers")
-	a.Role("USER")
-	a.Migrate(cqrs.Module{}.Migrations()...)
-	a.Migrate(customers.Module{}.Migrations()...)
+	a := rouxtest.New(t, rouxtest.Roles("USER"), cqrs.Module{}, customers.Module{})
 	cqrs.Mount(a.Kit(), customers.Endpoints(customers.Service{Clock: a.Clock.Now})...)
 	a.Serve()
 	return a, a.SignedIn(a.Person("Olive Owner", "OWNER")), a.SignedIn(a.Person("Pat Plumber", "USER"))

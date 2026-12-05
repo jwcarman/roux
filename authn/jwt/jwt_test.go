@@ -44,7 +44,7 @@ func setup(t *testing.T, tweak ...func(*jwt.Config)) *env {
 	if err != nil {
 		t.Fatal(err)
 	}
-	e := authntest.NewWith(t, "jwt", clock, []authn.Method{m, keys}, jwt.Migration, apikey.Migration)
+	e := authntest.NewWith(t, clock, []authn.Method{m, keys}, jwt.Migration, apikey.Migration)
 	who := func(w http.ResponseWriter, r *http.Request) error {
 		p := authn.PrincipalFrom(r.Context())
 		return api.JSON(w, 200, map[string]any{"identityId": p.IdentityID, "method": p.Method, "permissions": p.Permissions})

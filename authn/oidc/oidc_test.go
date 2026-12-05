@@ -85,7 +85,7 @@ func build(t *testing.T, secure bool, tweak ...func(*oidc.Config)) *env {
 	if err != nil {
 		t.Fatal(err)
 	}
-	e := authntest.NewWithConfig(t, "oidc", clock, func(c *authn.Config) { c.SecureCookies = secure }, []authn.Method{m}, oidc.Migration)
+	e := authntest.NewWithConfig(t, clock, func(c *authn.Config) { c.SecureCookies = secure }, []authn.Method{m}, oidc.Migration)
 	var h http.Handler = e.Mux
 	handler.Store(&h)
 	e.Server = srv

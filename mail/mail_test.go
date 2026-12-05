@@ -41,12 +41,9 @@ type world struct {
 	inbox  *outbox.Inbox
 }
 
-func setup(t *testing.T, schema string) world {
+func setup(t *testing.T) world {
 	t.Helper()
-	pool := pgtest.Pool(t, schema)
-	if err := pgdb.Migrate(context.Background(), pool, outbox.Migration, mail.Migration); err != nil {
-		t.Fatal(err)
-	}
+	pool := pgtest.Pool(t, outbox.Migration, mail.Migration)
 	clock := func() time.Time { return noon }
 	inbox := &outbox.Inbox{Pool: pool, Clock: clock}
 	o := outbox.New(outbox.Config{Clock: clock, PollOnly: true, Workers: 2})
@@ -100,7 +97,7 @@ func (w world) delivered(t *testing.T) []outbox.InboxMessage {
 }
 
 func TestAnEmailGoesOutOnceItsTransactionCommits(t *testing.T) {
-	w := setup(t, "mail_commit")
+	w := setup(t)
 	m := w.mailer(t, "")
 	estimateSent := mail.Define(files, "estimate-sent", sample)
 
@@ -138,7 +135,7 @@ func TestAnEmailGoesOutOnceItsTransactionCommits(t *testing.T) {
 }
 
 func TestAnEmailSentOutsideATransactionIsRefused(t *testing.T) {
-	w := setup(t, "mail_notx")
+	w := setup(t)
 	err := mail.Define(files, "estimate-sent", sample).Send(context.Background(), nil, w.mailer(t, ""), "dana@example.com", estimate, sample)
 	if !errors.Is(err, pgdb.ErrNoTransaction) {
 		t.Fatalf("want ErrNoTransaction, got %v", err)
@@ -153,7 +150,7 @@ func TestAnEmailWithNoMailerSaysWhereOneComesFrom(t *testing.T) {
 }
 
 func TestAnAddressThatIsNotOneIsRefused(t *testing.T) {
-	w := setup(t, "mail_bad_address")
+	w := setup(t)
 	err := mail.Define(files, "estimate-sent", sample).Send(context.Background(), w.begin(t), w.mailer(t, ""), "not an address", estimate, sample)
 	if err == nil || !strings.Contains(err.Error(), "not an address") {
 		t.Fatalf("want the address refused, got %v", err)
@@ -161,7 +158,7 @@ func TestAnAddressThatIsNotOneIsRefused(t *testing.T) {
 }
 
 func TestALayoutOfTheAppsOwnFramesEveryEmail(t *testing.T) {
-	w := setup(t, "mail_layout")
+	w := setup(t)
 	m := w.mailer(t, `<main>{{.App}}|{{template "body" .}}</main>`)
 	tx := w.begin(t)
 	if err := mail.Define(files, "estimate-sent", sample).Send(context.Background(), tx, m, "dana@example.com", estimate, sample); err != nil {
@@ -183,7 +180,7 @@ func TestALayoutWithNoBodyIsRefused(t *testing.T) {
 }
 
 func TestSendToASuppressedAddressIsRefused(t *testing.T) {
-	w := setup(t, "mail_suppressed")
+	w := setup(t)
 	if err := mail.Suppress(context.Background(), w.pool, "dana@exmaple.com", "mailbox does not exist", noon); err != nil {
 		t.Fatal(err)
 	}
@@ -198,7 +195,7 @@ func TestSendToASuppressedAddressIsRefused(t *testing.T) {
 }
 
 func TestSuppressionIgnoresCase(t *testing.T) {
-	w := setup(t, "mail_suppressed_case")
+	w := setup(t)
 	if err := mail.Suppress(context.Background(), w.pool, "Dana@Example.com", "mailbox does not exist", noon); err != nil {
 		t.Fatal(err)
 	}

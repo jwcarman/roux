@@ -342,11 +342,11 @@ func assemble(t *testing.T, k *app.Kit, mods ...app.Module) error {
 }
 
 // assembled runs the users module, with email sign-in, against a database of its own.
-func assembled(t *testing.T, schema string) (*app.Kit, error) {
+func assembled(t *testing.T) (*app.Kit, error) {
 	t.Helper()
 	e := emailLink(t)
 	k := kit()
-	k.Pool = pgtest.Pool(t, schema)
+	k.Pool = pgtest.Pool(t)
 	return k, assemble(t, k, e, app.UsersFromEnv(e))
 }
 
@@ -357,7 +357,7 @@ func TestTheUsersModuleSetsUpTheOrganizationAndTheFirstOwner(t *testing.T) {
 	t.Setenv("ORG_WEEK_START", "sunday")
 	t.Setenv("OWNER_EMAIL", "owner@example.test")
 	t.Setenv("OWNER_NAME", "Olive Owner")
-	k, err := assembled(t, "app_users_module")
+	k, err := assembled(t)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -376,14 +376,14 @@ func TestTheUsersModuleSetsUpTheOrganizationAndTheFirstOwner(t *testing.T) {
 func TestTheUsersModuleRefusesToStartWithNobodyToManageIt(t *testing.T) {
 	t.Setenv("OWNER_EMAIL", "")
 	t.Setenv("OWNER_NAME", "")
-	_, err := assembled(t, "app_users_no_owner")
+	_, err := assembled(t)
 	wantError(t, err, "OWNER_EMAIL", "OWNER_NAME")
 }
 
 func TestTheUsersModuleKeepsTheOwnerItHasWithoutOwnerSettings(t *testing.T) {
 	t.Setenv("OWNER_EMAIL", "owner@example.test")
 	t.Setenv("OWNER_NAME", "Olive Owner")
-	k, err := assembled(t, "app_users_owner_kept")
+	k, err := assembled(t)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -413,7 +413,7 @@ func TestTheUsersModuleRefusesWhatItCannotUse(t *testing.T) {
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			t.Setenv(c.key, c.value)
-			_, err := assembled(t, c.name)
+			_, err := assembled(t)
 			wantError(t, err, c.words)
 		})
 	}
@@ -438,13 +438,13 @@ func TestARoutesPermissionMustBeOneSomeRoleHolds(t *testing.T) {
 	t.Setenv("OWNER_NAME", "Olive Owner")
 	e := emailLink(t)
 	k := kit()
-	k.Pool = pgtest.Pool(t, "app_route_permissions")
+	k.Pool = pgtest.Pool(t)
 	err := assemble(t, k, e, app.UsersFromEnv(e), routeModule{"users.raed"})
 	wantError(t, err, `GET /api/notes needs "users.raed"`, "grant it to OWNER")
 
 	e = emailLink(t)
 	k = kit()
-	k.Pool = pgtest.Pool(t, "app_route_permissions")
+	k.Pool = pgtest.Pool(t)
 	if err := assemble(t, k, e, app.UsersFromEnv(e), routeModule{"users.read"}); err != nil {
 		t.Fatalf("a permission OWNER holds: %v", err)
 	}
@@ -501,7 +501,7 @@ func TestTheOwnersChoicesKeepWhileTheRestFollowTheLook(t *testing.T) {
 	e := emailLink(t)
 	k := kit()
 	k.DefaultTheme = spa.Friendly.Theme("Acme")
-	k.Pool = pgtest.Pool(t, "app_theme_look")
+	k.Pool = pgtest.Pool(t)
 	if err := assemble(t, k, e, app.UsersFromEnv(e)); err != nil {
 		t.Fatal(err)
 	}
@@ -519,7 +519,7 @@ func TestTheOwnersChoicesKeepWhileTheRestFollowTheLook(t *testing.T) {
 }
 
 func TestTheEmailModuleGivesTheKitItsMailerBeforeTheFeaturesMount(t *testing.T) {
-	k, _ := mounted(t, "app_mailer")
+	k, _ := mounted(t)
 	if k.Mail == nil {
 		t.Fatal("the kit has no mailer")
 	}

@@ -34,14 +34,7 @@ type fx struct {
 
 func setup(t *testing.T) *fx {
 	t.Helper()
-	a := rouxtest.New(t, "jobs")
-	a.Role("USER")
-	a.Role("PLUMBER")
-	a.Migrate(cqrs.Module{}.Migrations()...)
-	a.Migrate(customers.Module{}.Migrations()...)
-	a.Migrate(pricebook.Module{}.Migrations()...)
-	a.Migrate(estimates.Module{}.Migrations()...)
-	a.Migrate(jobs.Module{}.Migrations()...)
+	a := rouxtest.New(t, rouxtest.Roles("USER", "PLUMBER"), cqrs.Module{}, customers.Module{}, pricebook.Module{}, estimates.Module{}, jobs.Module{})
 	a.At(time.Date(2026, 12, 1, 15, 0, 0, 0, time.UTC))
 	k := a.Kit()
 	newYork, err := organization.NewCalendar("America/New_York", "en-US", a.Clock.Now)

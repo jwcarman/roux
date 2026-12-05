@@ -433,13 +433,10 @@ import (
 	"roux-app/internal/labels"
 )
 
-// setup is the labels' endpoints over a fresh schema, with Olive (OWNER) and Ada (USER) signed in.
+// setup is the labels' endpoints over a database of the test's own, with Olive (OWNER) and Ada (USER) signed in.
 func setup(t *testing.T) (owner, user *authntest.Browser) {
 	t.Helper()
-	a := rouxtest.New(t, "labels")
-	a.Role("USER") // the app's own role, before labels grants to it
-	a.Migrate(cqrs.Module{}.Migrations()...)
-	a.Migrate(labels.Module{}.Migrations()...)
+	a := rouxtest.New(t, rouxtest.Roles("USER"), cqrs.Module{}, labels.Module{})
 	cqrs.Mount(a.Kit(), labels.Endpoints(labels.Service{Clock: a.Clock.Now})...)
 	a.Serve()
 	return a.SignedIn(a.Person("Olive Owner", "OWNER")), a.SignedIn(a.Person("Ada Lovelace", "USER"))
@@ -549,8 +546,8 @@ func TestAnOwnerEditsALabelFromTheVersionTheyLoaded(t *testing.T) {
 }
 ```
 
-`rouxtest.New` is the feature over a fresh schema with roux's tables; `a.Role("USER")` makes the
-app's role before the feature's migration grants to it; `Person` is a member of the team in a role,
+`rouxtest.New` is the feature over a database of the test's own with roux's tables, the app's roles
+(`rouxtest.Roles("USER")`, made before the feature's migration grants to them) and the modules given; `Person` is a member of the team in a role,
 and `SignedIn` a browser signed in as them, with the CSRF token. One test per behaviour: a success,
 the permission, the input's rules, the service's rules, and the list's filters, sorts and refusals.
 [Testing](testing.md) says more.

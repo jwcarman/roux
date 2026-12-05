@@ -56,7 +56,7 @@ insert into thing values
 
 func setup(t *testing.T) *pgxpool.Pool {
 	t.Helper()
-	pool := pgtest.Pool(t, "paging")
+	pool := pgtest.Pool(t)
 	if _, err := pool.Exec(context.Background(), fixture); err != nil {
 		t.Fatal(err)
 	}

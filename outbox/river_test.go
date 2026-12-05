@@ -102,7 +102,7 @@ func read(t *testing.T, pool *pgxpool.Pool, id uuid.UUID) row {
 }
 
 func TestASentMessageIsDeliveredAfterCommit(t *testing.T) {
-	pool := migrated(t, "outbox_commit")
+	pool := migrated(t)
 	m := &mailbox{}
 	o := opened(t, pool, m)
 	started(t, o)
@@ -130,7 +130,7 @@ func TestASentMessageIsDeliveredAfterCommit(t *testing.T) {
 }
 
 func TestARolledBackSendSendsNothing(t *testing.T) {
-	pool := migrated(t, "outbox_rollback")
+	pool := migrated(t)
 	m := &mailbox{}
 	o := opened(t, pool, m)
 	started(t, o)
@@ -163,7 +163,7 @@ func committed(t *testing.T, pool *pgxpool.Pool, o *outbox.Outbox) uuid.UUID {
 }
 
 func TestAPermanentRefusalFailsAtOnce(t *testing.T) {
-	pool := migrated(t, "outbox_permanent")
+	pool := migrated(t)
 	m := &mailbox{fails: []error{outbox.Permanent(errors.New("invalid address"))}}
 	o := opened(t, pool, m)
 	started(t, o)
@@ -175,7 +175,7 @@ func TestAPermanentRefusalFailsAtOnce(t *testing.T) {
 }
 
 func TestATransientErrorIsRetried(t *testing.T) {
-	pool := migrated(t, "outbox_retry")
+	pool := migrated(t)
 	m := &mailbox{fails: []error{errors.New("connection reset")}}
 	o := opened(t, pool, m)
 	started(t, o)
@@ -201,7 +201,7 @@ func TestATransientErrorIsRetried(t *testing.T) {
 }
 
 func TestAJobSurvivesARestart(t *testing.T) {
-	pool := migrated(t, "outbox_restart")
+	pool := migrated(t)
 	first := &mailbox{}
 	never := opened(t, pool, first)
 	id := committed(t, pool, never)
@@ -218,7 +218,7 @@ func TestAJobSurvivesARestart(t *testing.T) {
 }
 
 func TestEnqueueRefusesAZeroAbout(t *testing.T) {
-	pool := migrated(t, "outbox_about")
+	pool := migrated(t)
 	o := opened(t, pool, &mailbox{})
 	tx, err := pool.Begin(context.Background())
 	if err != nil {
@@ -236,5 +236,29 @@ func TestEnqueueBeforeOpenNamesTheFix(t *testing.T) {
 	if _, err := o.EnqueueEmail(context.Background(), nil, estimate, "estimate-sent", outbox.Email{}); err == nil ||
 		!strings.Contains(err.Error(), "Open") {
 		t.Fatalf("got %v", err)
+	}
+}
+
+// River stamps a job with the app's clock, and Wait judges it due by that clock too: compared with
+// Postgres's now(), a container's clock a moment behind the app's made a message just queued look not
+// yet due, and Wait returned before it was sent.
+func TestWaitJudgesAMessageDueByTheAppsClock(t *testing.T) {
+	pool := migrated(t)
+	o := opened(t, pool, &mailbox{})
+	tx, err := pool.Begin(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	enqueue(t, o, tx)
+	if err := tx.Commit(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := pool.Exec(context.Background(), `update river_job set scheduled_at = $1`, time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 300*time.Millisecond)
+	defer cancel()
+	if err := o.Wait(ctx); err == nil {
+		t.Fatal("Wait returned with a message still waiting to be sent")
 	}
 }

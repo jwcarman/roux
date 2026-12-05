@@ -27,7 +27,6 @@ import (
 	"github.com/jwcarman/roux/authz"
 	"github.com/jwcarman/roux/mail"
 	"github.com/jwcarman/roux/outbox"
-	"github.com/jwcarman/roux/pgdb"
 	"github.com/jwcarman/roux/pgtest"
 )
 
@@ -115,10 +114,7 @@ type env struct {
 func setup(t *testing.T, mutate ...func(*emaillink.Config)) *env {
 	t.Helper()
 	ctx := context.Background()
-	pool := pgtest.Pool(t, "emaillink") // an empty schema of this package's own
-	if err := pgdb.Migrate(ctx, pool, authn.Migration, authz.Migration, emaillink.Migration, outbox.Migration); err != nil {
-		t.Fatal(err)
-	}
+	pool := pgtest.Pool(t, authn.Migration, authz.Migration, emaillink.Migration, outbox.Migration)
 
 	clk := &clock{t: time.Date(2026, 11, 24, 12, 0, 0, 0, time.UTC)}
 	out := &mailbox{}

@@ -145,7 +145,7 @@ func (m tableModule) Migrations() []pgdb.Migration {
 func (m tableModule) SignIn() authn.Method { return method{m.name} }
 
 func TestMigrationsAndSignInMethodsAreCollectedFromEveryModule(t *testing.T) {
-	pool := pgtest.Pool(t, "app")
+	pool := pgtest.Pool(t)
 	k := &app.Kit{Mux: api.NewMux(), AppName: "Acme", Pool: pool}
 	// "second" declares it runs after "first", though it is listed before it; a module may be
 	// listed twice under one migration (two modules sharing a schema is deduplicated by name).

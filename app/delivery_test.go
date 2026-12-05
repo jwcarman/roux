@@ -78,19 +78,19 @@ func TestAnUnknownMailProviderIsNamed(t *testing.T) {
 
 // mounted is the email and texts modules mounted on a fresh database, started and drained, with what
 // they logged.
-func mounted(t *testing.T, schema string) (*app.Kit, string) {
+func mounted(t *testing.T) (*app.Kit, string) {
 	t.Helper()
-	return mountedWith(t, schema, emailLink(t), 1)
+	return mountedWith(t, emailLink(t), 1)
 }
 
 // mountedWith is mounted for the email module e and an app that defines that many texts.
-func mountedWith(t *testing.T, schema string, e *app.EmailLink, texts int) (*app.Kit, string) {
+func mountedWith(t *testing.T, e *app.EmailLink, texts int) (*app.Kit, string) {
 	t.Helper()
 	s, err := app.SMSWith(e, texts)
 	if err != nil {
 		t.Fatal(err)
 	}
-	k := &app.Kit{Mux: api.NewMux(), AppName: "Acme", Pool: pgtest.Pool(t, schema)}
+	k := &app.Kit{Mux: api.NewMux(), AppName: "Acme", Pool: pgtest.Pool(t)}
 	if err := app.MigrateModules(context.Background(), k, e, s); err != nil {
 		t.Fatal(err)
 	}
@@ -111,7 +111,7 @@ func mountedWith(t *testing.T, schema string, e *app.EmailLink, texts int) (*app
 }
 
 func TestTheInboxWarnsAndTheLogNamesTheProviders(t *testing.T) {
-	_, out := mounted(t, "app_inbox_warn")
+	_, out := mounted(t)
 	for _, want := range []string{"level=WARN", "the inbox shows every email and text, sign-in links included, to anyone who can reach this server: use it only with test data",
 		"delivery", "email=inbox", "texts=inbox"} {
 		if !strings.Contains(out, want) {
@@ -121,7 +121,7 @@ func TestTheInboxWarnsAndTheLogNamesTheProviders(t *testing.T) {
 }
 
 func TestTheInboxIsServedWhenItIsTheProvider(t *testing.T) {
-	k, _ := mounted(t, "app_inbox_page")
+	k, _ := mounted(t)
 	for _, path := range []string{"/api/roux/inbox", "/api/roux/inbox/messages"} {
 		w := httptest.NewRecorder()
 		k.Mux.ServeHTTP(w, httptest.NewRequest(http.MethodGet, path, nil))
@@ -145,7 +145,7 @@ func TestNoInboxBehindHTTPSWhenNoProviderIsTheInbox(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	k, out := mountedWith(t, "app_no_inbox", e, 0)
+	k, out := mountedWith(t, e, 0)
 	for _, path := range []string{"/api/roux/inbox", "/api/roux/inbox/messages"} {
 		w := httptest.NewRecorder()
 		k.Mux.ServeHTTP(w, httptest.NewRequest(http.MethodGet, path, nil))

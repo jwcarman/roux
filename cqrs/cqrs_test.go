@@ -66,7 +66,7 @@ type world struct {
 // a fresh schema, with Ada holding the permission and Bo not.
 func setup(t *testing.T, endpoints ...cqrs.Endpoint) *world {
 	t.Helper()
-	a := rouxtest.New(t, "cqrs", cqrs.Module{}.Migrations()...)
+	a := rouxtest.New(t, cqrs.Module{})
 	a.Role("USER", thingsPermission)
 	a.Role("GUEST")
 	if _, err := a.Pool.Exec(context.Background(), `create table things (id serial primary key, title text not null)`); err != nil {
@@ -169,7 +169,7 @@ func (w *world) csrf(b *authntest.Browser, headers map[string]string) map[string
 func newKey() string { return uuid.NewString() }
 
 func TestMountPanicsOnADuplicateName(t *testing.T) {
-	a := rouxtest.New(t, "cqrs_dup", cqrs.Module{}.Migrations()...)
+	a := rouxtest.New(t, cqrs.Module{})
 	dup := cqrs.Lookup[cqrs.NoArgs, counts]{Name: "things", Permission: thingsPermission,
 		Run: func(context.Context, page.Querier, *authn.Principal, cqrs.NoArgs) (counts, error) {
 			return counts{}, nil
@@ -192,7 +192,7 @@ type mountStrayArgs struct {
 }
 
 func TestMountRefusesBadQueryArgs(t *testing.T) {
-	a := rouxtest.New(t, "cqrs_badargs", cqrs.Module{}.Migrations()...)
+	a := rouxtest.New(t, cqrs.Module{})
 	cases := map[string]struct {
 		endpoint cqrs.Endpoint
 		want     string
@@ -226,7 +226,7 @@ func TestModuleIsNamedAndMigratesAfterUsersWithTheLinksTable(t *testing.T) {
 }
 
 func TestMountRefusesAnEndpointWithNoPermission(t *testing.T) {
-	a := rouxtest.New(t, "cqrs_noperm", cqrs.Module{}.Migrations()...)
+	a := rouxtest.New(t, cqrs.Module{})
 	open := cqrs.Lookup[cqrs.NoArgs, counts]{Name: "open",
 		Run: func(context.Context, page.Querier, *authn.Principal, cqrs.NoArgs) (counts, error) {
 			return counts{}, nil

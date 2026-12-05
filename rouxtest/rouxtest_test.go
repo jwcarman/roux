@@ -19,7 +19,7 @@ var notes = pgdb.Migration{Name: "notes", Dir: ".", FS: fstest.MapFS{
 }}
 
 func TestATeamSignsInWithItsRolesPermissions(t *testing.T) {
-	a := rouxtest.New(t, "rouxtest_team", notes)
+	a := rouxtest.New(t, module{notes})
 	a.Role("COACH", "notes.read", "notes.write")
 	a.Role("PLAYER", "notes.read")
 	k := a.Kit()
@@ -43,7 +43,7 @@ func TestATeamSignsInWithItsRolesPermissions(t *testing.T) {
 }
 
 func TestAnOwnerHoldsEveryPermissionAndAPersonCanLeave(t *testing.T) {
-	a := rouxtest.New(t, "rouxtest_owner")
+	a := rouxtest.New(t)
 	a.Serve()
 	owner := a.Person("Olive Owner", authz.RoleOwner)
 	b := a.SignedIn(owner)
@@ -53,7 +53,7 @@ func TestAnOwnerHoldsEveryPermissionAndAPersonCanLeave(t *testing.T) {
 }
 
 func TestTheClockMovesToAMoment(t *testing.T) {
-	a := rouxtest.New(t, "rouxtest_clock")
+	a := rouxtest.New(t)
 	moment := time.Date(2026, 12, 1, 9, 30, 0, 0, time.UTC)
 	a.At(moment)
 	if !a.Clock.Now().Equal(moment) {
@@ -61,13 +61,14 @@ func TestTheClockMovesToAMoment(t *testing.T) {
 	}
 }
 
+// A feature's migration runs after the app's roles (After "app-roles"), as in the app: Roles makes them in
+// the template, so the grant lands.
 func TestAMigrationRunsAfterTheRolesItGrantsTo(t *testing.T) {
-	a := rouxtest.New(t, "rouxtest_later")
-	a.Role("USER")
-	a.Migrate(pgdb.Migration{Name: "grants", Dir: ".", FS: fstest.MapFS{
+	a := rouxtest.New(t, module{{Name: "grants", Dir: ".", After: []string{"app-roles"}, FS: fstest.MapFS{
 		"001_grants.sql": {Data: []byte(`insert into roux_role_permission (role_id, permission) select id, 'notes.read' from roux_role where name = 'USER';`)},
-	}})
+	}}}, rouxtest.Roles("USER", "O'Brien's crew"))
 	a.Serve()
+	a.Person("Ob", "O'Brien's crew")
 	r := a.SignedIn(a.Person("Pat", "USER")).Get("/api/roux/auth/me").Want(t, 200, "me").JSON(t)
 	if perms, _ := r["permissions"].([]any); len(perms) != 1 || perms[0] != "notes.read" {
 		t.Fatalf("permissions %v", r["permissions"])
@@ -77,10 +78,15 @@ func TestAMigrationRunsAfterTheRolesItGrantsTo(t *testing.T) {
 // The kit's organization is a test one: UTC, en-US, dealing in USD, its today the test clock's, so a contract
 // that takes money mounts.
 func TestTheKitsOrganizationDealsInUSDOnTheTestClock(t *testing.T) {
-	a := rouxtest.New(t, "rouxtest_org")
+	a := rouxtest.New(t)
 	a.At(time.Date(2026, 11, 30, 23, 30, 0, 0, time.UTC))
 	org := a.Kit().Organization()
 	if org.TimeZone != "UTC" || org.Locale != "en-US" || org.Currency == nil || *org.Currency != "USD" || org.Today != "2026-11-30" {
 		t.Errorf("organization = %+v", org)
 	}
 }
+
+// module is migrations of a module the test makes up.
+type module []pgdb.Migration
+
+func (m module) Migrations() []pgdb.Migration { return m }

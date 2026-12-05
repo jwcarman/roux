@@ -92,7 +92,7 @@ func setup(t *testing.T) *fx {
 	if err != nil {
 		t.Fatal(err)
 	}
-	env := authntest.NewWith(t, "users", clk, []authn.Method{email}, activity.Migration, emaillink.Migration, users.Migration, outbox.Migration)
+	env := authntest.NewWith(t, clk, []authn.Method{email}, activity.Migration, emaillink.Migration, users.Migration, outbox.Migration)
 	out.opened(t, env.Pool)
 	invitable, err := authz.NewInvitable([]string{"USER", "COACH"})
 	if err != nil {

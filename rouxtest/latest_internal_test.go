@@ -12,7 +12,7 @@ import (
 )
 
 func TestEmailBouncedForAnAddressNeverSentFails(t *testing.T) {
-	a := New(t, "rouxtest_never_sent")
+	a := New(t)
 	_, err := latestMessage(a, "email", "nobody@example.com")
 	if err == nil || !strings.Contains(err.Error(), "no email to nobody@example.com") {
 		t.Fatalf("got %v", err)
@@ -20,7 +20,7 @@ func TestEmailBouncedForAnAddressNeverSentFails(t *testing.T) {
 }
 
 func TestAnOutboxThatNeverSettlesFailsNamingIt(t *testing.T) {
-	a := New(t, "rouxtest_never_settles")
+	a := New(t)
 	if err := a.box.Stop(context.Background()); err != nil { // nothing will deliver what is queued now
 		t.Fatal(err)
 	}

@@ -334,14 +334,11 @@ An app doesn't write these by hand: its contract file is the one way to add an e
 
 ## Testing
 
-A feature's Go tests mount its endpoints over a fresh schema with `rouxtest`, the command log's
-migration first, and call them as signed-in browsers:
+A feature's Go tests mount its endpoints over a database of their own with `rouxtest`, the app's
+roles and the command log's module first, and call them as signed-in browsers:
 
 ```go
-a := rouxtest.New(t, "labels")
-a.Role("USER")
-a.Migrate(cqrs.Module{}.Migrations()...)
-a.Migrate(labels.Module{}.Migrations()...)
+a := rouxtest.New(t, rouxtest.Roles("USER"), cqrs.Module{}, labels.Module{})
 cqrs.Mount(a.Kit(), labels.Endpoints(labels.Service{Clock: a.Clock.Now})...)
 a.Serve()
 owner := a.SignedIn(a.Person("Olive Owner", "OWNER"))

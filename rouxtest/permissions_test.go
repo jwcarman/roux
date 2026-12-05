@@ -35,7 +35,7 @@ func runIn(tt rouxtest.T, fn func(rouxtest.T)) bool {
 }
 
 func TestTheGrantsMatchThePermissionsThereAre(t *testing.T) {
-	a := rouxtest.New(t, "rouxtest_grants")
+	a := rouxtest.New(t)
 	var roux []string
 	rows, err := a.Pool.Query(t.Context(), `select distinct permission from roux_role_permission order by 1`)
 	if err != nil {

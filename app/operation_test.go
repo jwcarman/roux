@@ -31,7 +31,7 @@ type counted struct {
 }
 
 func operations(t *testing.T) *counted {
-	env := authntest.New(t, "app_operations")
+	env := authntest.New(t)
 	c := &counted{env: env, metrics: sdkmetric.NewManualReader(), spans: tracetest.NewSpanRecorder()}
 	k := &app.Kit{Mux: env.Mux, Host: env.Host, MeterProvider: sdkmetric.NewMeterProvider(sdkmetric.WithReader(c.metrics))}
 	op := func(kind, name string) app.Operation { return app.Operation{Kind: kind, Name: name} }

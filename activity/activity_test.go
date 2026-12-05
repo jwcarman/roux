@@ -13,7 +13,6 @@ import (
 	"github.com/jwcarman/roux/activity"
 	"github.com/jwcarman/roux/authn"
 	"github.com/jwcarman/roux/page"
-	"github.com/jwcarman/roux/pgdb"
 	"github.com/jwcarman/roux/pgtest"
 )
 
@@ -42,10 +41,7 @@ func (notAStruct) Describe() string { return "Odd" }
 
 func setup(t *testing.T) *pgxpool.Pool {
 	t.Helper()
-	pool := pgtest.Pool(t, "activity")
-	if err := pgdb.Migrate(context.Background(), pool, authn.Migration, activity.Migration); err != nil {
-		t.Fatal(err)
-	}
+	pool := pgtest.Pool(t, authn.Migration, activity.Migration)
 	return pool
 }
 

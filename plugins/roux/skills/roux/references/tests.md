@@ -12,10 +12,13 @@ browsers, and time. The browser's tests are `screen-tests.md`.
 
 ## Names: Go (`github.com/jwcarman/roux/rouxtest`, `.../authn/authntest`)
 
-- `rouxtest.New(t, schema, migrations...)` → `*rouxtest.App`: a fresh schema with roux's tables;
-  the database is `TEST_DATABASE_URL`, or a PostgreSQL container per package (Docker). Then
-  `a.Role(name, permissions...)` (the app's roles; `OWNER` exists and holds everything),
-  `a.Migrate(feature.Module{}.Migrations()...)`, register the routes on `a.Kit()`, `a.Serve()`.
+- `rouxtest.New(t, rouxtest.Roles("USER"), cqrs.Module{}, feature.Module{})` → `*rouxtest.App`: a
+  database of the test's own with roux's tables, the app's roles and the modules' migrations, copied
+  from a template migrated once (milliseconds). The server is `TEST_DATABASE_URL`, or one PostgreSQL
+  container the run's packages share (Docker). A failed test keeps its database; its address is in
+  the log. Then `a.Role(name, permissions...)` to grant (`OWNER` exists and holds everything),
+  register the routes on `a.Kit()`, `a.Serve()`. `a.Migrate(...)` is only for migrations known once
+  the kit exists (the permissions test).
 - `a.Person(name, role)` → the member's id; `a.Deactivate(id)`; `a.SignedIn(id)` →
   `*authntest.Browser`; `a.Browser()` signed out.
 - `a.Clock` starts at 2026-11-24 12:00 UTC: pass `a.Clock.Now` as the module's clock;
@@ -37,10 +40,7 @@ A feature's Go test mounts its endpoints (`cqrs.Mount`) and calls them as the br
 
 ```go
 func TestTodayIsTheOrganizationsDay(t *testing.T) {
-	a := rouxtest.New(t, "items")
-	a.Role("USER")
-	a.Migrate(cqrs.Module{}.Migrations()...)
-	a.Migrate(items.Module{}.Migrations()...)
+	a := rouxtest.New(t, rouxtest.Roles("USER"), cqrs.Module{}, items.Module{})
 	svc := items.Service{Clock: a.Clock.Now, Zone: func() string { return "America/New_York" }}
 	cqrs.Mount(a.Kit(), items.Endpoints(svc)...)
 	a.Serve()
@@ -70,8 +70,8 @@ says so: read each test against `feature.md` step 5.
 
 ## Pitfalls
 
-- `a.Migrate(...)` before `a.Role("USER")`: the feature's grants to `USER` find no role, and the
-  `USER` browser gets `403` where it should get `200`.
+- `rouxtest.New` without `rouxtest.Roles("USER")`: the feature's grants to `USER` find no role, and
+  the `USER` browser gets `403` where it should get `200`.
 - A module built with `time.Now` instead of `a.Clock.Now`: `a.At` changes nothing.
 - Go tests only of the happy path: also test `404` for an unknown id and a non-UUID path id on each
   `GET`/`PUT`/`DELETE`, and that a deleted row is gone. The 100% gate covers TypeScript, not Go.

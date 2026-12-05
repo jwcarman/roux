@@ -54,7 +54,7 @@ func TestWithTwilioTheModuleServesItsSignedWebhook(t *testing.T) {
 	t.Setenv("TWILIO_ACCOUNT_SID", "AC123")
 	t.Setenv("TWILIO_AUTH_TOKEN", "token")
 	t.Setenv("SMS_FROM", "+16145550100")
-	k, out := mounted(t, "app_sms_twilio")
+	k, out := mounted(t)
 	w := httptest.NewRecorder()
 	k.Mux.ServeHTTP(w, httptest.NewRequest(http.MethodPost, "/api/roux/sms/twilio", strings.NewReader("Body=STOP")))
 	if w.Code != http.StatusForbidden {

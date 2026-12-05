@@ -175,8 +175,9 @@ roux's Agent Skill (`plugins/roux`) is the same knowledge written for an agent.
 make check             # gofmt, go vet, golangci-lint, and the tests (TEST_DATABASE_URL, or Docker)
 ```
 
-The database tests use `TEST_DATABASE_URL` when it is set, else a PostgreSQL container per package
-(testcontainers-go).
+The database tests use `TEST_DATABASE_URL` when it is set, else one PostgreSQL container the run's
+packages share (testcontainers-go). Each test gets its own database, copied from a template migrated
+once (pgtestdb).
 
 For the web packages, run in `web/` with `-w @jwcarman/roux-web` or `-w @jwcarman/create-roux-app`
 (after `npm ci` there and in `web/lint-tools`): `npm run format:check`, `lint`, `typecheck`,

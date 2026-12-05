@@ -43,10 +43,7 @@ type world struct {
 
 func setup(t *testing.T) world {
 	t.Helper()
-	pool := pgtest.Pool(t, "sms")
-	if err := pgdb.Migrate(context.Background(), pool, outbox.Migration, sms.Migration); err != nil {
-		t.Fatal(err)
-	}
+	pool := pgtest.Pool(t, outbox.Migration, sms.Migration)
 	clock := func() time.Time { return noon }
 	inbox := &outbox.Inbox{Pool: pool, Clock: clock}
 	o := outbox.New(outbox.Config{Clock: clock, PollOnly: true, Workers: 2})

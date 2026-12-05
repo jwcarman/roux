@@ -11,7 +11,6 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/jwcarman/roux/links"
-	"github.com/jwcarman/roux/pgdb"
 	"github.com/jwcarman/roux/pgtest"
 	"github.com/jwcarman/roux/problem"
 )
@@ -20,10 +19,7 @@ var noon = time.Date(2026, 12, 1, 12, 0, 0, 0, time.UTC)
 
 func setup(t *testing.T) *pgxpool.Pool {
 	t.Helper()
-	pool := pgtest.Pool(t, "links")
-	if err := pgdb.Migrate(context.Background(), pool, links.Migration); err != nil {
-		t.Fatal(err)
-	}
+	pool := pgtest.Pool(t, links.Migration)
 	return pool
 }
 

@@ -8,6 +8,21 @@ All notable changes to this project are documented in this file. The format foll
 
 ### Changed
 
+- **Each database test gets a database of its own, copied from a template** migrated once per set
+  of migrations (pgtestdb), in milliseconds rather than a migration run; a failed test keeps its
+  database and logs its address. Without `TEST_DATABASE_URL`, one PostgreSQL container serves every
+  package of a `go test` run (it was one per package). Northside Plumbing's test setup went from
+  about 300ms to about 55ms.
+- **Breaking**: `rouxtest.New(t, modules...)` takes the modules whose migrations the test needs, as
+  the app lists them, in place of a schema name and migrations: `rouxtest.New(t,
+  rouxtest.Roles("USER"), cqrs.Module{}, labels.Module{})`. **`rouxtest.Roles(names...)`** is the
+  app's roles as its `app-roles` migration makes them, so a feature's grants land and the template
+  holds everything. To upgrade, fold `a.Role("USER")` (without permissions) and each
+  `a.Migrate(x.Module{}.Migrations()...)` that follows `New` into its arguments. `a.Migrate` stays
+  for migrations known only once the kit exists (the permissions test).
+- **Breaking**: `pgtest.Pool(t, migrations...)` replaces `pgtest.Pool(t, schema)`, and
+  `authntest.New`, `NewWith` and `NewWithConfig` lose their schema argument.
+
 - **A phone number is one a text can go to**, and the contract's `phone` kind, roux-web's
   `phone()` and `sms.Number` take the same numbers: a North American one with its area code
   (`614-555-0142`), or any other with `+` and its country code (`+44 20 7946 0958`). Seven digits
@@ -15,6 +30,12 @@ All notable changes to this project are documented in this file. The format foll
   `problem.ValidPhone`: `Must have its area code, or + and its country code` (was
   `Is not in the expected format`). The form and the server now agree with texting, so a number a
   form takes is never refused when a text is sent. `contracts/phone.json` holds the cases.
+
+### Fixed
+
+- **`Outbox.Wait`** (and so `rouxtest`'s `Emails` and `Texts`) judges a message due by the app's
+  clock, as River does: compared with Postgres's, a database clock a moment behind the app's (a
+  container's) made a message just queued look not yet due, and a test read what was sent too soon.
 
 ### Removed
 

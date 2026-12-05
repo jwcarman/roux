@@ -32,7 +32,7 @@ func sendHello(t *testing.T, a *rouxtest.App, to string) error {
 }
 
 func TestTextsAreKeptForTheTest(t *testing.T) {
-	a := rouxtest.New(t, "rouxtest_texts")
+	a := rouxtest.New(t)
 	if err := sendHello(t, a, "614-555-0142"); err != nil {
 		t.Fatal(err)
 	}
@@ -43,7 +43,7 @@ func TestTextsAreKeptForTheTest(t *testing.T) {
 }
 
 func TestATextInOfStopOptsTheNumberOut(t *testing.T) {
-	a := rouxtest.New(t, "rouxtest_texts")
+	a := rouxtest.New(t)
 	a.TextIn("+16145550142", "STOP")
 	if err := sendHello(t, a, "614-555-0142"); !errors.Is(err, sms.ErrOptedOut) {
 		t.Fatalf("got %v", err)
@@ -58,7 +58,7 @@ func TestATextInOfStopOptsTheNumberOut(t *testing.T) {
 }
 
 func TestTextDeliveredMarksTheLatestText(t *testing.T) {
-	a := rouxtest.New(t, "rouxtest_text_delivered")
+	a := rouxtest.New(t)
 	for range 2 {
 		if err := sendHello(t, a, "614-555-0142"); err != nil {
 			t.Fatal(err)

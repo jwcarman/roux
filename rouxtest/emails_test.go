@@ -31,7 +31,7 @@ func sendWelcome(t *testing.T, a *rouxtest.App, to string) error {
 }
 
 func TestEmailsAreKeptForTheTest(t *testing.T) {
-	a := rouxtest.New(t, "rouxtest_emails")
+	a := rouxtest.New(t)
 	if err := sendWelcome(t, a, "dana@example.com"); err != nil {
 		t.Fatal(err)
 	}
@@ -42,7 +42,7 @@ func TestEmailsAreKeptForTheTest(t *testing.T) {
 }
 
 func TestEmailBouncedMarksTheMessageAndSuppresses(t *testing.T) {
-	a := rouxtest.New(t, "rouxtest_email_bounced")
+	a := rouxtest.New(t)
 	if err := sendWelcome(t, a, "dana@example.com"); err != nil {
 		t.Fatal(err)
 	}
@@ -56,7 +56,7 @@ func TestEmailBouncedMarksTheMessageAndSuppresses(t *testing.T) {
 }
 
 func TestEmailDeliveredMarksTheLatestEmail(t *testing.T) {
-	a := rouxtest.New(t, "rouxtest_email_delivered")
+	a := rouxtest.New(t)
 	if err := sendWelcome(t, a, "dana@example.com"); err != nil {
 		t.Fatal(err)
 	}

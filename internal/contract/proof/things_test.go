@@ -36,7 +36,7 @@ func setup(t *testing.T) (*rouxtest.App, *authntest.Browser) {
 // setupLinks serves the proof and hands back its service, for tests of what nobody signs in for.
 func setupLinks(t *testing.T) (*rouxtest.App, *proof.Service) {
 	t.Helper()
-	a := rouxtest.New(t, "contract_proof", cqrs.Module{}.Migrations()...)
+	a := rouxtest.New(t, cqrs.Module{})
 	a.Role("WRITER", proof.ThingsRead, proof.ThingsWrite)
 	svc := &proof.Service{Clock: a.Clock.Now}
 	cqrs.Mount(kitIn(t, a, "USD"), proof.Endpoints(svc)...)
@@ -278,7 +278,7 @@ func setupWith(t *testing.T) (*proof.Service, *authntest.Browser) {
 // setupIn is setupWith for an organization that deals in currency ("" for none).
 func setupIn(t *testing.T, currency money.Currency) (*proof.Service, *authntest.Browser) {
 	t.Helper()
-	a := rouxtest.New(t, "contract_proof", cqrs.Module{}.Migrations()...)
+	a := rouxtest.New(t, cqrs.Module{})
 	a.Role("WRITER", proof.ThingsRead, proof.ThingsWrite)
 	svc := &proof.Service{Clock: a.Clock.Now}
 	cqrs.Mount(kitIn(t, a, currency), proof.Endpoints(svc)...)

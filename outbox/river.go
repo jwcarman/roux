@@ -199,12 +199,14 @@ func (o *Outbox) enqueue(ctx context.Context, tx pgx.Tx, about About, name, chan
 }
 
 // Wait returns once no message is waiting or being delivered (a retry not yet due does not count), or
-// with ctx's error. Tests read what was sent after it.
+// with ctx's error. Tests read what was sent after it. A job is due by the app's clock, as River decides
+// it: River stamps scheduled_at with that clock, and a database whose clock runs a moment behind (a
+// container's) would take a message just queued for one not yet due.
 func (o *Outbox) Wait(ctx context.Context) error {
 	for {
 		var busy bool
 		err := o.pool.QueryRow(ctx, `select exists (select 1 from river_job
-			where state = 'running' or (state in ('available', 'scheduled', 'retryable') and scheduled_at <= now()))`).Scan(&busy)
+			where state = 'running' or (state in ('available', 'scheduled', 'retryable') and scheduled_at <= $1))`, time.Now()).Scan(&busy)
 		if err != nil {
 			return err
 		}

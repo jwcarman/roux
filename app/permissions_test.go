@@ -10,7 +10,7 @@ import (
 
 // Every permission roux's own migrations grant, and OWNER holding each.
 func TestRouxPermissionsAreTheOnesItsMigrationsGrant(t *testing.T) {
-	a := rouxtest.New(t, "app_permissions")
+	a := rouxtest.New(t)
 	a.Migrate(theme.Migration)
 	rouxtest.CheckGrants(t, a.Pool, app.RouxPermissions()...)
 }

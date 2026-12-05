@@ -29,38 +29,40 @@ real guard, its errors answered by roux, on PostgreSQL. Nothing is mocked.
 
 ### The database
 
-`pgtest` gives each test a fresh schema of its own on one PostgreSQL:
+`pgtest` gives each test a database of its own on one PostgreSQL:
 
-- with `TEST_DATABASE_URL` set (`postgres://app:app@localhost:5432/app`), that database;
-- otherwise a PostgreSQL container (`postgres:17-alpine`) started once per test package, on first
-  use, which needs Docker.
+- with `TEST_DATABASE_URL` set (`postgres://app:app@localhost:5432/app`), that server;
+- otherwise a PostgreSQL container (`postgres:17-alpine`) that every package of a `go test` run
+  shares, started by the first package that needs one and removed when the run ends. It needs Docker.
 
-A schema is named for the test (`rouxtest.New(t, "labels")`), dropped if an earlier run left one,
-and the pool's `search_path` is set to it, so tests never see each other's rows. Use a different
-name in each test package that runs at the same time.
+The first test to ask for a set of migrations migrates a template database once; every test then
+gets a copy of it, which takes milliseconds rather than a migration run. Tests never share a
+database, so they never see each other's rows. A test's database is dropped when it passes and kept
+when it fails: its address is in the test's log, to look at with `psql`.
 
 ### The app: `rouxtest.New`
 
 ```go
-// setup is the labels' endpoints over a fresh schema, with Olive (OWNER) and Ada (USER) signed in.
+// setup is the labels' endpoints over a database of the test's own, with Olive (OWNER) and Ada (USER) signed in.
 func setup(t *testing.T) (owner, user *authntest.Browser) {
 	t.Helper()
-	a := rouxtest.New(t, "labels")
-	a.Role("USER") // the app's own role, before labels grants to it
-	a.Migrate(cqrs.Module{}.Migrations()...)
-	a.Migrate(labels.Module{}.Migrations()...)
+	a := rouxtest.New(t, rouxtest.Roles("USER"), cqrs.Module{}, labels.Module{})
 	cqrs.Mount(a.Kit(), labels.Endpoints(labels.Service{Clock: a.Clock.Now})...)
 	a.Serve()
 	return a.SignedIn(a.Person("Olive Owner", "OWNER")), a.SignedIn(a.Person("Ada Lovelace", "USER"))
 }
 ```
 
-- `rouxtest.New(t, schema, migrations...)` migrates roux's tables (identities, roles, sign-in by
-  email, users, the activity log) and any migrations passed into a fresh schema.
+- `rouxtest.New(t, modules...)` is a database of the test's own with roux's tables (identities,
+  roles, sign-in by email, users, the activity log, the outbox) and the migrations of the modules
+  given, listed as the app lists them: `rouxtest.Roles("USER")` (the app's own roles, as its
+  `app-roles` migration makes them), `cqrs.Module{}` (its idempotency table) and the feature's
+  `Module{}`. A feature's migration runs after the roles it grants to, as in the app.
 - `a.Role(name, permissions...)` makes a role if there is none of that name and grants it the
-  permissions. `OWNER` exists already. Make the app's own roles (`USER`) **before** migrating a
-  feature whose migration grants to them, as the app's `app-roles` migration does.
-- `a.Migrate(migrations...)` runs more migrations: cqrs's (its idempotency table) and the feature's.
+  permissions. `OWNER` exists already.
+- `a.Migrate(migrations...)` runs migrations known only once the kit exists: the permissions test,
+  which builds the app's modules from `a.Kit()`. A feature's test passes its modules to `New`, where
+  the template holds them.
 - `a.Kit()` is the kit `cqrs.Mount` mounts the feature's queries and commands on, with the test's
   pool; `a.Serve()` starts the HTTP test server. Mount every endpoint before it.
 - `a.Person(name, role)` makes a member of the team (an identity, a user named `name`, an address,

@@ -39,7 +39,7 @@ func (c *Clock) Now() time.Time { c.mu.Lock(); defer c.mu.Unlock(); return c.t }
 // Advance moves the clock forward.
 func (c *Clock) Advance(d time.Duration) { c.mu.Lock(); defer c.mu.Unlock(); c.t = c.t.Add(d) }
 
-// Env is who on a mux over a fresh schema.
+// Env is who on a mux over a database of the test's own.
 type Env struct {
 	T      *testing.T
 	Pool   *pgxpool.Pool
@@ -53,29 +53,25 @@ type Env struct {
 // must hand the same clock to who and to the sign-in methods it builds.
 func NewClock() *Clock { return &Clock{t: time.Date(2026, 11, 24, 12, 0, 0, 0, time.UTC)} }
 
-// New migrates sign-in's and permissions' tables and the given migrations into a fresh schema named schema.
-// Register routes on e.Mux, then call e.Serve().
-func New(t *testing.T, schema string, migrations ...pgdb.Migration) *Env {
+// New is a database of the test's own with sign-in's and permissions' tables and the given migrations
+// (pgtest.Pool). Register routes on e.Mux, then call e.Serve().
+func New(t *testing.T, migrations ...pgdb.Migration) *Env {
 	t.Helper()
-	return NewWith(t, schema, NewClock(), nil, migrations...)
+	return NewWith(t, NewClock(), nil, migrations...)
 }
 
 // NewWith is New with the clock the test already shares with its sign-in methods,
 // and those methods mounted.
-func NewWith(t *testing.T, schema string, clk *Clock, methods []authn.Method, migrations ...pgdb.Migration) *Env {
+func NewWith(t *testing.T, clk *Clock, methods []authn.Method, migrations ...pgdb.Migration) *Env {
 	t.Helper()
-	return NewWithConfig(t, schema, clk, nil, methods, migrations...)
+	return NewWithConfig(t, clk, nil, methods, migrations...)
 }
 
 // NewWithConfig is NewWith with a say in roux's configuration: tune adjusts what the test
 // would otherwise get (the pool, the clock and the permissions are already set).
-func NewWithConfig(t *testing.T, schema string, clk *Clock, tune func(*authn.Config), methods []authn.Method, migrations ...pgdb.Migration) *Env {
+func NewWithConfig(t *testing.T, clk *Clock, tune func(*authn.Config), methods []authn.Method, migrations ...pgdb.Migration) *Env {
 	t.Helper()
-	pool := pgtest.Pool(t, schema)
-	all := append([]pgdb.Migration{authn.Migration, authz.Migration}, migrations...)
-	if err := pgdb.Migrate(context.Background(), pool, all...); err != nil {
-		t.Fatal(err)
-	}
+	pool := pgtest.Pool(t, append([]pgdb.Migration{authn.Migration, authz.Migration}, migrations...)...)
 	mux := api.NewMux()
 	cfg := authn.Config{Pool: pool, Clock: clk.Now, Access: authz.Service{Pool: pool}.AccessOf}
 	if tune != nil {

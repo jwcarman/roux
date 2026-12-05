@@ -24,7 +24,7 @@ type thingHistoryArgs struct {
 // A record's history is a cqrs query, as the guides show it: History reads with the db its Run is
 // given, and the browser pages it with pageIndex.
 func TestARecordsHistoryIsACqrsQuery(t *testing.T) {
-	a := rouxtest.New(t, "activity_query", cqrs.Module{}.Migrations()...)
+	a := rouxtest.New(t, cqrs.Module{})
 	a.Role("READER", "things.read")
 	thing := uuid.New()
 	ctx := context.Background()

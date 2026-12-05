@@ -14,7 +14,7 @@ import (
 func TestEveryGrantIsADeclaredPermissionAndOwnerHoldsThemAll(t *testing.T) {
 	t.Setenv("CODE_SECRET", strings.Repeat("s", 40))
 	t.Setenv("PUBLIC_URL", "http://localhost:8080")
-	a := rouxtest.New(t, "app_grants")
+	a := rouxtest.New(t)
 	mods, err := modules(a.Kit())
 	if err != nil {
 		t.Fatal(err)

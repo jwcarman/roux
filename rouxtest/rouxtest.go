@@ -1,9 +1,9 @@
-// Package rouxtest is for an application's own tests: its features over a fresh database schema
-// with roux's tables, a team of people in roles, a clock the test moves, and browsers signed in
+// Package rouxtest is for an application's own tests: its features over a database of the test's
+// own with roux's tables, a team of people in roles, a clock the test moves, and browsers signed in
 // as any of them. It builds on authntest (whose Env it embeds: Pool, Mux, Host, Clock,
 // SignedIn, Browser), adding what every app needs and would otherwise write itself.
 //
-//	a := rouxtest.New(t, "items", items.Module{}.Migrations()...)
+//	a := rouxtest.New(t, rouxtest.Roles("USER"), cqrs.Module{}, items.Module{})
 //	a.Role("USER", items.ItemsRead, items.ItemsWrite)
 //	items.Register(a.Kit(), items.Service{Pool: a.Pool, Clock: a.Clock.Now})
 //	a.Serve()
@@ -16,7 +16,9 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strings"
 	"testing"
+	"testing/fstest"
 	"time"
 
 	"github.com/google/uuid"
@@ -46,16 +48,21 @@ type App struct {
 	texter *sms.Texter
 }
 
-// New migrates roux's tables (identities, roles, sign-in by email, users, the activity log, links, the
-// outbox) and the application's migrations into a fresh schema named schema. Add roles, register the
+// New is a database of the test's own with roux's tables (identities, roles, sign-in by email, users,
+// the activity log, links, the outbox) and the migrations of the modules given, as an app lists them:
+// rouxtest.Roles for the app's roles, cqrs.Module{}, the feature's Module{}. It is a copy of a template
+// migrated once per set of migrations (pgtest.Pool), so a test costs milliseconds, not a migration run. Add roles, register the
 // routes on Kit(), then call Serve. The outbox delivers to the inbox, as in development: Emails and Texts
 // read it.
-func New(t *testing.T, schema string, migrations ...pgdb.Migration) *App {
+func New(t *testing.T, modules ...app.Migrator) *App {
 	t.Helper()
 	// A module may bring one of roux's own (cqrs.Module brings links'): pgdb migrates it once.
-	all := append([]pgdb.Migration{activity.Migration, emaillink.Migration, users.Migration, links.Migration,
-		outbox.Migration, mail.Migration, sms.Migration}, migrations...)
-	env := authntest.New(t, schema, all...)
+	all := []pgdb.Migration{activity.Migration, emaillink.Migration, users.Migration, links.Migration,
+		outbox.Migration, mail.Migration, sms.Migration}
+	for _, m := range modules {
+		all = append(all, m.Migrations()...)
+	}
+	env := authntest.New(t, all...)
 	box := outbox.New(outbox.Config{Clock: env.Clock.Now, PollOnly: true, Workers: 2})
 	inbox := &outbox.Inbox{Pool: env.Pool, Clock: env.Clock.Now}
 	box.UseEmail(inbox)
@@ -291,7 +298,26 @@ func (a *App) Serve() *App {
 	return a
 }
 
-// Migrate applies more migrations: an application's own that grant to roles a test makes first.
+// Roles is the app's own roles as the migration its cmd/server runs makes them ("app-roles", after
+// roux's users), for New: a feature's migration that grants to a role (After "app-roles") then runs after
+// it, and both are in the template every test copies. Grant the roles permissions with Role.
+func Roles(names ...string) app.Migrator {
+	var sql strings.Builder
+	for _, name := range names {
+		fmt.Fprintf(&sql, "insert into roux_role (id, name) values (gen_random_uuid(), '%s') on conflict (name) do nothing;\n",
+			strings.ReplaceAll(name, "'", "''"))
+	}
+	return migrations{{Name: "app-roles", Dir: ".", After: []string{"roux-users"},
+		FS: fstest.MapFS{"001_roles.sql": {Data: []byte(sql.String())}}}}
+}
+
+// migrations is migrations of no module, given to New.
+type migrations []pgdb.Migration
+
+func (m migrations) Migrations() []pgdb.Migration { return m }
+
+// Migrate applies migrations known only once the kit exists (an app's modules, built from a.Kit()); a
+// feature's test passes its migrations to New, where the template holds them.
 func (a *App) Migrate(migrations ...pgdb.Migration) {
 	a.T.Helper()
 	if err := pgdb.Migrate(context.Background(), a.Pool, migrations...); err != nil {

@@ -46,7 +46,7 @@ func sessionList(t *testing.T, b *authntest.Browser) []map[string]any {
 }
 
 func TestDeviceLabels(t *testing.T) {
-	env := authntest.New(t, "authn_devices")
+	env := authntest.New(t)
 	env.Serve()
 	id := env.Identity()
 	cases := map[string]string{
@@ -75,7 +75,7 @@ func TestDeviceLabels(t *testing.T) {
 }
 
 func TestListingMySessions(t *testing.T) {
-	env := authntest.New(t, "authn_sessions_list")
+	env := authntest.New(t)
 	env.Serve()
 	id, other := env.Identity(), env.Identity()
 
@@ -126,7 +126,7 @@ func otherSession(t *testing.T, b *authntest.Browser) string {
 }
 
 func TestEndingASession(t *testing.T) {
-	env := authntest.New(t, "authn_sessions_end")
+	env := authntest.New(t)
 	env.Serve()
 	id, other := env.Identity(), env.Identity()
 	laptop := signedInAs(t, env, id, firefoxMac)
@@ -162,7 +162,7 @@ func TestEndingASession(t *testing.T) {
 }
 
 func TestSigningOutThisBrowserThroughTheSessionList(t *testing.T) {
-	env := authntest.New(t, "authn_sessions_self")
+	env := authntest.New(t)
 	env.Serve()
 	id := env.Identity()
 	b := signedInAs(t, env, id, firefoxMac)
@@ -182,7 +182,7 @@ func TestSigningOutThisBrowserThroughTheSessionList(t *testing.T) {
 }
 
 func TestEndingEveryOtherSession(t *testing.T) {
-	env := authntest.New(t, "authn_sessions_others")
+	env := authntest.New(t)
 	env.Serve()
 	id, other := env.Identity(), env.Identity()
 	me := signedInAs(t, env, id, firefoxMac)
@@ -226,7 +226,7 @@ func TestEndingEveryOtherSession(t *testing.T) {
 }
 
 func TestSessionEndpointsNeedCSRFAndASignedInCaller(t *testing.T) {
-	env := authntest.New(t, "authn_sessions_csrf")
+	env := authntest.New(t)
 	env.Serve()
 	b := signedInAs(t, env, env.Identity(), firefoxMac)
 	if r := b.Do("DELETE", "/api/roux/auth/me/sessions?others=true", nil, false); r.StatusCode != 403 || r.JSON(t)["code"] != "invalid-csrf-token" {

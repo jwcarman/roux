@@ -57,7 +57,7 @@ func fakeMailServer(t *testing.T) string {
 func TestTheMailServerIsCheckedAtStart(t *testing.T) {
 	t.Setenv("MAIL_PROVIDER", "smtp")
 	t.Setenv("SMTP_ADDR", fakeMailServer(t))
-	_, out := mounted(t, "app_mail_check")
+	_, out := mounted(t)
 	if !strings.Contains(out, "level=INFO") || !strings.Contains(out, "mail server ready") {
 		t.Fatalf("%s", out)
 	}
@@ -72,7 +72,7 @@ func TestAMailServerThatCannotBeUsedIsAnErrorButNotAFailedStart(t *testing.T) {
 	closed := ln.Addr().String()
 	_ = ln.Close()
 	t.Setenv("SMTP_ADDR", closed)
-	_, out := mounted(t, "app_mail_outage")
+	_, out := mounted(t)
 	if !strings.Contains(out, "level=ERROR") || !strings.Contains(out, "sign-in emails will not go out") ||
 		!strings.Contains(out, "connect to "+closed) {
 		t.Fatalf("%s", out)

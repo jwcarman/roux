@@ -14,10 +14,7 @@ import (
 
 func setup(t *testing.T) (*rouxtest.App, *authntest.Browser, *authntest.Browser) {
 	t.Helper()
-	a := rouxtest.New(t, "pricebook")
-	a.Role("USER")
-	a.Migrate(cqrs.Module{}.Migrations()...)
-	a.Migrate(pricebook.Module{}.Migrations()...)
+	a := rouxtest.New(t, rouxtest.Roles("USER"), cqrs.Module{}, pricebook.Module{})
 	svc := pricebook.Service{Clock: a.Clock.Now, Locale: func() string { return "en-US" }}
 	cqrs.Mount(a.Kit(), pricebook.Endpoints(svc)...)
 	a.Serve()

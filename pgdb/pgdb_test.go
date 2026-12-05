@@ -73,7 +73,7 @@ func TestConnectRefusesWhatItCannotReach(t *testing.T) {
 }
 
 func TestRollbackUndoesAnOpenTransactionAndLeavesACommittedOne(t *testing.T) {
-	pool := pgtest.Pool(t, "pgdb_rollback")
+	pool := pgtest.Pool(t)
 	ctx := context.Background()
 	if _, err := pool.Exec(ctx, `create table note (body text)`); err != nil {
 		t.Fatal(err)
@@ -111,7 +111,7 @@ func TestAMomentReadsBackInUTC(t *testing.T) {
 	local := time.Local
 	time.Local = time.FixedZone("Test", -5*60*60)
 	t.Cleanup(func() { time.Local = local })
-	pool := pgtest.Pool(t, "pgdb_utc")
+	pool := pgtest.Pool(t)
 	var at time.Time
 	if err := pool.QueryRow(context.Background(), `select timestamptz '2026-11-24 15:30:00+00'`).Scan(&at); err != nil {
 		t.Fatal(err)
@@ -124,7 +124,7 @@ func TestAMomentReadsBackInUTC(t *testing.T) {
 // A date reads into a string as the wire answers it ("2026-11-17"), so a lookup scans a date column
 // straight into the contract's field; into a time.Time it is still midnight UTC.
 func TestADateReadsIntoAStringAsTheWireAnswersIt(t *testing.T) {
-	pool := pgtest.Pool(t, "pgdb_date")
+	pool := pgtest.Pool(t)
 	ctx := context.Background()
 	var day string
 	var missing *string

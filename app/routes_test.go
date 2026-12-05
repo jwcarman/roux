@@ -16,7 +16,7 @@ import (
 
 // routes mounts one route of each kind on a kit, and returns the env serving them.
 func routes(t *testing.T) *authntest.Env {
-	env := authntest.New(t, "app_routes")
+	env := authntest.New(t)
 	k := &app.Kit{Mux: env.Mux, Host: env.Host}
 	answer := func(w http.ResponseWriter, r *http.Request) error {
 		who := "nobody"

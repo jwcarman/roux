@@ -117,7 +117,7 @@ func event(kind string, id uuid.UUID, bounce string) string {
 }
 
 func TestResendWebhook(t *testing.T) {
-	w := setup(t, "mail_resend_hook")
+	w := setup(t)
 	hook := mail.ResendWebhook(w.pool, webhookSecret, func() time.Time { return noon })
 	send := func(r *http.Request) error { return hook(httptest.NewRecorder(), r) }
 	queued := func() uuid.UUID {

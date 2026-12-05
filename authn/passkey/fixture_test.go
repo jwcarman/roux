@@ -102,7 +102,7 @@ func build(t *testing.T, secure bool) *fx {
 	if err != nil {
 		t.Fatal(err)
 	}
-	env := authntest.NewWithConfig(t, "passkey", clk, func(c *authn.Config) { c.SecureCookies = secure }, []authn.Method{email, pk}, emaillink.Migration, passkey.Migration, outbox.Migration)
+	env := authntest.NewWithConfig(t, clk, func(c *authn.Config) { c.SecureCookies = secure }, []authn.Method{email, pk}, emaillink.Migration, passkey.Migration, outbox.Migration)
 	out.opened(t, env.Pool)
 	env.Serve()
 	t.Cleanup(func() { pk.Wait(); email.Wait() })
