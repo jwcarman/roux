@@ -288,6 +288,19 @@ describe("surfaceTypes", () => {
     expect(out).toContain("  team: {\n    people: {\n      value: string;\n      label: string;\n    }[];\n  };");
   });
 
+  it("aNumberInputsValueIsANumberOrNullInRouxsCatalog", () => {
+    const estimate = { id: "e", component: "NumberInput", label: "Estimate", value: at("/draft/estimate") };
+    const out = typesOf(surface(column("root", ["e"]), estimate), rouxCatalog.document as unknown as CatalogDocument);
+    expect(out).toContain("  draft: {\n    estimate: number | null;\n  };");
+  });
+
+  it("aBoundOptionKeepsItsDescriptionOptional", () => {
+    const pick = { id: "p", component: "Select", label: "Who", value: at("/draft/who"), options: at("/team/people") };
+    const out = typesOf(surface(column("root", ["p"]), pick), rouxCatalog.document as unknown as CatalogDocument);
+    expect(out).toContain("description?: string;");
+    expect(out).toContain("label: string;");
+  });
+
   it("aNumberFieldsValueIsANumberOrNullAndACheckboxFieldsABoolean", () => {
     const estimate = { id: "e", component: "NumberField", label: "Estimate", value: at("/draft/estimate") };
     const done = { id: "d", component: "CheckboxField", label: "Done", value: at("/draft/done") };
@@ -904,6 +917,112 @@ describe("surfaceTypes", () => {
     const a = column("a", ["b"]);
     const b = column("b", ["a"]);
     expect(() => types(a, b)).not.toThrow();
+  });
+
+  it("aRowActionOfAnArrayCarriesItsItemsFieldsAndAFieldTheItemsLackStaysAsTheyAre", () => {
+    const T = param("T");
+    const strip = component("Strip")
+      .generic(T)
+      .prop("rows", bindable(array(T)))
+      .prop("fields", literal(array(record({ field: fieldOf(T) }))))
+      .prop("actions", literal(array(record({ event: text, context: map(text) }))))
+      .prop("note", literal(record({ to: text, params: map(text) })))
+      .describe("An array of records with plain-text actions and a note.")
+      .build();
+    const out = surfaceTypes(
+      {
+        id: "demo",
+        components: [
+          {
+            id: "root",
+            component: "Strip",
+            rows: at("/items"),
+            fields: [{ field: "name" }],
+            actions: [{ event: "pick", context: { chosen: "name" } }],
+            note: { to: "/x/$k", params: { k: "nowhere" } },
+          },
+        ],
+      },
+      [strip],
+    );
+    expect(out).toContain("  items: {\n    name: string;\n  }[];\n");
+    expect(out).toContain("  pick: {\n    chosen: string;\n  };\n");
+  });
+
+  it("aTablesActionThatIsNoEventSendsNothing", () => {
+    const out = types(column("root", ["t"]), {
+      ...table("t", [{ header: "Name", field: "name" }]),
+      actions: ["remove"],
+    });
+    expect(out).toContain("export type DemoSurfaceEvents = Record<string, never>;");
+  });
+
+  it("aRowActionContextNamingNoFieldIsText", () => {
+    const out = types(column("root", ["t"]), {
+      ...table("t", [{ header: "Name", field: "name" }]),
+      actions: [{ label: "Remove", event: "removeLine", context: { id: 5 } }],
+    });
+    expect(out).toContain("  removeLine: {\n    id: string;\n  };\n");
+  });
+
+  it("aLinkWithNoParamsSendsNoFields", () => {
+    const out = rowsOf([{ header: "Name", field: "name", link: { to: "/x" } }]);
+    expect(out).toContain("      name: string | null;\n");
+  });
+
+  it("aListOfScalarsHasNoFieldsToNarrow", () => {
+    const names = component("Names")
+      .prop("rows", bindable(array(text)))
+      .describe("A list of text.")
+      .build();
+    const out = surfaceTypes({ id: "demo", components: [{ id: "root", component: "Names", rows: at("/names") }] }, [
+      names,
+    ]);
+    expect(out).toContain("  names: string[];\n");
+  });
+
+  it("aRecordLinkParamNamingAFieldNothingTypesIsAnErrorNamingThePath", () => {
+    const T = param("T");
+    const linked = component("Linked")
+      .generic(T)
+      .prop("record", bindable(T))
+      .prop("link", literal(record({ to: text, params: map(fieldOf(T)) })))
+      .describe("A record with a link.")
+      .build();
+    expect(() =>
+      surfaceTypes(
+        {
+          id: "demo",
+          components: [
+            {
+              id: "root",
+              component: "Linked",
+              record: at("/estimate"),
+              link: { to: "/x/$k", params: { k: "missing" } },
+            },
+          ],
+        },
+        [linked],
+      ),
+    ).toThrow("demo: /estimate/missing has no type: nothing on the surface shows or edits it; bind it to a path");
+  });
+
+  it("aRequiredPropTheCatalogDoesNotDeclareIsStillMissing", () => {
+    const catalog = toA2ui(DRAWN, { catalogId: "test", version: "0" }).document as unknown as CatalogDocument;
+    const heading = catalog.components.Heading as unknown as {
+      required: string[];
+      properties: Record<string, unknown>;
+    };
+    const undeclared = {
+      ...catalog,
+      components: {
+        ...catalog.components,
+        Heading: { ...heading, required: [...heading.required, "ghost"] },
+      },
+    } as unknown as CatalogDocument;
+    expect(() => typesOf(surface({ id: "h", component: "Heading", text: "Hi" }), undeclared)).toThrow(
+      "h has no ghost, which a Heading always needs.",
+    );
   });
 });
 

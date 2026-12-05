@@ -25,7 +25,7 @@ const pathOf = (value: unknown): string | undefined =>
   isObject(value) && typeof value["@path"] === "string" ? value["@path"] : undefined;
 
 /** The schema at `keys` under `root` (`*` an array's items), or undefined. */
-function schemaAt(root: JsonSchema, keys: string[]): JsonSchema | undefined {
+function schemaAt(root: JsonSchema | undefined, keys: string[]): JsonSchema | undefined {
   let node: JsonSchema | undefined = root;
   for (const key of keys) {
     if (node === undefined) return undefined;
@@ -40,7 +40,7 @@ function setAt(root: JsonSchema, keys: string[], schema: JsonSchema): void {
   const parent = schemaAt(root, keys.slice(0, -1)) as ObjectSchema;
   const key = keys.at(-1) as string;
   parent.properties[key] = schema;
-  parent.required = [...new Set([...(parent.required ?? []), key])];
+  parent.required = [...new Set<string>(parent.required).add(key)];
 }
 
 /**
@@ -48,7 +48,7 @@ function setAt(root: JsonSchema, keys: string[], schema: JsonSchema): void {
  * drafts and first values hold every path a context reads, and a Form checks its fields before it sends.
  */
 function allSent(events: Record<string, ObjectSchema>): void {
-  for (const event of Object.values(events)) event.required = Object.keys(event.properties ?? {});
+  for (const event of Object.values(events)) event.required = Object.keys(event.properties);
 }
 
 /**
@@ -65,18 +65,20 @@ function rouxTypeOf(path: string, data: JsonSchema): JsonSchema | undefined {
 
 /** A record: an object holding at least one field besides its version. */
 function isRecord(schema: JsonSchema | undefined): boolean {
-  const fields = Object.keys(schema?.properties ?? {});
+  const fields = Object.keys({ ...(schema?.properties as object | undefined) });
   return fields.some((field) => field !== "version");
 }
 
 /**
  * Every path of the data required: an app's binding supplies them all, a query's result or a draft's first values,
- * so a surface never reads a key that may be missing.
+ * so a surface never reads a key that may be missing. A catalog's closed value type (no other keys) keeps the keys it
+ * requires: an option's description is optional.
  */
 function requireAll(schema: JsonSchema): void {
   const properties = schema.properties as Record<string, JsonSchema> | undefined;
   if (properties !== undefined) {
-    schema.required = Object.keys(properties);
+    const closed = schema.additionalProperties === false && Array.isArray(schema.required);
+    if (!closed) schema.required = Object.keys(properties);
     Object.values(properties).forEach(requireAll);
   }
   if (typeof schema.items === "object" && schema.items !== null) requireAll(schema.items as JsonSchema);
@@ -116,15 +118,18 @@ type RowAction = { event: string; context: Record<string, string> };
  * Each component's row actions (a literal `actions` array of `{event, context}`), with the schema of the records
  * its `rows` hold. A Card's `actions` are its children's ids, not row actions.
  */
-function rowActionsOf(components: SurfaceComponent[], data: JsonSchema): { action: RowAction; row: JsonSchema }[] {
-  const found: { action: RowAction; row: JsonSchema }[] = [];
+function rowActionsOf(
+  components: SurfaceComponent[],
+  data: JsonSchema,
+): { action: RowAction; row: JsonSchema | undefined }[] {
+  const found: { action: RowAction; row: JsonSchema | undefined }[] = [];
   for (const component of components) {
     const rows = pathOf(component.rows);
     if (!Array.isArray(component.actions) || rows === undefined) continue;
     const keys = rows.split("/").filter(Boolean);
-    const bound = schemaAt(data, keys) ?? {};
+    const bound = schemaAt(data, keys);
     // A page holds its records in data; an array holds them itself.
-    const row = schemaAt(bound, ["data", "*"]) ?? schemaAt(bound, ["*"]) ?? {};
+    const row = schemaAt(bound, ["data", "*"]) ?? schemaAt(bound, ["*"]);
     for (const action of component.actions as unknown[]) {
       if (isObject(action) && typeof action.event === "string") {
         found.push({ action: action as unknown as RowAction, row });
@@ -137,8 +142,9 @@ function rowActionsOf(components: SurfaceComponent[], data: JsonSchema): { actio
 /** A schema without null: what a field is where it must be present. */
 function present(schema: JsonSchema): JsonSchema {
   if (!Array.isArray(schema.type)) return schema;
-  const types = (schema.type as string[]).filter((type) => type !== "null");
-  return { ...schema, type: types.length === 1 ? types[0] : types };
+  // A nullable type is one type and null.
+  const [type] = (schema.type as string[]).filter((name) => name !== "null");
+  return { ...schema, type };
 }
 
 /**
@@ -149,11 +155,12 @@ function narrowSent(components: SurfaceComponent[], data: JsonSchema): void {
   for (const component of components) {
     const rows = pathOf(component.rows) ?? pathOf(component.record);
     if (rows === undefined) continue;
-    const bound = schemaAt(data, rows.split("/").filter(Boolean)) ?? {};
-    const row = (schemaAt(bound, ["data", "*"]) ?? schemaAt(bound, ["*"]) ?? bound) as Partial<ObjectSchema>;
-    if (row.properties === undefined) continue;
+    const bound = schemaAt(data, rows.split("/").filter(Boolean));
+    const row = schemaAt(bound, ["data", "*"]) ?? schemaAt(bound, ["*"]) ?? bound;
+    const properties = row?.properties as ObjectSchema["properties"] | undefined;
+    if (properties === undefined) continue;
     for (const field of sentFields(component)) {
-      if (row.properties[field] !== undefined) row.properties[field] = present(row.properties[field]);
+      if (properties[field] !== undefined) properties[field] = present(properties[field]);
     }
   }
 }
@@ -162,7 +169,7 @@ function narrowSent(components: SurfaceComponent[], data: JsonSchema): void {
 function sentFields(component: SurfaceComponent): string[] {
   const fields: string[] = [];
   const named = (map: unknown): void => {
-    if (isObject(map)) for (const field of Object.values(map)) if (typeof field === "string") fields.push(field);
+    if (isObject(map)) fields.push(...Object.values(map).filter((field): field is string => typeof field === "string"));
   };
   const visit = (value: unknown): void => {
     if (Array.isArray(value)) value.forEach(visit);
@@ -246,7 +253,7 @@ export function surfaceTypes(surface: SurfaceJson, catalog: CatalogDocument): st
       const type = typed.get(pathOf(value) ?? "");
       if (type === undefined || events[name] === undefined) continue;
       events[name].properties[key] = type;
-      events[name].required = [...new Set([...(events[name].required ?? []), key])];
+      events[name].required = [...new Set<string>(events[name].required).add(key)];
     }
   }
   // A row action carries row fields, each as its rows hold it.

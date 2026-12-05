@@ -126,7 +126,7 @@ describe("/customers/$customerId", () => {
         body: {
           id: "c-1",
           name: "Dana Diaz",
-          phone: "614-555-0142",
+          phone: "+16145550142",
           email: "dana@example.com",
           sendTexts: true,
           version: 0,

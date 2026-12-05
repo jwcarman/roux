@@ -360,6 +360,7 @@ export interface InvoiceSummary {
   ages: OwedByAge[];
   owed: Money;
   overdue: Money;
+  anyOverdue: boolean;
 }
 
 export interface InvoicesArgs {

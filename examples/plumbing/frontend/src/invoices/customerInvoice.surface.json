@@ -1,70 +1,193 @@
 {
   "id": "customerInvoice",
   "components": [
-    { "id": "root", "component": "Column", "children": ["title", "detailsRow", "linesCard", "paymentsCard"] },
-    { "id": "title", "component": "Heading", "text": { "@path": "/invoice/title" }, "size": "xl" },
-    { "id": "detailsRow", "component": "Row", "children": ["detailsCard", "totalsCard"] },
-    { "id": "detailsCard", "component": "Card", "title": "Details", "children": ["details"] },
+    {
+      "id": "root",
+      "component": "Column",
+      "children": ["title", "detailsRow", "linesCard", "paymentsCard"]
+    },
+    {
+      "id": "title",
+      "component": "Heading",
+      "text": {
+        "@path": "/invoice/title"
+      },
+      "level": 1
+    },
+    {
+      "id": "detailsRow",
+      "component": "Row",
+      "children": ["detailsCard", "totalsCard"]
+    },
+    {
+      "id": "detailsCard",
+      "component": "Card",
+      "title": "Details",
+      "child": "details"
+    },
     {
       "id": "details",
       "component": "DataList",
-      "record": { "@path": "/invoice" },
+      "record": {
+        "@path": "/invoice"
+      },
       "items": [
-        { "label": "Billed to", "field": "customerName" },
-        { "label": "Property", "field": "propertyLabel" },
+        {
+          "label": "Billed to",
+          "field": "customerName"
+        },
+        {
+          "label": "Property",
+          "field": "propertyLabel"
+        },
         {
           "label": "Status",
           "field": "status",
           "format": "badge",
-          "tones": { "Due": "info", "Overdue": "danger", "Paid": "success" }
+          "tones": {
+            "Due": "info",
+            "Overdue": "error",
+            "Paid": "success"
+          }
         },
-        { "label": "Sent", "field": "sentOn", "format": "date" },
-        { "label": "Due", "field": "dueOn", "format": "date" }
+        {
+          "label": "Sent",
+          "field": "sentOn",
+          "format": "date"
+        },
+        {
+          "label": "Due",
+          "field": "dueOn",
+          "format": "date"
+        }
       ]
     },
-    { "id": "totalsCard", "component": "Card", "title": "Totals", "children": ["totals"] },
+    {
+      "id": "totalsCard",
+      "component": "Card",
+      "title": "Totals",
+      "child": "totals"
+    },
     {
       "id": "totals",
       "component": "DataList",
-      "record": { "@path": "/invoice" },
+      "record": {
+        "@path": "/invoice"
+      },
       "items": [
-        { "label": "Subtotal", "field": "subtotal", "format": "money" },
-        { "label": "Tax", "field": "tax", "format": "money" },
-        { "label": "Total", "field": "total", "format": "money" },
-        { "label": "Paid", "field": "paid", "format": "money" },
-        { "label": "Balance due", "field": "balance", "format": "money" }
+        {
+          "label": "Subtotal",
+          "field": "subtotal",
+          "format": "money"
+        },
+        {
+          "label": "Tax",
+          "field": "tax",
+          "format": "money"
+        },
+        {
+          "label": "Total",
+          "field": "total",
+          "format": "money"
+        },
+        {
+          "label": "Paid",
+          "field": "paid",
+          "format": "money"
+        },
+        {
+          "label": "Balance due",
+          "field": "balance",
+          "format": "money"
+        }
       ]
     },
-    { "id": "linesCard", "component": "Card", "title": "The work", "children": ["lines"] },
+    {
+      "id": "linesCard",
+      "component": "Card",
+      "title": "The work",
+      "child": "lines"
+    },
     {
       "id": "lines",
       "component": "DataTable",
-      "rows": { "@path": "/lines" },
-      "pageIndex": { "@path": "/linesArgs/pageIndex" },
-      "sortBy": { "@path": "/linesArgs/sortBy" },
-      "sortDirection": { "@path": "/linesArgs/sortDirection" },
+      "rows": {
+        "@path": "/lines"
+      },
+      "pageIndex": {
+        "@path": "/linesArgs/pageIndex"
+      },
+      "sortBy": {
+        "@path": "/linesArgs/sortBy"
+      },
+      "sortDirection": {
+        "@path": "/linesArgs/sortDirection"
+      },
       "emptyText": "No lines",
       "columns": [
-        { "header": "Service", "field": "name" },
-        { "header": "Description", "field": "description", "emptyText": "" },
-        { "header": "Qty", "field": "quantity", "format": "number" },
-        { "header": "Unit price", "field": "unitPrice", "format": "money" },
-        { "header": "Amount", "field": "amount", "format": "money" }
+        {
+          "header": "Service",
+          "field": "name"
+        },
+        {
+          "header": "Description",
+          "field": "description",
+          "emptyText": ""
+        },
+        {
+          "header": "Qty",
+          "field": "quantity",
+          "format": "number"
+        },
+        {
+          "header": "Unit price",
+          "field": "unitPrice",
+          "format": "money"
+        },
+        {
+          "header": "Amount",
+          "field": "amount",
+          "format": "money"
+        }
       ]
     },
-    { "id": "paymentsCard", "component": "Card", "title": "Payments", "children": ["payments"] },
+    {
+      "id": "paymentsCard",
+      "component": "Card",
+      "title": "Payments",
+      "child": "payments"
+    },
     {
       "id": "payments",
       "component": "DataTable",
-      "rows": { "@path": "/payments" },
-      "pageIndex": { "@path": "/paymentsArgs/pageIndex" },
-      "sortBy": { "@path": "/paymentsArgs/sortBy" },
-      "sortDirection": { "@path": "/paymentsArgs/sortDirection" },
+      "rows": {
+        "@path": "/payments"
+      },
+      "pageIndex": {
+        "@path": "/paymentsArgs/pageIndex"
+      },
+      "sortBy": {
+        "@path": "/paymentsArgs/sortBy"
+      },
+      "sortDirection": {
+        "@path": "/paymentsArgs/sortDirection"
+      },
       "emptyText": "No payments yet",
       "columns": [
-        { "header": "Paid on", "field": "paidOn", "format": "date" },
-        { "header": "Method", "field": "method" },
-        { "header": "Amount", "field": "amount", "format": "money" }
+        {
+          "header": "Paid on",
+          "field": "paidOn",
+          "format": "date"
+        },
+        {
+          "header": "Method",
+          "field": "method"
+        },
+        {
+          "header": "Amount",
+          "field": "amount",
+          "format": "money"
+        }
       ]
     }
   ]

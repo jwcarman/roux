@@ -117,6 +117,18 @@ describe("fieldsOfSubmits", () => {
     );
   });
 
+  it("leaves out a Form with no submit", () => {
+    const loose: SurfaceJson = {
+      id: "t",
+      components: [
+        { id: "root", component: "Column", children: ["form"] },
+        { id: "form", component: "Form", child: "title" },
+        title,
+      ],
+    };
+    expect(fieldsOfSubmits(loose).size).toBe(0);
+  });
+
   it("leaves out an input sent from a path no field holds", () => {
     const fromData = add({ title: { "@path": "/draft/title" }, day: { "@path": "/today" } });
     expect(fieldsOfSubmits(surface(title, fromData)).get("addItem")).toEqual(new Map([["title", "/draft/title"]]));
@@ -189,6 +201,11 @@ describe("checkForms", () => {
     ["id", id()],
   ])("passes a field sent as a %s input", (_, rule) => {
     expect(() => checkForms(surface(title, day, add(BOTH)), takes(rule))).not.toThrow();
+  });
+
+  it("passes a DateTimeInput with no type sent as a date: a date is its default", () => {
+    const at = { ...title, component: "DateTimeInput" };
+    expect(() => checkForms(surface(at, day, add(BOTH)), takes(date()))).not.toThrow();
   });
 
   it.each([

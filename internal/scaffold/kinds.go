@@ -47,29 +47,29 @@ type fieldSpec struct {
 func fieldOf(t contract.TypeRef) (fieldSpec, bool) {
 	if t.List {
 		if t.Kind == contract.Text {
-			return fieldSpec{Component: "MultiSelectField"}, true
+			return fieldSpec{Component: "CheckboxGroup"}, true
 		}
 		return fieldSpec{}, false
 	}
 	switch t.Kind {
 	case contract.Text:
-		return fieldSpec{Component: "InputField"}, true
+		return fieldSpec{Component: "TextField"}, true
 	case contract.Email:
-		return fieldSpec{Component: "InputField", Type: "email"}, true
+		return fieldSpec{Component: "TextField", Type: "email"}, true
 	case contract.Phone:
-		return fieldSpec{Component: "InputField", Type: "tel"}, true
+		return fieldSpec{Component: "TextField", Type: "tel"}, true
 	case contract.Date, contract.Time:
-		return fieldSpec{Component: "InputField", Type: string(t.Kind)}, true
+		return fieldSpec{Component: "DateTimeInput", Type: string(t.Kind)}, true
 	case contract.Integer, contract.Number:
-		return fieldSpec{Component: "NumberField"}, true
+		return fieldSpec{Component: "NumberInput"}, true
 	case contract.Money:
-		return fieldSpec{Component: "MoneyField"}, true
+		return fieldSpec{Component: "MoneyInput"}, true
 	case contract.Moment:
-		return fieldSpec{Component: "DateTimeField"}, true
+		return fieldSpec{Component: "DateTimeInput", Type: "datetime"}, true
 	case contract.Boolean:
-		return fieldSpec{Component: "CheckboxField"}, true
+		return fieldSpec{Component: "Checkbox"}, true
 	case contract.Choice:
-		return fieldSpec{Component: "SelectField", Options: slices.Clone(t.Choice)}, true
+		return fieldSpec{Component: "Select", Options: slices.Clone(t.Choice)}, true
 	default:
 		return fieldSpec{}, false
 	}

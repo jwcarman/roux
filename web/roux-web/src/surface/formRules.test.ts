@@ -85,6 +85,7 @@ describe("asText", () => {
     expect(asText("number", 3)).toBe(3);
     expect(asText("number", null)).toBeUndefined();
     expect(asText("time", "14:30:00")).toBe("14:30");
+    expect(asText("time", null)).toBe("");
     expect(asText("text", undefined)).toBe("");
     expect(asText("boolean", undefined)).toBe(false);
     expect(asText("list", undefined)).toEqual([]);

@@ -102,6 +102,16 @@ describe("a2ui-chakra's inputs in a surface", () => {
     expect(sent[0].deposit).toEqual({ minorUnits: 15000, currency: "USD" });
   });
 
+  it("drawsASurfaceWithoutMoneyForAnOrganizationWithNoCurrency", async () => {
+    setOrganization(testOrganization({ timeZone: "Asia/Tokyo", currency: null, fractionDigits: null }));
+    const plain: SurfaceJson = {
+      id: "contacts",
+      components: [{ id: "root", component: "TextField", label: "Email", value: at("/draft/email") }],
+    };
+    renderWithProviders(<Surface surface={plain} binding={binding({ email: "a@b.co" })} />);
+    expect(await screen.findByLabelText("Email", { exact: false })).toHaveValue("a@b.co");
+  });
+
   it("sendsAPhoneNumberAsItsInternationalForm", async () => {
     const sent = answerAdd();
     renderWithProviders(<Surface surface={contactSurface(false)} binding={binding({ email: "a@b.co" })} />);

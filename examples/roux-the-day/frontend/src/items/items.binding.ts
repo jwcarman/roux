@@ -33,7 +33,7 @@ export const itemsBinding = bind<ItemsSurfaceData, ItemsSurfaceEvents>(({ d, que
       day: "",
       at: "",
       estimate: null,
-      cost: "",
+      cost: null,
       finishedAt: "",
       done: false,
       assigneeIds: [],

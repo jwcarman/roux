@@ -24,7 +24,7 @@
       "id": "title",
       "component": "Heading",
       "text": "Labels",
-      "size": "xl"
+      "level": 1
     },
     {
       "id": "adding",
@@ -38,15 +38,23 @@
     {
       "id": "addForm",
       "component": "Form",
-      "children": [
-        "draftName",
-        "draftColour",
+      "child": "draftFields",
+      "submit": "add",
+      "actions": [
         "add"
       ]
     },
     {
+      "id": "draftFields",
+      "component": "Column",
+      "children": [
+        "draftName",
+        "draftColour"
+      ]
+    },
+    {
       "id": "draftName",
-      "component": "InputField",
+      "component": "TextField",
       "label": "Name",
       "value": {
         "@path": "/draft/name"
@@ -54,7 +62,7 @@
     },
     {
       "id": "draftColour",
-      "component": "SelectField",
+      "component": "Select",
       "label": "Colour",
       "placeholder": "Choose a colour",
       "value": {
@@ -87,6 +95,7 @@
       "id": "add",
       "component": "Button",
       "label": "Add",
+      "variant": "solid",
       "action": {
         "event": {
           "name": "addLabel",
@@ -103,16 +112,8 @@
     },
     {
       "id": "search",
-      "component": "Form",
-      "children": [
-        "searchField"
-      ]
-    },
-    {
-      "id": "searchField",
-      "component": "InputField",
+      "component": "TextField",
       "label": "Search",
-      "type": "search",
       "value": {
         "@path": "/labelsArgs/search"
       }

@@ -112,7 +112,7 @@ func TestListRefuses(t *testing.T) {
 		{"a query in a fixed order", Request{Route: "/history", Query: "history"},
 			"the history query is in a fixed order (no sorts), and a DataTable sorts: give it sorts, or show it another way (an ActivityList for a history)"},
 		{"an id input", Request{Route: "/labels", Query: "labels", Command: "addNote"},
-			"addNote's labelId is an id the page can't offer without a choices lookup: draw its SelectField after scaffolding, or scaffold without --command"},
+			"addNote's labelId is an id the page can't offer without a choices lookup: draw its Select after scaffolding, or scaffold without --command"},
 		{"an unknown command", Request{Route: "/labels", Query: "labels", Command: "addLable"},
 			"no command named addLable: the commands are addLabel, addNote, editLabel, editTally, renameLabel"},
 		{"a deeper route", Request{Route: "/a/b/c", Query: "labels"},

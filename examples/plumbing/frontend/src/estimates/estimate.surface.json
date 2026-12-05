@@ -19,7 +19,7 @@
       "text": {
         "@path": "/estimate/title"
       },
-      "size": "xl"
+      "level": 1
     },
     {
       "id": "actions",
@@ -30,7 +30,7 @@
       "id": "send",
       "component": "Button",
       "label": "Send to customer",
-      "when": {
+      "visible": {
         "@path": "/estimate/canSend"
       },
       "action": {
@@ -44,7 +44,7 @@
       "component": "Button",
       "label": "Send again",
       "variant": "outline",
-      "when": {
+      "visible": {
         "@path": "/estimate/canResend"
       },
       "action": {
@@ -57,7 +57,7 @@
       "id": "accept",
       "component": "Button",
       "label": "Accept",
-      "when": {
+      "visible": {
         "@path": "/estimate/canDecide"
       },
       "action": {
@@ -71,7 +71,7 @@
       "component": "Button",
       "label": "Decline",
       "variant": "outline",
-      "when": {
+      "visible": {
         "@path": "/estimate/canDecide"
       },
       "action": {
@@ -89,7 +89,7 @@
       "id": "detailsCard",
       "component": "Card",
       "title": "Details",
-      "children": ["details"]
+      "child": "details"
     },
     {
       "id": "details",
@@ -115,7 +115,7 @@
             "Sent": "info",
             "Expired": "warning",
             "Accepted": "success",
-            "Declined": "danger"
+            "Declined": "error"
           }
         },
         {
@@ -153,7 +153,7 @@
       "id": "totalsCard",
       "component": "Card",
       "title": "Totals",
-      "children": ["totals"]
+      "child": "totals"
     },
     {
       "id": "totals",
@@ -183,8 +183,9 @@
       "id": "linesCard",
       "component": "Card",
       "title": "Lines",
-      "children": ["lines"],
-      "actions": ["addingService", "addingCustom"]
+      "child": "lines",
+      "actions": ["addingService", "addingCustom"],
+      "actionsPlacement": "header"
     },
     {
       "id": "lines",
@@ -252,7 +253,9 @@
     {
       "id": "serviceForm",
       "component": "Form",
-      "children": ["servicePick", "addService"]
+      "child": "servicePick",
+      "submit": "addService",
+      "actions": ["addService"]
     },
     {
       "id": "servicePick",
@@ -261,7 +264,7 @@
     },
     {
       "id": "service",
-      "component": "SelectField",
+      "component": "Select",
       "label": "Service",
       "value": {
         "@path": "/serviceDraft/priceItemId"
@@ -274,7 +277,7 @@
     },
     {
       "id": "serviceQuantity",
-      "component": "NumberField",
+      "component": "NumberInput",
       "label": "Qty",
       "value": {
         "@path": "/serviceDraft/quantity"
@@ -284,6 +287,7 @@
       "id": "addService",
       "component": "Button",
       "label": "Add line",
+      "variant": "solid",
       "action": {
         "event": {
           "name": "addPriceBookLine",
@@ -311,11 +315,18 @@
     {
       "id": "customForm",
       "component": "Form",
-      "children": ["customName", "customDescription", "customPrice", "addCustom"]
+      "child": "customFormFields",
+      "submit": "addCustom",
+      "actions": ["addCustom"]
+    },
+    {
+      "id": "customFormFields",
+      "component": "Column",
+      "children": ["customName", "customDescription", "customPrice"]
     },
     {
       "id": "customName",
-      "component": "InputField",
+      "component": "TextField",
       "label": "Name",
       "value": {
         "@path": "/customDraft/name"
@@ -323,7 +334,7 @@
     },
     {
       "id": "customDescription",
-      "component": "InputField",
+      "component": "TextField",
       "label": "Description",
       "value": {
         "@path": "/customDraft/description"
@@ -336,15 +347,16 @@
     },
     {
       "id": "customUnitPrice",
-      "component": "MoneyField",
+      "component": "MoneyInput",
       "label": "Unit price",
       "value": {
         "@path": "/customDraft/unitPrice"
-      }
+      },
+      "min": 0
     },
     {
       "id": "customQuantity",
-      "component": "NumberField",
+      "component": "NumberInput",
       "label": "Qty",
       "value": {
         "@path": "/customDraft/quantity"
@@ -352,7 +364,7 @@
     },
     {
       "id": "customTaxable",
-      "component": "CheckboxField",
+      "component": "Checkbox",
       "label": "Taxable",
       "value": {
         "@path": "/customDraft/taxable"
@@ -362,6 +374,7 @@
       "id": "addCustom",
       "component": "Button",
       "label": "Add line",
+      "variant": "solid",
       "action": {
         "event": {
           "name": "addCustomLine",

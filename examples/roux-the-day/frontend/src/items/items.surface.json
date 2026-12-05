@@ -10,13 +10,13 @@
       "id": "title",
       "component": "Heading",
       "text": "Items",
-      "size": "xl"
+      "level": 1
     },
     {
       "id": "subtitle",
       "component": "Text",
       "text": "Everything the team has on.",
-      "muted": true
+      "size": "sm"
     },
     {
       "id": "counts",
@@ -26,7 +26,7 @@
     {
       "id": "openCard",
       "component": "Card",
-      "children": ["openStat"]
+      "child": "openStat"
     },
     {
       "id": "openStat",
@@ -39,7 +39,7 @@
     {
       "id": "overdueCard",
       "component": "Card",
-      "children": ["overdueStat"]
+      "child": "overdueStat"
     },
     {
       "id": "overdueStat",
@@ -48,12 +48,19 @@
       "value": {
         "@path": "/counts/overdue"
       },
-      "tone": "danger"
+      "tone": [
+        {
+          "if": {
+            "@path": "/counts/anyOverdue"
+          },
+          "then": "error"
+        }
+      ]
     },
     {
       "id": "todayCard",
       "component": "Card",
-      "children": ["todayStat"]
+      "child": "todayStat"
     },
     {
       "id": "todayStat",
@@ -61,13 +68,12 @@
       "label": "Today",
       "value": {
         "@path": "/counts/today"
-      },
-      "tone": "accent"
+      }
     },
     {
       "id": "filters",
       "component": "Card",
-      "children": ["filterRows"]
+      "child": "filterRows"
     },
     {
       "id": "filterRows",
@@ -77,21 +83,16 @@
     {
       "id": "filterTop",
       "component": "Row",
-      "children": ["searchForm", "assignee"]
-    },
-    {
-      "id": "searchForm",
-      "component": "Form",
-      "weight": 2,
-      "children": ["search"]
+      "children": ["search", "assignee"]
     },
     {
       "id": "search",
-      "component": "InputField",
+      "component": "TextField",
       "label": "Search",
       "value": {
         "@path": "/itemsArgs/search"
-      }
+      },
+      "weight": 2
     },
     {
       "id": "assignee",
@@ -167,12 +168,19 @@
     {
       "id": "addCard",
       "component": "Card",
-      "children": ["addForm"]
+      "child": "addForm"
     },
     {
       "id": "addForm",
       "component": "Form",
-      "children": ["addRow", "addDetails", "draftAssignees", "add", "addHint"]
+      "child": "addFormFields",
+      "submit": "add",
+      "actions": ["add"]
+    },
+    {
+      "id": "addFormFields",
+      "component": "Column",
+      "children": ["addRow", "addDetails", "draftAssignees", "addHint"]
     },
     {
       "id": "addRow",
@@ -186,7 +194,7 @@
     },
     {
       "id": "draftTitle",
-      "component": "InputField",
+      "component": "TextField",
       "label": "New item",
       "weight": 2,
       "value": {
@@ -195,7 +203,7 @@
     },
     {
       "id": "draftDay",
-      "component": "InputField",
+      "component": "DateTimeInput",
       "label": "Day",
       "type": "date",
       "value": {
@@ -204,7 +212,7 @@
     },
     {
       "id": "draftAt",
-      "component": "InputField",
+      "component": "DateTimeInput",
       "label": "Time",
       "type": "time",
       "value": {
@@ -213,7 +221,7 @@
     },
     {
       "id": "draftEstimate",
-      "component": "NumberField",
+      "component": "NumberInput",
       "label": "Estimate (minutes)",
       "value": {
         "@path": "/draft/estimate"
@@ -221,23 +229,25 @@
     },
     {
       "id": "draftCost",
-      "component": "MoneyField",
+      "component": "MoneyInput",
       "label": "Cost",
       "value": {
         "@path": "/draft/cost"
-      }
+      },
+      "min": 0
     },
     {
       "id": "draftFinishedAt",
-      "component": "DateTimeField",
+      "component": "DateTimeInput",
       "label": "Finished at",
+      "type": "datetime",
       "value": {
         "@path": "/draft/finishedAt"
       }
     },
     {
       "id": "draftDone",
-      "component": "CheckboxField",
+      "component": "Checkbox",
       "label": "Done",
       "value": {
         "@path": "/draft/done"
@@ -245,20 +255,20 @@
     },
     {
       "id": "draftAssignees",
-      "component": "MultiSelectField",
+      "component": "CheckboxGroup",
       "label": "Assigned to",
       "value": {
         "@path": "/draft/assigneeIds"
       },
       "options": {
         "@path": "/assignable/people"
-      },
-      "placeholder": "Me"
+      }
     },
     {
       "id": "add",
       "component": "Button",
       "label": "Add item",
+      "variant": "solid",
       "action": {
         "event": {
           "name": "addItem",
@@ -295,12 +305,12 @@
       "id": "addHint",
       "component": "Text",
       "text": "Leave the day blank for today, and the time blank for all day.",
-      "muted": true
+      "size": "sm"
     },
     {
       "id": "tableCard",
       "component": "Card",
-      "children": ["table"]
+      "child": "table"
     },
     {
       "id": "table",

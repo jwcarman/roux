@@ -1,6 +1,20 @@
 import { describe, expect, it } from "vitest";
 import { ROUX_VALUE_TYPES, valueSchemaOf } from "./annotations";
-import type { ComponentDef } from "./builder";
+import {
+  array,
+  bindable,
+  component,
+  date,
+  fieldOf,
+  literal,
+  nullable,
+  oneOf,
+  optional,
+  param,
+  record,
+  text,
+  type ComponentDef,
+} from "./builder";
 import { DRAWN } from "./testdata/drawnComponents";
 
 const def = (name: string): ComponentDef => DRAWN.find((d) => d.name === name) as ComponentDef;
@@ -71,6 +85,24 @@ describe("valueSchemaOf", () => {
     });
   });
 
+  it("types a cell by its own format first, then its component's", () => {
+    const T = param("T");
+    const probe = component("Probe")
+      .generic(T)
+      .prop("rows", bindable(array(T)))
+      .prop("format", literal(oneOf(["date", "number"])))
+      .prop("series", literal(array(record({ field: fieldOf(T), format: optional(oneOf(["date", "number"])) }))))
+      .describe("A series whose items may have a format of their own.")
+      .build();
+    expect(valueSchemaOf(probe)?.binds?.rows?.fields).toContainEqual({
+      name: "/series/*/field",
+      select: ["/series/*/format", "/format"],
+      cases: CELL_CASES,
+      default: "text",
+      nullable: true,
+    });
+  });
+
   it("types a field named outside a record as a text cell", () => {
     const fields = valueSchemaOf(def("CardList"))?.binds?.rows?.fields;
     expect(fields).toContainEqual({ name: "/badge/field", type: "text", nullable: true });
@@ -85,6 +117,24 @@ describe("valueSchemaOf", () => {
           properties: { value: { type: "string" }, label: { type: "string" } },
           required: ["value", "label"],
         },
+      },
+    });
+  });
+
+  it("types a record's optional field as the field, a nullable one with null, and a one-of as text", () => {
+    const def = component("Probe")
+      .prop("value", bindable(record({ note: optional(text), due: nullable(date), size: oneOf(["s", "m"]) })))
+      .describe("A probe.")
+      .build();
+    expect(valueSchemaOf(def)?.binds?.value).toEqual({
+      type: {
+        type: "object",
+        properties: {
+          note: { type: "string" },
+          due: { anyOf: [ROUX_VALUE_TYPES.date, { type: "null" }] },
+          size: { type: "string" },
+        },
+        required: ["note", "due", "size"],
       },
     });
   });

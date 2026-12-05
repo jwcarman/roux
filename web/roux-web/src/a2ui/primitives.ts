@@ -246,14 +246,14 @@ const FROM_CHAKRA = new Set([
 
 /** a2ui-chakra-charts' guidance, cut to the one chart roux offers. */
 function barChartInstructions(): string {
-  const lines = (charts.instructions ?? "").split("\n");
-  const lead = (lines[0] ?? "").replace(" Choose by the question:", "");
+  const lines = String(charts.instructions).split("\n");
+  const lead = lines.slice(0, 1).map((line) => line.replace(" Choose by the question:", ""));
   const bar = lines
     .find((line) => line.startsWith("- BarChart:"))
     ?.replace(/^- /, "")
     .replace(/ BarList:.*$/, "");
-  const rest = lines.filter((line) => !line.startsWith("- ") && line !== lines[0]);
-  return [lead, bar, ...rest].filter((line) => line !== undefined && line !== "").join("\n");
+  const rest = lines.slice(1).filter((line) => !line.startsWith("- "));
+  return [...lead, bar, ...rest].filter((line) => line !== undefined && line !== "").join("\n");
 }
 
 const own = toA2ui(PRIMITIVES, { catalogId: CATALOG_ID, version: CATALOG_VERSION });
@@ -278,11 +278,31 @@ const definition: ChakraCatalogDefinition = defineChakraCatalog({
  * roux's catalog: its own six as web_core APIs, the a2ui-chakra definition the renderer and the drawing prompt are
  * built from, and the A2UI document, carrying roux's typed definitions and valueSchema types.
  */
+/**
+ * The catalog document a2ui-chakra writes, with NumberInput's value typed as it is written: a2ui-chakra writes null
+ * when the box is emptied but does not annotate it, so a draft starting empty would not type.
+ */
+function documentOf(def: ChakraCatalogDefinition): ReturnType<ChakraCatalogDefinition["catalog"]["toJson"]> {
+  const json = def.catalog.toJson();
+  const components = json.components as Record<string, Record<string, unknown>>;
+  components.NumberInput = {
+    ...components.NumberInput,
+    metadata: {
+      extensions: {
+        com_jwcarman_valueSchema: {
+          binds: { value: { mode: "readWrite", type: { anyOf: [{ type: "number" }, { type: "null" }] } } },
+        },
+      },
+    },
+  };
+  return json;
+}
+
 export const rouxCatalog: A2uiCatalog<typeof PRIMITIVES> & { definition: ChakraCatalogDefinition } = {
   ...own,
   definition,
   document: {
-    ...definition.catalog.toJson(),
+    ...documentOf(definition),
     metadata: {
       extensions: {
         roux: { version: CATALOG_VERSION, components: [...PRIMITIVES] },

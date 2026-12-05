@@ -67,7 +67,7 @@
       "taxable": "boolean",
       "canRemove": "boolean"
     },
-    "EstimateMonth": { "month": "date", "sent": "money", "won": "money", "lost": "money" },
+    "EstimateMonth": { "month": "text", "sent": "money", "won": "money", "lost": "money" },
     "EstimateSummary": {
       "months": "EstimateMonth[]",
       "openCount": "integer",

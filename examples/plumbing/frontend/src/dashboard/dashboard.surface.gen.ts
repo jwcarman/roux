@@ -6,35 +6,36 @@ export interface DashboardSurfaceData {
   invoiceSummary: {
     owed: Money;
     overdue: Money;
+    anyOverdue: boolean;
     months: {
-      month: string;
-      invoiced: Money | null;
-      paid: Money | null;
+      month: string | number;
+      invoiced: Money;
+      paid: Money;
     }[];
     ages: {
-      age: string;
-      owed: Money | null;
+      age: string | number;
+      owed: Money;
     }[];
   };
   summary: {
     openValue: Money;
     wonValue: Money;
     months: {
-      month: string;
-      sent: Money | null;
-      won: Money | null;
-      lost: Money | null;
+      month: string | number;
+      sent: Money;
+      won: Money;
+      lost: Money;
     }[];
   };
   jobSummary: {
     weeks: {
-      week: string;
-      booked: number | null;
+      week: string | number;
+      booked: number;
     }[];
     plumbers: {
-      name: string;
-      scheduled: number | null;
-      onSite: number | null;
+      name: string | number;
+      scheduled: number;
+      onSite: number;
     }[];
   };
 }

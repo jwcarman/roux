@@ -25,29 +25,30 @@ export interface JobSurfaceData {
     hoursOnSite: number | null;
   };
   scheduleDraft: {
-    day: string;
+    day: IsoDate;
     at: string;
     length: string;
     plumberId: string;
     version: number;
-  };
-  plumbers: {
-    people: {
-      value: string;
-      label: string;
-    }[];
   };
   correctDraft: {
     arrivedAt: string;
     doneAt: string;
     version: number;
   };
+  plumbers: {
+    people: {
+      label: string;
+      value: string;
+      description?: string;
+    }[];
+  };
 }
 
 /** What each of the job surface's events carries. */
 export interface JobSurfaceEvents {
   scheduleJob: {
-    day: string;
+    day: IsoDate;
     at: string;
     length: string;
     plumberId: string;

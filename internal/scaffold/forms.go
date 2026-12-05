@@ -20,14 +20,18 @@ func formFields(prefix, base string, inputs []contract.Field) ([]obj, []string) 
 		if spec.Type != "" {
 			field = append(field, kv{"type", spec.Type})
 		}
-		if spec.Component == "SelectField" {
+		if spec.Component == "Select" {
 			field = append(field, kv{"placeholder", "Choose " + article(strings.ToLower(wordsOf(in.Name)))})
 		}
 		field = append(field, kv{"value", at(base + "/" + in.Name)})
-		if spec.Component == "SelectField" {
+		if spec.Component == "MoneyInput" {
+			// The contract refuses a negative amount, so the field does too, before it is sent.
+			field = append(field, kv{"min", 0})
+		}
+		if spec.Component == "Select" {
 			field = append(field, kv{"options", optionsOf(spec.Options)})
 		}
-		if spec.Component == "MultiSelectField" {
+		if spec.Component == "CheckboxGroup" {
 			field = append(field, kv{"options", []obj{}})
 		}
 		fields = append(fields, field)
@@ -36,13 +40,22 @@ func formFields(prefix, base string, inputs []contract.Field) ([]obj, []string) 
 	return fields, ids
 }
 
+// form is a Form (id) of the fields (ids) in a Column (fieldsID), submitted by its solid Button
+// (button), its one action.
+func form(id, fieldsID string, ids []string, button string) []obj {
+	return []obj{
+		{{"id", id}, {"component", "Form"}, {"child", fieldsID}, {"submit", button}, {"actions", []string{button}}},
+		{{"id", fieldsID}, {"component", "Column"}, {"children", ids}},
+	}
+}
+
 // submit is a Form's solid Button sending each path under base as the input of that name.
 func submit(id, label, event, base string, sends []string) obj {
 	context := obj{}
 	for _, name := range sends {
 		context = append(context, kv{name, at(base + "/" + name)})
 	}
-	return obj{{"id", id}, {"component", "Button"}, {"label", label}, {"action", obj{{"event", obj{{"name", event}, {"context", context}}}}}}
+	return obj{{"id", id}, {"component", "Button"}, {"label", label}, {"variant", "solid"}, {"action", obj{{"event", obj{{"name", event}, {"context", context}}}}}}
 }
 
 func namesOf(fields []contract.Field) []string {
@@ -114,11 +127,11 @@ func fillFields(container string, sends []formField) string {
 		label := "/^" + regexp.QuoteMeta(f.label) + "/"
 		switch f.component {
 		case "":
-		case "CheckboxField":
+		case "Checkbox":
 			fmt.Fprintf(&b, "    await userEvent.click(within(%s).getByText(%q));\n", container, f.label)
-		case "SelectField":
+		case "Select":
 			fmt.Fprintf(&b, "    await userEvent.selectOptions(within(%s).getByLabelText(%s), %s);\n", container, label, tsValue(f.input.Type.Choice[0]))
-		case "MultiSelectField":
+		case "CheckboxGroup":
 			// Nothing to choose from until its options are bound: it is sent empty.
 		default:
 			fmt.Fprintf(&b, "    await userEvent.type(within(%s).getByLabelText(%s), %s);\n", container, label, tsValue(fmt.Sprint(exampleOf(f.input.Name, f.input.Type, asTyped))))
@@ -133,7 +146,7 @@ func sentFrom(sends []formField) string {
 	parts := make([]string, len(sends))
 	for i, f := range sends {
 		value := expected(f.input)
-		if f.component == "" || f.component == "MultiSelectField" {
+		if f.component == "" || f.component == "CheckboxGroup" {
 			value = tsValue(emptyOf(f.input.Type))
 		}
 		parts[i] = f.input.Name + ": " + value

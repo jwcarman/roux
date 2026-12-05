@@ -12,13 +12,14 @@ import (
 const SummaryMonths = 6
 
 // The months, oldest first, each with what was invoiced (sent invoices' totals, by the day sent; void ones not) and
-// what was paid (payments, by the day paid). A month with none is there, at zero.
+// what was paid (payments, by the day paid). A month with none is there, at zero. A month is YYYY-MM, which a chart
+// labels "Sep 26".
 const monthsSQL = `
 with months as (
   select (date_trunc('month', $1::date) - make_interval(months => m))::date as month
     from generate_series(0, $2 - 1) as m
 )
-select to_char(m.month, 'YYYY-MM-DD') as month,
+select to_char(m.month, 'YYYY-MM') as month,
        to_money(coalesce((select sum(a.subtotal + a.tax) from invoice i join invoice_amounts a on a.id = i.id
                            where i.state = 'sent' and date_trunc('month', i.sent_on) = m.month), 0)::bigint, $3) as invoiced,
        to_money(coalesce((select sum(p.amount_minor_units) from payment p
@@ -47,7 +48,8 @@ select g.age,
 
 const totalsSQL = `
 select to_money(coalesce(sum(balance), 0)::bigint, $2) as owed,
-       to_money(coalesce(sum(balance) filter (where late > 0), 0)::bigint, $2) as overdue
+       to_money(coalesce(sum(balance) filter (where late > 0), 0)::bigint, $2) as overdue,
+       coalesce(sum(balance) filter (where late > 0), 0) > 0 as any_overdue
   from (select $1::date - i.due_on as late, a.subtotal + a.tax - a.paid as balance
           from invoice i
           join invoice_amounts a on a.id = i.id

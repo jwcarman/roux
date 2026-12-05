@@ -28,9 +28,9 @@ export function typeOf(schema: JsonSchema, indent: string): string {
   // Two uses of one path, both required: one type if they agree, refused (naming both) if they don't.
   const all = schema.allOf as JsonSchema[] | undefined;
   if (all !== undefined) {
-    const [first, ...rest] = [...new Set(all.map((member) => typeOf(member, indent)))];
-    if (rest.length > 0) throw new Error(`One path is used as ${first} in one place and ${rest[0]} in another.`);
-    return first ?? "unknown";
+    const types = [...new Set(all.map((member) => typeOf(member, indent)))];
+    if (types.length > 1) throw new Error(`One path is used as ${types[0]} in one place and ${types[1]} in another.`);
+    return types.join();
   }
   const union = (schema.anyOf ?? schema.oneOf) as JsonSchema[] | undefined;
   if (union !== undefined) return unionOf(union.map((member) => typeOf(member, indent)));

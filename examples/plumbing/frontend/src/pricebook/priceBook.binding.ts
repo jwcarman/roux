@@ -15,7 +15,7 @@ export const priceBookBinding = bind<PriceBookSurfaceData, PriceBookSurfaceEvent
       sortDirection: d.priceItemsArgs.sortDirection,
     }),
     priceItemsArgs: local(FIRST_ARGS),
-    draft: local({ name: "", price: "", taxable: true, description: "" }),
+    draft: local({ name: "", price: null, taxable: true, description: "" }),
   },
   events: {
     addPriceItem: command("addPriceItem", (item) => item, {

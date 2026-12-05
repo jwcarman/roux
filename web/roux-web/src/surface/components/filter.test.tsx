@@ -70,4 +70,11 @@ describe("FilterChips", () => {
     renderSurface(withEmpty, {});
     expect(pressed()).toHaveLength(0);
   });
+
+  it("a label bound to a path that holds nothing shows no label", () => {
+    const unlabelled = components.map((c) => (c.id === "when" ? { ...c, label: { "@path": "/args/label" } } : c));
+    renderSurface(unlabelled, { args: { when: "week" } });
+    expect(pressed().map((b) => b.textContent)).toEqual(["This week"]);
+    expect(screen.queryByText("When")).toBeNull();
+  });
 });

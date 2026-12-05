@@ -10,7 +10,7 @@
       "id": "title",
       "component": "Heading",
       "text": "Today",
-      "size": "xl"
+      "level": 1
     },
     {
       "id": "jobs",
@@ -37,7 +37,7 @@
           "Scheduled": "neutral",
           "On site": "info",
           "Done": "success",
-          "Cancelled": "danger"
+          "Cancelled": "error"
         }
       },
       "link": {

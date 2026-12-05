@@ -199,10 +199,11 @@ type OwedByAge struct {
 // InvoiceSummary is a type of the contract. Each field's db tag is its column, snake_case, for a
 // paginator or a scan of a view with those columns.
 type InvoiceSummary struct {
-	Months  []InvoiceMonth `json:"months" db:"months"`
-	Ages    []OwedByAge    `json:"ages" db:"ages"`
-	Owed    money.Money    `json:"owed" db:"owed"`
-	Overdue money.Money    `json:"overdue" db:"overdue"`
+	Months     []InvoiceMonth `json:"months" db:"months"`
+	Ages       []OwedByAge    `json:"ages" db:"ages"`
+	Owed       money.Money    `json:"owed" db:"owed"`
+	Overdue    money.Money    `json:"overdue" db:"overdue"`
+	AnyOverdue bool           `json:"anyOverdue" db:"any_overdue"`
 }
 
 // MarshalJSON writes an empty list where a list is nil: a list is never null.

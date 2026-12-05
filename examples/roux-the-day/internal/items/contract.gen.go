@@ -106,9 +106,10 @@ func (v Detail) MarshalJSON() ([]byte, error) {
 // ItemCounts is a type of the contract. Each field's db tag is its column, snake_case, for a
 // paginator or a scan of a view with those columns.
 type ItemCounts struct {
-	Open    int64 `json:"open" db:"open"`
-	Overdue int64 `json:"overdue" db:"overdue"`
-	Today   int64 `json:"today" db:"today"`
+	Open       int64 `json:"open" db:"open"`
+	Overdue    int64 `json:"overdue" db:"overdue"`
+	Today      int64 `json:"today" db:"today"`
+	AnyOverdue bool  `json:"anyOverdue" db:"any_overdue"`
 }
 
 // Added is a type of the contract. Each field's db tag is its column, snake_case, for a

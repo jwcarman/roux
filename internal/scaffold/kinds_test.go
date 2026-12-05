@@ -83,16 +83,16 @@ func TestFormatOfEachKind(t *testing.T) {
 
 func TestFieldOfEachKind(t *testing.T) {
 	for kind, want := range map[contract.Kind]fieldSpec{
-		contract.Text:    {Component: "InputField"},
-		contract.Email:   {Component: "InputField", Type: "email"},
-		contract.Phone:   {Component: "InputField", Type: "tel"},
-		contract.Date:    {Component: "InputField", Type: "date"},
-		contract.Time:    {Component: "InputField", Type: "time"},
-		contract.Integer: {Component: "NumberField"},
-		contract.Number:  {Component: "NumberField"},
-		contract.Money:   {Component: "MoneyField"},
-		contract.Moment:  {Component: "DateTimeField"},
-		contract.Boolean: {Component: "CheckboxField"},
+		contract.Text:    {Component: "TextField"},
+		contract.Email:   {Component: "TextField", Type: "email"},
+		contract.Phone:   {Component: "TextField", Type: "tel"},
+		contract.Date:    {Component: "DateTimeInput", Type: "date"},
+		contract.Time:    {Component: "DateTimeInput", Type: "time"},
+		contract.Integer: {Component: "NumberInput"},
+		contract.Number:  {Component: "NumberInput"},
+		contract.Money:   {Component: "MoneyInput"},
+		contract.Moment:  {Component: "DateTimeInput", Type: "datetime"},
+		contract.Boolean: {Component: "Checkbox"},
 	} {
 		got, ok := fieldOf(contract.TypeRef{Kind: kind})
 		if !ok || got.Component != want.Component || got.Type != want.Type {
@@ -100,10 +100,10 @@ func TestFieldOfEachKind(t *testing.T) {
 		}
 	}
 	choice, ok := fieldOf(contract.TypeRef{Kind: contract.Choice, Choice: []string{"gray", "red"}})
-	if !ok || choice.Component != "SelectField" || !slices.Equal(choice.Options, []string{"gray", "red"}) {
+	if !ok || choice.Component != "Select" || !slices.Equal(choice.Options, []string{"gray", "red"}) {
 		t.Errorf("a choice is %+v", choice)
 	}
-	if tags, ok := fieldOf(contract.TypeRef{Kind: contract.Text, List: true}); !ok || tags.Component != "MultiSelectField" {
+	if tags, ok := fieldOf(contract.TypeRef{Kind: contract.Text, List: true}); !ok || tags.Component != "CheckboxGroup" {
 		t.Errorf("a text list is %+v", tags)
 	}
 	for _, no := range []contract.TypeRef{{Kind: contract.ID}, {Kind: contract.Named, Name: "X"}, {Kind: contract.Integer, List: true}} {

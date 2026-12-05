@@ -4,7 +4,7 @@
     {
       "id": "root",
       "component": "Column",
-      "children": ["header", "search", "table"]
+      "children": ["header", "searchField", "table"]
     },
     {
       "id": "header",
@@ -17,18 +17,12 @@
       "id": "title",
       "component": "Heading",
       "text": "Customers",
-      "size": "xl"
-    },
-    {
-      "id": "search",
-      "component": "Form",
-      "children": ["searchField"]
+      "level": 1
     },
     {
       "id": "searchField",
-      "component": "InputField",
+      "component": "TextField",
       "label": "Search",
-      "type": "search",
       "value": {
         "@path": "/customersArgs/search"
       }
@@ -90,7 +84,14 @@
     {
       "id": "addForm",
       "component": "Form",
-      "children": ["draftName", "contact", "draftAddress", "place", "add"]
+      "child": "addFormFields",
+      "submit": "add",
+      "actions": ["add"]
+    },
+    {
+      "id": "addFormFields",
+      "component": "Column",
+      "children": ["draftName", "contact", "draftAddress", "place"]
     },
     {
       "id": "contact",
@@ -99,7 +100,7 @@
     },
     {
       "id": "draftName",
-      "component": "InputField",
+      "component": "TextField",
       "label": "Name",
       "value": {
         "@path": "/draft/name"
@@ -107,7 +108,7 @@
     },
     {
       "id": "draftPhone",
-      "component": "InputField",
+      "component": "TextField",
       "label": "Phone",
       "type": "tel",
       "value": {
@@ -116,7 +117,7 @@
     },
     {
       "id": "draftEmail",
-      "component": "InputField",
+      "component": "TextField",
       "label": "Email",
       "type": "email",
       "value": {
@@ -125,7 +126,7 @@
     },
     {
       "id": "draftSendTexts",
-      "component": "CheckboxField",
+      "component": "Checkbox",
       "label": "Send texts",
       "value": {
         "@path": "/draft/sendTexts"
@@ -138,7 +139,7 @@
     },
     {
       "id": "draftAddress",
-      "component": "InputField",
+      "component": "TextField",
       "label": "Property address",
       "value": {
         "@path": "/draft/address"
@@ -146,7 +147,7 @@
     },
     {
       "id": "draftCity",
-      "component": "InputField",
+      "component": "TextField",
       "label": "City",
       "value": {
         "@path": "/draft/city"
@@ -154,7 +155,7 @@
     },
     {
       "id": "draftPostalCode",
-      "component": "InputField",
+      "component": "TextField",
       "label": "Postal code",
       "value": {
         "@path": "/draft/postalCode"
@@ -164,6 +165,7 @@
       "id": "add",
       "component": "Button",
       "label": "Add customer",
+      "variant": "solid",
       "action": {
         "event": {
           "name": "addCustomer",

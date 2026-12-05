@@ -15,18 +15,17 @@
       "text": {
         "@path": "/label/name"
       },
-      "size": "xl"
+      "level": 1
     },
     {
       "id": "details",
       "component": "Card",
       "title": "Details",
-      "children": [
-        "record"
-      ],
+      "child": "record",
       "actions": [
         "editing"
-      ]
+      ],
+      "actionsPlacement": "header"
     },
     {
       "id": "record",
@@ -69,17 +68,25 @@
     {
       "id": "editForm",
       "component": "Form",
-      "children": [
-        "editName",
-        "editColour",
-        "editNote",
-        "editContact",
+      "child": "editFields",
+      "submit": "save",
+      "actions": [
         "save"
       ]
     },
     {
+      "id": "editFields",
+      "component": "Column",
+      "children": [
+        "editName",
+        "editColour",
+        "editNote",
+        "editContact"
+      ]
+    },
+    {
       "id": "editName",
-      "component": "InputField",
+      "component": "TextField",
       "label": "Name",
       "value": {
         "@path": "/labelDraft/name"
@@ -87,7 +94,7 @@
     },
     {
       "id": "editColour",
-      "component": "SelectField",
+      "component": "Select",
       "label": "Colour",
       "placeholder": "Choose a colour",
       "value": {
@@ -118,7 +125,7 @@
     },
     {
       "id": "editNote",
-      "component": "InputField",
+      "component": "TextField",
       "label": "Note",
       "value": {
         "@path": "/labelDraft/note"
@@ -126,7 +133,7 @@
     },
     {
       "id": "editContact",
-      "component": "InputField",
+      "component": "TextField",
       "label": "Contact",
       "type": "email",
       "value": {
@@ -137,6 +144,7 @@
       "id": "save",
       "component": "Button",
       "label": "Save",
+      "variant": "solid",
       "action": {
         "event": {
           "name": "editLabel",

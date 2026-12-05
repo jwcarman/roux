@@ -40,14 +40,14 @@ func TestTheSummaryChartsSixMonthsOfSentWonAndLost(t *testing.T) {
 
 	usd := func(cents int64) money.Money { return money.Money{MinorUnits: cents, Currency: "USD"} }
 	want := []estimates.EstimateMonth{
-		{Month: "2026-07-01", Sent: usd(0), Won: usd(0), Lost: usd(0)},
-		{Month: "2026-08-01", Sent: usd(0), Won: usd(0), Lost: usd(0)},
-		{Month: "2026-09-01", Sent: usd(0), Won: usd(0), Lost: usd(0)},
+		{Month: "2026-07", Sent: usd(0), Won: usd(0), Lost: usd(0)},
+		{Month: "2026-08", Sent: usd(0), Won: usd(0), Lost: usd(0)},
+		{Month: "2026-09", Sent: usd(0), Won: usd(0), Lost: usd(0)},
 		// $165.00 and 7.25% tax ($11.96).
-		{Month: "2026-10-01", Sent: usd(17696), Won: usd(17696), Lost: usd(0)},
-		{Month: "2026-11-01", Sent: usd(8900), Won: usd(0), Lost: usd(8900)},
+		{Month: "2026-10", Sent: usd(17696), Won: usd(17696), Lost: usd(0)},
+		{Month: "2026-11", Sent: usd(8900), Won: usd(0), Lost: usd(8900)},
 		// $330.00 and $23.93 tax, rounded half away from zero.
-		{Month: "2026-12-01", Sent: usd(35393), Won: usd(0), Lost: usd(0)},
+		{Month: "2026-12", Sent: usd(35393), Won: usd(0), Lost: usd(0)},
 	}
 	if len(s.Months) != len(want) {
 		t.Fatalf("months = %+v, want %+v", s.Months, want)
@@ -74,7 +74,7 @@ func TestASentEstimateStopsBeingOpenWhenItExpires(t *testing.T) {
 	if s.OpenCount != 0 || s.OpenValue.MinorUnits != 0 {
 		t.Errorf("open %d %v, want none: it expired on Dec 31", s.OpenCount, s.OpenValue)
 	}
-	if s.Months[len(s.Months)-1].Month != "2027-01-01" || s.Months[len(s.Months)-2].Sent.MinorUnits != 8900 {
+	if s.Months[len(s.Months)-1].Month != "2027-01" || s.Months[len(s.Months)-2].Sent.MinorUnits != 8900 {
 		t.Errorf("months = %+v, want December's $89.00 sent, ending in January", s.Months)
 	}
 }

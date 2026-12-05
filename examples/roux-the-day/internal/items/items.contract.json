@@ -30,7 +30,7 @@
       "createdBy": "id",
       "canDelete": "boolean"
     },
-    "ItemCounts": { "open": "integer", "overdue": "integer", "today": "integer" },
+    "ItemCounts": { "open": "integer", "overdue": "integer", "today": "integer", "anyOverdue": "boolean" },
     "Added": { "id": "id" },
     "Choice": { "value": "id", "label": "text" },
     "Assignable": { "people": "Choice[]" },

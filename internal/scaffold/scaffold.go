@@ -196,7 +196,7 @@ func surfaceOf(id string, components []obj) []byte {
 	return append(out, '\n')
 }
 
-// optionsOf is a SelectField's options for a choice: each word, labelled in words.
+// optionsOf is a Select's options for a choice: each word, labelled in words.
 func optionsOf(words []string) []obj {
 	options := make([]obj, len(words))
 	for i, w := range words {

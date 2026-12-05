@@ -1,28 +1,13 @@
 // Generated from items.surface.json and the typed catalog. Do not edit.
-import type { IsoDate, Pagination } from "@jwcarman/roux-web/surface";
+import type { IsoDate, Money, Pagination } from "@jwcarman/roux-web/surface";
 
 /** What the items surface shows, by top-level path: each is bound to a query or kept locally. */
 export interface ItemsSurfaceData {
   counts: {
-    open: number;
-    overdue: number;
-    today: number;
-  };
-  draft: {
-    title: string;
-    day: string;
-    at: string;
-    estimate: number | null;
-    cost: string;
-    finishedAt: string;
-    done: boolean;
-    assigneeIds: string[];
-  };
-  assignable: {
-    people: {
-      value: string;
-      label: string;
-    }[];
+    open: string | number;
+    overdue: string | number;
+    anyOverdue: boolean;
+    today: string | number;
   };
   itemsArgs: {
     search: string;
@@ -32,6 +17,23 @@ export interface ItemsSurfaceData {
     pageIndex: number;
     sortBy: string;
     sortDirection: string;
+  };
+  draft: {
+    title: string;
+    day: IsoDate;
+    at: string;
+    assigneeIds: string[];
+    estimate: number | null;
+    done: boolean;
+    cost: Money | null;
+    finishedAt: string;
+  };
+  assignable: {
+    people: {
+      label: string;
+      value: string;
+      description?: string;
+    }[];
   };
   items: {
     data: {
@@ -50,12 +52,12 @@ export interface ItemsSurfaceData {
 export interface ItemsSurfaceEvents {
   addItem: {
     title: string;
-    day: string;
+    day: IsoDate;
     at: string;
     assigneeIds: string[];
     estimate: number | null;
     done: boolean;
-    cost: string;
+    cost: Money | null;
     finishedAt: string;
   };
 }

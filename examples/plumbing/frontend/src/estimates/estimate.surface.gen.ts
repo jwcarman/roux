@@ -8,6 +8,7 @@ export interface EstimateSurfaceData {
     canSend: boolean;
     canResend: boolean;
     canDecide: boolean;
+    canEdit: boolean;
     customerName: string | null;
     propertyLabel: string | null;
     status: string | null;
@@ -20,7 +21,17 @@ export interface EstimateSurfaceData {
     subtotal: Money | null;
     tax: Money | null;
     total: Money | null;
-    canEdit: boolean;
+  };
+  serviceDraft: {
+    priceItemId: string;
+    quantity: number | null;
+  };
+  customDraft: {
+    name: string;
+    description: string;
+    unitPrice: Money | null;
+    quantity: number | null;
+    taxable: boolean;
   };
   lines: {
     data: {
@@ -39,22 +50,12 @@ export interface EstimateSurfaceData {
     sortBy: string;
     sortDirection: string;
   };
-  serviceDraft: {
-    priceItemId: string;
-    quantity: number | null;
-  };
   priceChoices: {
     items: {
-      value: string;
       label: string;
+      value: string;
+      description?: string;
     }[];
-  };
-  customDraft: {
-    name: string;
-    description: string;
-    unitPrice: string;
-    quantity: number | null;
-    taxable: boolean;
   };
 }
 
@@ -71,7 +72,7 @@ export interface EstimateSurfaceEvents {
   addCustomLine: {
     name: string;
     description: string;
-    unitPrice: string;
+    unitPrice: Money | null;
     quantity: number | null;
     taxable: boolean;
   };

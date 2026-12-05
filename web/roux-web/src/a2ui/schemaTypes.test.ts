@@ -31,6 +31,12 @@ describe("typeOf", () => {
     expect(typeOf(schema, "")).toBe('{\n  b: number;\n  a?: string;\n  "two words": boolean;\n}');
   });
 
+  it("writes what a schema leaves open as unknown, and an object requiring nothing as all optional", () => {
+    expect(typeOf({ type: "array" }, "")).toBe("unknown[]");
+    expect(typeOf({ type: "symbol" }, "")).toBe("unknown");
+    expect(typeOf({ type: "object", properties: { a: { type: "string" } } }, "")).toBe("{\n  a?: string;\n}");
+  });
+
   it("writes an array of objects indented under its key", () => {
     const schema = {
       type: "object",

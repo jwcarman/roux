@@ -7,6 +7,8 @@ import (
 	"testing"
 
 	"github.com/google/uuid"
+
+	"roux-the-day/internal/items"
 )
 
 // rows is the titles and statuses of the items query's page, in order.
@@ -57,10 +59,19 @@ func TestItemsQueryFiltersByWhenStatusAndAssignee(t *testing.T) {
 
 func TestItemCountsCountsOpenOverdueToday(t *testing.T) {
 	f := listFixture(t)
-	var got struct{ Open, Overdue, Today int }
+	var got items.ItemCounts
 	f.asAda.Get("/api/queries/itemCounts").Want(t, 200, "GET itemCounts").Decode(t, &got)
 	// Open: all but "Done yesterday"; overdue: Last week, Yesterday; today: Today.
-	if got.Open != 5 || got.Overdue != 2 || got.Today != 1 {
+	if got.Open != 5 || got.Overdue != 2 || got.Today != 1 || !got.AnyOverdue {
+		t.Errorf("counts %+v", got)
+	}
+}
+
+func TestItemCountsSayNothingIsOverdueWhenNothingIs(t *testing.T) {
+	f := setup(t)
+	var got items.ItemCounts
+	f.asAda.Get("/api/queries/itemCounts").Want(t, 200, "GET itemCounts").Decode(t, &got)
+	if got.Overdue != 0 || got.AnyOverdue {
 		t.Errorf("counts %+v", got)
 	}
 }

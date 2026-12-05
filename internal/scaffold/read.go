@@ -17,9 +17,14 @@ func (c component) str(key string) string {
 	return s
 }
 
+// children is every component c holds: its children, its child (a Card's, a Form's) and its actions.
 func (c component) children() []string {
 	var ids []string
-	if list, ok := c["children"].([]any); ok {
+	if id, ok := c["child"].(string); ok {
+		ids = append(ids, id)
+	}
+	for _, key := range []string{"children", "actions"} {
+		list, _ := c[key].([]any)
 		for _, v := range list {
 			if id, ok := v.(string); ok {
 				ids = append(ids, id)

@@ -6,11 +6,11 @@ export interface CustomersSurfaceData {
   draft: {
     name: string;
     phone: string;
-    sendTexts: boolean;
     email: string;
     address: string;
     city: string;
     postalCode: string;
+    sendTexts: boolean;
   };
   customersArgs: {
     search: string;

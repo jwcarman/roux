@@ -10,6 +10,7 @@ export interface InvoiceSurfaceData {
     canPay: boolean;
     canVoid: boolean;
     canReissue: boolean;
+    canEdit: boolean;
     customerName: string | null;
     propertyLabel: string | null;
     jobReference: string | null;
@@ -24,12 +25,22 @@ export interface InvoiceSurfaceData {
     total: Money | null;
     paid: Money | null;
     balance: Money | null;
-    canEdit: boolean;
   };
   paymentDraft: {
-    amount: string;
-    paidOn: string;
+    amount: Money | null;
+    paidOn: IsoDate;
     method: string;
+  };
+  serviceDraft: {
+    priceItemId: string;
+    quantity: number | null;
+  };
+  customDraft: {
+    name: string;
+    description: string;
+    unitPrice: Money | null;
+    quantity: number | null;
+    taxable: boolean;
   };
   lines: {
     data: {
@@ -48,22 +59,12 @@ export interface InvoiceSurfaceData {
     sortBy: string;
     sortDirection: string;
   };
-  serviceDraft: {
-    priceItemId: string;
-    quantity: number | null;
-  };
   priceChoices: {
     items: {
-      value: string;
       label: string;
+      value: string;
+      description?: string;
     }[];
-  };
-  customDraft: {
-    name: string;
-    description: string;
-    unitPrice: string;
-    quantity: number | null;
-    taxable: boolean;
   };
   payments: {
     data: {
@@ -85,8 +86,8 @@ export interface InvoiceSurfaceEvents {
   sendInvoice: Record<string, never>;
   resendInvoice: Record<string, never>;
   recordPayment: {
-    amount: string;
-    paidOn: string;
+    amount: Money | null;
+    paidOn: IsoDate;
     method: string;
   };
   voidInvoice: Record<string, never>;
@@ -98,7 +99,7 @@ export interface InvoiceSurfaceEvents {
   addInvoiceCustomLine: {
     name: string;
     description: string;
-    unitPrice: string;
+    unitPrice: Money | null;
     quantity: number | null;
     taxable: boolean;
   };

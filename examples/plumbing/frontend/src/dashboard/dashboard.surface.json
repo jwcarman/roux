@@ -10,7 +10,7 @@
       "id": "title",
       "component": "Heading",
       "text": "Dashboard",
-      "size": "xl"
+      "level": 1
     },
     {
       "id": "stats",
@@ -20,7 +20,7 @@
     {
       "id": "owedCard",
       "component": "Card",
-      "children": ["owed"]
+      "child": "owed"
     },
     {
       "id": "owed",
@@ -29,13 +29,12 @@
       "value": {
         "@path": "/invoiceSummary/owed"
       },
-      "format": "money",
-      "tone": "accent"
+      "format": "money"
     },
     {
       "id": "overdueCard",
       "component": "Card",
-      "children": ["overdue"]
+      "child": "overdue"
     },
     {
       "id": "overdue",
@@ -45,12 +44,19 @@
         "@path": "/invoiceSummary/overdue"
       },
       "format": "money",
-      "tone": "danger"
+      "tone": [
+        {
+          "if": {
+            "@path": "/invoiceSummary/anyOverdue"
+          },
+          "then": "error"
+        }
+      ]
     },
     {
       "id": "openValueCard",
       "component": "Card",
-      "children": ["openValue"]
+      "child": "openValue"
     },
     {
       "id": "openValue",
@@ -59,13 +65,12 @@
       "value": {
         "@path": "/summary/openValue"
       },
-      "format": "money",
-      "tone": "accent"
+      "format": "money"
     },
     {
       "id": "wonCard",
       "component": "Card",
-      "children": ["won"]
+      "child": "won"
     },
     {
       "id": "won",
@@ -85,27 +90,24 @@
       "id": "moneyCard",
       "component": "Card",
       "title": "Invoiced and paid",
-      "children": ["money"]
+      "child": "money"
     },
     {
       "id": "money",
       "component": "BarChart",
-      "rows": {
+      "data": {
         "@path": "/invoiceSummary/months"
       },
       "x": "month",
-      "xFormat": "month",
       "format": "money",
       "series": [
         {
-          "label": "Invoiced",
-          "field": "invoiced",
-          "tone": "neutral"
+          "key": "invoiced",
+          "label": "Invoiced"
         },
         {
-          "label": "Paid",
-          "field": "paid",
-          "tone": "success"
+          "key": "paid",
+          "label": "Paid"
         }
       ]
     },
@@ -113,20 +115,20 @@
       "id": "agesCard",
       "component": "Card",
       "title": "Owed, by how late",
-      "children": ["ages"]
+      "child": "ages"
     },
     {
       "id": "ages",
       "component": "BarChart",
-      "rows": {
+      "data": {
         "@path": "/invoiceSummary/ages"
       },
       "x": "age",
       "format": "money",
       "series": [
         {
-          "label": "Owed",
-          "field": "owed"
+          "key": "owed",
+          "label": "Owed"
         }
       ]
     },
@@ -139,21 +141,20 @@
       "id": "sentCard",
       "component": "Card",
       "title": "Estimates sent",
-      "children": ["sent"]
+      "child": "sent"
     },
     {
       "id": "sent",
       "component": "BarChart",
-      "rows": {
+      "data": {
         "@path": "/summary/months"
       },
       "x": "month",
-      "xFormat": "month",
       "format": "money",
       "series": [
         {
-          "label": "Sent",
-          "field": "sent"
+          "key": "sent",
+          "label": "Sent"
         }
       ]
     },
@@ -161,27 +162,24 @@
       "id": "decidedCard",
       "component": "Card",
       "title": "Won and lost",
-      "children": ["decided"]
+      "child": "decided"
     },
     {
       "id": "decided",
       "component": "BarChart",
-      "rows": {
+      "data": {
         "@path": "/summary/months"
       },
       "x": "month",
-      "xFormat": "month",
       "format": "money",
       "series": [
         {
-          "label": "Won",
-          "field": "won",
-          "tone": "success"
+          "key": "won",
+          "label": "Won"
         },
         {
-          "label": "Lost",
-          "field": "lost",
-          "tone": "danger"
+          "key": "lost",
+          "label": "Lost"
         }
       ]
     },
@@ -194,51 +192,47 @@
       "id": "bookedCard",
       "component": "Card",
       "title": "Jobs booked, by week",
-      "children": ["booked"]
+      "child": "booked"
     },
     {
       "id": "booked",
       "component": "BarChart",
-      "rows": {
+      "data": {
         "@path": "/jobSummary/weeks"
       },
       "x": "week",
-      "xFormat": "date",
-      "format": "number",
+      "format": "integer",
       "series": [
         {
-          "label": "Jobs",
-          "field": "booked"
+          "key": "booked",
+          "label": "Jobs"
         }
-      ],
-      "emptyText": "Nothing booked"
+      ]
     },
     {
       "id": "hoursCard",
       "component": "Card",
       "title": "Hours, scheduled and on site",
-      "children": ["hours"]
+      "child": "hours"
     },
     {
       "id": "hours",
       "component": "BarChart",
-      "rows": {
+      "data": {
         "@path": "/jobSummary/plumbers"
       },
       "x": "name",
-      "format": "number",
+      "format": "decimal",
       "series": [
         {
-          "label": "Scheduled",
-          "field": "scheduled",
-          "tone": "neutral"
+          "key": "scheduled",
+          "label": "Scheduled"
         },
         {
-          "label": "On site",
-          "field": "onSite"
+          "key": "onSite",
+          "label": "On site"
         }
-      ],
-      "emptyText": "No jobs done yet"
+      ]
     }
   ]
 }

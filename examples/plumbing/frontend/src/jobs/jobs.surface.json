@@ -10,13 +10,13 @@
       "id": "title",
       "component": "Heading",
       "text": "Jobs",
-      "size": "xl"
+      "level": 1
     },
     {
       "id": "waitingCard",
       "component": "Card",
       "title": "To schedule",
-      "children": ["waiting"]
+      "child": "waiting"
     },
     {
       "id": "waiting",
@@ -64,7 +64,7 @@
       "id": "scheduleCard",
       "component": "Card",
       "title": "Schedule",
-      "children": ["calendar"]
+      "child": "calendar"
     },
     {
       "id": "calendar",
@@ -101,7 +101,7 @@
           "Scheduled": "neutral",
           "On site": "info",
           "Done": "success",
-          "Cancelled": "danger"
+          "Cancelled": "error"
         }
       },
       "link": {

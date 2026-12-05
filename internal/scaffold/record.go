@@ -92,7 +92,7 @@ func (r recordPage) checkEdit(c contract.Command) error {
 			return fmt.Errorf("%s's input %s isn't a field of %s: the draft is a copy of the record; add it to %s or leave it out of the command", c.Name, in.Name, r.record.Name, r.record.Name)
 		}
 		if _, ok := fieldOf(in.Type); !ok {
-			return fmt.Errorf("%s's %s is an id the page can't offer without a choices lookup: draw its SelectField after scaffolding, or scaffold without --command", c.Name, in.Name)
+			return fmt.Errorf("%s's %s is an id the page can't offer without a choices lookup: draw its Select after scaffolding, or scaffold without --command", c.Name, in.Name)
 		}
 	}
 	return nil
@@ -140,13 +140,13 @@ func (r recordPage) surface() []byte {
 		}
 		items = append(items, item)
 	}
-	details := obj{{"id", "details"}, {"component", "Card"}, {"title", "Details"}, {"children", []string{"record"}}}
+	details := obj{{"id", "details"}, {"component", "Card"}, {"title", "Details"}, {"child", "record"}}
 	if r.edit != nil {
-		details = append(details, kv{"actions", []string{"editing"}})
+		details = append(details, kv{"actions", []string{"editing"}}, kv{"actionsPlacement", "header"})
 	}
 	components := []obj{
 		{{"id", "root"}, {"component", "Column"}, {"children", []string{"title", "details"}}},
-		{{"id", "title"}, {"component", "Heading"}, {"text", title}, {"size", "xl"}},
+		{{"id", "title"}, {"component", "Heading"}, {"text", title}, {"level", 1}},
 		details,
 		{{"id", "record"}, {"component", "DataList"}, {"record", at("/" + name)}, {"items", items}},
 	}
@@ -155,8 +155,8 @@ func (r recordPage) surface() []byte {
 		fields, ids := formFields("edit", "/"+r.draft(), edited)
 		components = append(components,
 			obj{{"id", "editing"}, {"component", "Dialog"}, {"label", "Edit"}, {"title", "Edit " + r.singular()}, {"adds", false}, {"variant", "outline"}, {"children", []string{"editForm"}}},
-			obj{{"id", "editForm"}, {"component", "Form"}, {"children", append(ids, "save")}},
 		)
+		components = append(components, form("editForm", "editFields", ids, "save")...)
 		components = append(components, fields...)
 		components = append(components, submit("save", "Save", r.edit.Name, "/"+r.draft(), append(namesOf(edited), "version")))
 	}

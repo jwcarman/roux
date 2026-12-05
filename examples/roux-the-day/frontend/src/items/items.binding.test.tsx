@@ -141,15 +141,12 @@ describe("the items surface", () => {
     expect(screen.getByLabelText<HTMLInputElement>(/^Time/).value).toBe("");
   });
 
-  it("assigns the people chosen from the team, and their chips clear with the draft", async () => {
+  it("assigns the people chosen from the team, and their boxes clear with the draft", async () => {
     open();
     await screen.findByRole("table", {}, { timeout: 5000 });
     await userEvent.type(screen.getByLabelText(/^New item/), "Plan");
-    const who = screen.getByRole("combobox", { name: /^Assigned to/ });
-    await userEvent.click(who);
-    await userEvent.click(await screen.findByRole("option", { name: "Grace Hopper" }));
-    await userEvent.click(who);
-    await userEvent.click(await screen.findByRole("option", { name: "Ada Lovelace" }));
+    await userEvent.click(await screen.findByRole("checkbox", { name: "Grace Hopper" }));
+    await userEvent.click(screen.getByRole("checkbox", { name: "Ada Lovelace" }));
     await userEvent.click(screen.getByRole("button", { name: "Add item" }));
 
     expect(await screen.findByText("Item added")).toBeInTheDocument();
@@ -165,7 +162,7 @@ describe("the items surface", () => {
         done: false,
       },
     ]);
-    expect(screen.queryByRole("button", { name: /^Remove/ })).toBeNull();
+    expect(screen.getByRole("checkbox", { name: "Grace Hopper" })).not.toBeChecked();
   });
 
   it("adds an item already done, with its estimate, and both clear with the draft", async () => {

@@ -5,9 +5,9 @@ import type { Money, Pagination } from "@jwcarman/roux-web/surface";
 export interface PriceBookSurfaceData {
   draft: {
     name: string;
-    price: string;
-    taxable: boolean;
     description: string;
+    price: Money | null;
+    taxable: boolean;
   };
   priceItemsArgs: {
     search: string;
@@ -35,7 +35,7 @@ export interface PriceBookSurfaceEvents {
   addPriceItem: {
     name: string;
     description: string;
-    price: string;
+    price: Money | null;
     taxable: boolean;
   };
   retirePriceItem: {

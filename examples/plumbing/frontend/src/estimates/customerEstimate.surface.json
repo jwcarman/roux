@@ -16,8 +16,10 @@
     {
       "id": "title",
       "component": "Heading",
-      "text": { "@path": "/estimate/title" },
-      "size": "xl"
+      "text": {
+        "@path": "/estimate/title"
+      },
+      "level": 1
     },
     {
       "id": "actions",
@@ -30,13 +32,22 @@
       "label": "Accept",
       "title": "Accept this estimate",
       "adds": false,
-      "when": { "@path": "/estimate/canDecide" },
+      "when": {
+        "@path": "/estimate/canDecide"
+      },
       "children": ["acceptForm"]
     },
     {
       "id": "acceptForm",
       "component": "Form",
-      "children": ["acceptTerms", "signedBy", "accept"]
+      "child": "acceptFormFields",
+      "submit": "accept",
+      "actions": ["accept"]
+    },
+    {
+      "id": "acceptFormFields",
+      "component": "Column",
+      "children": ["acceptTerms", "signedBy"]
     },
     {
       "id": "acceptTerms",
@@ -45,18 +56,25 @@
     },
     {
       "id": "signedBy",
-      "component": "InputField",
+      "component": "TextField",
       "label": "Your name",
-      "value": { "@path": "/acceptDraft/signedBy" }
+      "value": {
+        "@path": "/acceptDraft/signedBy"
+      }
     },
     {
       "id": "accept",
       "component": "Button",
       "label": "Accept estimate",
+      "variant": "solid",
       "action": {
         "event": {
           "name": "customerAcceptEstimate",
-          "context": { "signedBy": { "@path": "/acceptDraft/signedBy" } }
+          "context": {
+            "signedBy": {
+              "@path": "/acceptDraft/signedBy"
+            }
+          }
         }
       }
     },
@@ -67,28 +85,44 @@
       "title": "Decline this estimate",
       "adds": false,
       "variant": "outline",
-      "when": { "@path": "/estimate/canDecide" },
+      "when": {
+        "@path": "/estimate/canDecide"
+      },
       "children": ["declineForm"]
     },
     {
       "id": "declineForm",
       "component": "Form",
-      "children": ["reason", "decline"]
+      "child": "declineFormFields",
+      "submit": "decline",
+      "actions": ["decline"]
+    },
+    {
+      "id": "declineFormFields",
+      "component": "Column",
+      "children": ["reason"]
     },
     {
       "id": "reason",
-      "component": "InputField",
+      "component": "TextField",
       "label": "Tell us why (optional)",
-      "value": { "@path": "/declineDraft/reason" }
+      "value": {
+        "@path": "/declineDraft/reason"
+      }
     },
     {
       "id": "decline",
       "component": "Button",
       "label": "Decline estimate",
+      "variant": "solid",
       "action": {
         "event": {
           "name": "customerDeclineEstimate",
-          "context": { "reason": { "@path": "/declineDraft/reason" } }
+          "context": {
+            "reason": {
+              "@path": "/declineDraft/reason"
+            }
+          }
         }
       }
     },
@@ -101,64 +135,138 @@
       "id": "detailsCard",
       "component": "Card",
       "title": "Details",
-      "children": ["details"]
+      "child": "details"
     },
     {
       "id": "details",
       "component": "DataList",
-      "record": { "@path": "/estimate" },
+      "record": {
+        "@path": "/estimate"
+      },
       "items": [
-        { "label": "Prepared for", "field": "customerName" },
-        { "label": "Property", "field": "propertyLabel" },
+        {
+          "label": "Prepared for",
+          "field": "customerName"
+        },
+        {
+          "label": "Property",
+          "field": "propertyLabel"
+        },
         {
           "label": "Status",
           "field": "status",
           "format": "badge",
-          "tones": { "Open": "info", "Accepted": "success", "Declined": "danger" }
+          "tones": {
+            "Open": "info",
+            "Accepted": "success",
+            "Declined": "error"
+          }
         },
-        { "label": "Sent", "field": "sentOn", "format": "date" },
-        { "label": "Good until", "field": "expiresOn", "format": "date" },
-        { "label": "Accepted by", "field": "signedBy", "hideWhenEmpty": true },
-        { "label": "Decided", "field": "decidedOn", "format": "date", "hideWhenEmpty": true },
-        { "label": "Reason", "field": "declineReason", "hideWhenEmpty": true }
+        {
+          "label": "Sent",
+          "field": "sentOn",
+          "format": "date"
+        },
+        {
+          "label": "Good until",
+          "field": "expiresOn",
+          "format": "date"
+        },
+        {
+          "label": "Accepted by",
+          "field": "signedBy",
+          "hideWhenEmpty": true
+        },
+        {
+          "label": "Decided",
+          "field": "decidedOn",
+          "format": "date",
+          "hideWhenEmpty": true
+        },
+        {
+          "label": "Reason",
+          "field": "declineReason",
+          "hideWhenEmpty": true
+        }
       ]
     },
     {
       "id": "totalsCard",
       "component": "Card",
       "title": "Totals",
-      "children": ["totals"]
+      "child": "totals"
     },
     {
       "id": "totals",
       "component": "DataList",
-      "record": { "@path": "/estimate" },
+      "record": {
+        "@path": "/estimate"
+      },
       "items": [
-        { "label": "Subtotal", "field": "subtotal", "format": "money" },
-        { "label": "Tax", "field": "tax", "format": "money" },
-        { "label": "Total", "field": "total", "format": "money" }
+        {
+          "label": "Subtotal",
+          "field": "subtotal",
+          "format": "money"
+        },
+        {
+          "label": "Tax",
+          "field": "tax",
+          "format": "money"
+        },
+        {
+          "label": "Total",
+          "field": "total",
+          "format": "money"
+        }
       ]
     },
     {
       "id": "linesCard",
       "component": "Card",
       "title": "The work",
-      "children": ["lines"]
+      "child": "lines"
     },
     {
       "id": "lines",
       "component": "DataTable",
-      "rows": { "@path": "/lines" },
-      "pageIndex": { "@path": "/linesArgs/pageIndex" },
-      "sortBy": { "@path": "/linesArgs/sortBy" },
-      "sortDirection": { "@path": "/linesArgs/sortDirection" },
+      "rows": {
+        "@path": "/lines"
+      },
+      "pageIndex": {
+        "@path": "/linesArgs/pageIndex"
+      },
+      "sortBy": {
+        "@path": "/linesArgs/sortBy"
+      },
+      "sortDirection": {
+        "@path": "/linesArgs/sortDirection"
+      },
       "emptyText": "No lines",
       "columns": [
-        { "header": "Service", "field": "name" },
-        { "header": "Description", "field": "description", "emptyText": "" },
-        { "header": "Qty", "field": "quantity", "format": "number" },
-        { "header": "Unit price", "field": "unitPrice", "format": "money" },
-        { "header": "Amount", "field": "amount", "format": "money" }
+        {
+          "header": "Service",
+          "field": "name"
+        },
+        {
+          "header": "Description",
+          "field": "description",
+          "emptyText": ""
+        },
+        {
+          "header": "Qty",
+          "field": "quantity",
+          "format": "number"
+        },
+        {
+          "header": "Unit price",
+          "field": "unitPrice",
+          "format": "money"
+        },
+        {
+          "header": "Amount",
+          "field": "amount",
+          "format": "money"
+        }
       ]
     }
   ]

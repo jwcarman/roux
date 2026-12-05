@@ -16,6 +16,29 @@ export interface CustomerSurfaceData {
     sendTexts: boolean;
     version: number;
   };
+  estimateDraft: {
+    propertyId: string;
+  };
+  draft: {
+    address: string;
+    city: string;
+    postalCode: string;
+    note: string;
+  };
+  properties: {
+    data: {
+      address: string | null;
+      city: string | null;
+      postalCode: string | null;
+      note: string | null;
+    }[];
+    pagination: Pagination;
+  };
+  propertiesArgs: {
+    pageIndex: number;
+    sortBy: string;
+    sortDirection: string;
+  };
   estimates: {
     data: {
       reference: string | null;
@@ -32,34 +55,12 @@ export interface CustomerSurfaceData {
     sortBy: string;
     sortDirection: string;
   };
-  estimateDraft: {
-    propertyId: string;
-  };
   propertyChoices: {
     properties: {
-      value: string;
       label: string;
+      value: string;
+      description?: string;
     }[];
-  };
-  properties: {
-    data: {
-      address: string | null;
-      city: string | null;
-      postalCode: string | null;
-      note: string | null;
-    }[];
-    pagination: Pagination;
-  };
-  propertiesArgs: {
-    pageIndex: number;
-    sortBy: string;
-    sortDirection: string;
-  };
-  draft: {
-    address: string;
-    city: string;
-    postalCode: string;
-    note: string;
   };
 }
 

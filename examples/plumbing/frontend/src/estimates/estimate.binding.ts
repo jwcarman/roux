@@ -5,7 +5,7 @@ import type { EstimateSurfaceData, EstimateSurfaceEvents } from "./estimate.surf
 
 const FIRST_LINES = { pageIndex: 0, sortBy: "POSITION", sortDirection: "ASC" };
 const NO_SERVICE = { priceItemId: "", quantity: 1 };
-const NO_CUSTOM = { name: "", description: "", unitPrice: "", quantity: 1, taxable: true };
+const NO_CUSTOM = { name: "", description: "", unitPrice: null, quantity: 1, taxable: true };
 
 /** An estimate's page: lines added from the price book or by hand, removed while a draft; sent, then decided. */
 export const estimateBinding = bind<EstimateSurfaceData, EstimateSurfaceEvents>(

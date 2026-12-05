@@ -6,8 +6,8 @@ import type { InvoiceSurfaceData, InvoiceSurfaceEvents } from "./invoice.surface
 const FIRST_LINES = { pageIndex: 0, sortBy: "POSITION", sortDirection: "ASC" };
 const FIRST_PAYMENTS = { pageIndex: 0, sortBy: "PAID_ON", sortDirection: "ASC" };
 const NO_SERVICE = { priceItemId: "", quantity: 1 };
-const NO_CUSTOM = { name: "", description: "", unitPrice: "", quantity: 1, taxable: true };
-const NO_PAYMENT = { amount: "", paidOn: "", method: "Check" };
+const NO_CUSTOM = { name: "", description: "", unitPrice: null, quantity: 1, taxable: true };
+const NO_PAYMENT = { amount: null, paidOn: "", method: "Check" };
 
 /** An invoice's page: a draft's lines change and it is sent; a sent one takes payments, or is voided and reissued. */
 export const invoiceBinding = bind<InvoiceSurfaceData, InvoiceSurfaceEvents>(({ d, query, local, param, command }) => ({

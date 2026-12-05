@@ -148,7 +148,7 @@ func (s Service) create(ctx context.Context, tx pgx.Tx, caller *authn.Principal,
 }
 
 // Counts is how many items are open (not done), overdue (open, before today) and due today, in
-// the team's zone. Today is a to-do count: open, and today. It differs from the items query's
+// the team's zone, and whether any is overdue (what the dashboard's tone reads). Today is a to-do count: open, and today. It differs from the items query's
 // when=today, which lists today's done items too.
 func (s Service) Counts(ctx context.Context, db page.Querier) (ItemCounts, error) {
 	today, err := s.today()
@@ -171,6 +171,7 @@ func (s Service) Counts(ctx context.Context, db page.Querier) (ItemCounts, error
 	if err := rows.Scan(&c.Open, &c.Overdue, &c.Today); err != nil {
 		return c, err
 	}
+	c.AnyOverdue = c.Overdue > 0
 	rows.Close()
 	return c, rows.Err()
 }

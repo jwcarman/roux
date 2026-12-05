@@ -9,7 +9,6 @@ const { FilterChips: FilterChipsApi } = rouxCatalog.apis;
 type Choices = readonly { value: string; label: string }[];
 
 const textOf = (value: unknown): string => (typeof value === "string" ? value : "");
-const optionsOf = (options: unknown): Choices => (Array.isArray(options) ? (options as Choices) : []);
 
 /**
  * Its label shows above the chips as a field's does, and the chips centre in the height of an input, so a Row lines it
@@ -23,7 +22,7 @@ const FilterChips = defineComponent(FilterChipsApi, ({ props }) => (
     <Flex minH="10" align="center">
       <RouxFilterChips
         label={textOf(props.label)}
-        options={optionsOf(props.options)}
+        options={props.options as Choices}
         value={props.value as string | undefined}
         onChange={props.setValue}
       />

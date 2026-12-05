@@ -12,14 +12,15 @@
       "text": {
         "@path": "/customer/name"
       },
-      "size": "xl"
+      "level": 1
     },
     {
       "id": "contactCard",
       "component": "Card",
       "title": "Contact",
-      "children": ["contact"],
-      "actions": ["editingContact"]
+      "child": "contact",
+      "actions": ["editingContact"],
+      "actionsPlacement": "header"
     },
     {
       "id": "contact",
@@ -55,11 +56,18 @@
     {
       "id": "contactForm",
       "component": "Form",
-      "children": ["editName", "editContact", "editSendTexts", "saveContact"]
+      "child": "contactFormFields",
+      "submit": "saveContact",
+      "actions": ["saveContact"]
+    },
+    {
+      "id": "contactFormFields",
+      "component": "Column",
+      "children": ["editName", "editContact", "editSendTexts"]
     },
     {
       "id": "editName",
-      "component": "InputField",
+      "component": "TextField",
       "label": "Name",
       "value": {
         "@path": "/contactDraft/name"
@@ -72,7 +80,7 @@
     },
     {
       "id": "editPhone",
-      "component": "InputField",
+      "component": "TextField",
       "label": "Phone",
       "type": "tel",
       "value": {
@@ -81,7 +89,7 @@
     },
     {
       "id": "editEmail",
-      "component": "InputField",
+      "component": "TextField",
       "label": "Email",
       "type": "email",
       "value": {
@@ -90,7 +98,7 @@
     },
     {
       "id": "editSendTexts",
-      "component": "CheckboxField",
+      "component": "Checkbox",
       "label": "Send texts",
       "value": {
         "@path": "/contactDraft/sendTexts"
@@ -100,6 +108,7 @@
       "id": "saveContact",
       "component": "Button",
       "label": "Save",
+      "variant": "solid",
       "action": {
         "event": {
           "name": "editCustomer",
@@ -127,8 +136,9 @@
       "id": "propertiesCard",
       "component": "Card",
       "title": "Properties",
-      "children": ["properties"],
-      "actions": ["addingProperty"]
+      "child": "properties",
+      "actions": ["addingProperty"],
+      "actionsPlacement": "header"
     },
     {
       "id": "properties",
@@ -163,7 +173,7 @@
         {
           "header": "Note",
           "field": "note",
-          "emptyText": "\u2014"
+          "emptyText": "—"
         }
       ]
     },
@@ -177,11 +187,18 @@
     {
       "id": "propertyForm",
       "component": "Form",
-      "children": ["draftAddress", "place", "draftNote", "addProperty"]
+      "child": "propertyFormFields",
+      "submit": "addProperty",
+      "actions": ["addProperty"]
+    },
+    {
+      "id": "propertyFormFields",
+      "component": "Column",
+      "children": ["draftAddress", "place", "draftNote"]
     },
     {
       "id": "draftAddress",
-      "component": "InputField",
+      "component": "TextField",
       "label": "Address",
       "value": {
         "@path": "/draft/address"
@@ -194,7 +211,7 @@
     },
     {
       "id": "draftCity",
-      "component": "InputField",
+      "component": "TextField",
       "label": "City",
       "value": {
         "@path": "/draft/city"
@@ -202,7 +219,7 @@
     },
     {
       "id": "draftPostalCode",
-      "component": "InputField",
+      "component": "TextField",
       "label": "Postal code",
       "value": {
         "@path": "/draft/postalCode"
@@ -210,7 +227,7 @@
     },
     {
       "id": "draftNote",
-      "component": "InputField",
+      "component": "TextField",
       "label": "Note",
       "value": {
         "@path": "/draft/note"
@@ -220,6 +237,7 @@
       "id": "addProperty",
       "component": "Button",
       "label": "Add property",
+      "variant": "solid",
       "action": {
         "event": {
           "name": "addProperty",
@@ -244,8 +262,9 @@
       "id": "estimatesCard",
       "component": "Card",
       "title": "Estimates",
-      "children": ["estimates"],
-      "actions": ["startingEstimate"]
+      "child": "estimates",
+      "actions": ["startingEstimate"],
+      "actionsPlacement": "header"
     },
     {
       "id": "estimates",
@@ -288,14 +307,14 @@
             "Sent": "info",
             "Expired": "warning",
             "Accepted": "success",
-            "Declined": "danger"
+            "Declined": "error"
           }
         },
         {
           "header": "Expires",
           "field": "expiresOn",
           "format": "date",
-          "emptyText": "\u2014"
+          "emptyText": "—"
         },
         {
           "header": "Total",
@@ -315,11 +334,18 @@
     {
       "id": "estimateForm",
       "component": "Form",
-      "children": ["estimateProperty", "createEstimate"]
+      "child": "estimateFormFields",
+      "submit": "createEstimate",
+      "actions": ["createEstimate"]
+    },
+    {
+      "id": "estimateFormFields",
+      "component": "Column",
+      "children": ["estimateProperty"]
     },
     {
       "id": "estimateProperty",
-      "component": "SelectField",
+      "component": "Select",
       "label": "Property",
       "value": {
         "@path": "/estimateDraft/propertyId"
@@ -333,6 +359,7 @@
       "id": "createEstimate",
       "component": "Button",
       "label": "Start estimate",
+      "variant": "solid",
       "action": {
         "event": {
           "name": "createEstimate",

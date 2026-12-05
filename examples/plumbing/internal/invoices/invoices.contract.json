@@ -85,13 +85,14 @@
       "work": "text",
       "doneAt": "moment"
     },
-    "InvoiceMonth": { "month": "date", "invoiced": "money", "paid": "money" },
+    "InvoiceMonth": { "month": "text", "invoiced": "money", "paid": "money" },
     "OwedByAge": { "age": "text", "owed": "money" },
     "InvoiceSummary": {
       "months": "InvoiceMonth[]",
       "ages": "OwedByAge[]",
       "owed": "money",
-      "overdue": "money"
+      "overdue": "money",
+      "anyOverdue": "boolean"
     },
     "InvoiceCreated": { "id": "id" },
     "InvoiceChanged": { "id": "id" }

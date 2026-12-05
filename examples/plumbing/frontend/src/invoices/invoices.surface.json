@@ -10,13 +10,13 @@
       "id": "title",
       "component": "Heading",
       "text": "Invoices",
-      "size": "xl"
+      "level": 1
     },
     {
       "id": "readyCard",
       "component": "Card",
       "title": "Ready to invoice",
-      "children": ["ready"]
+      "child": "ready"
     },
     {
       "id": "ready",
@@ -74,12 +74,12 @@
       "id": "invoicesCard",
       "component": "Card",
       "title": "All invoices",
-      "children": ["filters", "table"]
+      "child": "invoicesCardBody"
     },
     {
-      "id": "filters",
-      "component": "Form",
-      "children": ["filterRow"]
+      "id": "invoicesCardBody",
+      "component": "Column",
+      "children": ["filterRow", "table"]
     },
     {
       "id": "filterRow",
@@ -88,12 +88,11 @@
     },
     {
       "id": "search",
-      "component": "InputField",
+      "component": "TextField",
       "label": "Search",
       "value": {
         "@path": "/invoicesArgs/search"
-      },
-      "type": "search"
+      }
     },
     {
       "id": "status",
@@ -173,7 +172,7 @@
           "tones": {
             "Draft": "neutral",
             "Sent": "info",
-            "Overdue": "danger",
+            "Overdue": "error",
             "Paid": "success",
             "Void": "neutral"
           }

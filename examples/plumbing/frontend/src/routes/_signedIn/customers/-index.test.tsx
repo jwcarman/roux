@@ -70,7 +70,7 @@ describe("/customers", () => {
     renderRoute("/customers", { permissions: [CUSTOMERS_READ] });
     await screen.findByText("Dana Diaz");
 
-    await userEvent.type(screen.getByRole("searchbox", { name: "Search" }), "dana");
+    await userEvent.type(screen.getByRole("textbox", { name: "Search" }), "dana");
 
     await waitFor(() => expect(asked.at(-1)?.get("search")).toBe("dana"));
   });
@@ -93,7 +93,7 @@ describe("/customers", () => {
     expect(added).toEqual([
       {
         name: "Lee Park",
-        phone: "614 555 0100",
+        phone: "+16145550100",
         sendTexts: true,
         email: null,
         address: "5 Pine St",

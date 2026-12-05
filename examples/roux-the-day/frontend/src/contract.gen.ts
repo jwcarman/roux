@@ -61,6 +61,7 @@ export interface ItemCounts {
   open: number;
   overdue: number;
   today: number;
+  anyOverdue: boolean;
 }
 
 export interface ItemRow {

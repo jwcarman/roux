@@ -4,18 +4,13 @@
     {
       "id": "root",
       "component": "Column",
-      "children": ["title", "filters", "table"]
+      "children": ["title", "filterRow", "table"]
     },
     {
       "id": "title",
       "component": "Heading",
       "text": "Estimates",
-      "size": "xl"
-    },
-    {
-      "id": "filters",
-      "component": "Form",
-      "children": ["filterRow"]
+      "level": 1
     },
     {
       "id": "filterRow",
@@ -24,12 +19,11 @@
     },
     {
       "id": "search",
-      "component": "InputField",
+      "component": "TextField",
       "label": "Search",
       "value": {
         "@path": "/estimatesArgs/search"
-      },
-      "type": "search"
+      }
     },
     {
       "id": "status",
@@ -107,14 +101,14 @@
             "Sent": "info",
             "Expired": "warning",
             "Accepted": "success",
-            "Declined": "danger"
+            "Declined": "error"
           }
         },
         {
           "header": "Expires",
           "field": "expiresOn",
           "format": "date",
-          "emptyText": "\u2014"
+          "emptyText": "—"
         },
         {
           "header": "Total",

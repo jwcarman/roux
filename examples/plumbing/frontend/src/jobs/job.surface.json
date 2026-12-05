@@ -19,7 +19,7 @@
       "text": {
         "@path": "/job/title"
       },
-      "size": "xl"
+      "level": 1
     },
     {
       "id": "actions",
@@ -40,7 +40,14 @@
     {
       "id": "scheduleForm",
       "component": "Form",
-      "children": ["when", "who", "schedule"]
+      "child": "scheduleFormFields",
+      "submit": "schedule",
+      "actions": ["schedule"]
+    },
+    {
+      "id": "scheduleFormFields",
+      "component": "Column",
+      "children": ["when", "who"]
     },
     {
       "id": "when",
@@ -49,7 +56,7 @@
     },
     {
       "id": "day",
-      "component": "InputField",
+      "component": "DateTimeInput",
       "label": "Day",
       "type": "date",
       "value": {
@@ -58,7 +65,7 @@
     },
     {
       "id": "at",
-      "component": "InputField",
+      "component": "DateTimeInput",
       "label": "Time",
       "type": "time",
       "value": {
@@ -67,7 +74,7 @@
     },
     {
       "id": "length",
-      "component": "SelectField",
+      "component": "Select",
       "label": "Length",
       "value": {
         "@path": "/scheduleDraft/length"
@@ -83,7 +90,7 @@
         },
         {
           "value": "1h30",
-          "label": "1\u00bd hours"
+          "label": "1½ hours"
         },
         {
           "value": "2h",
@@ -109,7 +116,7 @@
     },
     {
       "id": "who",
-      "component": "SelectField",
+      "component": "Select",
       "label": "Plumber",
       "value": {
         "@path": "/scheduleDraft/plumberId"
@@ -123,6 +130,7 @@
       "id": "schedule",
       "component": "Button",
       "label": "Schedule",
+      "variant": "solid",
       "action": {
         "event": {
           "name": "scheduleJob",
@@ -151,7 +159,7 @@
       "component": "Button",
       "label": "Cancel job",
       "variant": "outline",
-      "when": {
+      "visible": {
         "@path": "/job/canCancel"
       },
       "action": {
@@ -175,20 +183,29 @@
     {
       "id": "correctForm",
       "component": "Form",
-      "children": ["arrivedAt", "doneAt", "correct"]
+      "child": "correctFormFields",
+      "submit": "correct",
+      "actions": ["correct"]
+    },
+    {
+      "id": "correctFormFields",
+      "component": "Column",
+      "children": ["arrivedAt", "doneAt"]
     },
     {
       "id": "arrivedAt",
-      "component": "DateTimeField",
+      "component": "DateTimeInput",
       "label": "Arrived",
+      "type": "datetime",
       "value": {
         "@path": "/correctDraft/arrivedAt"
       }
     },
     {
       "id": "doneAt",
-      "component": "DateTimeField",
+      "component": "DateTimeInput",
       "label": "Done",
+      "type": "datetime",
       "value": {
         "@path": "/correctDraft/doneAt"
       }
@@ -197,6 +214,7 @@
       "id": "correct",
       "component": "Button",
       "label": "Save times",
+      "variant": "solid",
       "action": {
         "event": {
           "name": "correctTimes",
@@ -223,7 +241,7 @@
       "id": "jobCard",
       "component": "Card",
       "title": "Job",
-      "children": ["jobDetails"]
+      "child": "jobDetails"
     },
     {
       "id": "jobDetails",
@@ -258,7 +276,7 @@
             "Scheduled": "neutral",
             "On site": "info",
             "Done": "success",
-            "Cancelled": "danger"
+            "Cancelled": "error"
           }
         },
         {
@@ -272,7 +290,7 @@
       "id": "scheduleCard",
       "component": "Card",
       "title": "Schedule",
-      "children": ["scheduleDetails"]
+      "child": "scheduleDetails"
     },
     {
       "id": "scheduleDetails",
@@ -307,7 +325,7 @@
       "id": "onSiteCard",
       "component": "Card",
       "title": "On site",
-      "children": ["onSite"]
+      "child": "onSite"
     },
     {
       "id": "onSite",

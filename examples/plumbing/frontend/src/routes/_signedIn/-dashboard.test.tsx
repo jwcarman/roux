@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { beforeEach, describe, expect, it } from "vitest";
 import { server } from "@jwcarman/roux-web/testing";
@@ -16,7 +17,7 @@ const month = (iso: string, sent: number, won: number, lost: number) => ({
 });
 
 const SUMMARY: EstimateSummary = {
-  months: [month("2026-11-01", 350000, 170000, 40000), month("2026-12-01", 52000, 0, 0)],
+  months: [month("2026-11", 350000, 170000, 40000), month("2026-12", 52000, 0, 0)],
   openCount: 4,
   openValue: usd(142557),
   wonValue: usd(870248),
@@ -32,8 +33,8 @@ const JOBS: JobSummary = {
 
 const INVOICES: InvoiceSummary = {
   months: [
-    { month: "2026-11-01", invoiced: usd(240000), paid: usd(180000) },
-    { month: "2026-12-01", invoiced: usd(60000), paid: usd(0) },
+    { month: "2026-11", invoiced: usd(240000), paid: usd(180000) },
+    { month: "2026-12", invoiced: usd(60000), paid: usd(0) },
   ],
   ages: [
     { age: "Not due", owed: usd(60000) },
@@ -43,6 +44,7 @@ const INVOICES: InvoiceSummary = {
   ],
   owed: usd(102500),
   overdue: usd(42500),
+  anyOverdue: true,
 };
 
 beforeEach(() => {
@@ -54,9 +56,12 @@ beforeEach(() => {
 });
 
 const statValue = (label: string) => screen.getByText(label).nextElementSibling as HTMLElement;
-/** The table of numbers a chart's Card holds, for a screen reader. */
-const chartTable = (title: string) =>
-  within(screen.getByText(title).closest(".chakra-card__root") as HTMLElement).getByRole("table", { hidden: true });
+/** The numbers a chart's Card holds, shown as its table. */
+async function chartTable(title: string) {
+  const card = screen.getByText(title).closest(".chakra-card__root") as HTMLElement;
+  await userEvent.click(within(card).getByText("Table"));
+  return within(card).getByRole("table");
+}
 
 describe("/dashboard", () => {
   it("shows what is owed, what is overdue, what is open and what was won", async () => {
@@ -73,10 +78,10 @@ describe("/dashboard", () => {
     renderRoute("/dashboard", { permissions: [ESTIMATES_READ] });
     await screen.findByRole("heading", { name: "Dashboard" });
 
-    expect(await screen.findAllByRole("table", { hidden: true })).toHaveLength(6);
-    expect(within(chartTable("Estimates sent")).getByText("$3,500.00")).toBeInTheDocument();
-    const decided = chartTable("Won and lost");
-    expect(within(decided).getByText("Nov 2026")).toBeInTheDocument();
+    await screen.findByText("Estimates sent");
+    expect(within(await chartTable("Estimates sent")).getByText("$3,500.00")).toBeInTheDocument();
+    const decided = await chartTable("Won and lost");
+    expect(within(decided).getByText("Nov 26")).toBeInTheDocument();
     expect(within(decided).getByText("$1,700.00")).toBeInTheDocument();
     expect(within(decided).getByText("$400.00")).toBeInTheDocument();
   });
@@ -84,12 +89,12 @@ describe("/dashboard", () => {
   it("charts the jobs booked each week ahead, and each plumber's hours scheduled and on site", async () => {
     renderRoute("/dashboard", { permissions: [ESTIMATES_READ, JOBS_READ] });
     await screen.findByRole("heading", { name: "Dashboard" });
-    await screen.findAllByRole("table", { hidden: true });
+    await screen.findAllByRole("radiogroup", { name: "View as" });
 
-    const booked = chartTable("Jobs booked, by week");
-    expect(within(booked).getByText("Nov 29, 2026")).toBeInTheDocument();
+    const booked = await chartTable("Jobs booked, by week");
+    expect(within(booked).getByText("Nov 29")).toBeInTheDocument();
     expect(within(booked).getByText("3")).toBeInTheDocument();
-    const hours = chartTable("Hours, scheduled and on site");
+    const hours = await chartTable("Hours, scheduled and on site");
     expect(within(hours).getByText("Rosa Diaz")).toBeInTheDocument();
     expect(within(hours).getByText("12.5")).toBeInTheDocument();
     expect(within(hours).getByText("14")).toBeInTheDocument();
@@ -98,13 +103,13 @@ describe("/dashboard", () => {
   it("charts each month's money invoiced and paid, and what is owed by how late", async () => {
     renderRoute("/dashboard", { permissions: [ESTIMATES_READ, INVOICES_READ] });
     await screen.findByRole("heading", { name: "Dashboard" });
-    await screen.findAllByRole("table", { hidden: true });
+    await screen.findAllByRole("radiogroup", { name: "View as" });
 
-    const money = chartTable("Invoiced and paid");
-    expect(within(money).getByText("Nov 2026")).toBeInTheDocument();
+    const money = await chartTable("Invoiced and paid");
+    expect(within(money).getByText("Nov 26")).toBeInTheDocument();
     expect(within(money).getByText("$2,400.00")).toBeInTheDocument();
     expect(within(money).getByText("$1,800.00")).toBeInTheDocument();
-    const ages = chartTable("Owed, by how late");
+    const ages = await chartTable("Owed, by how late");
     expect(within(ages).getByText("1–30 days")).toBeInTheDocument();
     expect(within(ages).getByText("$425.00")).toBeInTheDocument();
   });

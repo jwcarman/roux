@@ -4,7 +4,7 @@
     {
       "id": "root",
       "component": "Column",
-      "children": ["header", "filters", "table"]
+      "children": ["header", "filterRow", "table"]
     },
     {
       "id": "header",
@@ -17,12 +17,7 @@
       "id": "title",
       "component": "Heading",
       "text": "Price book",
-      "size": "xl"
-    },
-    {
-      "id": "filters",
-      "component": "Form",
-      "children": ["filterRow"]
+      "level": 1
     },
     {
       "id": "filterRow",
@@ -31,9 +26,8 @@
     },
     {
       "id": "searchField",
-      "component": "InputField",
+      "component": "TextField",
       "label": "Search",
-      "type": "search",
       "value": {
         "@path": "/priceItemsArgs/search"
       }
@@ -131,7 +125,14 @@
     {
       "id": "addForm",
       "component": "Form",
-      "children": ["draftName", "addRow", "draftDescription", "add"]
+      "child": "addFormFields",
+      "submit": "add",
+      "actions": ["add"]
+    },
+    {
+      "id": "addFormFields",
+      "component": "Column",
+      "children": ["draftName", "addRow", "draftDescription"]
     },
     {
       "id": "addRow",
@@ -140,7 +141,7 @@
     },
     {
       "id": "draftName",
-      "component": "InputField",
+      "component": "TextField",
       "label": "Name",
       "value": {
         "@path": "/draft/name"
@@ -148,15 +149,16 @@
     },
     {
       "id": "draftPrice",
-      "component": "MoneyField",
+      "component": "MoneyInput",
       "label": "Price",
       "value": {
         "@path": "/draft/price"
-      }
+      },
+      "min": 0
     },
     {
       "id": "draftTaxable",
-      "component": "CheckboxField",
+      "component": "Checkbox",
       "label": "Taxable",
       "value": {
         "@path": "/draft/taxable"
@@ -164,7 +166,7 @@
     },
     {
       "id": "draftDescription",
-      "component": "InputField",
+      "component": "TextField",
       "label": "Description",
       "value": {
         "@path": "/draft/description"
@@ -174,6 +176,7 @@
       "id": "add",
       "component": "Button",
       "label": "Add service",
+      "variant": "solid",
       "action": {
         "event": {
           "name": "addPriceItem",

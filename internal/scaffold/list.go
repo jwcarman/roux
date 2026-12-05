@@ -35,7 +35,7 @@ func list(set contract.Set, req Request, things, param string) (Page, error) {
 		}
 		for _, in := range c.Input {
 			if _, ok := fieldOf(in.Type); !ok {
-				return Page{}, fmt.Errorf("%s's %s is an id the page can't offer without a choices lookup: draw its SelectField after scaffolding, or scaffold without --command", c.Name, in.Name)
+				return Page{}, fmt.Errorf("%s's %s is an id the page can't offer without a choices lookup: draw its Select after scaffolding, or scaffold without --command", c.Name, in.Name)
 			}
 		}
 		add = &c
@@ -112,21 +112,20 @@ func (l listPage) surface() []byte {
 	components = append(components,
 		obj{{"id", "root"}, {"component", "Column"}, {"children", root}},
 		obj{{"id", "header"}, {"component", "Row"}, {"justify", "spaceBetween"}, {"align", "center"}, {"children", header}},
-		obj{{"id", "title"}, {"component", "Heading"}, {"text", wordsOf(name)}, {"size", "xl"}},
+		obj{{"id", "title"}, {"component", "Heading"}, {"text", wordsOf(name)}, {"level", 1}},
 	)
 	if l.add != nil {
 		fields, ids := formFields("draft", "/draft", l.add.Input)
 		components = append(components,
 			obj{{"id", "adding"}, {"component", "Dialog"}, {"label", "New " + l.singular()}, {"title", "Add " + article(l.singular())}, {"children", []string{"addForm"}}},
-			obj{{"id", "addForm"}, {"component", "Form"}, {"children", append(ids, "add")}},
 		)
+		components = append(components, form("addForm", "draftFields", ids, "add")...)
 		components = append(components, fields...)
 		components = append(components, submit("add", "Add", l.add.Name, "/draft", namesOf(l.add.Input)))
 	}
 	if l.query.Search {
 		components = append(components,
-			obj{{"id", "search"}, {"component", "Form"}, {"children", []string{"searchField"}}},
-			obj{{"id", "searchField"}, {"component", "InputField"}, {"label", "Search"}, {"type", "search"}, {"value", at("/" + l.args() + "/search")}},
+			obj{{"id", "search"}, {"component", "TextField"}, {"label", "Search"}, {"value", at("/" + l.args() + "/search")}},
 		)
 	}
 	var columns []obj

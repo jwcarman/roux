@@ -24,11 +24,11 @@ func TestTheSummaryChartsMoneyByMonthAndWhatIsOwedByAge(t *testing.T) {
 
 	var s invoices.InvoiceSummary
 	f.owner.Get("/api/queries/invoiceSummary").Want(t, 200, "summary").Decode(t, &s)
-	if len(s.Months) != invoices.SummaryMonths || s.Months[0].Month != "2026-09-01" || s.Months[5].Month != "2027-02-01" {
+	if len(s.Months) != invoices.SummaryMonths || s.Months[0].Month != "2026-09" || s.Months[5].Month != "2027-02" {
 		t.Fatalf("months %+v", s.Months)
 	}
 	dec, feb := s.Months[3], s.Months[5]
-	if dec.Month != "2026-12-01" || cents(dec.Invoiced) != 2*35496 || cents(dec.Paid) != 10000 ||
+	if dec.Month != "2026-12" || cents(dec.Invoiced) != 2*35496 || cents(dec.Paid) != 10000 ||
 		cents(feb.Invoiced) != 35496 || cents(feb.Paid) != 0 || cents(s.Months[4].Invoiced) != 0 {
 		t.Fatalf("months %+v", s.Months)
 	}
@@ -42,7 +42,18 @@ func TestTheSummaryChartsMoneyByMonthAndWhatIsOwedByAge(t *testing.T) {
 			t.Errorf("%s: %d, want %d", a.Age, cents(a.Owed), want[a.Age])
 		}
 	}
-	if cents(s.Owed) != 35496*3-10000 || cents(s.Overdue) != 35496*2-10000 {
-		t.Fatalf("owed %+v overdue %+v", s.Owed, s.Overdue)
+	if cents(s.Owed) != 35496*3-10000 || cents(s.Overdue) != 35496*2-10000 || !s.AnyOverdue {
+		t.Fatalf("owed %+v overdue %+v any %v", s.Owed, s.Overdue, s.AnyOverdue)
+	}
+}
+
+func TestTheSummarySaysNothingIsOverdueWhenNothingIs(t *testing.T) {
+	f := setup(t)
+	f.send(t, f.invoice(t, f.done(t)))
+
+	var s invoices.InvoiceSummary
+	f.owner.Get("/api/queries/invoiceSummary").Want(t, 200, "summary").Decode(t, &s)
+	if cents(s.Owed) != 35496 || cents(s.Overdue) != 0 || s.AnyOverdue {
+		t.Fatalf("owed %+v overdue %+v any %v", s.Owed, s.Overdue, s.AnyOverdue)
 	}
 }
