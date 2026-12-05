@@ -135,12 +135,12 @@ describe("rules", () => {
   });
 
   describe("phone", () => {
-    it.each(["(614) 555-1212", "+1 614.555.1212", "5551212"])("accepts %s", (value) => {
+    it.each(["(614) 555-1212", "+1 614.555.1212", "+44 20 7946 0958"])("accepts %s", (value) => {
       expect(phone().safeParse(value)).toEqual({ success: true, data: value });
     });
 
-    it.each(["555-121", "614-555-CALL", "call me", "call 5551212", "5551212 call"])("refuses %s", (value) => {
-      expect(messagesOf(phone().safeParse(value))).toEqual(["Is not in the expected format"]);
+    it.each(["5551212", "614-555-CALL", "call me", "call 6145551212", "+44 (0)20 7946 0958"])("refuses %s", (value) => {
+      expect(messagesOf(phone().safeParse(value))).toEqual(["Must have its area code, or + and its country code"]);
     });
 
     it("lets an optional one be empty", () => {

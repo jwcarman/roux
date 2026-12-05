@@ -55,8 +55,6 @@ func (e optedOut) Is(target error) bool { return target == ErrOptedOut }
 type Config struct {
 	// App is what the texts call the app.
 	App string
-	// Region is the organization's country ("US"): a number written without + is read in it.
-	Region string
 	// Outbox queues the texts for delivery, opened on the database that keeps the opt-outs. Required.
 	Outbox *outbox.Outbox
 }
@@ -70,9 +68,6 @@ type Texter struct {
 func New(cfg Config) (*Texter, error) {
 	if cfg.Outbox == nil {
 		return nil, errors.New("sms: an Outbox is required: texts are queued in it for delivery")
-	}
-	if cfg.Region == "" {
-		cfg.Region = "US"
 	}
 	return &Texter{cfg: cfg}, nil
 }
@@ -137,8 +132,8 @@ func (t Text[Values]) render(app string, values Values) (string, error) {
 
 // Send renders the text to the number now and queues it in tx, the command's transaction, as a message
 // about the record: it goes out once tx commits, and a refused or failed command sends nothing. No tx is
-// pgdb.ErrNoTransaction. The number is read in the organization's country (ErrNotAPhoneNumber when it
-// isn't one); one that replied STOP is ErrOptedOut, read in tx, nothing queued. How delivery went is the
+// pgdb.ErrNoTransaction. The number is read by Number (ErrNotAPhoneNumber when no text can go
+// to it); one that replied STOP is ErrOptedOut, read in tx, nothing queued. How delivery went is the
 // message's status (roux_message, roux_delivery), not Send's error.
 func (t Text[Values]) Send(ctx context.Context, tx pgx.Tx, texter *Texter, to string, about outbox.About, values Values) error {
 	if texter == nil {
@@ -148,7 +143,7 @@ func (t Text[Values]) Send(ctx context.Context, tx pgx.Tx, texter *Texter, to st
 	if tx == nil {
 		return fmt.Errorf("sms: the %s text: %w: send it from a command's Run, with its transaction", t.name, pgdb.ErrNoTransaction)
 	}
-	number, err := Number(to, texter.cfg.Region)
+	number, err := Number(to)
 	if err != nil {
 		return err
 	}
@@ -173,7 +168,7 @@ func (t Text[Values]) Send(ctx context.Context, tx pgx.Tx, texter *Texter, to st
 
 // OptOut stops texts to the number, which replied word (STOP): a provider's webhook calls it.
 func (t *Texter) OptOut(ctx context.Context, number, word string) error {
-	n, err := Number(number, t.cfg.Region)
+	n, err := Number(number)
 	if err != nil {
 		return err
 	}
@@ -185,7 +180,7 @@ func (t *Texter) OptOut(ctx context.Context, number, word string) error {
 
 // OptIn lets texts go to the number again, which replied START: a provider's webhook calls it.
 func (t *Texter) OptIn(ctx context.Context, number string) error {
-	n, err := Number(number, t.cfg.Region)
+	n, err := Number(number)
 	if err != nil {
 		return err
 	}

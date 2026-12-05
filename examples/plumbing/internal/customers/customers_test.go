@@ -25,7 +25,7 @@ func setup(t *testing.T) (*rouxtest.App, *authntest.Browser, *authntest.Browser)
 }
 
 func customer(name, address string) map[string]any {
-	return map[string]any{"name": name, "email": "  ", "phone": "555-0100", "address": address, "city": "Columbus", "postalCode": "43215"}
+	return map[string]any{"name": name, "email": "  ", "phone": "614-555-0100", "address": address, "city": "Columbus", "postalCode": "43215"}
 }
 
 func add(t *testing.T, b *authntest.Browser, name, address string) string {
@@ -61,7 +61,7 @@ func TestACustomerIsAddedWithTheirFirstProperty(t *testing.T) {
 	var pg struct{ Data []customers.CustomerRow }
 	owner.Get("/api/queries/customers").Want(t, 200, "list").Decode(t, &pg)
 	got := pg.Data[0]
-	if got.Name != "Dana Diaz" || got.Email != nil || *got.Phone != "555-0100" || got.PropertyCount != 1 || *got.FirstAddress != "12 Elm St, Columbus" {
+	if got.Name != "Dana Diaz" || got.Email != nil || *got.Phone != "614-555-0100" || got.PropertyCount != 1 || *got.FirstAddress != "12 Elm St, Columbus" {
 		t.Fatalf("row %+v", got)
 	}
 	var one customers.Customer

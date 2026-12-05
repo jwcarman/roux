@@ -23,6 +23,7 @@ const NOT_EMPTY = "Must not be empty";
 const NOT_EXPECTED_FORMAT = "Is not in the expected format";
 const NOT_EMAIL = "Must be a valid email address";
 const NOT_WEB_ADDRESS = "Must be a valid web address";
+const NOT_PHONE = "Must have its area code, or + and its country code";
 const NOT_WHOLE = "Must be a whole number";
 const NOT_IN_FUTURE = "Must not be in the future";
 const NOT_AN_AMOUNT = "Must be an amount";
@@ -168,16 +169,25 @@ export function url(): TextRule {
   });
 }
 
-/**
- * What a phone number looks like: digits, spaces and `+ - ( ) .`, at least 7 digits.
- * `contracts/phone.json` holds the rule, for a server check to match.
+/*
+ * A phone number a text can go to: the server's rule (internal/phone), whose cases contracts/phone.json holds.
+ * Written with digits, spaces and `+ - ( ) .`; with the separators dropped, a North American number with its area code
+ * (area code and exchange don't start with 0 or 1), or + and another country's code (15 digits at most). "(0)",
+ * a national prefix, is refused: dropping the parentheses would keep the 0.
  */
-export const PHONE_PATTERN = String.raw`^(?=(?:\D*\d){7})[\d +\-().]+$`;
-const PHONE = new RegExp(PHONE_PATTERN);
+const PHONE_SEPARATORS = /[ \-().]/g;
+const PHONE_NUMBER = /^(?:(?:\+1|1)?[2-9]\d{2}[2-9]\d{6}|\+[2-9]\d{7,14})$/;
 
-/** Required phone number: digits, spaces and `+ - ( ) .`, at least 7 digits: `Is not in the expected format`. */
+function isPhone(value: string): boolean {
+  return !value.includes("(0)") && PHONE_NUMBER.test(value.replace(PHONE_SEPARATORS, ""));
+}
+
+/**
+ * Required phone number a text can go to: 614-555-0142 with its area code, or +44 20 7946 0958 with + and its
+ * country code: `Must have its area code, or + and its country code`.
+ */
 export function phone(): TextRule {
-  return requiredText({ format: { test: (value) => PHONE.test(value), message: NOT_EXPECTED_FORMAT } });
+  return requiredText({ format: { test: isPhone, message: NOT_PHONE } });
 }
 
 // --- date -----------------------------------------------------------------------------------------

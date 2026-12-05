@@ -111,6 +111,7 @@ rules show (`contracts/messages.json` is the list both sides test against):
 | `problem.InvalidValue` | `Invalid value` |
 | `problem.ValidEmail` | `Must be a valid email address` |
 | `problem.ValidURL` | `Must be a valid web address` |
+| `problem.ValidPhone` | `Must have its area code, or + and its country code` |
 | `problem.BadFormat` | `Is not in the expected format` |
 | `problem.MustBeMoreThan0` | `Must be more than 0` |
 | `problem.MustNotBeNegative` | `Must not be negative` |

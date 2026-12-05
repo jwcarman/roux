@@ -72,7 +72,7 @@ func New(t *testing.T, schema string, migrations ...pgdb.Migration) *App {
 	if err != nil {
 		t.Fatal(err)
 	}
-	texter, err := sms.New(sms.Config{App: testAppName, Region: "US", Outbox: box})
+	texter, err := sms.New(sms.Config{App: testAppName, Outbox: box})
 	if err != nil {
 		t.Fatal(err)
 	}

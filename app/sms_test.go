@@ -49,17 +49,6 @@ func TestADeployedAppThatTextsNeedsAProvider(t *testing.T) {
 	}
 }
 
-func TestTheRegionIsTheOrganizationsCountry(t *testing.T) {
-	e := emailLink(t)
-	for locale, want := range map[string]string{"": "US", "en-US": "US", "en-GB": "GB", "de-CH": "CH"} {
-		t.Setenv("ORG_LOCALE", locale)
-		m, err := app.SMSWith(e, 1)
-		if err != nil || app.SMSRegion(m) != want {
-			t.Errorf("ORG_LOCALE %q: region %q, %v; want %s", locale, app.SMSRegion(m), err, want)
-		}
-	}
-}
-
 func TestWithTwilioTheModuleServesItsSignedWebhook(t *testing.T) {
 	t.Setenv("SMS_PROVIDER", "twilio")
 	t.Setenv("TWILIO_ACCOUNT_SID", "AC123")

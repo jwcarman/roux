@@ -14,7 +14,7 @@
   "FutureOrPresent": "Must not be in the past",
   "Pattern": "Is not in the expected format",
   "URL": "Must be a valid web address",
-  "Phone": "Is not in the expected format",
+  "Phone": "Must have its area code, or + and its country code",
   "NotInFuture": "Must not be in the future",
   "After": "Must be after {other}"
 }

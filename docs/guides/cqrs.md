@@ -156,7 +156,7 @@ The Go, for the items above:
   `problem.TextLength(s, least, most)` (a text's length outside its limits, in characters) and
   `problem.Range(n, least, most)` (a number, or a list's count, outside its limits; a nil limit is
   none), `problem.Email(s)` (not an email address: `problem.ValidEmail`) and `problem.Phone(s)` (not
-  a phone number: `problem.BadFormat`), each answering roux's message or `""`;
+  a number a text can go to: `problem.ValidPhone`), each answering roux's message or `""`;
 - `Handlers`, the interface the feature implements, one method per endpoint:
 
   ```go

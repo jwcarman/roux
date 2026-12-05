@@ -15,6 +15,6 @@
     { "name": "a blank email address", "kind": "email", "value": "  ", "message": "Must not be blank" },
     { "name": "a malformed email address", "kind": "email", "value": "ann@", "message": "Must be a valid email address" },
     { "name": "a blank phone number", "kind": "phone", "value": "  ", "message": "Must not be blank" },
-    { "name": "a malformed phone number", "kind": "phone", "value": "call me", "message": "Is not in the expected format" }
+    { "name": "a malformed phone number", "kind": "phone", "value": "call me", "message": "Must have its area code, or + and its country code" }
   ]
 }

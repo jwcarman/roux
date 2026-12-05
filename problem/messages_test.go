@@ -36,7 +36,7 @@ func TestMessagesAreTheContracts(t *testing.T) {
 		"FutureOrPresent": problem.MustNotBeInPast,
 		"Pattern":         problem.BadFormat,
 		"URL":             problem.ValidURL,
-		"Phone":           problem.BadFormat,
+		"Phone":           problem.ValidPhone,
 		"NotInFuture":     problem.MustNotBeInFuture,
 		"After":           problem.MustBeAfter("starts at"),
 	}

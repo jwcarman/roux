@@ -130,10 +130,11 @@ names (Resend, SMTP, or the inbox in development), its status joinable per recor
 - Send from the command's `Run`: `estimateTexted.Send(ctx, tx, s.SMS, phone, about, SentText{...})`
   (`tx`, the command's transaction: the opt-outs are read and the text queued in it). `s.SMS` is the
   service's `*sms.Texter`, set from `k.SMS` when the module mounts (in tests `a.Kit().SMS`). Renders
-  now, queues in `tx`; its status joins `roux_delivery` beside the email's. The number is read
-  in `ORG_LOCALE`'s country (`614-555-0142` or `+16145550142`); not a number, or one with no area
-  code (`555-0142`), is `sms.ErrNotAPhoneNumber`: refuse naming the person and the fix.
-  `sms.Number(raw, region)` returns E.164 (`+16145550142`).
+  now, queues in `tx`; its status joins `roux_delivery` beside the email's. The number is
+  North American with its area code (`614-555-0142`) or `+` and its country code
+  (`+44 20 7946 0958`), what the contract's `phone` kind takes; anything else (`555-0142`, a number
+  stored before the rule) is `sms.ErrNotAPhoneNumber`: refuse naming the person and the fix.
+  `sms.Number(raw)` returns E.164 (`+16145550142`).
 - Opt-outs: a reply STOP (STOPALL, UNSUBSCRIBE, CANCEL, END, QUIT) makes `Send` to that number
   `sms.ErrOptedOut` (`errors.Is`), nothing sent; START (YES, UNSTOP) opts back in; HELP (INFO) is
   answered with the app's name and "Reply STOP to stop". Other replies are dropped. They arrive at
@@ -142,7 +143,7 @@ names (Resend, SMTP, or the inbox in development), its status joinable per recor
 - Module: `app.SMSFromEnv(email)`, listed after the email module:
   `mods = append(mods, email, texts, members, cqrs.Module{})`. It sets `k.SMS` before other modules
   mount. Settings: `SMS_PROVIDER` (`twilio` or `inbox`; unset is the inbox on `http://`), `TWILIO_ACCOUNT_SID`,
-  `TWILIO_AUTH_TOKEN`, `SMS_FROM` (the Twilio number, E.164), `ORG_LOCALE`, `PUBLIC_URL` (Twilio posts
+  `TWILIO_AUTH_TOKEN`, `SMS_FROM` (the Twilio number, E.164), `PUBLIC_URL` (Twilio posts
   to `PUBLIC_URL/api/roux/sms/twilio`). Each Twilio setting missing stops startup, naming it; an app on
   an `https://` `PUBLIC_URL` that defines a text stops without `SMS_PROVIDER`; one with no texts has
   texting off there.

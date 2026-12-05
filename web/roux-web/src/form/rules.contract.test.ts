@@ -15,7 +15,6 @@ import {
   money,
   number,
   oneOf,
-  PHONE_PATTERN,
   phone,
   text,
   time,
@@ -67,24 +66,15 @@ describe("rules say what the server says", () => {
   });
 });
 
-// phone() here is the rule contracts/phone.json holds, for a server check to match.
+// phone() takes what the server's rule takes (internal/phone): contracts/phone.json holds the cases both pass.
 describe("phone() is contracts/phone.json's rule", () => {
-  const fixture = contract<{ pattern: string; message: string; valid: string[]; invalid: string[] }>("phone.json");
+  const fixture = contract<{ message: string; e164: Record<string, string>; invalid: string[] }>("phone.json");
 
-  it("has the server's pattern", () => {
-    expect(PHONE_PATTERN).toBe(fixture.pattern);
-  });
-
-  it.each(fixture.valid)("the pattern accepts %j", (value) => {
-    expect(new RegExp(fixture.pattern).test(value)).toBe(true);
+  it.each(Object.keys(fixture.e164))("phone() accepts %j", (value) => {
     expect(phone().safeParse(value)).toEqual({ success: true, data: value });
   });
 
-  it.each(fixture.invalid)("the pattern refuses %j", (value) => {
-    expect(new RegExp(fixture.pattern).test(value)).toBe(false);
-  });
-
-  // The rule trims before it checks, so only a value that has nothing to trim shows the pattern's own answer.
+  // The rule trims before it checks, so only a value that has nothing to trim shows the rule's own answer.
   it.each(fixture.invalid.filter((value) => value === value.trim()))("phone() refuses %j", (value) => {
     expect(messageOf(phone().safeParse(value))).toBe(fixture.message);
   });

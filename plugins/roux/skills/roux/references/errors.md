@@ -40,7 +40,7 @@ field's problem shows under the field that sends it, and any other is roux's toa
 | Signed out, outside a `k.Handle` route | `problem.Unauthorized()` | 401 |
 | Anything else | `problem.New(status, detail)` | that status |
 
-Messages: `problem.MustNotBeBlank`, `MustNotBeEmpty`, `InvalidValue`, `ValidEmail`, `ValidURL`,
+Messages: `problem.MustNotBeBlank`, `MustNotBeEmpty`, `InvalidValue`, `ValidEmail`, `ValidURL`, `ValidPhone`,
 `BadFormat`, `MustBeMoreThan0`, `MustNotBeNegative`, `MustBeInThePast`, `MustBeInTheFuture`,
 `MustNotBeInFuture`, `MustNotBeInPast` (constants); `problem.MustBeBetween(1, 80)` ("Must be between
 1 and 80 characters"), `MustBeAtLeast(n)`, `MustBeAtMost(n)`, `MustBeAfter("starts at")`,

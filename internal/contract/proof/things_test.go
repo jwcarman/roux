@@ -176,7 +176,7 @@ func TestAQueryParsesItsArgs(t *testing.T) {
 		}
 	}
 	// An email or a phone arg is refused in the browser's words, as the input field is.
-	for query, want := range map[string][2]string{"maker=ann@": {"maker", problem.ValidEmail}, "line=call+me": {"line", problem.BadFormat}} {
+	for query, want := range map[string][2]string{"maker=ann@": {"maker", problem.ValidEmail}, "line=call+me": {"line", problem.ValidPhone}} {
 		got := wren.Get("/api/queries/things?"+query).Want(t, 400, query).JSON(t)
 		if v := violations(t, got); v[want[0]] != want[1] || len(v) != 1 {
 			t.Errorf("%s: violations = %v, want %s: %q", query, v, want[0], want[1])
@@ -185,7 +185,7 @@ func TestAQueryParsesItsArgs(t *testing.T) {
 	var pg struct {
 		Data []proof.ThingRow `json:"data"`
 	}
-	wren.Get("/api/queries/things?maker=ann@example.com&line=555+1234").Want(t, 200, "an email and a phone arg")
+	wren.Get("/api/queries/things?maker=ann@example.com&line=614-555-0142").Want(t, 200, "an email and a phone arg")
 	wren.Get("/api/queries/things?size=small&from=2026-11-01&search=kett").Want(t, 200, "filtered").Decode(t, &pg)
 	if len(pg.Data) != 1 {
 		t.Errorf("rows = %+v", pg.Data)
@@ -402,7 +402,7 @@ func TestShapeMessagesMatchTheFixture(t *testing.T) {
 		t.Run(c.Name, func(t *testing.T) {
 			body := map[string]any{"day": "2026-11-30", "at": "09:00", "count": 1, "weight": 1.5, "flag": true,
 				"owner": uuid.NewString(), "when": "2026-11-30T09:00:00Z", "size": "small", "label": "Mug",
-				"mail": "ann@example.com", "call": "555 1234"}
+				"mail": "ann@example.com", "call": "614-555-0142"}
 			name := field[c.Kind]
 			if c.Value == nil {
 				delete(body, name)
@@ -417,5 +417,5 @@ func TestShapeMessagesMatchTheFixture(t *testing.T) {
 	}
 	wren.Post("/api/commands/shapeThing", map[string]any{"day": "2026-11-30", "at": "09:00", "count": 1, "weight": 1.5,
 		"flag": true, "owner": uuid.NewString(), "when": "2026-11-30T09:00:00Z", "size": "small", "label": "Mug",
-		"mail": " ann@example.com ", "call": "555 1234"}).Want(t, 200, "whole")
+		"mail": " ann@example.com ", "call": "614-555-0142"}).Want(t, 200, "whole")
 }

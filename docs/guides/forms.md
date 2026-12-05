@@ -73,7 +73,7 @@ server caught the mistake ([Errors](errors.md#refuse-one-field-the-client-sent))
 | `text()` | an input's string, trimmed | `string` | `Must not be blank` | trimmed, then `problem.MustNotBeBlank` when empty |
 | `email()` | an input's string, trimmed | `string` | `Must not be blank`, `Must be a valid email address` | Go's `net/mail` `ParseAddress`, then `problem.ValidEmail` |
 | `url()` | an input's string, trimmed; `http` or `https` only | `string` | `Must not be blank`, `Must be a valid web address` | `net/url.Parse` with an `http` or `https` scheme and a host, then `problem.ValidURL` |
-| `phone()` | an input's string, trimmed: digits, spaces and `+ - ( ) .`, at least 7 digits | `string` | `Must not be blank`, `Is not in the expected format` | none yet: write the pattern in `contracts/phone.json` as a Go `regexp` |
+| `phone()` | an input's string, trimmed: a number a text can go to, written with digits, spaces and `+ - ( ) .` | `string` | `Must not be blank`, `Must have its area code, or + and its country code` | the contract's `phone` kind: `problem.Phone`, then `problem.ValidPhone` |
 | `date()` | a `type="date"` input's `YYYY-MM-DD` | `string` (unchanged) | `Must not be empty`, `Is not in the expected format` | `time.Parse(time.DateOnly, s)`, else `problem.BadFormat` |
 | `time()` | a `type="time"` input's `HH:mm` (or `HH:mm:ss`) | `string` (unchanged) | `Must not be empty`, `Is not in the expected format` | `time.Parse("15:04", s)`, else `problem.BadFormat` |
 | `moment()` | an instant, ISO 8601 with its offset (`2026-11-30T09:00:00Z`) | `string` (unchanged) | `Must not be empty`, `Invalid value` | `time.Parse(time.RFC3339, s)`, else `problem.InvalidValue` |
@@ -103,9 +103,12 @@ Their methods:
   server's zone): both compare with the same day ([Dates and time](dates-and-time.md)), so they never
   disagree. A browser test sets `setOrganization(testOrganization({ today }))`; a server test sets
   the clock.
-- **A phone number** is `phone()`. Its pattern is in `contracts/phone.json`; roux's Go side has no
-  phone check yet, so a feature that stores one checks it with that pattern and answers
-  `problem.BadFormat`.
+- **A phone number** is `phone()`, and one a text can go to: a North American number with its area
+  code (`614-555-0142`), or any other with `+` and its country code (`+44 20 7946 0958`). A number
+  with no area code (`555-0142`), or a national one written without its country code
+  (`020 7946 0958`), is refused, and so is `(0)` (`+44 (0)20...`), since the 0 would stay in. The
+  server's check is the contract's `phone` kind (`problem.Phone`), and `sms.Number` reads the same
+  numbers; `contracts/phone.json` holds the cases all three pass.
 - Text is trimmed before it is checked and sent. An optional text left blank (or only spaces) is sent
   as `null`; so is an optional date left empty, and an optional number left empty.
 - A blank required value reports only `Must not be blank`; the format check and any `.refine` do not

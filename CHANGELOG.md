@@ -6,6 +6,22 @@ All notable changes to this project are documented in this file. The format foll
 
 ## [Unreleased]
 
+### Changed
+
+- **A phone number is one a text can go to**, and the contract's `phone` kind, roux-web's
+  `phone()` and `sms.Number` take the same numbers: a North American one with its area code
+  (`614-555-0142`), or any other with `+` and its country code (`+44 20 7946 0958`). Seven digits
+  with no area code, a national number without its country code, and `(0)` are refused, with
+  `problem.ValidPhone`: `Must have its area code, or + and its country code` (was
+  `Is not in the expected format`). The form and the server now agree with texting, so a number a
+  form takes is never refused when a text is sent. `contracts/phone.json` holds the cases.
+
+### Removed
+
+- **Breaking**: `sms.Number(raw, region)` is `sms.Number(raw)`, and `sms.Config.Region` is gone:
+  a number is no longer read in `ORG_LOCALE`'s country. An app that calls `sms.Number` drops the
+  region. The `github.com/nyaruka/phonenumbers` dependency is gone with it.
+
 ## [0.16.0] - 2026-12-01
 
 ### Added

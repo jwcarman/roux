@@ -12,6 +12,8 @@ type formatFixture struct {
 	Message string   `json:"message"`
 	Valid   []string `json:"valid"`
 	Invalid []string `json:"invalid"`
+	// E164 is phone.json's valid numbers, each with what it is in E.164.
+	E164 map[string]string `json:"e164"`
 }
 
 func readFormat(t *testing.T, name string) formatFixture {
@@ -32,6 +34,9 @@ func readFormat(t *testing.T, name string) formatFixture {
 func TestFormatsMatchTheFixtures(t *testing.T) {
 	for name, check := range map[string]func(string) string{"email.json": problem.Email, "phone.json": problem.Phone} {
 		f := readFormat(t, name)
+		for s := range f.E164 {
+			f.Valid = append(f.Valid, s)
+		}
 		for _, s := range f.Valid {
 			if m := check(s); m != "" {
 				t.Errorf("%s: %q refused: %s", name, s, m)

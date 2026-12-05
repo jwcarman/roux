@@ -7,8 +7,6 @@ import (
 	"os"
 	"strings"
 
-	"golang.org/x/text/language"
-
 	"github.com/jwcarman/roux/outbox"
 	"github.com/jwcarman/roux/pgdb"
 	"github.com/jwcarman/roux/sms"
@@ -19,7 +17,6 @@ type SMS struct {
 	provider string
 	twilio   *sms.Twilio
 	email    *EmailLink
-	region   string
 }
 
 func (*SMS) Name() string                 { return "sms" }
@@ -47,7 +44,7 @@ func (s *SMS) Mount(_ context.Context, k *Kit) error {
 	case "inbox":
 		k.Outbox.UseText(s.email.inbox)
 	}
-	texter, err := sms.New(sms.Config{App: k.AppName, Region: s.region, Outbox: k.Outbox})
+	texter, err := sms.New(sms.Config{App: k.AppName, Outbox: k.Outbox})
 	if err != nil {
 		return err
 	}
@@ -72,15 +69,13 @@ const smsProviders = "twilio, inbox"
 //	SMS_PROVIDER        twilio or inbox (the inbox sends nothing: it keeps each text for the page at /api/roux/inbox)
 //	TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN   with twilio: the Twilio account's
 //	SMS_FROM            with twilio: the business's Twilio number, in E.164 (+16145550100)
-//	ORG_LOCALE          its country is where a number written without + is read (en-US: US)
 func SMSFromEnv(email *EmailLink) (*SMS, error) { return smsFromEnv(email, sms.Defined()) }
 
 func smsFromEnv(email *EmailLink, defined int) (*SMS, error) {
 	if email == nil {
 		return nil, errors.New("sms: the email module is required (set CODE_SECRET): texts are queued in its outbox")
 	}
-	region, _ := language.Make(Getenv("ORG_LOCALE", "en-US")).Region()
-	s := &SMS{email: email, region: region.String()}
+	s := &SMS{email: email}
 	switch provider := os.Getenv("SMS_PROVIDER"); provider {
 	case "":
 		if strings.HasPrefix(publicURL(), "https://") {
@@ -101,7 +96,7 @@ func smsFromEnv(email *EmailLink, defined int) (*SMS, error) {
 				return nil, fmt.Errorf("%s is required with SMS_PROVIDER=twilio: find it in the Twilio console", name)
 			}
 		}
-		if n, err := sms.Number(tw.From, "US"); err != nil || n != tw.From {
+		if n, err := sms.Number(tw.From); err != nil || n != tw.From {
 			return nil, fmt.Errorf("SMS_FROM is %q: it must be the business's Twilio number in E.164, such as +16145550100", tw.From)
 		}
 		s.provider, s.twilio = "twilio", tw

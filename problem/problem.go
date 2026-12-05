@@ -86,6 +86,7 @@ const (
 	InvalidValue      = "Invalid value"
 	ValidEmail        = "Must be a valid email address"
 	ValidURL          = "Must be a valid web address"
+	ValidPhone        = "Must have its area code, or + and its country code"
 	BadFormat         = "Is not in the expected format"
 	MustBeMoreThan0   = "Must be more than 0"
 	MustNotBeNegative = "Must not be negative"

@@ -5,20 +5,20 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/nyaruka/phonenumbers"
+	"github.com/jwcarman/roux/internal/phone"
 )
 
 // ErrNotAPhoneNumber is what Number and Text.Send return for a number no provider can send to: not a number,
-// or a local one with no area code (555-0142).
+// a local one with no area code (555-0142), or one from outside North America written without its country code.
 var ErrNotAPhoneNumber = errors.New("sms: not a phone number")
 
-// Number is a phone number as people write it (614-555-0142, +44 20 7946 0958), read in region (the
-// organization's country, "US") unless it starts with +, written in E.164 (+16145550142): the form
-// providers send to and opt-outs are kept in.
-func Number(raw, region string) (string, error) {
-	n, err := phonenumbers.Parse(strings.TrimSpace(raw), region)
-	if err != nil || phonenumbers.IsPossibleNumberWithReason(n) != phonenumbers.IS_POSSIBLE {
-		return "", fmt.Errorf("%w: %q: write it with its area code (614-555-0142), or with its country (+16145550142)", ErrNotAPhoneNumber, raw)
+// Number is a phone number as people write it (614-555-0142, +44 20 7946 0958) in E.164 (+16145550142): the
+// form providers send to and opt-outs are kept in. A North American number needs its area code; any other is
+// written with + and its country code. It takes what the contract's phone kind takes (problem.Phone).
+func Number(raw string) (string, error) {
+	n, ok := phone.E164(strings.TrimSpace(raw))
+	if !ok {
+		return "", fmt.Errorf("%w: %q: write it with its area code (614-555-0142), or with + and its country code (+44 20 7946 0958)", ErrNotAPhoneNumber, raw)
 	}
-	return phonenumbers.Format(n, phonenumbers.E164), nil
+	return n, nil
 }

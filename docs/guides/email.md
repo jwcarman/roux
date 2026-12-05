@@ -333,11 +333,13 @@ err := estimateTexted.Send(ctx, tx, s.SMS, customerPhone, about, SentText{...})
 `s.SMS` is the app's `*sms.Texter`, `k.SMS` on the Kit, handed to the feature's service when it
 mounts, as `k.Mail` is. As for an email, `Send` takes the record it is about (`outbox.About`),
 renders the text now and queues it in the transaction, so a refused command sends nothing, and its
-status shows in `roux_delivery` beside the email's. The number may be written as people write it (`614-555-0142`) or with its
-country (`+16145550142`): it is read in the organization's country (`ORG_LOCALE`'s, `en-US` reads
-US numbers). One no text can go to (not a number, or `555-0142`, with no area code) is
-`sms.ErrNotAPhoneNumber`: refuse naming the person and the fix, so the owner hears of it now.
-`sms.Number(raw, region)` is that reading, and returns the number in E.164 (`+16145550142`). A
+status shows in `roux_delivery` beside the email's. The number may be written as people write it: a North American one with its area code
+(`614-555-0142`), any other with `+` and its country code (`+44 20 7946 0958`), the numbers the
+contract's `phone` kind takes. One no text can go to (not a number, `555-0142` with no area code, or
+`020 7946 0958` without its country code) is `sms.ErrNotAPhoneNumber`: refuse naming the person and
+the fix, so the owner hears of it now. A `phone` field refuses these already, so it comes only from
+a number stored before the rule. `sms.Number(raw)` is that reading, and returns the number in E.164
+(`+16145550142`). A
 provider that doesn't answer within 30 seconds is tried again later.
 
 **Opt-outs.** A person who replies STOP (or STOPALL, UNSUBSCRIBE, CANCEL, END, QUIT) gets no more
@@ -369,7 +371,6 @@ mods = append(mods, email, texts, members, cqrs.Module{})
 | `SMS_PROVIDER` | `twilio`, or `inbox` (nothing is sent: each text is kept for [the inbox](#the-inbox)). Unset is the inbox on an `http://` `PUBLIC_URL`. |
 | `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN` | The Twilio account's, from the Twilio console. |
 | `SMS_FROM` | The business's Twilio number, in E.164 (`+16145550100`). |
-| `ORG_LOCALE` | Its country is where a number written without `+` is read. |
 | `PUBLIC_URL` | Twilio sends replies and delivery status to `PUBLIC_URL/api/roux/sms/twilio`. |
 
 With `SMS_PROVIDER=twilio`, each of the other three is required and stops startup, naming it. An

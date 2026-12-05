@@ -58,7 +58,7 @@ func setup(t *testing.T) world {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = o.Stop(context.Background()) })
-	texter, err := sms.New(sms.Config{App: "Northside Plumbing", Region: "US", Outbox: o})
+	texter, err := sms.New(sms.Config{App: "Northside Plumbing", Outbox: o})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -225,7 +225,7 @@ func TestSendWithNoTexterNamesTheFix(t *testing.T) {
 func TestSendToWhatIsNotANumberIsAnError(t *testing.T) {
 	w := setup(t)
 	err := sms.Define(files, "on-my-way", sample).Send(context.Background(), w.begin(t), w.texter, "call me", job, sample)
-	if err == nil || !strings.Contains(err.Error(), "+16145550142") {
+	if err == nil || !strings.Contains(err.Error(), "+44 20 7946 0958") {
 		t.Fatalf("got %v", err)
 	}
 }
