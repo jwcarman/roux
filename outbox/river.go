@@ -170,16 +170,26 @@ func (o *Outbox) Stop(ctx context.Context) error {
 // EnqueueEmail queues e, about the record, in tx: it goes out once tx commits, never if it rolls back.
 // name is the email's (estimate-sent, sign-in). It returns the message's id.
 func (o *Outbox) EnqueueEmail(ctx context.Context, tx pgx.Tx, about About, name string, e Email) (uuid.UUID, error) {
-	return o.enqueue(ctx, tx, about, name, "email", &e.ID, e.To, func() river.JobArgs { return emailArgs{e} })
+	return o.enqueue(ctx, tx, queued{about, name, "email", &e.ID, e.To, func() river.JobArgs { return emailArgs{e} }})
 }
 
 // EnqueueText queues t, about the record, in tx, as EnqueueEmail does.
 func (o *Outbox) EnqueueText(ctx context.Context, tx pgx.Tx, about About, name string, t Text) (uuid.UUID, error) {
-	return o.enqueue(ctx, tx, about, name, "text", &t.ID, t.To, func() river.JobArgs { return textArgs{t} })
+	return o.enqueue(ctx, tx, queued{about, name, "text", &t.ID, t.To, func() river.JobArgs { return textArgs{t} }})
 }
 
-func (o *Outbox) enqueue(ctx context.Context, tx pgx.Tx, about About, name, channel string, id *uuid.UUID, to string,
-	args func() river.JobArgs) (uuid.UUID, error) {
+// queued is one message to enqueue: what it is about, its name and channel, where its id goes (set
+// before args is called, so the job carries it), its recipient, and its job.
+type queued struct {
+	about         About
+	name, channel string
+	id            *uuid.UUID
+	to            string
+	args          func() river.JobArgs
+}
+
+func (o *Outbox) enqueue(ctx context.Context, tx pgx.Tx, q queued) (uuid.UUID, error) {
+	about, id := q.about, q.id
 	if o.client == nil {
 		return uuid.Nil, errors.New("outbox: not open: the email module opens it on the database when it mounts (Outbox.Open)")
 	}
@@ -189,10 +199,10 @@ func (o *Outbox) enqueue(ctx context.Context, tx pgx.Tx, about About, name, chan
 	*id = uuid.New()
 	now := o.cfg.Clock()
 	if _, err := tx.Exec(ctx, `insert into roux_message (id, about_kind, about_id, channel, name, to_address, queued_at, updated_at)
-		values ($1, $2, $3, $4, $5, $6, $7, $7)`, *id, about.Kind, about.ID, channel, name, to, now); err != nil {
+		values ($1, $2, $3, $4, $5, $6, $7, $7)`, *id, about.Kind, about.ID, q.channel, q.name, q.to, now); err != nil {
 		return uuid.Nil, err
 	}
-	if _, err := o.client.InsertTx(ctx, tx, args(), nil); err != nil {
+	if _, err := o.client.InsertTx(ctx, tx, q.args(), nil); err != nil {
 		return uuid.Nil, err
 	}
 	return *id, nil

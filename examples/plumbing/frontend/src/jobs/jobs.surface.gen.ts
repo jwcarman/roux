@@ -1,5 +1,5 @@
 // Generated from jobs.surface.json and the typed catalog. Do not edit.
-import type { IsoDate, Pagination } from "@jwcarman/roux-web/surface";
+import type { Pagination } from "@jwcarman/roux-web/surface";
 
 /** What the jobs surface shows, by top-level path: each is bound to a query or kept locally. */
 export interface JobsSurfaceData {
@@ -28,12 +28,12 @@ export interface JobsSurfaceData {
     }[];
     pagination: Pagination;
   };
-  week: IsoDate;
+  week: string;
   view: string;
   layout: string;
   bookedArgs: {
-    from: IsoDate;
-    to: IsoDate;
+    from: string;
+    to: string;
   };
 }
 

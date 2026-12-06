@@ -91,26 +91,7 @@ func InboxRoutes(mux *api.Mux, inbox *Inbox, actions InboxActions) {
 		}
 		return api.JSON(w, http.StatusOK, all)
 	})
-	act := func(do func(r *http.Request, m InboxMessage) error) api.HandlerFunc {
-		return func(w http.ResponseWriter, r *http.Request) error {
-			id, err := uuid.Parse(r.PathValue("id"))
-			if err != nil {
-				return problem.NotFound("No such message in the inbox")
-			}
-			m, err := inbox.message(r.Context(), id)
-			if errors.Is(err, pgx.ErrNoRows) {
-				return problem.NotFound("No such message in the inbox")
-			}
-			if err != nil {
-				return err
-			}
-			if err := do(r, m); err != nil {
-				return err
-			}
-			http.Redirect(w, r, InboxPath, http.StatusSeeOther)
-			return nil
-		}
-	}
+	act := func(do func(r *http.Request, m InboxMessage) error) api.HandlerFunc { return inboxAction(inbox, do) }
 	move := func(s Status, reason string) api.HandlerFunc {
 		return act(func(r *http.Request, m InboxMessage) error {
 			return Update(r.Context(), inbox.Pool, m.MessageID, s, reason, inbox.Clock())
@@ -124,15 +105,40 @@ func InboxRoutes(mux *api.Mux, inbox *Inbox, actions InboxActions) {
 		}
 		return actions.Bounce(r.Context(), m.MessageID, m.To)
 	}))
-	mux.HandleRoux("POST "+InboxPath+"/{id}/reply", act(func(r *http.Request, m InboxMessage) error {
-		if actions.Reply == nil || m.Channel != "text" {
-			return problem.BadRequest("Only a text can be replied to, and only with texting on")
+	mux.HandleRoux("POST "+InboxPath+"/{id}/reply", act(actions.reply))
+}
+
+// inboxAction is a button on one message: do, then back to the inbox; a message not there is a 404.
+func inboxAction(inbox *Inbox, do func(r *http.Request, m InboxMessage) error) api.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) error {
+		id, err := uuid.Parse(r.PathValue("id"))
+		if err != nil {
+			return problem.NotFound("No such message in the inbox")
 		}
-		body := r.FormValue("body")
-		if strings.TrimSpace(body) == "" {
-			return problem.InvalidField("body", "Write the reply")
+		m, err := inbox.message(r.Context(), id)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return problem.NotFound("No such message in the inbox")
 		}
-		_, err := actions.Reply(r.Context(), m.To, body)
-		return err
-	}))
+		if err != nil {
+			return err
+		}
+		if err := do(r, m); err != nil {
+			return err
+		}
+		http.Redirect(w, r, InboxPath, http.StatusSeeOther)
+		return nil
+	}
+}
+
+// reply answers a text as its recipient would, with the form's body.
+func (actions InboxActions) reply(r *http.Request, m InboxMessage) error {
+	if actions.Reply == nil || m.Channel != "text" {
+		return problem.BadRequest("Only a text can be replied to, and only with texting on")
+	}
+	body := r.FormValue("body")
+	if strings.TrimSpace(body) == "" {
+		return problem.InvalidField("body", "Write the reply")
+	}
+	_, err := actions.Reply(r.Context(), m.To, body)
+	return err
 }

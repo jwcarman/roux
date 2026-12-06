@@ -1,5 +1,5 @@
 // Generated from customerInvoice.surface.json and the typed catalog. Do not edit.
-import type { IsoDate, Money, Pagination } from "@jwcarman/roux-web/surface";
+import type { Money, Pagination } from "@jwcarman/roux-web/surface";
 
 /** What the customerInvoice surface shows, by top-level path: each is bound to a query or kept locally. */
 export interface CustomerInvoiceSurfaceData {
@@ -8,8 +8,8 @@ export interface CustomerInvoiceSurfaceData {
     customerName: string | null;
     propertyLabel: string | null;
     status: string | null;
-    sentOn: IsoDate | null;
-    dueOn: IsoDate | null;
+    sentOn: string | null;
+    dueOn: string | null;
     subtotal: Money | null;
     tax: Money | null;
     total: Money | null;
@@ -33,7 +33,7 @@ export interface CustomerInvoiceSurfaceData {
   };
   payments: {
     data: {
-      paidOn: IsoDate | null;
+      paidOn: string | null;
       method: string | null;
       amount: Money | null;
     }[];

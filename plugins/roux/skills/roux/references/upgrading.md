@@ -71,7 +71,8 @@ first.
 - Front end: delete `shell/nav.ts`; `<AppShell app={APP}>`; index route
   `startFor(APP, context.me.role, location.state)`; invite picker `givableRoles(APP, me.permissions)`,
   role labels `roleName(APP, id)`; `.prettierignore` gets `src/app.gen.ts`; `renderRoute` passes a
-  `role` to `signedInAs(permissions, role)`; tests use lowercase role ids.
+  `role` to `signedInAs(permissions, role)`; tests use lowercase role ids. `IsoDate` is gone: a
+  date is `string`; `npm run surfaces`, and `IsoDate` → `string` in your own code.
 - Settings: `OWNER_*` → `SUPERADMIN_*` (and `E2E_SUPERADMIN_*`); `INVITABLE_ROLES` gone.
 - Template files to copy from a fresh 0.19.0 app: `app.json`, `app.gen.go`, `cmd/server/main.go`,
   `modules.go`, `compose.yaml`, `Makefile`, `scripts/dev.sh`, `e2e/run.sh`, `e2e/tests/helpers.ts`,

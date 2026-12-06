@@ -3,7 +3,7 @@
 // is run.
 import { expectTypeOf } from "vitest";
 import type { ItemsSurfaceData, ItemsSurfaceEvents } from "../a2ui/testdata/items.surface.gen";
-import { surfaces, type Binding, type IsoDate, type Ref } from ".";
+import { surfaces, type Binding, type Ref } from ".";
 import type { z } from "zod";
 import { commandSchemas, contract, type AddItem, type Commands, type Queries } from "./testdata/items.contract";
 // The test router's routes type a page: /, /members, /members/$memberId, /ranks and /settings.
@@ -255,12 +255,10 @@ declare const d: Ref<ItemsSurfaceData>;
 expectTypeOf(d.draft.title).toEqualTypeOf<Ref<string>>();
 expectTypeOf(d.draft).not.toHaveProperty("notes");
 
-expectTypeOf<IsoDate>().toEqualTypeOf<string>();
-
 // url keeps a top-level path in the URL: text only, a word of the path's own words.
 interface WeekData {
   items: ItemsSurfaceData["items"];
-  week: IsoDate;
+  week: string;
   view: "week" | "month";
   count: number;
 }

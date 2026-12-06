@@ -1,5 +1,5 @@
 // Generated from customer.surface.json and the typed catalog. Do not edit.
-import type { IsoDate, Money, Pagination } from "@jwcarman/roux-web/surface";
+import type { Money, Pagination } from "@jwcarman/roux-web/surface";
 
 /** What the customer surface shows, by top-level path: each is bound to a query or kept locally. */
 export interface CustomerSurfaceData {
@@ -44,7 +44,7 @@ export interface CustomerSurfaceData {
       reference: string | null;
       propertyLabel: string | null;
       status: string | null;
-      expiresOn: IsoDate | null;
+      expiresOn: string | null;
       total: Money | null;
       id: string;
     }[];

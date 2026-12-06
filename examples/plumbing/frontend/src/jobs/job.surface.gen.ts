@@ -1,5 +1,4 @@
 // Generated from job.surface.json and the typed catalog. Do not edit.
-import type { IsoDate } from "@jwcarman/roux-web/surface";
 
 /** What the job surface shows, by top-level path: each is bound to a query or kept locally. */
 export interface JobSurfaceData {
@@ -14,7 +13,7 @@ export interface JobSurfaceData {
     work: string[] | null;
     status: string | null;
     cancelReason: string | null;
-    day: IsoDate | null;
+    day: string | null;
     at: string | null;
     hours: number | null;
     plumberName: string | null;
@@ -25,7 +24,7 @@ export interface JobSurfaceData {
     hoursOnSite: number | null;
   };
   scheduleDraft: {
-    day: IsoDate;
+    day: string;
     at: string;
     length: string;
     plumberId: string;
@@ -49,7 +48,7 @@ export interface JobSurfaceData {
 /** What each of the job surface's events carries. */
 export interface JobSurfaceEvents {
   scheduleJob: {
-    day: IsoDate;
+    day: string;
     at: string;
     length: string;
     plumberId: string;

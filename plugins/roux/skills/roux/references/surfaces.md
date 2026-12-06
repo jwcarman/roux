@@ -164,7 +164,7 @@ After the server (`feature.md`, "Add a field to an existing feature"):
     ({ customerId: added.id }) }`. A route that doesn't exist, a wrong param, a result field the
     command doesn't answer, or a step after `navigate` doesn't compile.
   - `<Surface surface={json} binding={binding} />`: renders it, in a route's `component`.
-  - `IsoDate`, `Money`, `Pagination`: the value types the generated files name.
+  - `Money`, `Pagination`: the value types the generated files name (a date is a `yyyy-mm-dd` `string`).
   - `surfaceComponents`: the catalog's React implementation (`Catalog<ReactCatalogComponent>`).
 - From `@jwcarman/roux-web/a2ui`: `SurfaceJson` (`{ id, components }`), `SurfaceComponent`
   (`{ id, component, ...props }`), `surfaceTypes(surface, defs)` (the generated text; a path used

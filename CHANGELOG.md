@@ -42,6 +42,8 @@ All notable changes to this project are documented in this file. The format foll
 
 ### Removed
 
+- `IsoDate` (roux-web): a surface's dates are `string`, as a contract's are; one path used as a
+  date and as text is still refused.
 - `INVITABLE_ROLES`, `authz.Invitable` and `GET /api/roux/roles/invitable`: the pickers offer every
   role but superadmin whose permissions the inviter holds. `authz.Admin` (`roux.admin`) and
   `authz.RoleOwner`.

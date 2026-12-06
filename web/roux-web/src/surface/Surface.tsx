@@ -22,7 +22,7 @@ import { notify } from "../feedback/notify";
 import { fetchRange } from "./allPages";
 import { wiringOf, type Arg, type Binding, type CommandWiring, type Port, type UrlPath, type Wiring } from "./bind";
 import { surfaceComponents } from "./components";
-import { copyOf, draftPlans, draftsOfDialogs, type DraftPlan } from "./drafts";
+import { copyOf, draftPlans, draftsOfDialogs } from "./drafts";
 import { checkForms, fieldsOfSubmits } from "./forms";
 import { asText, formRulesOf, type FormRules } from "./formRules";
 
@@ -307,7 +307,7 @@ function Live({
   const { model, read, write, first, rules, submits, drafts } = live;
   // Each draft's record, as its query last answered it.
   const [records] = useState(() => new Map<string, unknown>());
-  const copy = (draft: DraftPlan, record: unknown): void => write(draft.path, copyOf(record));
+  const copy = (draft: Port, record: unknown): void => write(draft.path, copyOf(record));
   // A draft is copied from its record when the record first comes; later answers leave what is typed alone.
   const [onRecord] = useState(() => (path: string, record: unknown) => {
     records.set(path, record);

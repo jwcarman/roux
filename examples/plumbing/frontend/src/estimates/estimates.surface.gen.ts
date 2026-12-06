@@ -1,5 +1,5 @@
 // Generated from estimates.surface.json and the typed catalog. Do not edit.
-import type { IsoDate, Money, Pagination } from "@jwcarman/roux-web/surface";
+import type { Money, Pagination } from "@jwcarman/roux-web/surface";
 
 /** What the estimates surface shows, by top-level path: each is bound to a query or kept locally. */
 export interface EstimatesSurfaceData {
@@ -16,7 +16,7 @@ export interface EstimatesSurfaceData {
       customerName: string | null;
       propertyLabel: string | null;
       status: string | null;
-      expiresOn: IsoDate | null;
+      expiresOn: string | null;
       total: Money | null;
       id: string;
     }[];

@@ -1,5 +1,5 @@
 // Generated from week.surface.json and the typed catalog. Do not edit.
-import type { IsoDate, Pagination } from "@jwcarman/roux-web/surface";
+import type { Pagination } from "@jwcarman/roux-web/surface";
 
 /** What the week surface shows, by top-level path: each is bound to a query or kept locally. */
 export interface WeekSurfaceData {
@@ -14,12 +14,12 @@ export interface WeekSurfaceData {
     }[];
     pagination: Pagination;
   };
-  week: IsoDate;
+  week: string;
   view: string;
   layout: string;
   itemsArgs: {
-    from: IsoDate;
-    to: IsoDate;
+    from: string;
+    to: string;
   };
 }
 

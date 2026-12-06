@@ -18,7 +18,7 @@ describe("typeOf", () => {
     const money = { title: "Money", type: "object", properties: { minorUnits: { type: "integer" } } };
     expect(typeOf(money, "")).toBe("Money");
     expect(typeOf({ ...money, type: ["object", "null"] }, "")).toBe("Money | null");
-    expect(typeOf({ title: "IsoDate", type: "string", format: "date" }, "")).toBe("IsoDate");
+    expect(typeOf({ title: "IsoDate", type: "string", format: "date" }, "")).toBe("string");
     expect(typeOf({ title: "Pagination", type: "object" }, "")).toBe("Pagination");
   });
 

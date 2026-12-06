@@ -3,6 +3,7 @@ package scaffold
 import (
 	"encoding/json"
 	"fmt"
+	"maps"
 	"slices"
 	"strings"
 
@@ -144,6 +145,39 @@ type listModel struct {
 // up with the contract, naming the fix.
 func readList(file string, doc surfaceDoc, query contract.Query, row contract.Type, cmd *contract.Command) (listModel, error) {
 	var m listModel
+	table, err := listTable(file, doc, query)
+	if err != nil {
+		return m, err
+	}
+	if m.columns, err = listColumns(file, table, query, row); err != nil {
+		return m, err
+	}
+	button, err := sendingButton(file, doc, cmd)
+	if err != nil {
+		return m, err
+	}
+	locals := map[string]bool{}
+	if button != nil {
+		s, err := readSending(file, doc, button, *cmd)
+		if err != nil {
+			return m, err
+		}
+		m.add = &s
+		locals[s.local] = true
+	}
+	// Every path the surface binds is the query's rows, its args, or the form's local.
+	for _, c := range doc.components {
+		for _, p := range pathsIn(map[string]any(c)) {
+			if err := m.readPath(file, p, query, locals); err != nil {
+				return m, err
+			}
+		}
+	}
+	return m, nil
+}
+
+// listTable is the DataTable showing the query's rows, its paging and sorting bound to the query's args.
+func listTable(file string, doc surfaceDoc, query contract.Query) (component, error) {
 	rows, args := "/"+query.Name, query.Name+"Args"
 	var table component
 	for _, c := range doc.components {
@@ -152,31 +186,42 @@ func readList(file string, doc surfaceDoc, query contract.Query, row contract.Ty
 		}
 	}
 	if table == nil {
-		return m, fmt.Errorf("%s has no DataTable whose rows are %s: bind the table's rows to the %s query's name", file, rows, query.Name)
+		return nil, fmt.Errorf("%s has no DataTable whose rows are %s: bind the table's rows to the %s query's name", file, rows, query.Name)
 	}
 	for _, prop := range []string{"pageIndex", "sortBy", "sortDirection"} {
 		if want := "/" + args + "/" + prop; pathOf(table[prop]) != want {
-			return m, fmt.Errorf("%s: the table's %s is bound to %q: bind it to %s", file, prop, pathOf(table[prop]), want)
+			return nil, fmt.Errorf("%s: the table's %s is bound to %q: bind it to %s", file, prop, pathOf(table[prop]), want)
 		}
 	}
-	columns, _ := table["columns"].([]any)
-	for _, raw := range columns {
+	return table, nil
+}
+
+// listColumns is the table's columns, each showing one of the row's fields and sorting by one of the
+// query's sorts.
+func listColumns(file string, table component, query contract.Query, row contract.Type) ([]column, error) {
+	var columns []column
+	raws, _ := table["columns"].([]any)
+	for _, raw := range raws {
 		c, _ := raw.(map[string]any)
 		col := column{header: component(c).str("header"), field: component(c).str("field"), sort: component(c).str("sort")}
 		if !slices.ContainsFunc(row.Fields, func(f contract.Field) bool { return f.Name == col.field }) && len(row.Fields) > 0 {
-			return m, fmt.Errorf("%s: column %q shows %q, which %s doesn't have: show one of its fields (%s)", file, col.header, col.field, row.Name, strings.Join(namesOf(row.Fields), ", "))
+			return nil, fmt.Errorf("%s: column %q shows %q, which %s doesn't have: show one of its fields (%s)", file, col.header, col.field, row.Name, strings.Join(namesOf(row.Fields), ", "))
 		}
 		if col.sort != "" && !slices.Contains(query.Sorts, col.sort) {
 			fix := "drop the column's sort"
 			if s := upperOf(col.sort); slices.Contains(query.Sorts, s) {
 				fix = fmt.Sprintf("write %q", s)
 			}
-			return m, fmt.Errorf("%s: column %q sorts by %q, which is not one of the %s query's sorts (%s): %s", file, col.header, col.sort, query.Name, strings.Join(query.Sorts, ", "), fix)
+			return nil, fmt.Errorf("%s: column %q sorts by %q, which is not one of the %s query's sorts (%s): %s", file, col.header, col.sort, query.Name, strings.Join(query.Sorts, ", "), fix)
 		}
-		m.columns = append(m.columns, col)
+		columns = append(columns, col)
 	}
+	return columns, nil
+}
 
-	// The sending Button: every event the surface sends must be the command's.
+// sendingButton is the one Button sending the command, or nil with no command: every event the
+// surface sends must be the command's.
+func sendingButton(file string, doc surfaceDoc, cmd *contract.Command) (component, error) {
 	var button component
 	for _, c := range doc.components {
 		action, _ := c["action"].(map[string]any)
@@ -187,54 +232,51 @@ func readList(file string, doc surfaceDoc, query contract.Query, row contract.Ty
 		}
 		switch {
 		case cmd == nil:
-			return m, fmt.Errorf("%s: the %q button sends %s: name its command, --command %s", file, c.str("label"), name, name)
+			return nil, fmt.Errorf("%s: the %q button sends %s: name its command, --command %s", file, c.str("label"), name, name)
 		case name != cmd.Name:
-			return m, fmt.Errorf("%s: the %q button sends %s, but the command is %s: name the command %s in the contract (then make generate), or the event %s", file, c.str("label"), name, cmd.Name, name, cmd.Name)
+			return nil, fmt.Errorf("%s: the %q button sends %s, but the command is %s: name the command %s in the contract (then make generate), or the event %s", file, c.str("label"), name, cmd.Name, name, cmd.Name)
 		case button != nil:
-			return m, fmt.Errorf("%s: two buttons send %s (%q and %q): one Form, one solid Button", file, name, button.str("label"), c.str("label"))
+			return nil, fmt.Errorf("%s: two buttons send %s (%q and %q): one Form, one solid Button", file, name, button.str("label"), c.str("label"))
 		}
 		button = c
 	}
 	if cmd != nil && button == nil {
-		return m, fmt.Errorf("%s has no Button whose action sends %s: give the add Form's solid Button the event %s", file, cmd.Name, cmd.Name)
+		return nil, fmt.Errorf("%s has no Button whose action sends %s: give the add Form's solid Button the event %s", file, cmd.Name, cmd.Name)
 	}
+	return button, nil
+}
 
-	locals := map[string]bool{}
-	if button != nil {
-		s, err := readSending(file, doc, button, *cmd)
-		if err != nil {
-			return m, err
-		}
-		m.add = &s
-		locals[s.local] = true
+// readPath takes one bound path: the query's rows, its args (a search or filter it notes), or a
+// local the form sends; anything else is refused.
+func (m *listModel) readPath(file, p string, query contract.Query, locals map[string]bool) error {
+	args := query.Name + "Args"
+	seg := segments(p)
+	switch {
+	case seg[0] == query.Name || locals[seg[0]]:
+		return nil
+	case seg[0] == args && len(seg) == 2:
+		return m.readArg(file, p, seg[1], query)
+	default:
+		return fmt.Errorf("%s binds %s, which new surface can't fill: a list page binds /%s, /%s/..., and the paths its Form's button sends", file, p, query.Name, args)
 	}
+}
 
-	// Every path the surface binds is the query's rows, its args, or the form's local.
-	for _, c := range doc.components {
-		for _, p := range pathsIn(map[string]any(c)) {
-			seg := segments(p)
-			switch {
-			case seg[0] == query.Name || locals[seg[0]]:
-			case seg[0] == args && len(seg) == 2:
-				switch arg := seg[1]; {
-				case arg == "pageIndex" || arg == "sortBy" || arg == "sortDirection":
-				case arg == "search" && query.Search:
-					m.search = true
-				case arg == "search":
-					return m, fmt.Errorf("%s binds %s, but the %s query takes no search: give it \"search\": true in the contract, or drop the search field", file, p, query.Name)
-				case slices.ContainsFunc(query.Args, func(a contract.Field) bool { return a.Name == arg }):
-					if !slices.Contains(m.filters, arg) {
-						m.filters = append(m.filters, arg)
-					}
-				default:
-					return m, fmt.Errorf("%s binds %s, which the %s query doesn't take: its args are %s", file, p, query.Name, strings.Join(append(namesOf(query.Args), "search", "pageIndex", "sortBy", "sortDirection"), ", "))
-				}
-			default:
-				return m, fmt.Errorf("%s binds %s, which new surface can't fill: a list page binds /%s, /%s/..., and the paths its Form's button sends", file, p, query.Name, args)
-			}
+// readArg takes one of the query's args a path binds: paging and sorting, its search, or a filter.
+func (m *listModel) readArg(file, p, arg string, query contract.Query) error {
+	switch {
+	case arg == "pageIndex" || arg == "sortBy" || arg == "sortDirection":
+	case arg == "search" && query.Search:
+		m.search = true
+	case arg == "search":
+		return fmt.Errorf("%s binds %s, but the %s query takes no search: give it \"search\": true in the contract, or drop the search field", file, p, query.Name)
+	case slices.ContainsFunc(query.Args, func(a contract.Field) bool { return a.Name == arg }):
+		if !slices.Contains(m.filters, arg) {
+			m.filters = append(m.filters, arg)
 		}
+	default:
+		return fmt.Errorf("%s binds %s, which the %s query doesn't take: its args are %s", file, p, query.Name, strings.Join(append(namesOf(query.Args), "search", "pageIndex", "sortBy", "sortDirection"), ", "))
 	}
-	return m, nil
+	return nil
 }
 
 // readSending reads the Button that sends cmd: its context names each input it sends, all read from
@@ -253,53 +295,69 @@ func readSending(file string, doc surfaceDoc, button component, cmd contract.Com
 			editors[p] = c
 		}
 	}
+	keys, err := s.contextKeys(file, context, cmd)
+	if err != nil {
+		return s, err
+	}
 	inputs := map[string]contract.Field{}
 	for _, in := range cmd.Input {
 		inputs[in.Name] = in
 	}
-	// The context's members in the command's order, then any it doesn't take.
+	for _, k := range keys {
+		if err := s.readSend(file, k, pathOf(context[k]), inputs[k], editors); err != nil {
+			return s, err
+		}
+	}
+	return s, s.allEditedSent(file, editors)
+}
+
+// contextKeys is the context's members in the command's order, refusing one it doesn't take and a
+// required input it leaves out.
+func (s *sending) contextKeys(file string, context map[string]any, cmd contract.Command) ([]string, error) {
+	for k := range context {
+		if !slices.ContainsFunc(cmd.Input, func(in contract.Field) bool { return in.Name == k }) {
+			return nil, fmt.Errorf("%s: the %q button sends %s, which %s doesn't take: its input is %s", file, s.button, k, cmd.Name, strings.Join(namesOf(cmd.Input), ", "))
+		}
+	}
 	var keys []string
 	for _, in := range cmd.Input {
-		if _, ok := context[in.Name]; ok {
+		_, sent := context[in.Name]
+		switch {
+		case sent:
 			keys = append(keys, in.Name)
+		case !in.Type.Optional && !in.Type.List:
+			return nil, fmt.Errorf("%s: the %q button doesn't send %s, which %s takes: add a field for it and send its path as %s", file, s.button, in.Name, cmd.Name, in.Name)
 		}
 	}
-	for k := range context {
-		if _, ok := inputs[k]; !ok {
-			return s, fmt.Errorf("%s: the %q button sends %s, which %s doesn't take: its input is %s", file, s.button, k, cmd.Name, strings.Join(namesOf(cmd.Input), ", "))
-		}
+	return keys, nil
+}
+
+// readSend takes one input the button sends from path p: a member of the form's one local.
+func (s *sending) readSend(file, k, p string, input contract.Field, editors map[string]component) error {
+	seg := segments(p)
+	if p == "" || len(seg) != 2 {
+		return fmt.Errorf("%s: the %q button sends %s from %q: send it from a field's path, /draft/%s", file, s.button, k, p, k)
 	}
-	for _, in := range cmd.Input {
-		if _, ok := context[in.Name]; !ok && !in.Type.Optional && !in.Type.List {
-			return s, fmt.Errorf("%s: the %q button doesn't send %s, which %s takes: add a field for it and send its path as %s", file, s.button, in.Name, cmd.Name, in.Name)
-		}
+	if s.local == "" {
+		s.local = seg[0]
+	} else if seg[0] != s.local {
+		return fmt.Errorf("%s: the %q button sends from /%s and /%s: keep the form's fields under one path, /%s", file, s.button, s.local, seg[0], s.local)
 	}
-	for _, k := range keys {
-		p := pathOf(context[k])
-		seg := segments(p)
-		if p == "" || len(seg) != 2 {
-			return s, fmt.Errorf("%s: the %q button sends %s from %q: send it from a field's path, /draft/%s", file, s.button, k, p, k)
-		}
-		if s.local == "" {
-			s.local = seg[0]
-		} else if seg[0] != s.local {
-			return s, fmt.Errorf("%s: the %q button sends from /%s and /%s: keep the form's fields under one path, /%s", file, s.button, s.local, seg[0], s.local)
-		}
-		f := formField{input: inputs[k], segment: seg[1]}
-		if c, ok := editors[p]; ok {
-			f.component, f.label = c.str("component"), c.str("label")
-		}
-		s.sends = append(s.sends, f)
+	f := formField{input: input, segment: seg[1]}
+	if c, ok := editors[p]; ok {
+		f.component, f.label = c.str("component"), c.str("label")
 	}
-	var edited []string
-	for p := range editors {
-		edited = append(edited, p)
-	}
-	slices.Sort(edited)
+	s.sends = append(s.sends, f)
+	return nil
+}
+
+// allEditedSent refuses a field under the form's local that the button doesn't send.
+func (s *sending) allEditedSent(file string, editors map[string]component) error {
+	edited := slices.Sorted(maps.Keys(editors))
 	for _, p := range edited {
 		if seg := segments(p); seg[0] == s.local && !slices.ContainsFunc(s.sends, func(f formField) bool { return f.segment == seg[1] }) {
-			return s, fmt.Errorf("%s: the %q field edits %s, which the %q button doesn't send: send it in the button's context, or drop the field", file, editors[p].str("label"), p, s.button)
+			return fmt.Errorf("%s: the %q field edits %s, which the %q button doesn't send: send it in the button's context, or drop the field", file, editors[p].str("label"), p, s.button)
 		}
 	}
-	return s, nil
+	return nil
 }

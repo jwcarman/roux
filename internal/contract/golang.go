@@ -16,6 +16,12 @@ import (
 // endpoint's args and input in the shape JSON and query strings arrive in and in the shape the
 // handlers take, the Handlers interface, and Endpoints, which serves them with the contract's
 // names, permissions and events.
+// The generated Go's repeated lines: a constant's declaration, and the start of a validation.
+const (
+	constantLine      = "%s = %q"
+	declareViolations = "var bad []problem.Violation"
+)
+
 func GoFile(f Feature) ([]byte, error) {
 	g := &goGen{f: f}
 	g.file()
@@ -307,7 +313,7 @@ func (g *goGen) constants() {
 		g.p("// The events the feature's endpoints emit or depend on.")
 		g.p(openConst)
 		for _, e := range ev {
-			g.p("%s = %q", exported(e), e)
+			g.p(constantLine, exported(e), e)
 		}
 		g.p(")")
 		g.p("")
@@ -374,7 +380,7 @@ func (g *goGen) choiceConstants() {
 		g.p("// Choice words that are more than a single word, named once.")
 		g.p(openConst)
 		for _, w := range words {
-			g.p("%s = %q", choiceWord(w), w)
+			g.p(constantLine, choiceWord(w), w)
 		}
 		g.p(")")
 		g.p("")
@@ -383,7 +389,7 @@ func (g *goGen) choiceConstants() {
 		g.p("// What a violation says about a choice, in the browser's words.")
 		g.p(openConst)
 		for _, set := range sets {
-			g.p("%s = %q", choiceMessageName(set), "Must be one of "+strings.Join(set, ", "))
+			g.p(constantLine, choiceMessageName(set), "Must be one of "+strings.Join(set, ", "))
 		}
 		g.p(")")
 		g.p("")
@@ -465,7 +471,7 @@ func (g *goGen) argsTypes(endpoint string, args []Field) {
 	g.p("")
 	g.p("func (w %s) parse() (%s, error) {", wire, name)
 	g.p("var a %s", name)
-	g.p("var bad []problem.Violation")
+	g.p(declareViolations)
 	for _, fl := range args {
 		g.p("bad = append(bad, w.parse%s(&a)...)", exported(fl.Name))
 	}
@@ -477,7 +483,7 @@ func (g *goGen) argsTypes(endpoint string, args []Field) {
 	for _, fl := range args {
 		g.p("// parse%s reads the %s arg into a; it answers what is wrong with it.", exported(fl.Name), fl.Name)
 		g.p("func (w %s) parse%s(a *%s) []problem.Violation {", wire, exported(fl.Name), name)
-		g.p("var bad []problem.Violation")
+		g.p(declareViolations)
 		g.scalar("w."+exported(fl.Name), "a."+exported(fl.Name), fl, name)
 		g.p("return bad")
 		g.p("}")
@@ -626,7 +632,7 @@ func (g *goGen) command(c Command) {
 	g.p("// Validate checks the input's shape, every field at once, then %s's own rules.", name)
 	g.p("func (w %s) Validate() (%s, error) {", wire, wire)
 	g.p("var in %s", name)
-	g.p("var bad []problem.Violation")
+	g.p(declareViolations)
 	for _, fl := range c.Input {
 		g.p("bad = append(bad, w.check%s(&in)...)", exported(fl.Name))
 	}
@@ -641,7 +647,7 @@ func (g *goGen) command(c Command) {
 	for _, fl := range c.Input {
 		g.p("// check%s converts the %s field into in; it answers what is wrong with it.", exported(fl.Name), fl.Name)
 		g.p("func (w %s) check%s(in *%s) []problem.Violation {", wire, exported(fl.Name), name)
-		g.p("var bad []problem.Violation")
+		g.p(declareViolations)
 		g.inputField(fl, name)
 		g.p("return bad")
 		g.p("}")

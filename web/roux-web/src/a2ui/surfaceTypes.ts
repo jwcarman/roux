@@ -141,7 +141,7 @@ function rowActionsOf(
 function present(schema: JsonSchema): JsonSchema {
   if (!Array.isArray(schema.type)) return schema;
   // A nullable type is one type and null.
-  const [type] = (schema.type as string[]).filter((name) => name !== "null");
+  const type = (schema.type as string[]).find((name) => name !== "null");
   return { ...schema, type };
 }
 
@@ -227,10 +227,26 @@ export function surfaceTypes(surface: SurfaceJson, catalog: CatalogDocument): st
     throw error;
   }
   const data = derived.populate;
+  const typed = typeUnresolved(surface, data, derived.unresolved);
+  requireAll(data);
+  narrowSent(surface.components, data);
+  const events = derived.events as Record<string, ObjectSchema>;
+  allSent(events);
+  typeSentContexts(surface, events, typed);
+  typeRowActions(surface, data, events);
+  return generatedFile(surface, data, events);
+}
+
+/** Types each path the catalog left untyped from roux's value types, by path; refuses a path nothing types. */
+function typeUnresolved(
+  surface: SurfaceJson,
+  data: JsonSchema,
+  unresolved: Iterable<string>,
+): Map<string | undefined, JsonSchema> {
   const binders = bindersOf(surface.components);
   // By path; a value bound to no path is under undefined, which nothing sets.
   const typed = new Map<string | undefined, JsonSchema>();
-  for (const path of derived.unresolved) {
+  for (const path of unresolved) {
     const type = rouxTypeOf(path, data);
     if (type === undefined) {
       const by = binders.get(path);
@@ -243,21 +259,29 @@ export function surfaceTypes(surface: SurfaceJson, catalog: CatalogDocument): st
     setAt(data, path.split("/").filter(Boolean), type);
     typed.set(path, type);
   }
+  return typed;
+}
 
-  requireAll(data);
-  narrowSent(surface.components, data);
-  const events = derived.events as Record<string, ObjectSchema>;
-  allSent(events);
-  // An event's context key read from a path roux typed takes that type, and is sent.
+/** An event's context key read from a path roux typed takes that type, and is sent. */
+function typeSentContexts(
+  surface: SurfaceJson,
+  events: Record<string, ObjectSchema>,
+  typed: Map<string | undefined, JsonSchema>,
+): void {
   for (const { name, context } of eventsSent(surface.components)) {
+    const event = events[name];
+    if (event === undefined) continue;
     for (const [key, value] of Object.entries(context)) {
       const type = typed.get(pathOf(value));
-      if (type === undefined || events[name] === undefined) continue;
-      events[name].properties[key] = type;
-      events[name].required = [...new Set<string>(events[name].required).add(key)];
+      if (type === undefined) continue;
+      event.properties[key] = type;
+      event.required = [...new Set<string>(event.required).add(key)];
     }
   }
-  // A row action carries row fields, each as its rows hold it.
+}
+
+/** A row action carries row fields, each as its rows hold it; one event sent with two contexts is refused. */
+function typeRowActions(surface: SurfaceJson, data: JsonSchema, events: Record<string, ObjectSchema>): void {
   for (const { action, row } of rowActionsOf(surface.components, data)) {
     const fields = Object.entries(action.context).map(([key, field]): [string, JsonSchema] => [
       key,
@@ -276,7 +300,10 @@ export function surfaceTypes(surface: SurfaceJson, catalog: CatalogDocument): st
     }
     events[action.event] = context;
   }
+}
 
+/** The generated file: the surface's data and events as TypeScript, importing only the value types it names. */
+function generatedFile(surface: SurfaceJson, data: JsonSchema, events: Record<string, ObjectSchema>): string {
   const name = surface.id.charAt(0).toUpperCase() + surface.id.slice(1);
   const eventsSchema = { type: "object", properties: events, required: Object.keys(events) };
   const body = [
@@ -288,7 +315,7 @@ export function surfaceTypes(surface: SurfaceJson, catalog: CatalogDocument): st
     ``,
   ].join("\n");
   // Only the names the text uses are imported: an unused type import fails an app's lint.
-  const used = ["IsoDate", "Money", "Pagination"].filter((word) => new RegExp(String.raw`\b${word}\b`).test(body));
+  const used = ["Money", "Pagination"].filter((word) => new RegExp(String.raw`\b${word}\b`).test(body));
   const imports = used.length === 0 ? [] : [`import type { ${used.join(", ")} } from "@jwcarman/roux-web/surface";`];
   return [
     `// Generated from ${surface.id}.surface.json and the typed catalog. Do not edit.`,

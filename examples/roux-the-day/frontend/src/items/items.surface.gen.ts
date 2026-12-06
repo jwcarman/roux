@@ -1,5 +1,5 @@
 // Generated from items.surface.json and the typed catalog. Do not edit.
-import type { IsoDate, Money, Pagination } from "@jwcarman/roux-web/surface";
+import type { Money, Pagination } from "@jwcarman/roux-web/surface";
 
 /** What the items surface shows, by top-level path: each is bound to a query or kept locally. */
 export interface ItemsSurfaceData {
@@ -20,7 +20,7 @@ export interface ItemsSurfaceData {
   };
   draft: {
     title: string;
-    day: IsoDate;
+    day: string;
     at: string;
     assigneeIds: string[];
     estimate: number | null;
@@ -37,7 +37,7 @@ export interface ItemsSurfaceData {
   };
   items: {
     data: {
-      day: IsoDate | null;
+      day: string | null;
       at: string | null;
       title: string | null;
       assigneeNames: string[] | null;
@@ -52,7 +52,7 @@ export interface ItemsSurfaceData {
 export interface ItemsSurfaceEvents {
   addItem: {
     title: string;
-    day: IsoDate;
+    day: string;
     at: string;
     assigneeIds: string[];
     estimate: number | null;

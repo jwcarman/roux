@@ -254,7 +254,7 @@ it opens at 8 in the morning, or earlier for an earlier item; hours and times ar
 default, and then `view` (or `layout`) is bound to the path the switch writes. `rows` is bound to a query's answer,
 and the runtime fetches every page of it: a calendar has no pager. Past 1,000 items it shows the first and says so.
 
-- `fields` names the row's fields: `day` (an `IsoDate`), `time` (optional; none, or a `null` time, is all day) and
+- `fields` names the row's fields: `day` (a `yyyy-mm-dd` string), `time` (optional; none, or a `null` time, is all day) and
   `title`, the text shown.
 - `date` is a day in the range shown, bound to a path: Previous, Next and Today write it, and so may anything else on
   the page. Empty is today.

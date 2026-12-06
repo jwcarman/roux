@@ -2,14 +2,11 @@
 // a2ui-chakra's inputs hold values as the server sends them (an amount as {minorUnits, currency}), so a draft is the
 // record copied as it is.
 import type { SurfaceComponent, SurfaceJson } from "../a2ui/surfaceTypes";
-import type { DraftPath, Wiring } from "./bind";
+import type { Port, Wiring } from "./bind";
 import { under } from "./forms";
 
-/** A draft: the path it is kept at and the query whose record it copies. */
-export type DraftPlan = DraftPath;
-
 /** Each draft of the surface, by its path. */
-export function draftPlans(wiring: Wiring): Map<string, DraftPlan> {
+export function draftPlans(wiring: Wiring): Map<string, Port> {
   return new Map(wiring.drafts.map((draft) => [draft.path, draft]));
 }
 
@@ -19,15 +16,15 @@ export function copyOf(record: unknown): unknown {
 }
 
 /** Whether `component`'s value is bound to a path under `draft`. */
-function edits(component: SurfaceComponent, draft: DraftPlan): boolean {
+function edits(component: SurfaceComponent, draft: Port): boolean {
   const path = (component.value as { "@path"?: string } | undefined)?.["@path"];
   return path?.startsWith(`${draft.path}/`) === true;
 }
 
 /** For each Dialog, the drafts its fields edit: each is copied again from its record when the Dialog opens. */
-export function draftsOfDialogs(surface: SurfaceJson, plans: Map<string, DraftPlan>): Map<string, DraftPlan[]> {
+export function draftsOfDialogs(surface: SurfaceJson, plans: Map<string, Port>): Map<string, Port[]> {
   const byId = new Map(surface.components.map((c) => [c.id, c]));
-  const dialogs = new Map<string, DraftPlan[]>();
+  const dialogs = new Map<string, Port[]>();
   for (const dialog of surface.components.filter((c) => c.component === "Dialog")) {
     const within = under(byId, dialog);
     const edited = [...plans.values()].filter((plan) => within.some((component) => edits(component, plan)));

@@ -300,12 +300,12 @@ each `<id>.surface.json`:
 
 ```ts
 // Generated from items.surface.json and the typed catalog. Do not edit.
-import type { IsoDate, Pagination } from "@jwcarman/roux-web/surface";
+import type { Pagination } from "@jwcarman/roux-web/surface";
 
 export interface ItemsSurfaceData {
   counts: { open: number };
   itemsArgs: { pageIndex: number; sortBy: string; sortDirection: "ASC" | "DESC" };
-  items: { data: { day: IsoDate | null; title: string | null; id: string }[]; pagination: Pagination };
+  items: { data: { day: string | null; title: string | null; id: string }[]; pagination: Pagination };
   draft: { title: string };
 }
 
@@ -316,18 +316,18 @@ export interface ItemsSurfaceEvents {
 
 Each bound prop's catalog type says what its path must hold, and the uses of each top-level path
 merge into one type. A table's rows are a page (`{data, pagination}`); its row type comes from the
-fields its columns name, typed by each column's `format` (`date` → `IsoDate`, `money` → `Money`,
-no format → `string`, `null` for an empty cell); a `link`'s params are fields the row must have. A
+fields its columns name, typed by each column's `format` (`date` → `string`, `yyyy-mm-dd`, as a
+contract's dates are; `money` → `Money`; no format → `string`; `null` for an empty cell); a `link`'s params are fields the row must have. A
 `Stat`'s value is its format's type, a `number` by default. An event's type is its context, each
 value typed from the data. One path used as two different types is an error naming the path and
-both uses; a surface the generator can't type is refused, never guessed. Paths are absolute
+both uses (a date and a text are two, though both are written `string`); a surface the generator can't type is refused, never guessed. Paths are absolute
 (`"/draft/name"`; a relative `"name"` is an error), and a Column or Row lists its children by id (a
 `{componentId, path}` template is an error until surfaces support them).
 
 `roux-surface-types --check` writes nothing and exits 1 naming each generated file that is missing
 or stale, with the command that fixes it. The command's logic is `runSurfaceTypes(args, io)`, with
 its file access passed in as a `SurfaceTypesIo`; the generator itself is
-`surfaceTypes(surface, defs)`, from `@jwcarman/roux-web/a2ui`. `IsoDate`, `Money` and `Pagination`
+`surfaceTypes(surface, defs)`, from `@jwcarman/roux-web/a2ui`. `Money` and `Pagination`
 are exported from `@jwcarman/roux-web/surface` for the generated files.
 
 ## The binding

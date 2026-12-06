@@ -175,10 +175,10 @@ describe("surfaceTypes", () => {
       "      title: string | null;\n",
       "      status: string | null;\n",
       "      id: string;\n",
-      "  week: IsoDate;\n",
+      "  week: string;\n",
       "  view: string;\n",
-      "    from: IsoDate;\n",
-      "    to: IsoDate;\n",
+      "    from: string;\n",
+      "    to: string;\n",
     ]) {
       expect(out).toContain(line);
     }
@@ -213,7 +213,7 @@ describe("surfaceTypes", () => {
       { header: "Y", field: "y", format: "boolean" },
     ]);
     for (const line of [
-      "d: IsoDate | null;",
+      "d: string | null;",
       "m: Money | null;",
       "t: string | null;",
       "l: string[] | null;",
@@ -414,7 +414,7 @@ describe("surfaceTypes", () => {
       'import type { Money, Pagination } from "@jwcarman/roux-web/surface";',
     );
     expect(first(rowsOf([{ header: "D", field: "d", format: "date" }]))).toBe(
-      'import type { IsoDate, Pagination } from "@jwcarman/roux-web/surface";',
+      'import type { Pagination } from "@jwcarman/roux-web/surface";',
     );
     const stat = { id: "s", component: "Stat", label: "S", value: at("/s"), format: "money" };
     expect(first(types(column("root", ["s"]), stat))).toBe('import type { Money } from "@jwcarman/roux-web/surface";');
@@ -562,7 +562,7 @@ describe("surfaceTypes", () => {
       [probe],
     );
     expect(out).toContain(
-      "  rec: {\n    a: string;\n    b: number;\n  };\n  tones: Record<string, Money>;\n  days: IsoDate[];\n" +
+      "  rec: {\n    a: string;\n    b: number;\n  };\n  tones: Record<string, Money>;\n  days: string[];\n" +
         "  choices: {\n    value: string;\n    label: string;\n  }[];\n",
     );
   });
@@ -605,7 +605,7 @@ describe("surfaceTypes", () => {
       "string",
       "string",
       "string",
-      "IsoDate",
+      "string",
       "number",
       "number",
       "boolean",
@@ -661,7 +661,7 @@ describe("surfaceTypes", () => {
     const make = (props: Record<string, unknown>) =>
       surfaceTypes({ id: "demo", components: [{ id: "root", component: "Probe", ...filled, ...props }] }, [probe]);
     const same = make({ m: at("/p"), n: at("/p"), a: at("/q"), b: at("/q") });
-    expect(same).toContain("  p: Record<string, string>;\n  q: IsoDate[];\n");
+    expect(same).toContain("  p: Record<string, string>;\n  q: string[];\n");
     expect(() => make({ m: at("/p"), n: at("/p/k") })).toThrow("conflictingTypes: /p is used as");
     expect(() => make({ a: at("/q"), t: at("/q") })).toThrow("conflictingTypes: /q is used as");
     expect(() => make({ a: at("/q"), b: at("/q/z") })).toThrow("conflictingTypes: /q is used as");
@@ -721,7 +721,7 @@ describe("surfaceTypes", () => {
       },
       [cells],
     );
-    expect(out).toContain("      d: IsoDate | null;\n");
+    expect(out).toContain("      d: string | null;\n");
   });
 
   it("aBindingOnALiteralPropIsAnErrorAndAnEventInATextIsNoEvent", () => {
@@ -879,7 +879,7 @@ describe("surfaceTypes", () => {
       .build();
     const root = { id: "root", component: "Probe", m: at("/p"), d: at("/p") };
     expect(() => surfaceTypes({ id: "demo", components: [root] }, [probe])).toThrow(
-      "One path is used as Record<string, string> in one place and Record<string, IsoDate> in another.",
+      "One path is used as Record<string, string> in one place and Record<string, string (a yyyy-mm-dd date)> in another.",
     );
   });
 

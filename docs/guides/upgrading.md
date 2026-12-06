@@ -138,6 +138,9 @@ Then `go tool roux generate` (it writes `app.gen.go` at the module root and
 - `.prettierignore`: `src/app.gen.ts`. `src/testing/route.tsx`: a `role` option passed to
   `signedInAs(permissions, role)`.
 - Tests: role ids are lowercase (`"user"`, `"superadmin"`).
+- Surfaces: `IsoDate` is gone from `@jwcarman/roux-web/surface`; a date is a `string`, as in the
+  contract's types. `npm run surfaces` rewrites the generated files; replace `IsoDate` in your own
+  code with `string`.
 
 **The settings.** `OWNER_EMAIL` and `OWNER_NAME` are `SUPERADMIN_EMAIL` and `SUPERADMIN_NAME`
 (`compose.yaml`, `scripts/dev.sh`, `e2e/run.sh`, and the e2e's `E2E_SUPERADMIN_*`).

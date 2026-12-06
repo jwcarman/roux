@@ -116,71 +116,92 @@ func event(kind string, id uuid.UUID, bounce string) string {
 		kind, id, b)
 }
 
-func TestResendWebhook(t *testing.T) {
-	w := setup(t)
-	hook := mail.ResendWebhook(w.pool, webhookSecret, func() time.Time { return noon })
-	send := func(r *http.Request) error { return hook(httptest.NewRecorder(), r) }
-	queued := func() uuid.UUID {
-		tx := w.begin(t)
-		id, err := w.outbox.EnqueueEmail(context.Background(), tx, estimate, "estimate-sent", mail.Message{To: "dana@exmaple.com"})
-		if err != nil {
-			t.Fatal(err)
-		}
-		if err := tx.Commit(context.Background()); err != nil {
-			t.Fatal(err)
-		}
-		return id
-	}
-	statusOf := func(id uuid.UUID) string {
-		var s string
-		if err := w.pool.QueryRow(context.Background(), `select status from roux_message where id = $1`, id).Scan(&s); err != nil {
-			t.Fatal(err)
-		}
-		return s
-	}
-	suppressed := func() bool {
-		var n int
-		if err := w.pool.QueryRow(context.Background(), `select count(*) from roux_mail_suppression where address = 'dana@exmaple.com'`).Scan(&n); err != nil {
-			t.Fatal(err)
-		}
-		return n == 1
-	}
+// webhook is the webhook's test world: send a signed event, queue an email, read what changed.
+type webhook struct {
+	world
+	t    *testing.T
+	hook func(http.ResponseWriter, *http.Request) error
+}
 
-	id := queued()
-	if err := send(svix(t, event("email.delivered", id, ""), noon, "whsec_"+base64.StdEncoding.EncodeToString([]byte("another")))); err == nil {
+func newWebhook(t *testing.T) webhook {
+	w := setup(t)
+	return webhook{w, t, mail.ResendWebhook(w.pool, webhookSecret, func() time.Time { return noon })}
+}
+
+func (h webhook) send(r *http.Request) error { return h.hook(httptest.NewRecorder(), r) }
+
+func (h webhook) queued() uuid.UUID {
+	tx := h.begin(h.t)
+	id, err := h.outbox.EnqueueEmail(context.Background(), tx, estimate, "estimate-sent", mail.Message{To: "dana@exmaple.com"})
+	if err != nil {
+		h.t.Fatal(err)
+	}
+	if err := tx.Commit(context.Background()); err != nil {
+		h.t.Fatal(err)
+	}
+	return id
+}
+
+func (h webhook) column(name string, id uuid.UUID) string {
+	var s string
+	if err := h.pool.QueryRow(context.Background(), `select `+name+` from roux_message where id = $1`, id).Scan(&s); err != nil {
+		h.t.Fatal(err)
+	}
+	return s
+}
+
+func (h webhook) statusOf(id uuid.UUID) string { return h.column("status", id) }
+
+func (h webhook) suppressed() bool {
+	var n int
+	if err := h.pool.QueryRow(context.Background(), `select count(*) from roux_mail_suppression where address = 'dana@exmaple.com'`).Scan(&n); err != nil {
+		h.t.Fatal(err)
+	}
+	return n == 1
+}
+
+func TestResendWebhookRefusesAnotherSecretAndAnOldSignature(t *testing.T) {
+	h := newWebhook(t)
+	id := h.queued()
+	if err := h.send(svix(t, event("email.delivered", id, ""), noon, "whsec_"+base64.StdEncoding.EncodeToString([]byte("another")))); err == nil {
 		t.Fatal("a request signed with another secret was accepted")
 	}
-	if err := send(svix(t, event("email.delivered", id, ""), noon.Add(-6*time.Minute), webhookSecret)); err == nil {
+	if err := h.send(svix(t, event("email.delivered", id, ""), noon.Add(-6*time.Minute), webhookSecret)); err == nil {
 		t.Fatal("a request signed six minutes ago was accepted")
 	}
-	if err := send(svix(t, event("email.opened", id, ""), noon, webhookSecret)); err != nil || statusOf(id) == "delivered" {
-		t.Fatalf("an opened event: %v, %s", err, statusOf(id))
-	}
-	if err := send(svix(t, event("email.delivered", id, ""), noon, webhookSecret)); err != nil || statusOf(id) != "delivered" {
-		t.Fatalf("delivered: %v, %s", err, statusOf(id))
-	}
+}
 
-	soft := queued()
-	if err := send(svix(t, event("email.bounced", soft, "Temporary"), noon, webhookSecret)); err != nil || statusOf(soft) == "bounced" || suppressed() {
-		t.Fatalf("a temporary bounce: %v, %s, suppressed %v", err, statusOf(soft), suppressed())
+func TestResendWebhookMarksDelivered(t *testing.T) {
+	h := newWebhook(t)
+	id := h.queued()
+	if err := h.send(svix(t, event("email.opened", id, ""), noon, webhookSecret)); err != nil || h.statusOf(id) == "delivered" {
+		t.Fatalf("an opened event: %v, %s", err, h.statusOf(id))
 	}
+	if err := h.send(svix(t, event("email.delivered", id, ""), noon, webhookSecret)); err != nil || h.statusOf(id) != "delivered" {
+		t.Fatalf("delivered: %v, %s", err, h.statusOf(id))
+	}
+}
 
-	hard := queued()
-	if err := send(svix(t, event("email.bounced", hard, "Permanent"), noon, webhookSecret)); err != nil || statusOf(hard) != "bounced" || !suppressed() {
-		t.Fatalf("a permanent bounce: %v, %s, suppressed %v", err, statusOf(hard), suppressed())
+func TestResendWebhookBounces(t *testing.T) {
+	h := newWebhook(t)
+	soft := h.queued()
+	if err := h.send(svix(t, event("email.bounced", soft, "Temporary"), noon, webhookSecret)); err != nil || h.statusOf(soft) == "bounced" || h.suppressed() {
+		t.Fatalf("a temporary bounce: %v, %s, suppressed %v", err, h.statusOf(soft), h.suppressed())
 	}
-	var reason string
-	if err := w.pool.QueryRow(context.Background(), `select reason from roux_message where id = $1`, hard).Scan(&reason); err != nil ||
-		reason != "mailbox does not exist" {
-		t.Fatalf("reason %q, %v", reason, err)
+	hard := h.queued()
+	if err := h.send(svix(t, event("email.bounced", hard, "Permanent"), noon, webhookSecret)); err != nil || h.statusOf(hard) != "bounced" || !h.suppressed() {
+		t.Fatalf("a permanent bounce: %v, %s, suppressed %v", err, h.statusOf(hard), h.suppressed())
 	}
+	if reason := h.column("reason", hard); reason != "mailbox does not exist" {
+		t.Fatalf("reason %q", reason)
+	}
+}
 
-	if _, err := w.pool.Exec(context.Background(), `delete from roux_mail_suppression`); err != nil {
-		t.Fatal(err)
-	}
-	complained := queued()
-	if err := send(svix(t, event("email.complained", complained, ""), noon, webhookSecret)); err != nil || statusOf(complained) != "queued" || !suppressed() {
-		t.Fatalf("a complaint: %v, %s, suppressed %v", err, statusOf(complained), suppressed())
+func TestResendWebhookSuppressesAComplaint(t *testing.T) {
+	h := newWebhook(t)
+	complained := h.queued()
+	if err := h.send(svix(t, event("email.complained", complained, ""), noon, webhookSecret)); err != nil || h.statusOf(complained) != "queued" || !h.suppressed() {
+		t.Fatalf("a complaint: %v, %s, suppressed %v", err, h.statusOf(complained), h.suppressed())
 	}
 }
 

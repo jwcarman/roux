@@ -1,5 +1,5 @@
 // Generated from invoice.surface.json and the typed catalog. Do not edit.
-import type { IsoDate, Money, Pagination } from "@jwcarman/roux-web/surface";
+import type { Money, Pagination } from "@jwcarman/roux-web/surface";
 
 /** What the invoice surface shows, by top-level path: each is bound to a query or kept locally. */
 export interface InvoiceSurfaceData {
@@ -15,8 +15,8 @@ export interface InvoiceSurfaceData {
     propertyLabel: string | null;
     jobReference: string | null;
     status: string | null;
-    sentOn: IsoDate | null;
-    dueOn: IsoDate | null;
+    sentOn: string | null;
+    dueOn: string | null;
     viewedAt: string | null;
     delivery: string | null;
     deliveryNote: string | null;
@@ -28,7 +28,7 @@ export interface InvoiceSurfaceData {
   };
   paymentDraft: {
     amount: Money | null;
-    paidOn: IsoDate;
+    paidOn: string;
     method: string;
   };
   serviceDraft: {
@@ -69,7 +69,7 @@ export interface InvoiceSurfaceData {
   };
   payments: {
     data: {
-      paidOn: IsoDate | null;
+      paidOn: string | null;
       method: string | null;
       amount: Money | null;
     }[];
@@ -88,7 +88,7 @@ export interface InvoiceSurfaceEvents {
   resendInvoice: Record<string, never>;
   recordPayment: {
     amount: Money | null;
-    paidOn: IsoDate;
+    paidOn: string;
     method: string;
   };
   voidInvoice: Record<string, never>;

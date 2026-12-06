@@ -103,55 +103,25 @@ const (
 func exampleOf(name string, t contract.TypeRef, s side) any {
 	switch t.Kind {
 	case contract.Text:
-		text := "Example " + strings.ToLower(wordsOf(name))
-		if t.Min != nil && int64(len(text)) < *t.Min {
-			text += strings.Repeat("x", int(*t.Min)-len(text))
-		}
-		if t.Max != nil && int64(len(text)) > *t.Max {
-			text = text[:*t.Max]
-		}
-		return text
+		return exampleText(name, t)
 	case contract.Email:
 		return "pat@example.com"
 	case contract.Phone:
 		return "614-555-0100"
 	case contract.Integer:
-		n := int64(3)
-		if t.Min != nil && n < *t.Min {
-			n = *t.Min
-		}
-		if t.Max != nil && n > *t.Max {
-			n = *t.Max
-		}
-		return n
+		return within(int64(3), t, func(bound int64) int64 { return bound })
 	case contract.Number:
-		n := 2.5
-		if t.Min != nil && n < float64(*t.Min) {
-			n = float64(*t.Min)
-		}
-		if t.Max != nil && n > float64(*t.Max) {
-			n = float64(*t.Max)
-		}
-		return n
+		return within(2.5, t, func(bound int64) float64 { return float64(bound) })
 	case contract.Boolean:
 		return true
 	case contract.Date:
 		return "2026-01-15"
 	case contract.Time:
-		if s == asTyped {
-			return "09:30"
-		}
-		return "09:30:00"
+		return s.pick("09:30", "09:30:00")
 	case contract.Moment:
-		if s == asTyped {
-			return "2026-01-15T09:30"
-		}
-		return "2026-01-15T14:30:00Z"
+		return s.pick("2026-01-15T09:30", "2026-01-15T14:30:00Z")
 	case contract.Money:
-		if s == asTyped {
-			return "12.50"
-		}
-		return map[string]any{"minorUnits": 1250, "currency": "USD"}
+		return s.pick("12.50", map[string]any{"minorUnits": 1250, "currency": "USD"})
 	case contract.Choice:
 		return t.Choice[0]
 	case contract.ID:
@@ -159,4 +129,35 @@ func exampleOf(name string, t contract.TypeRef, s side) any {
 	default:
 		return nil
 	}
+}
+
+// pick is typed as it is typed into a field, answered as the server answers it.
+func (s side) pick(typed, answered any) any {
+	if s == asTyped {
+		return typed
+	}
+	return answered
+}
+
+// exampleText is an example text for the field, padded or cut to its min and max length.
+func exampleText(name string, t contract.TypeRef) string {
+	text := "Example " + strings.ToLower(wordsOf(name))
+	if t.Min != nil && int64(len(text)) < *t.Min {
+		text += strings.Repeat("x", int(*t.Min)-len(text))
+	}
+	if t.Max != nil && int64(len(text)) > *t.Max {
+		text = text[:*t.Max]
+	}
+	return text
+}
+
+// within is n kept within the type's min and max, as of converts them.
+func within[N int64 | float64](n N, t contract.TypeRef, of func(int64) N) N {
+	if t.Min != nil && n < of(*t.Min) {
+		n = of(*t.Min)
+	}
+	if t.Max != nil && n > of(*t.Max) {
+		n = of(*t.Max)
+	}
+	return n
 }

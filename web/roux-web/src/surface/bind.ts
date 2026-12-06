@@ -226,13 +226,12 @@ export type CommandWiring = {
 export type EventWiring = CommandWiring | { navigate: string };
 /** A top-level path kept in the URL's search parameter `param`; `initial` is its value when the URL has none. */
 export type UrlPath = { path: string; param: string; initial: string };
-/** A top-level path (`path`) kept as a copy of the record its query answers. */
-export type DraftPath = Port;
 export type Wiring = {
   contract: ContractEvents;
   ports: Port[];
   urls: UrlPath[];
-  drafts: DraftPath[];
+  /** Top-level paths (`path`) each kept as a copy of the record its query answers. */
+  drafts: Port[];
   initial: Record<string, unknown>;
   events: Record<string, EventWiring>;
 };
