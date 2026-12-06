@@ -79,6 +79,9 @@ At the app's root, beside `go.mod`. Unknown keys are refused, naming the allowed
   gets it (`SUPERADMIN_EMAIL`, renamed from `OWNER_EMAIL`), and the last active holder cannot be
   removed, as with OWNER today. It is given only by the existing "make an owner" flow (recent
   sign-in, `users.owners`), never by an invitation.
+- Every message a person reads names a role by its `name`, never its id: "The last Owner can't be
+  removed", "Grace is now an Office manager". Ids appear only in code, logs, `roux check` and errors
+  meant for the developer.
 - `grants`: declared permissions. `includes`: other role ids; a role holds its grants plus everything
   its included roles hold, transitively. Every role but `superadmin` has `grants` or `includes`.
 - `start` (required on every role, `superadmin` included): the path a holder lands on after sign-in;
