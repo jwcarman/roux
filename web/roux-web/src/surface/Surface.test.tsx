@@ -8,7 +8,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { onSessionLost } from "../api/client";
 import type { SurfaceJson } from "../a2ui";
 import { AppShell } from "../navigation/AppShell";
-import { defineNav } from "../navigation/nav";
 import { rulesFor } from "../testing/css";
 import type { ConfirmOptions } from "../feedback";
 import { Toaster, toaster } from "../feedback/toaster";
@@ -221,7 +220,7 @@ describe("Surface", () => {
   it("sitsInItsAppShellsOneColumn", async () => {
     answerQueries();
     renderWithProviders(
-      <AppShell nav={defineNav([] as const, [])} permissions={[]} appName="App">
+      <AppShell app={{ name: "App", roles: [], nav: [] }} permissions={[]} appName="App">
         <Surface surface={items} binding={itemsBinding()} />
       </AppShell>,
     );

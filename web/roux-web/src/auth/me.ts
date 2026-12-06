@@ -10,6 +10,8 @@ import { type Sessions, sessions } from "./sessions";
 export interface Me {
   identityId: string;
   permissions: string[];
+  /** The id of the role you hold (`superadmin` or one of app.json's), or null when you hold none. */
+  role: string | null;
   /**
    * How this request signed in, as a lowercase hyphenated tag (`email-link`, `passkey`, `oidc`,
    * `api-key`...); for a browser, how its session signed in. Null when who does not know.

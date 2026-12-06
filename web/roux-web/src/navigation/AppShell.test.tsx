@@ -7,17 +7,27 @@ import { rulesFor } from "../testing/css";
 import { renderInRouter } from "../testing/router";
 import { AppShell, type AccountLayout } from "./AppShell";
 import { pageHeaders } from "../api/page";
-import { defineNav } from "./nav";
+import type { AppDefinition } from "./nav";
 
-const nav = defineNav(["members.read"] as const, [
-  { label: "Home", to: "/", icon: LuHouse, description: "A welcome page." },
-  { label: "Members", to: "/members", icon: LuUsers, permission: "members.read", description: "Who can use the app." },
-]);
+const app: AppDefinition<"members.read"> = {
+  name: "Dojo",
+  roles: [],
+  nav: [
+    { label: "Home", to: "/", icon: LuHouse, description: "A welcome page." },
+    {
+      label: "Members",
+      to: "/members",
+      icon: LuUsers,
+      permission: "members.read",
+      description: "Who can use the app.",
+    },
+  ],
+};
 
 function show(props: { account?: (layout: AccountLayout) => React.ReactNode; permissions?: string[] } = {}) {
   return renderInRouter(
     <AppShell
-      nav={nav}
+      app={app}
       permissions={props.permissions ?? ["members.read"]}
       appName="Dojo"
       logo={<i data-testid="logo" />}
@@ -31,7 +41,7 @@ function show(props: { account?: (layout: AccountLayout) => React.ReactNode; per
 describe("AppShell", () => {
   it("names the page's route pattern, never its URL, for every request to send", async () => {
     renderInRouter(
-      <AppShell nav={nav} permissions={[]} appName="Dojo">
+      <AppShell app={app} permissions={[]} appName="Dojo">
         <p>The page</p>
       </AppShell>,
       "/members/42",
@@ -159,7 +169,7 @@ describe("AppShell", () => {
 
   it("gives every page the one wide column", async () => {
     renderInRouter(
-      <AppShell nav={nav} permissions={[]} appName="Dojo">
+      <AppShell app={app} permissions={[]} appName="Dojo">
         <p>plain</p>
       </AppShell>,
     );

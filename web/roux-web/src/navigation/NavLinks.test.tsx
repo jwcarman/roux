@@ -5,22 +5,31 @@ import { describe, expect, it, vi } from "vitest";
 import { LuHouse, LuUsers } from "react-icons/lu";
 import { rulesFor } from "../testing/css";
 import { renderInRouter } from "../testing/router";
-import { defineNav } from "./nav";
+import type { AppDefinition } from "./nav";
 import { NavLinks, RAIL_LABELS } from "./NavLinks";
 
-const PERMISSIONS = ["members.read", "ranks.read"] as const;
-const nav = defineNav(PERMISSIONS, [
-  { label: "Home", to: "/", icon: LuHouse, description: "A welcome page." },
-  { label: "Members", to: "/members", icon: LuUsers, permission: "members.read", description: "Who can use the app." },
-  { label: "Ranks", to: "/ranks", icon: LuUsers, permission: "ranks.read", description: "The belts." },
-]);
+const app: AppDefinition<"members.read" | "ranks.read"> = {
+  name: "Dojo",
+  roles: [],
+  nav: [
+    { label: "Home", to: "/", icon: LuHouse, description: "A welcome page." },
+    {
+      label: "Members",
+      to: "/members",
+      icon: LuUsers,
+      permission: "members.read",
+      description: "Who can use the app.",
+    },
+    { label: "Ranks", to: "/ranks", icon: LuUsers, permission: "ranks.read", description: "The belts." },
+  ],
+};
 
 async function show(
   permissions: readonly string[],
   path = "/",
   props: { compact?: boolean; onNavigate?: () => void } = {},
 ) {
-  const view = renderInRouter(<NavLinks nav={nav} permissions={permissions} {...props} />, path);
+  const view = renderInRouter(<NavLinks app={app} permissions={permissions} {...props} />, path);
   const main = await screen.findByRole("navigation", { name: "Main" });
   return { ...view, main };
 }

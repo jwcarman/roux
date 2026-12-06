@@ -4,7 +4,7 @@ import { useState, type ReactNode } from "react";
 import { LuMenu } from "react-icons/lu";
 import { pageFrom } from "../api/page";
 import { NavLinks, RAIL_LABELS } from "./NavLinks";
-import type { Nav, Permissions } from "./nav";
+import type { AppDefinition, Permissions } from "./nav";
 
 /** What the shell tells the account area, so it can draw itself small in the rail. */
 export interface AccountLayout {
@@ -15,7 +15,7 @@ export interface AccountLayout {
 }
 
 export interface AppShellProps<Permission extends string> {
-  nav: Nav<Permission>;
+  app: AppDefinition<Permission>;
   /** The permissions of the signed-in person. */
   permissions: Permissions;
   /** What the app is called: `useShellTheme().shown.appName`. */
@@ -34,7 +34,7 @@ export interface AppShellProps<Permission extends string> {
  * {@link NavLinks}; the page goes in `children`.
  */
 export function AppShell<Permission extends string>({
-  nav,
+  app,
   permissions,
   appName,
   logo,
@@ -61,7 +61,7 @@ export function AppShell<Permission extends string>({
         borderEndWidth="1px"
         bg="bg.subtle"
       >
-        <Sidebar {...{ nav, permissions, appName, logo, account }} compact close={close} />
+        <Sidebar {...{ app, permissions, appName, logo, account }} compact close={close} />
       </Box>
       <Box flex="1" minW="0">
         <Flex as="header" hideFrom="md" px="4" py="2" align="center" gap="3" borderBottomWidth="1px">
@@ -84,7 +84,7 @@ export function AppShell<Permission extends string>({
             <Drawer.Content>
               <Drawer.Title srOnly>Navigation</Drawer.Title>
               <Drawer.Body p="0">
-                <Sidebar {...{ nav, permissions, appName, logo, account }} compact={false} close={close} />
+                <Sidebar {...{ app, permissions, appName, logo, account }} compact={false} close={close} />
               </Drawer.Body>
               <Drawer.CloseTrigger asChild>
                 <CloseButton size="sm" aria-label="Close navigation" />
@@ -103,7 +103,7 @@ interface SidebarProps<Permission extends string> extends Omit<AppShellProps<Per
 }
 
 function Sidebar<Permission extends string>({
-  nav,
+  app,
   permissions,
   appName,
   logo,
@@ -127,7 +127,7 @@ function Sidebar<Permission extends string>({
           {appName}
         </Text>
       </Heading>
-      <NavLinks nav={nav} permissions={permissions} compact={compact} onNavigate={close} />
+      <NavLinks app={app} permissions={permissions} compact={compact} onNavigate={close} />
       {account && (
         <Stack
           as="section"

@@ -1,12 +1,12 @@
 import { Button, Stack, Text } from "@chakra-ui/react";
 import { Link as RouterLink } from "@tanstack/react-router";
-import { navItemsFor, type Nav, type Permissions } from "./nav";
+import { navItemsFor, type AppDefinition, type Permissions } from "./nav";
 
 /** How the labels hide in the icon rail: below `lg`. */
 export const RAIL_LABELS = { hideBelow: "lg" } as const;
 
 export interface NavLinksProps<Permission extends string> {
-  nav: Nav<Permission>;
+  app: AppDefinition<Permission>;
   /** The permissions of the signed-in person: items they lack are not drawn. */
   permissions: Permissions;
   /** Draw icons only below `lg` (each link keeps its label as its accessible name and title): the rail. */
@@ -20,7 +20,7 @@ export interface NavLinksProps<Permission extends string> {
  * open, with its icon and label, the current page marked (`aria-current="page"`; Home only on `/` itself).
  */
 export function NavLinks<Permission extends string>({
-  nav,
+  app,
   permissions,
   compact = false,
   onNavigate,
@@ -28,7 +28,7 @@ export function NavLinks<Permission extends string>({
   const labels = compact ? RAIL_LABELS : {};
   return (
     <Stack as="nav" aria-label="Main" gap="1" px="2" flex="1">
-      {navItemsFor(nav, permissions).map((item) => (
+      {navItemsFor(app, permissions).map((item) => (
         <Button
           key={item.label}
           asChild

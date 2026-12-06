@@ -70,7 +70,6 @@ export const userKeys = {
   list: (filters: UserFilters) => [...userKeys.lists(), filters] as const,
   detail: (id: string) => [...userKeys.all, "detail", id] as const,
   activities: (id: string) => [...userKeys.detail(id), "activities"] as const,
-  invitableRoles: () => ["roux", "roles", "invitable"] as const,
 };
 
 /** `/api/roux/users`: one function per endpoint. */
@@ -83,12 +82,6 @@ export const usersApi = {
     sendJson<UserDetail>("POST", path`roux/users/${id}/${action}`),
   renameMe: (rename: Rename & { version: number }) => sendJson<Profile>("PUT", "roux/users/me", rename),
 };
-
-/** The roles an invitation may give, in the order the server lists them. */
-export const invitableRolesQuery = queryOptions({
-  queryKey: userKeys.invitableRoles(),
-  queryFn: ({ signal }) => getJson<string[]>("roux/roles/invitable", { signal }),
-});
 
 /** A user, for a detail page's loader (`ensureQueryData`) and the page (`useSuspenseQuery`). */
 export function userQuery(id: string) {

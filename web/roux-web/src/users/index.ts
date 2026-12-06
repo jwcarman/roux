@@ -1,6 +1,5 @@
 export {
   changeUserStatus,
-  invitableRolesQuery,
   invitationSchema,
   inviteUser,
   MAX_NAME,

@@ -114,6 +114,7 @@ describe("me.get", () => {
     const me = {
       identityId: "i1",
       permissions: ["read"],
+      role: "coach",
       signInMethod: "email-link",
       recentSignInUntil: "2026-11-16T10:05:00Z",
       credentials: { email: 1, passkey: 2, account: 0 },

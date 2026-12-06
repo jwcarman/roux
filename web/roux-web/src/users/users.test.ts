@@ -4,7 +4,6 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { server } from "../testing";
 import {
   changeUserStatus,
-  invitableRolesQuery,
   invitationSchema,
   inviteUser,
   MAX_NAME,
@@ -40,7 +39,6 @@ beforeEach(() => {
     http.get("/api/roux/users", record),
     http.get("/api/roux/users/:id", record),
     http.get("/api/roux/users/:id/activities", record),
-    http.get("/api/roux/roles/invitable", record),
     http.post("/api/roux/users/invitations", record),
     http.post("/api/roux/users/:id/:action", record),
     http.put("/api/roux/users/me", record),
@@ -54,14 +52,12 @@ describe("the users keys", () => {
     expect(userKeys.list({ search: "ada" })).toEqual(["roux", "users", "list", { search: "ada" }]);
     expect(userKeys.detail("u-1")).toEqual(["roux", "users", "detail", "u-1"]);
     expect(userKeys.activities("u-1")).toEqual(["roux", "users", "detail", "u-1", "activities"]);
-    expect(userKeys.invitableRoles()).toEqual(["roux", "roles", "invitable"]);
   });
 });
 
 describe("the users queries", () => {
-  it("fetch a user, the invitable roles, a page of the directory and a user's history", async () => {
+  it("fetch a user, a page of the directory and a user's history", async () => {
     await run(userQuery("u-1").queryFn);
-    await run(invitableRolesQuery.queryFn);
     const page = usersPage({ search: "ada", role: "USER" });
     expect(page.queryKey).toEqual(userKeys.list({ search: "ada", role: "USER" }));
     await page.fetch({ pageIndex: 1, pageSize: 25 }, live.signal);
@@ -70,19 +66,16 @@ describe("the users queries", () => {
     await history.fetch({ pageIndex: 2 }, live.signal);
     expect(sent.map((s) => `${s.method} ${s.url}`)).toEqual([
       "GET /api/roux/users/u-1",
-      "GET /api/roux/roles/invitable",
       "GET /api/roux/users?pageIndex=1&pageSize=25&search=ada&role=USER",
       "GET /api/roux/users/u-1/activities?pageIndex=2",
     ]);
     expect(userQuery("u-1").queryKey).toEqual(userKeys.detail("u-1"));
-    expect(invitableRolesQuery.queryKey).toEqual(userKeys.invitableRoles());
   });
 
   it("stop fetching once the query is cancelled (the page was left)", async () => {
     const cancelled = new AbortController();
     cancelled.abort();
     await expect(run(userQuery("u-1").queryFn, { signal: cancelled.signal })).rejects.toThrow();
-    await expect(run(invitableRolesQuery.queryFn, { signal: cancelled.signal })).rejects.toThrow();
   });
 });
 

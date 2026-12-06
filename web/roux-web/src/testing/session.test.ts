@@ -10,6 +10,7 @@ describe("signedInAs", () => {
     await expect(getJson("roux/auth/me")).resolves.toEqual({
       identityId: TEST_USER.id,
       permissions: ["items.read"],
+      role: null,
     });
     await expect(getJson("roux/users/me")).resolves.toEqual(TEST_USER);
     expect(TEST_USER).toEqual({
@@ -18,6 +19,11 @@ describe("signedInAs", () => {
       email: "test@example.org",
       version: 0,
     });
+  });
+
+  it("answers the role they hold, when one is given", async () => {
+    server.use(...signedInAs(["items.read"], "coach"));
+    await expect(getJson("roux/auth/me")).resolves.toMatchObject({ role: "coach" });
   });
 
   it("answers both 401 for nobody signed in", async () => {

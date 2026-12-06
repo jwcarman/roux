@@ -1,10 +1,11 @@
 export { AppShell, type AccountLayout, type AppShellProps } from "./AppShell";
 export {
-  defineNav,
+  givableRoles,
   navItemsFor,
-  openingRedirect,
-  startPathFor,
-  type Nav,
+  roleName,
+  startFor,
+  type AppDefinition,
+  type AppRole,
   type NavEntry,
   type NavTo,
   type Permissions,
