@@ -22,6 +22,7 @@ function kindsOf(field: FormField): Set<Kind> {
     case "Select":
       return new Set(["text", "choice"]);
     case "CheckboxGroup":
+    case "MultiSelect":
       return new Set(["list"]);
     case "NumberInput":
       return new Set(["number"]);
@@ -39,6 +40,7 @@ const FIELD_COMPONENTS = new Set([
   "TextField",
   "Select",
   "CheckboxGroup",
+  "MultiSelect",
   "NumberInput",
   "Checkbox",
   "MoneyInput",
@@ -49,6 +51,7 @@ const isField = (component: string): boolean => FIELD_COMPONENTS.has(component);
 /** What each field sends, as a refusal says it. */
 const SENDS: Record<string, string> = {
   CheckboxGroup: "a list (id[] in the contract)",
+  MultiSelect: "a list (id[] in the contract)",
   NumberInput: "a number (integer or number in the contract)",
   Checkbox: "a yes or no (boolean in the contract)",
   MoneyInput: "an amount of money (money in the contract)",

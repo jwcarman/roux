@@ -215,10 +215,8 @@ describe("/estimates/$estimateId", () => {
 
     await userEvent.click(screen.getByRole("button", { name: "Add service" }));
     const dialog = await screen.findByRole("dialog", { name: "Add a service from the price book" });
-    await userEvent.selectOptions(
-      within(dialog).getByRole("combobox", { name: "Service" }),
-      await within(dialog).findByRole("option", { name: "Drain cleaning ($189.00)" }),
-    );
+    await userEvent.click(within(dialog).getByRole("combobox", { name: "Service" }));
+    await userEvent.click(await within(dialog).findByRole("option", { name: "Drain cleaning ($189.00)" }));
     await userEvent.click(within(dialog).getByRole("button", { name: "Add line" }));
 
     await waitFor(() => expect(dialog).toHaveAttribute("data-state", "closed"));

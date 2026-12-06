@@ -21,11 +21,11 @@ const ITEM: Detail = {
   assigneeNames: ["Grace Hopper", "Kay Antonelli"],
   version: 4,
   assigneeIds: ["u-2", "u-9"],
-  // The active team, then Kay, still on the item since being deactivated.
+  // The active team, then Kay, still on the item since being deactivated: inactive, shown but not offered.
   people: [
-    { value: "id-1", label: "Test User" },
-    { value: "u-2", label: "Grace Hopper" },
-    { value: "u-9", label: "Kay Antonelli (deactivated)" },
+    { value: "id-1", label: "Test User", inactive: false },
+    { value: "u-2", label: "Grace Hopper", inactive: false },
+    { value: "u-9", label: "Kay Antonelli", inactive: true },
   ],
   createdBy: "id-1",
   canDelete: true,
@@ -79,17 +79,18 @@ describe("/items/$itemId", () => {
     expect(screen.getByLabelText(/^Notes/)).toHaveValue("two pages");
     expect(screen.getByRole("spinbutton", { name: /^Estimate/ })).toHaveValue("45");
     expect(screen.getByLabelText(/^Cost/)).toHaveValue("450.00");
-    expect(screen.getByRole("checkbox", { name: "Grace Hopper" })).toBeChecked();
-    expect(screen.getByRole("checkbox", { name: "Kay Antonelli (deactivated)" })).toBeChecked();
-    expect(screen.getByRole("checkbox", { name: "Test User" })).not.toBeChecked();
+    expect(screen.getByRole("button", { name: "Remove Grace Hopper" })).toBeInTheDocument();
+    expect(screen.getByText("Kay Antonelli (inactive)")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Remove Test User" })).not.toBeInTheDocument();
     expect(screen.getByRole("link", { name: "All items" })).toHaveAttribute("href", "/items");
   });
 
   it("saves from the version it was read at, after replacing someone deactivated", async () => {
     const { user } = await open();
     await screen.findByLabelText(/^Title/);
-    await user.click(screen.getByRole("checkbox", { name: "Kay Antonelli (deactivated)" }));
-    await user.click(screen.getByRole("checkbox", { name: "Test User" }));
+    await user.click(screen.getByRole("button", { name: "Remove Kay Antonelli (inactive)" }));
+    await user.click(screen.getByRole("combobox", { name: "Assigned to" }));
+    await user.click(await screen.findByRole("option", { name: "Test User" }));
     const estimate = screen.getByRole("spinbutton", { name: /^Estimate/ });
     await user.clear(estimate);
     await user.type(estimate, "90");

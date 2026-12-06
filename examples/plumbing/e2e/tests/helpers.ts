@@ -254,6 +254,16 @@ export async function openDialog(
   return dialog;
 }
 
+/** Picks `option` in the Select labelled `label` inside `scope`: its list opens inside the dialog it is in. */
+export async function choose(
+  scope: Locator,
+  label: string,
+  option: string,
+): Promise<void> {
+  await scope.getByRole("combobox", { name: label }).click();
+  await scope.getByRole("option", { name: option }).click();
+}
+
 /** The owner, signed in on `page`, invites `name` and returns the sign-in link the invitation sent. */
 export async function invite(
   page: Page,

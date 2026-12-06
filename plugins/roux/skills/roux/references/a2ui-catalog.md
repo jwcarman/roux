@@ -32,10 +32,10 @@ them.
   pass it to `createComponentImplementation`), `.componentApis` (in order), `.catalog()` (a new web_core `Catalog`
   with v1.0's checks), `.document` (the A2UI catalog JSON; typing under `metadata.extensions.roux`),
   `.promptEntries` (a `PromptEntry` each: `name`, `description`, `schema`).
-- `CATALOG_ID` (`https://jwcarman.github.io/roux/a2ui/catalog-v1.json`), `CATALOG_VERSION` (`0.15.0`),
+- `CATALOG_ID` (`https://jwcarman.github.io/roux/a2ui/catalog-v1.json`), `CATALOG_VERSION` (`0.16.0`),
   `PRIMITIVES`: roux's own seven, PageHeader, FilterChips, CardList, DataList, Dialog, DataTable,
   Calendar. The rest of the catalog is a2ui-chakra's (and a2ui-chakra-charts' BarChart): Column, Row,
-  Card, Text, TextField, Select, CheckboxGroup, NumberInput, Checkbox, MoneyInput, DateTimeInput, Form,
+  Card, Text, TextField, Select, CheckboxGroup, MultiSelect, NumberInput, Checkbox, MoneyInput, DateTimeInput, Form,
   Button, Stat, BarChart. `rouxCatalog.apis`, `.componentApis`, `.catalog()` and `.promptEntries` hold
   roux's seven; `.document` (and `.definition`, a2ui-chakra's) the whole catalog. Props by component:
   `components.md` and `forms.md`; every component takes `visible` and a child its `weight`.

@@ -125,9 +125,9 @@ func get(ctx context.Context, db page.Querier, caller *authn.Principal, id uuid.
 	}
 	for _, m := range members {
 		d.AssigneeIDs = append(d.AssigneeIDs, m.ID)
-		// A deactivated assignee stays ticked among the people, said to be deactivated, and must be unticked to save.
+		// A deactivated assignee stays chosen among the people, inactive: shown, marked, never offered, and removed to save.
 		if !m.Active {
-			d.People = append(d.People, Choice{Value: m.ID, Label: m.Name + " (deactivated)"})
+			d.People = append(d.People, Choice{Value: m.ID, Label: m.Name, Inactive: true})
 		}
 	}
 	return d, nil

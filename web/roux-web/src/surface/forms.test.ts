@@ -369,6 +369,18 @@ describe("checkForms", () => {
     expect(() => checkForms(surface(title, day, people, add(SENDS_PEOPLE)), takesPeople(list(id())))).not.toThrow();
   });
 
+  it("passes a MultiSelect sent as a list input", () => {
+    const picker = { ...people, component: "MultiSelect" };
+    expect(() => checkForms(surface(title, day, picker, add(SENDS_PEOPLE)), takesPeople(list(id())))).not.toThrow();
+  });
+
+  it("refuses a MultiSelect sent as a choice input", () => {
+    const picker = { ...people, component: "MultiSelect" };
+    expect(() => checkForms(surface(title, day, picker, add(SENDS_PEOPLE)), takesPeople(oneOf(["a", "b"])))).toThrow(
+      `MultiSelect "people": addItem's "people" is a choice, which a MultiSelect can't fill; it sends a list (id[] in the contract)`,
+    );
+  });
+
   it("refuses a text field sent as a list input, naming the field to draw", () => {
     const tags = { ...title, value: { "@path": "/draft/people" } };
     const sends = add({ title: { "@path": "/draft/people" }, day: { "@path": "/draft/day" } });

@@ -130,7 +130,10 @@ func fillFields(container string, sends []formField) string {
 		case "Checkbox":
 			fmt.Fprintf(&b, "    await userEvent.click(within(%s).getByText(%q));\n", container, f.label)
 		case "Select":
-			fmt.Fprintf(&b, "    await userEvent.selectOptions(within(%s).getByLabelText(%s), %s);\n", container, label, tsValue(f.input.Type.Choice[0]))
+			// a2ui-chakra's Select is a searchable combobox: open it, then pick the first option by its label.
+			option := optionLabel(f.input.Type.Choice[0])
+			fmt.Fprintf(&b, "    await userEvent.click(within(%s).getByRole(\"combobox\", { name: %s }));\n", container, label)
+			fmt.Fprintf(&b, "    await userEvent.click(await within(%s).findByRole(\"option\", { name: %s }));\n", container, tsValue(option))
 		case "CheckboxGroup":
 			// Nothing to choose from until its options are bound: it is sent empty.
 		default:

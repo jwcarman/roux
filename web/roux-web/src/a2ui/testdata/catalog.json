@@ -3,7 +3,7 @@
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "protocolVersion": "1.0",
     "catalogId": "https://jwcarman.github.io/roux/a2ui/catalog-v1.json",
-    "instructions": "Conventions for every component: tone is one of neutral, info, success, warning, error (default neutral). A component's own tone, and Stat's trend, may instead be a list of {\"if\", \"then\"} rules where the first rule whose if is true gives the value and a last rule without if is the otherwise; the tone of an item in a list (a menu item, a timeline event) stays one word. size is sm, md or lg. format is integer, decimal, currency, percent (a fraction: 0.25 is 25%) or compact; currency is a plain number in the app's currency. Where a format also offers money, money is an amount in its own currency, {\"minorUnits\", \"currency\"}: {\"minorUnits\": 15000, \"currency\": \"USD\"} is $150.00. Table columns and listed facts also offer phone, email and url, shown as links; date, dateTime and time; badge, list and boolean. A column or fact's tones map is a lookup by the value itself ({\"paid\": \"success\"}), not an {\"if\", \"then\"} rule list. Every items, options or data prop is either a literal array or {\"@path\": \"/...\"} read from the data model, except items that name child components, which are always literal. Every input takes a required label, a bound value, and optional description, disabled, @checks, @accessibility and action. action is optional on every component that has one, whatever any general rule says: leave it out unless something should be sent, and never pass a placeholder event such as a \"click\" event that nothing needs. Every component takes visible: false leaves it, and everything inside it, off the screen; bind it to a path or a function such as not to show it only while the data says so. A hidden input keeps its value, and checks that read that value still apply.\nUse catalog \"https://jwcarman.github.io/roux/a2ui/catalog-v1.json\" for every surface.\nLayout: arrange content with these, and show short content directly rather than tucking it away.\n- Row: lines up a few items side by side; it can also repeat one child per item of a data list.\n- Column: stacks items top to bottom; it can also repeat one child per item of a data list.\n- Card: groups related content under a title, with its buttons in actions as its footer, or in its header with actionsPlacement \"header\"; a tone border is quiet, so also state the reason in text.\nContent and media: put content in these rather than describing it.\n- Text: prose; Markdown works.\nInputs: every input binds its value to the data model and writes it on each change, so leave an input's action out and send the form with a button whose action context reads the bound paths. Give an input an action only when each change should reach you at once; it is sent right after the write. Choose an input by the answer it takes.\n- TextField: for text, on one line or several.\n- NumberInput: for an exact number.\n- MoneyInput: for an amount of money.\n- DateTimeInput: for a date, a time, or both; a date and time is a UTC instant such as \"2026-11-30T14:30:00.000Z\", shown in the user's time zone.\n- Checkbox: for agreeing to one thing.\n- Select: for one of many choices.\n- CheckboxGroup: for several of a few choices.\n- Form: holds the fields of something the user submits, with its buttons in actions and the main one named as submit, so Enter in a field submits it.\n- Button: sends its action; use one or two for separate actions on a thing.\nData: show numbers and records from the data model.\n- Stat: one headline figure with a label, for a row of key numbers; give it a number value and a format rather than pre-formatted text, and use change with trend for a comparison.\nCharts: every chart takes rows in data and names the fields it reads: x for the category, time or slice name, y for one number field, series for several. Every field must exist on the rows, and y and series fields must hold numbers (under format money, {\"minorUnits\", \"currency\"} amounts, all in one currency). Every chart has a Chart/Table toggle, so the numbers are always visible.\nBarChart: a comparison of up to 6 categories, with one or more series.\nA percent format reads fractions: 0.25 is 25%.\nPageHeader: The page's title, at the top of the page: Every page starts with one, and nothing else titles a page. title is fixed (\"Customers\") or bound to the record's name ({\"@path\": \"/customer/name\"}). back links a record's page to the list it belongs to, as an arrow before the title ({\"to\": \"/customers\", \"label\": \"All customers\"}). actions are the page's buttons and Dialogs (\"New customer\", \"Delete\"), at the title's far side.\nFilterChips: One filter as a row of chips, one chosen at a time, bound to a data-model path; options is a list of {value, label}. Use for a short fixed list (up to about five); use Select for longer or growing lists. Needs no Form.\nCardList: The phone-friendly list: one card per record. Use instead of DataTable on phone moments. rows binds to an array in the data model; title is the field shown as each card's heading; lines are further fields shown under it, formatted as a DataTable column's format says (text, number, money, date, time, moment); badge shows one field as a status word, with tones mapping value to neutral, info, success, warning or error. link makes each card a link to an app route ({\"to\": \"/jobs/$id\", \"params\": {\"id\": \"id\"}}): a tap anywhere on it opens the record's page.\nDataList: One record's fields as labelled values, a label beside each: how a detail page shows its record (record bound to a lookup's answer, {\"@path\": \"/customer\"}). Each item shows one field under its label, formatted as a DataTable column's format says (money, phone, date, time, moment, badge with tones, list, number, boolean: Yes or No). A missing value (null, \"\" or an empty list) shows emptyText, or a muted dash without one; an item with hideWhenEmpty: true is left out, label and all, until its field has a value (an estimate's \"Accepted by\" before anyone has accepted it). detail names a text field shown small under the value when it has one: why a delivery failed ({\"label\": \"Delivery\", \"field\": \"delivery\", \"format\": \"delivery\", \"detail\": \"deliveryFailure\"}).\nDialog: A button (label, after a plus icon) that opens a dialog (title) over the page holding its children: how a list's page adds a record (\"New customer\", holding the add Form). It closes when a command one of its Buttons sends succeeds; Cancel, Escape and its close button close it without sending. The Dialog adds the Cancel at its foot: give its Form no Cancel of its own, only its submit Button in the Form's actions. Put it in the page's PageHeader actions. visible, bound to a yes-or-no value, shows it only while that is true ({\"@path\": \"/estimate/canEdit\"}). A Dialog that acts on the record instead of adding one (\"Schedule\", \"Correct times\") is adds: false, which drops the plus; variant is a Button's (solid, outline, ghost).\nDataTable: A paged, sortable table of records. rows binds to a page of records in the data model; paging writes pageIndex. pageIndex, sortBy and sortDirection are always bound to paths (the query's args read them): without them its pager and headers would do nothing. Each column shows one field; a column with sort is sortable: clicking its header writes sortBy (the column's sort) and sortDirection. link makes the column's cells links to an app route whose $params are row fields: {to: \"/jobs/$id\", params: {id: \"id\"}}; a click anywhere on a row opens its first link column's route, so link the record's own page on its first column. format: date for ISO dates (yyyy-mm-dd), time for a time of day as HH:mm (10:30), moment for an instant (2026-12-01T14:30:00Z) shown with its date and time where the organization is, money for {minorUnits, currency}, phone for an E.164 number (+16145550142) shown as people write it, (614) 555-0142, badge for a short status word, list for an array of strings shown joined with \", \". delivery for a contract field of kind delivery (roux_delivery's state): Delivered, Sent, Sending or Not delivered, as a badge in roux's tones. emptyText is what a column shows for a missing value (null, \"\" or an empty list), e.g. \"All day\" for a time column. tones colors badges by value: {\"Unassigned\": \"warning\", \"Done\": \"success\"} (neutral, info, success, warning, error). actions are buttons at the end of each row: each sends its event (a command the app binds) carrying row fields, context {key: field}: {\"label\": \"Remove\", \"event\": \"removeLine\", \"context\": {\"id\": \"id\"}, \"when\": \"canRemove\"}; when names a yes-or-no field of the row, and the button shows only where it is true.\nCalendar: Records over time, in the views of a calendar app: day, workWeek (Monday to Friday), week, month, agenda (a row a day). rows binds to a query's answer; the runtime fetches every page of it, so there is no pager. fields names the row's date field (day), its time-of-day field (time; none, or a null time, is all day) and the text shown (title). views and layouts (stacked or timeGrid, for day, workWeek and week) are lists: one entry fixes it, more give a switch, the first the default; bind view (and layout) to a path when there is a switch. date is a day in the range shown (empty is today): its buttons write it, and so may anything else. It writes from and to, the first and last day shown, which are always bound to paths: its query's args read them. badge colours an item by a field's value ({\"field\": \"status\", \"tones\": {\"Done\": \"success\"}}); link makes each item a link to an app route ({\"to\": \"/jobs/$id\", \"params\": {\"id\": \"id\"}}). navigation: false hides previous, Today and next, for an app that moves it itself.",
+    "instructions": "Conventions for every component: tone is one of neutral, info, success, warning, error (default neutral). A component's own tone, and Stat's trend, may instead be a list of {\"if\", \"then\"} rules where the first rule whose if is true gives the value and a last rule without if is the otherwise; the tone of an item in a list (a menu item, a timeline event) stays one word. size is sm, md or lg. format is integer, decimal, currency, percent (a fraction: 0.25 is 25%) or compact; currency is a plain number in the app's currency. Where a format also offers money, money is an amount in its own currency, {\"minorUnits\", \"currency\"}: {\"minorUnits\": 15000, \"currency\": \"USD\"} is $150.00. Table columns and listed facts also offer phone, email and url, shown as links; date, dateTime and time; badge, list and boolean. A column or fact's tones map is a lookup by the value itself ({\"paid\": \"success\"}), not an {\"if\", \"then\"} rule list. Every items, options or data prop is either a literal array or {\"@path\": \"/...\"} read from the data model, except items that name child components, which are always literal. Every input takes a required label, a bound value, and optional description, disabled, @checks, @accessibility and action. action is optional on every component that has one, whatever any general rule says: leave it out unless something should be sent, and never pass a placeholder event such as a \"click\" event that nothing needs. Every component takes visible: false leaves it, and everything inside it, off the screen; bind it to a path or a function such as not to show it only while the data says so. A hidden input keeps its value, and checks that read that value still apply.\nUse catalog \"https://jwcarman.github.io/roux/a2ui/catalog-v1.json\" for every surface.\nLayout: arrange content with these, and show short content directly rather than tucking it away.\n- Row: lines up a few items side by side; it can also repeat one child per item of a data list.\n- Column: stacks items top to bottom; it can also repeat one child per item of a data list.\n- Card: groups related content under a title, with its buttons in actions as its footer, or in its header with actionsPlacement \"header\"; a tone border is quiet, so also state the reason in text.\nContent and media: put content in these rather than describing it.\n- Text: prose; Markdown works.\nInputs: every input binds its value to the data model and writes it on each change, so leave an input's action out and send the form with a button whose action context reads the bound paths. Give an input an action only when each change should reach you at once; it is sent right after the write. Choose an input by the answer it takes.\n- TextField: for text, on one line or several.\n- NumberInput: for an exact number.\n- MoneyInput: for an amount of money.\n- DateTimeInput: for a date, a time, or both; a date and time is a UTC instant such as \"2026-11-30T14:30:00.000Z\", shown in the user's time zone.\n- Checkbox: for agreeing to one thing.\n- Select: for one of many choices.\n- CheckboxGroup: for several of a few choices.\n- MultiSelect: for several of many choices.\n- Form: holds the fields of something the user submits, with its buttons in actions and the main one named as submit, so Enter in a field submits it.\n- Button: sends its action; use one or two for separate actions on a thing.\nData: show numbers and records from the data model.\n- Stat: one headline figure with a label, for a row of key numbers; give it a number value and a format rather than pre-formatted text, and use change with trend for a comparison.\nCharts: every chart takes rows in data and names the fields it reads: x for the category, time or slice name, y for one number field, series for several. Every field must exist on the rows, and y and series fields must hold numbers (under format money, {\"minorUnits\", \"currency\"} amounts, all in one currency). Every chart has a Chart/Table toggle, so the numbers are always visible.\nBarChart: a comparison of up to 6 categories, with one or more series.\nA percent format reads fractions: 0.25 is 25%.\nPageHeader: The page's title, at the top of the page: Every page starts with one, and nothing else titles a page. title is fixed (\"Customers\") or bound to the record's name ({\"@path\": \"/customer/name\"}). back links a record's page to the list it belongs to, as an arrow before the title ({\"to\": \"/customers\", \"label\": \"All customers\"}). actions are the page's buttons and Dialogs (\"New customer\", \"Delete\"), at the title's far side.\nFilterChips: One filter as a row of chips, one chosen at a time, bound to a data-model path; options is a list of {value, label}. Use for a short fixed list (up to about five); use Select for longer or growing lists. Needs no Form.\nCardList: The phone-friendly list: one card per record. Use instead of DataTable on phone moments. rows binds to an array in the data model; title is the field shown as each card's heading; lines are further fields shown under it, formatted as a DataTable column's format says (text, number, money, date, time, moment); badge shows one field as a status word, with tones mapping value to neutral, info, success, warning or error. link makes each card a link to an app route ({\"to\": \"/jobs/$id\", \"params\": {\"id\": \"id\"}}): a tap anywhere on it opens the record's page.\nDataList: One record's fields as labelled values, a label beside each: how a detail page shows its record (record bound to a lookup's answer, {\"@path\": \"/customer\"}). Each item shows one field under its label, formatted as a DataTable column's format says (money, phone, date, time, moment, badge with tones, list, number, boolean: Yes or No). A missing value (null, \"\" or an empty list) shows emptyText, or a muted dash without one; an item with hideWhenEmpty: true is left out, label and all, until its field has a value (an estimate's \"Accepted by\" before anyone has accepted it). detail names a text field shown small under the value when it has one: why a delivery failed ({\"label\": \"Delivery\", \"field\": \"delivery\", \"format\": \"delivery\", \"detail\": \"deliveryFailure\"}).\nDialog: A button (label, after a plus icon) that opens a dialog (title) over the page holding its children: how a list's page adds a record (\"New customer\", holding the add Form). It closes when a command one of its Buttons sends succeeds; Cancel, Escape and its close button close it without sending. The Dialog adds the Cancel at its foot: give its Form no Cancel of its own, only its submit Button in the Form's actions. Put it in the page's PageHeader actions. visible, bound to a yes-or-no value, shows it only while that is true ({\"@path\": \"/estimate/canEdit\"}). A Dialog that acts on the record instead of adding one (\"Schedule\", \"Correct times\") is adds: false, which drops the plus; variant is a Button's (solid, outline, ghost).\nDataTable: A paged, sortable table of records. rows binds to a page of records in the data model; paging writes pageIndex. pageIndex, sortBy and sortDirection are always bound to paths (the query's args read them): without them its pager and headers would do nothing. Each column shows one field; a column with sort is sortable: clicking its header writes sortBy (the column's sort) and sortDirection. link makes the column's cells links to an app route whose $params are row fields: {to: \"/jobs/$id\", params: {id: \"id\"}}; a click anywhere on a row opens its first link column's route, so link the record's own page on its first column. format: date for ISO dates (yyyy-mm-dd), time for a time of day as HH:mm (10:30), moment for an instant (2026-12-01T14:30:00Z) shown with its date and time where the organization is, money for {minorUnits, currency}, phone for an E.164 number (+16145550142) shown as people write it, (614) 555-0142, badge for a short status word, list for an array of strings shown joined with \", \". delivery for a contract field of kind delivery (roux_delivery's state): Delivered, Sent, Sending or Not delivered, as a badge in roux's tones. emptyText is what a column shows for a missing value (null, \"\" or an empty list), e.g. \"All day\" for a time column. tones colors badges by value: {\"Unassigned\": \"warning\", \"Done\": \"success\"} (neutral, info, success, warning, error). actions are buttons at the end of each row: each sends its event (a command the app binds) carrying row fields, context {key: field}: {\"label\": \"Remove\", \"event\": \"removeLine\", \"context\": {\"id\": \"id\"}, \"when\": \"canRemove\"}; when names a yes-or-no field of the row, and the button shows only where it is true.\nCalendar: Records over time, in the views of a calendar app: day, workWeek (Monday to Friday), week, month, agenda (a row a day). rows binds to a query's answer; the runtime fetches every page of it, so there is no pager. fields names the row's date field (day), its time-of-day field (time; none, or a null time, is all day) and the text shown (title). views and layouts (stacked or timeGrid, for day, workWeek and week) are lists: one entry fixes it, more give a switch, the first the default; bind view (and layout) to a path when there is a switch. date is a day in the range shown (empty is today): its buttons write it, and so may anything else. It writes from and to, the first and last day shown, which are always bound to paths: its query's args read them. badge colours an item by a field's value ({\"field\": \"status\", \"tones\": {\"Done\": \"success\"}}); link makes each item a link to an app route ({\"to\": \"/jobs/$id\", \"params\": {\"id\": \"id\"}}). navigation: false hides previous, Today and next, for an app that moves it itself.",
     "components": {
       "Row": {
         "type": "object",
@@ -1506,7 +1506,7 @@
                 "description": "Invokes a named function, combining common function properties with the catalog function definition."
               }
             ],
-            "description": "Bind it to the data model, e.g. {\"@path\": \"/form/name\"}; the chosen option's value is written there. Use it for a long list of choices (more than 6)."
+            "description": "Bind it to the data model, e.g. {\"@path\": \"/form/name\"}; the chosen option's value is written there. Use it for one choice from a long list (more than 6); the user can search it by typing."
           },
           "options": {
             "anyOf": [
@@ -1526,6 +1526,10 @@
                     "description": {
                       "type": "string",
                       "description": "A short line under the label that explains the choice."
+                    },
+                    "inactive": {
+                      "type": "boolean",
+                      "description": "true for a choice that can no longer be picked, e.g. a deactivated person; it still shows where it is already chosen."
                     }
                   },
                   "required": [
@@ -1539,7 +1543,7 @@
                 "$ref": "common_types.json#/$defs/DataBinding"
               }
             ],
-            "description": "The choices, in order. Each is {\"label\", \"value\", \"description\"?}, or a binding like {\"@path\": \"/sizes\"} to such an array."
+            "description": "The choices, in order. Each is {\"label\", \"value\", \"description\"?, \"inactive\"?}, or a binding like {\"@path\": \"/people\"} to such an array. An inactive option is not offered, but still shows when it is already chosen."
           },
           "description": {
             "anyOf": [
@@ -1858,6 +1862,228 @@
               "chips"
             ],
             "description": "\"list\" (default) shows ticked boxes in a column; \"chips\" shows toggle buttons side by side."
+          },
+          "visible": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "common_types.json#/$defs/DataBinding"
+              },
+              {
+                "$ref": "common_types.json#/$defs/FunctionCall",
+                "description": "Invokes a named function, combining common function properties with the catalog function definition."
+              }
+            ],
+            "description": "false leaves the component out of the screen, with everything inside it; bind it, e.g. {\"@path\": \"/order/canCancel\"}, or use a function such as not, to show it only while the data says so; a path that holds nothing hides it. Shown when left out."
+          },
+          "weight": {
+            "type": "number",
+            "exclusiveMinimum": true,
+            "minimum": 0,
+            "description": "Inside a Row or Column, a child with a weight grows by that factor: weight 2 takes twice the space of weight 1. Ignored anywhere else."
+          }
+        },
+        "required": [
+          "component",
+          "label",
+          "value",
+          "options"
+        ]
+      },
+      "MultiSelect": {
+        "type": "object",
+        "properties": {
+          "component": {
+            "const": "MultiSelect"
+          },
+          "label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "$ref": "common_types.json#/$defs/DataBinding"
+              },
+              {
+                "$ref": "common_types.json#/$defs/FunctionCall",
+                "description": "Invokes a named function, combining common function properties with the catalog function definition."
+              }
+            ],
+            "description": "What the input is for, shown above it, e.g. \"Email\"."
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              {
+                "$ref": "common_types.json#/$defs/DataBinding"
+              },
+              {
+                "$ref": "common_types.json#/$defs/FunctionCall",
+                "description": "Invokes a named function, combining common function properties with the catalog function definition."
+              }
+            ],
+            "description": "Bind it to the data model, e.g. {\"@path\": \"/form/name\"}; the chosen options' values are written there as an array of strings, in the order chosen."
+          },
+          "options": {
+            "anyOf": [
+              {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "label": {
+                      "type": "string",
+                      "description": "What the user sees, e.g. \"Express shipping\"."
+                    },
+                    "value": {
+                      "type": "string",
+                      "description": "What is written to the data model when it is chosen, e.g. \"express\"."
+                    },
+                    "description": {
+                      "type": "string",
+                      "description": "A short line under the label that explains the choice."
+                    },
+                    "inactive": {
+                      "type": "boolean",
+                      "description": "true for a choice that can no longer be picked, e.g. a deactivated person; it still shows where it is already chosen."
+                    }
+                  },
+                  "required": [
+                    "label",
+                    "value"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              {
+                "$ref": "common_types.json#/$defs/DataBinding"
+              }
+            ],
+            "description": "The choices, in order. Each is {\"label\", \"value\", \"description\"?, \"inactive\"?}, or a binding like {\"@path\": \"/people\"} to such an array. An inactive option is not offered, but still shows when it is already chosen."
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "$ref": "common_types.json#/$defs/DataBinding"
+              },
+              {
+                "$ref": "common_types.json#/$defs/FunctionCall",
+                "description": "Invokes a named function, combining common function properties with the catalog function definition."
+              }
+            ],
+            "description": "Helper text shown below the input; the first check error replaces it while the input is invalid."
+          },
+          "disabled": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "common_types.json#/$defs/DataBinding"
+              },
+              {
+                "$ref": "common_types.json#/$defs/FunctionCall",
+                "description": "Invokes a named function, combining common function properties with the catalog function definition."
+              }
+            ],
+            "description": "True to disable the input: it cannot be changed or focused."
+          },
+          "@checks": {
+            "type": "array",
+            "items": {
+              "$ref": "common_types.json#/$defs/CheckRule",
+              "description": "A single validation check rule applied to an input component. The condition function or path evaluates to a structured validation result object or a boolean (which is coerced to a validation result object)."
+            },
+            "description": "Validation checks. Put the error message in each check."
+          },
+          "@accessibility": {
+            "$ref": "common_types.json#/$defs/AccessibilityAttributes",
+            "description": "Attributes to enhance accessibility when using assistive technologies like screen readers or model understanding."
+          },
+          "action": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "event": {
+                    "type": "object",
+                    "properties": {
+                      "name": {
+                        "type": "string",
+                        "description": "The name of the action to be dispatched to the agent."
+                      },
+                      "userMessage": {
+                        "$ref": "common_types.json#/$defs/DynamicString",
+                        "description": "Represents a string"
+                      },
+                      "context": {
+                        "type": "object",
+                        "additionalProperties": {
+                          "$ref": "common_types.json#/$defs/DynamicValue",
+                          "description": "A value that can be a literal, a path, or a function call returning any type."
+                        },
+                        "description": "A JSON object containing the key-value pairs for the action context. Values can be literals or paths. Use literal values unless the value must be dynamically bound to the data model. Do NOT use paths for static IDs."
+                      }
+                    },
+                    "required": [
+                      "name"
+                    ],
+                    "additionalProperties": false,
+                    "description": "The event to dispatch to the agent."
+                  }
+                },
+                "required": [
+                  "event"
+                ],
+                "additionalProperties": false,
+                "description": "Triggers an agent-side event."
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "functionCall": {
+                    "$ref": "common_types.json#/$defs/FunctionCall",
+                    "description": "Invokes a named function, combining common function properties with the catalog function definition."
+                  }
+                },
+                "required": [
+                  "functionCall"
+                ],
+                "additionalProperties": false,
+                "description": "Executes a renderer or agent-side function."
+              }
+            ],
+            "description": "Sent after each change, once the new value is written. Leave it out unless every change should reach you; a Button usually sends the form."
+          },
+          "placeholder": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "$ref": "common_types.json#/$defs/DataBinding"
+              },
+              {
+                "$ref": "common_types.json#/$defs/FunctionCall",
+                "description": "Invokes a named function, combining common function properties with the catalog function definition."
+              }
+            ],
+            "description": "Shown in the search box, e.g. \"Add a person\"."
+          },
+          "max": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "The most choices allowed."
           },
           "visible": {
             "anyOf": [
@@ -3952,6 +4178,9 @@
             "$ref": "#/components/CheckboxGroup"
           },
           {
+            "$ref": "#/components/MultiSelect"
+          },
+          {
             "$ref": "#/components/Form"
           },
           {
@@ -4039,7 +4268,7 @@
     "metadata": {
       "extensions": {
         "roux": {
-          "version": "0.15.0",
+          "version": "0.16.0",
           "components": [
             {
               "name": "PageHeader",
@@ -5615,7 +5844,7 @@
     },
     {
       "name": "inputs",
-      "instructions": "Inputs: every input binds its value to the data model and writes it on each change, so leave an input's action out and send the form with a button whose action context reads the bound paths. Give an input an action only when each change should reach you at once; it is sent right after the write. Choose an input by the answer it takes.\n- TextField: for text, on one line or several.\n- NumberInput: for an exact number.\n- MoneyInput: for an amount of money.\n- DateTimeInput: for a date, a time, or both; a date and time is a UTC instant such as \"2026-11-30T14:30:00.000Z\", shown in the user's time zone.\n- Checkbox: for agreeing to one thing.\n- Select: for one of many choices.\n- CheckboxGroup: for several of a few choices.\n- Form: holds the fields of something the user submits, with its buttons in actions and the main one named as submit, so Enter in a field submits it.\n- Button: sends its action; use one or two for separate actions on a thing."
+      "instructions": "Inputs: every input binds its value to the data model and writes it on each change, so leave an input's action out and send the form with a button whose action context reads the bound paths. Give an input an action only when each change should reach you at once; it is sent right after the write. Choose an input by the answer it takes.\n- TextField: for text, on one line or several.\n- NumberInput: for an exact number.\n- MoneyInput: for an amount of money.\n- DateTimeInput: for a date, a time, or both; a date and time is a UTC instant such as \"2026-11-30T14:30:00.000Z\", shown in the user's time zone.\n- Checkbox: for agreeing to one thing.\n- Select: for one of many choices.\n- CheckboxGroup: for several of a few choices.\n- MultiSelect: for several of many choices.\n- Form: holds the fields of something the user submits, with its buttons in actions and the main one named as submit, so Enter in a field submits it.\n- Button: sends its action; use one or two for separate actions on a thing."
     },
     {
       "name": "data",

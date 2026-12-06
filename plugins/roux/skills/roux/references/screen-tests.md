@@ -118,5 +118,9 @@ for one file). The skill's check script does not run it.
 - A Chakra checkbox's state is its root's: `box.closest("label")` has `data-state="checked"` or
   `"unchecked"`; the hidden input stays as clicked. A refused `useOptimisticToggle` is put back after
   the failure toast: find the toast, then `waitFor` the root's `data-state`.
+- A surface's `Select`/`MultiSelect` is a combobox, not a `<select>`: `selectOptions` fails. Click
+  `getByRole("combobox", { name })`, then `findByRole("option", { name })` inside its dialog; the box
+  then shows the label. A `MultiSelect` chip is removed by `Remove <label>` (`Remove Kay (inactive)`
+  when inactive). In Playwright: `.getByRole("combobox", { name }).click()`, then the option.
 - `validateSearch` returns every key (`undefined` when bad): a key left out lets the raw URL value
   through. Test a typed bad URL.

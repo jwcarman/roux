@@ -34,7 +34,7 @@
     },
     "ItemCounts": { "open": "integer", "overdue": "integer", "today": "integer", "anyOverdue": "boolean" },
     "Added": { "id": "id" },
-    "Choice": { "value": "id", "label": "text" },
+    "Choice": { "value": "id", "label": "text", "inactive": "boolean" },
     "Assignable": { "people": "Choice[]" },
     "Deleted": { "id": "id" }
   },

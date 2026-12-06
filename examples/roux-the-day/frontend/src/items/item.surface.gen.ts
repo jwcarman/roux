@@ -11,6 +11,7 @@ export interface ItemSurfaceData {
       label: string;
       value: string;
       description?: string;
+      inactive?: boolean;
     }[];
   };
   itemDraft: {

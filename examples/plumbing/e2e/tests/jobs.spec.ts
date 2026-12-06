@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import {
+  choose,
   inboxSnapshot,
   invite,
   nextText,
@@ -63,18 +64,14 @@ test("the owner schedules a sold job, the plumber checks in and out from a phone
   await addCustomer.getByRole("button", { name: "Add customer" }).click();
   await page.getByRole("cell", { name: customer }).click();
   const start = await openDialog(page, "New estimate", "Start an estimate");
-  await start
-    .getByLabel("Property")
-    .selectOption({ label: "12 Elm St, Dublin" });
+  await choose(start, "Property", "12 Elm St, Dublin");
   await start.getByRole("button", { name: "Start estimate" }).click();
   const addLine = await openDialog(
     page,
     "Add service",
     "Add a service from the price book",
   );
-  await addLine
-    .getByLabel("Service")
-    .selectOption({ label: `${service} ($350.00)` });
+  await choose(addLine, "Service", `${service} ($350.00)`);
   await addLine.getByRole("button", { name: "Add line" }).click();
   await page.getByRole("button", { name: "Send to customer" }).click();
   await page.getByRole("button", { name: "Accept" }).click();
@@ -91,8 +88,8 @@ test("the owner schedules a sold job, the plumber checks in and out from a phone
   const schedule = await openDialog(page, "Schedule", "Schedule the job");
   await schedule.getByLabel("Day").fill(today);
   await schedule.getByLabel("Time").fill("00:30");
-  await schedule.getByLabel("Length").selectOption({ label: "2 hours" });
-  await schedule.getByLabel("Plumber").selectOption({ label: plumber });
+  await choose(schedule, "Length", "2 hours");
+  await choose(schedule, "Plumber", plumber);
   await schedule.getByRole("button", { name: "Schedule" }).click();
   await expect(schedule).toBeHidden();
   await expect(page.getByText(plumber).first()).toBeVisible();

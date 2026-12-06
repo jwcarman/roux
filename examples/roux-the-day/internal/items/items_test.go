@@ -363,11 +363,11 @@ func TestAnItemKeepsADeactivatedAssignee(t *testing.T) {
 	if ids := detail["assigneeIds"]; !reflect.DeepEqual(ids, []any{f.grace.String()}) {
 		t.Errorf("assigneeIds %v", ids)
 	}
-	// The active team to choose from, then Grace, still on it and said to be deactivated, so she can be unticked.
+	// The active team to choose from, then Grace, still on it but inactive: shown where chosen, so she can be removed.
 	want := []any{
-		map[string]any{"value": f.ada.String(), "label": "Ada Lovelace"},
-		map[string]any{"value": f.olive.String(), "label": "Olive Owner"},
-		map[string]any{"value": f.grace.String(), "label": "Grace Hopper (deactivated)"},
+		map[string]any{"value": f.ada.String(), "label": "Ada Lovelace", "inactive": false},
+		map[string]any{"value": f.olive.String(), "label": "Olive Owner", "inactive": false},
+		map[string]any{"value": f.grace.String(), "label": "Grace Hopper", "inactive": true},
 	}
 	if people := detail["people"]; !reflect.DeepEqual(people, want) {
 		t.Errorf("people %v", people)

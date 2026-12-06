@@ -8,6 +8,7 @@ first.
 
 - Rules — one release at a time
 - Steps — packages, template, check
+- 0.17.0 to 0.18.0
 - 0.16.0 to 0.17.0
 - 0.15.0 to 0.16.0
 - 0.14.0 to 0.15.0
@@ -47,6 +48,17 @@ first.
 3. The release's section below.
 4. Run the skill's `scripts/check.sh` until `check: ok`; then `make dev` starts and answers at
    <http://localhost:5173>.
+
+## 0.17.0 to 0.18.0
+
+- Packages: `go get github.com/jwcarman/roux@v0.18.0 && go mod tidy`; in `frontend/`
+  `npm install @jwcarman/roux-web@0.18.0 && npm run surfaces`, then the build.
+- `frontend/package.json`: `@jwcarman/a2ui-chakra` and `@jwcarman/a2ui-chakra-charts` `^0.6.0`
+  (was `^0.5.0`).
+- A surface's `Select` is a searchable combobox: a test's `selectOptions` (Playwright
+  `selectOption`) on it fails. Click `getByRole("combobox", { name })`, then the option; the box
+  shows the label. A hand-written form's `SelectField` is unchanged.
+- New: `MultiSelect` (a list input, long or growing) and an option's `inactive`.
 
 ## 0.16.0 to 0.17.0
 

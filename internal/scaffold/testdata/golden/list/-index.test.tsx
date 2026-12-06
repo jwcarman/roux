@@ -42,7 +42,8 @@ describe("/labels", () => {
     await userEvent.click(screen.getByRole("button", { name: "New label" }));
     const dialog = await screen.findByRole("dialog", { name: "Add a label" });
     await userEvent.type(within(dialog).getByLabelText(/^Name/), "Example name");
-    await userEvent.selectOptions(within(dialog).getByLabelText(/^Colour/), "gray");
+    await userEvent.click(within(dialog).getByRole("combobox", { name: /^Colour/ }));
+    await userEvent.click(await within(dialog).findByRole("option", { name: "Gray" }));
     await userEvent.click(within(dialog).getByRole("button", { name: "Add" }));
     await waitFor(() => expect(sent).toEqual([{ name: "Example name", colour: "gray" }]));
   });

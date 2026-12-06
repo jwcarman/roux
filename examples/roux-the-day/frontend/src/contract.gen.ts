@@ -26,6 +26,7 @@ export interface Assignable {
 export interface Choice {
   value: string;
   label: string;
+  inactive: boolean;
 }
 
 export interface DeleteItem {

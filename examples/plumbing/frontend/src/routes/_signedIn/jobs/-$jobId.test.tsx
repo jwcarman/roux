@@ -100,8 +100,10 @@ describe("/jobs/$jobId", () => {
 
     fireEvent.change(within(dialog).getByLabelText(/^Day/), { target: { value: "2026-12-02" } });
     fireEvent.change(within(dialog).getByLabelText(/^Time/), { target: { value: "13:30" } });
-    await userEvent.selectOptions(within(dialog).getByLabelText(/^Length/), "1½ hours");
-    await userEvent.selectOptions(await within(dialog).findByLabelText(/^Plumber/), "Rosa Diaz");
+    await userEvent.click(within(dialog).getByRole("combobox", { name: /^Length/ }));
+    await userEvent.click(await within(dialog).findByRole("option", { name: "1½ hours" }));
+    await userEvent.click(await within(dialog).findByRole("combobox", { name: /^Plumber/ }));
+    await userEvent.click(await within(dialog).findByRole("option", { name: "Rosa Diaz" }));
     await userEvent.click(within(dialog).getByRole("button", { name: "Schedule" }));
 
     expect(await screen.findByText("Job scheduled")).toBeInTheDocument();
@@ -130,8 +132,8 @@ describe("/jobs/$jobId", () => {
 
     expect(within(dialog).getByLabelText(/^Day/)).toHaveValue("2026-12-02");
     expect(within(dialog).getByLabelText(/^Time/)).toHaveValue("13:30");
-    expect(within(dialog).getByLabelText(/^Length/)).toHaveValue("1h30");
-    await waitFor(() => expect(within(dialog).getByLabelText(/^Plumber/)).toHaveValue("p-1"));
+    expect(within(dialog).getByRole("combobox", { name: /^Length/ })).toHaveValue("1½ hours");
+    await waitFor(() => expect(within(dialog).getByRole("combobox", { name: /^Plumber/ })).toHaveValue("Rosa Diaz"));
     fireEvent.change(within(dialog).getByLabelText(/^Time/), { target: { value: "15:00" } });
     await userEvent.click(within(dialog).getByRole("button", { name: "Schedule" }));
 

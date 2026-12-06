@@ -82,6 +82,30 @@ Upgrade one release at a time, oldest first: each section assumes the one before
 | --- | --- |
 | `frontend/src/routes/_signedIn/-appearance.test.tsx` | The theme in its fixture adds `depth: "flat"`. |
 
+## 0.17.0 to 0.18.0
+
+**The packages.** Raise both, then run `npm run surfaces` and the build:
+
+```bash
+go get github.com/jwcarman/roux@v0.18.0 && go mod tidy
+cd frontend && npm install @jwcarman/roux-web@0.18.0 && npm run surfaces
+```
+
+**Tests that pick from a surface's `Select`.** The `Select` is now a searchable box, not the browser's
+`<select>`, so `userEvent.selectOptions` (Playwright's `selectOption`) fails on it. Click the box, then
+the option; the box then shows the option's label, not its value:
+
+```tsx
+await user.click(within(dialog).getByRole("combobox", { name: "Drive" }));
+await user.click(await within(dialog).findByRole("option", { name: "About 30 minutes" }));
+```
+
+A hand-written form's `SelectField` is unchanged. Nothing else in a surface changes; `MultiSelect` and an option's
+`inactive` are new ([The A2UI catalog](a2ui-catalog.md)).
+
+**The template files.** `frontend/package.json` asks for `@jwcarman/a2ui-chakra` and
+`@jwcarman/a2ui-chakra-charts` `^0.6.0` (was `^0.5.0`): bring both lines over, then `npm install`.
+
 ## 0.16.0 to 0.17.0
 
 **The packages.** Raise both, then run `npm run surfaces` and the build:

@@ -489,6 +489,20 @@ string the endpoint received.
   await waitFor(() => expect(box.closest("label")).toHaveAttribute("data-state", "unchecked"));
   ```
 
+- **A surface's `Select` and `MultiSelect` are searchable boxes, not the browser's `<select>`.**
+  `userEvent.selectOptions` fails on them; open the box, then click the option (inside the dialog
+  the field is in). The box shows the chosen option's label, and a `MultiSelect`'s chosen ones are
+  chips with a `Remove <label>` button:
+
+  ```tsx
+  await user.click(within(dialog).getByRole("combobox", { name: "Drive" }));
+  await user.click(await within(dialog).findByRole("option", { name: "About 30 minutes" }));
+  expect(within(dialog).getByRole("combobox", { name: "Drive" })).toHaveValue("About 30 minutes");
+  await user.click(screen.getByRole("button", { name: "Remove Grace Hopper" }));
+  ```
+
+  A hand-written form's `SelectField` stays the browser's select: `selectOptions` is right there.
+
 - **A route's `validateSearch` returns every key**, `undefined` for a bad value: the router lays its
   result over the raw URL parameters, so a key left out lets the raw value through. A test of a typed
   URL (`?start=nonsense`) proves the page still renders.

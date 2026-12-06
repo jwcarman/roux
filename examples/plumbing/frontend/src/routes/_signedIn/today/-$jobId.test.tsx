@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { fireEvent, screen, within } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { beforeEach, describe, expect, it } from "vitest";
@@ -64,7 +64,8 @@ describe("/today/$jobId", () => {
     await userEvent.click(await screen.findByRole("button", { name: "On my way" }));
     const dialog = await screen.findByRole("dialog", { name: "Tell the customer you're on the way" });
 
-    await userEvent.selectOptions(within(dialog).getByRole("combobox", { name: "Drive" }), "30");
+    await userEvent.click(within(dialog).getByRole("combobox", { name: "Drive" }));
+    await userEvent.click(await within(dialog).findByRole("option", { name: "About 30 minutes" }));
     await userEvent.click(within(dialog).getByRole("button", { name: "Send text" }));
 
     expect(await screen.findByText("Customer texted")).toBeInTheDocument();
@@ -105,7 +106,8 @@ describe("/today/$jobId", () => {
     fireEvent.change(within(dialog).getByLabelText(/^Finished at/), { target: { value: "2026-12-01T10:15" } });
     await userEvent.click(within(dialog).getByRole("button", { name: "Save" }));
 
-    await screen.findByText("Checked out");
+    // The first check-out's "Checked out" may still show, so wait for the second command itself.
+    await waitFor(() => expect(sent).toHaveLength(2));
     expect(sent).toEqual([
       { command: "markDone", body: { id: "j-1", at: null } },
       { command: "markDone", body: { id: "j-1", at: "2026-12-01T15:15:00.000Z" } },

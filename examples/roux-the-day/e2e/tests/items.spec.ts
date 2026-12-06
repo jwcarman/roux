@@ -131,13 +131,14 @@ test("the owner adds an item for today, sees the counts move, and finds it by se
   await expect(page).toHaveURL(/\/items\/[0-9a-f-]{36}$/);
   await expect(page.getByRole("textbox", { name: "Title" })).toHaveValue(title);
 
-  // Assigned to: a box per person on the team, the item's own ticked.
-  const owner = page.getByRole("checkbox", { name: ownerName });
-  await expect(owner).toBeChecked();
-  await checkboxLabel(page, ownerName).click();
-  await expect(owner).not.toBeChecked();
-  await checkboxLabel(page, ownerName).click();
-  await expect(owner).toBeChecked();
+  // Assigned to: a chip per person on the item, each with its remove button; the rest are picked by search.
+  const remove = page.getByRole("button", { name: `Remove ${ownerName}` });
+  await expect(remove).toBeVisible();
+  await remove.click();
+  await expect(remove).toHaveCount(0);
+  await page.getByRole("combobox", { name: "Assigned to" }).fill(ownerName);
+  await page.getByRole("option", { name: ownerName, exact: true }).click();
+  await expect(remove).toBeVisible();
   await page.getByRole("button", { name: "Save item" }).click();
   await expect(
     page.getByRole("status").filter({ hasText: "Item saved" }),

@@ -147,10 +147,8 @@ describe("/customers/$customerId", () => {
 
     await userEvent.click(screen.getByRole("button", { name: "New estimate" }));
     const dialog = await screen.findByRole("dialog", { name: "Start an estimate" });
-    await userEvent.selectOptions(
-      within(dialog).getByRole("combobox", { name: "Property" }),
-      await within(dialog).findByRole("option", { name: "12 Elm St, Columbus" }),
-    );
+    await userEvent.click(within(dialog).getByRole("combobox", { name: "Property" }));
+    await userEvent.click(await within(dialog).findByRole("option", { name: "12 Elm St, Columbus" }));
     await userEvent.click(within(dialog).getByRole("button", { name: "Start estimate" }));
 
     await waitFor(() => expect(router.state.location.pathname).toBe("/estimates/e-2"));

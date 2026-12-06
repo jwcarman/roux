@@ -58,8 +58,9 @@ Every field takes `label`, `value` (a path) and `description` (the helper text u
 | Input in the contract | Field | Draft starts | Notes |
 | --- | --- | --- | --- |
 | `text`, `email`, `phone`, `url`... | `TextField` | `""` | `type`: `text` (default), `email`, `password`, `multiline`, `tel` (sent as E.164: `+16145550142`), `url`; `placeholder` |
-| `{ "choice": [...] }` | `Select` | `""` | `options` `[{ value, label }]` (values spelled as the contract's `choice`), literal or bound to a lookup; `placeholder` |
-| a list (`id[]`) | `CheckboxGroup` | `[]` | `options` as `Select`'s, literal or bound (`{ "@path": "/assignable/people" }`); `variant` `list` (default) or `chips`. A box per option, no search: not for hundreds |
+| `{ "choice": [...] }` | `Select` | `""` | searchable; `options` `[{ value, label, inactive? }]` (values spelled as the contract's `choice`), literal or bound to a lookup; `placeholder`. `inactive: true`: not offered, shown `(inactive)` where already chosen |
+| a list (`id[]`), short fixed list | `CheckboxGroup` | `[]` | `options` as `Select`'s, literal or bound (`{ "@path": "/assignable/people" }`); `variant` `list` (default) or `chips`. A box per option, no search |
+| a list (`id[]`), long or growing (people) | `MultiSelect` | `[]` | `options` as `Select`'s; chips with `Remove <label>` above a search box; `max` |
 | `integer`, `number` | `NumberInput` | `null` (empty is sent as `null`) | `min`, `max`, `step`, `format` |
 | `boolean` | `Checkbox` | `false` | |
 | `money` | `MoneyInput` | `null` | holds `{ minorUnits, currency }` or `null`, sent as it is; `min` (minor units: `0` refuses a negative one), `max`; typed as the organization's locale writes amounts, in its currency |
@@ -74,7 +75,7 @@ Every field takes `label`, `value` (a path) and `description` (the helper text u
     binding's `build` gives;
   - a field that can't fill the input it is sent as (`draw a CheckboxGroup for it`, `a NumberInput`,
     `a Checkbox`, `a MoneyInput`, `DateTimeInput with "type": "date"` (`"time"`, `"datetime"`));
-    a `CheckboxGroup`, `NumberInput`, `Checkbox`, `MoneyInput` or `DateTimeInput` sent as anything
+    a `CheckboxGroup`, `MultiSelect`, `NumberInput`, `Checkbox`, `MoneyInput` or `DateTimeInput` sent as anything
     but its own kind.
 - A filter or search field takes no `Form`: a field outside a Form has no submit and no rules.
 
@@ -119,7 +120,8 @@ success (extend the route test `roux new surface` wrote, `screen-tests.md`).
   is a toast instead of showing under the field.
 - A draft member the event's `context` doesn't send: `<Surface>` refuses the field.
 - A `Select` option spelled differently from the contract's `choice`: every save is a `400`.
-- A list input drawn as anything but a `CheckboxGroup` is refused; on a surface there is no
-  searchable multi-select yet (a page form has `f.MultiSelectField`, `a2ui-catalog.md`).
+- A list input drawn as anything but a `CheckboxGroup` or `MultiSelect` is refused. Options load
+  whole (searched in the browser): not for thousands.
+- A deactivated person labelled `"Name (deactivated)"`: send `inactive: true` with the plain name.
 - A `Form` with no `submit`, or whose submit Button is outside its `actions`: refused. A Form that
   submits nothing (a filter) is not a Form: draw its fields alone.

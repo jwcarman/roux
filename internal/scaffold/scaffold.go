@@ -200,9 +200,14 @@ func surfaceOf(id string, components []obj) []byte {
 func optionsOf(words []string) []obj {
 	options := make([]obj, len(words))
 	for i, w := range words {
-		options[i] = obj{{"value", w}, {"label", titleOf(strings.ReplaceAll(w, "_", " "))}}
+		options[i] = obj{{"value", w}, {"label", optionLabel(w)}}
 	}
 	return options
+}
+
+// optionLabel is the label a choice's word shows as: its words, the first capitalised.
+func optionLabel(word string) string {
+	return titleOf(strings.ReplaceAll(word, "_", " "))
 }
 
 // tsValue is a value as TypeScript source: JSON, which TypeScript reads as it is.

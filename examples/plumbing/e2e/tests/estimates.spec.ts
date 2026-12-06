@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import {
+  choose,
   bounce,
   inboxSnapshot,
   nextCustomerLink,
@@ -45,9 +46,7 @@ test("the owner prices a job for a new customer and the customer accepts it from
   await page.getByRole("cell", { name: customer }).click();
   await expect(page.getByRole("heading", { name: customer })).toBeVisible();
   const start = await openDialog(page, "New estimate", "Start an estimate");
-  await start
-    .getByLabel("Property")
-    .selectOption({ label: "7 Birch Ln, Dublin" });
+  await choose(start, "Property", "7 Birch Ln, Dublin");
   await start.getByRole("button", { name: "Start estimate" }).click();
 
   await expect(page).toHaveURL(/\/estimates\/[^/]+$/);
@@ -59,9 +58,7 @@ test("the owner prices a job for a new customer and the customer accepts it from
     "Add service",
     "Add a service from the price book",
   );
-  await addLine
-    .getByLabel("Service")
-    .selectOption({ label: `${service} ($200.00)` });
+  await choose(addLine, "Service", `${service} ($200.00)`);
   await addLine.getByRole("button", { name: "Add line" }).click();
   await expect(page.getByRole("cell", { name: service })).toBeVisible();
   // TAX_RATE is 7.25 in run.sh: $200.00 and $14.50 tax.
@@ -145,9 +142,7 @@ test("an estimate whose email bounces shows Not delivered", async ({
 
   await page.getByRole("cell", { name: customer }).click();
   const start = await openDialog(page, "New estimate", "Start an estimate");
-  await start
-    .getByLabel("Property")
-    .selectOption({ label: "3 Ash Ct, Dublin" });
+  await choose(start, "Property", "3 Ash Ct, Dublin");
   await start.getByRole("button", { name: "Start estimate" }).click();
   await expect(page).toHaveURL(/\/estimates\/[^/]+$/);
   const addLine = await openDialog(
@@ -155,9 +150,7 @@ test("an estimate whose email bounces shows Not delivered", async ({
     "Add service",
     "Add a service from the price book",
   );
-  await addLine
-    .getByLabel("Service")
-    .selectOption({ label: `${service} ($150.00)` });
+  await choose(addLine, "Service", `${service} ($150.00)`);
   await addLine.getByRole("button", { name: "Add line" }).click();
   await expect(page.getByRole("cell", { name: service })).toBeVisible();
 

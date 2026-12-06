@@ -233,7 +233,7 @@ looked up by the schema object a field's name leads to in the form's schema. `ma
 reads (`text`, `date`, `time`, `choice`, `number`, `list`, `boolean`, `moment`, `money`); every helper
 sets it. A surface's field takes the rule of the input it is sent as, and fills only the kinds it
 holds: a `TextField` or `Select` a text or choice input (a date, a time or a moment is a
-`DateTimeInput`, and the surface refuses a `TextField` for one); a `CheckboxGroup` only a list, a
+`DateTimeInput`, and the surface refuses a `TextField` for one); a `CheckboxGroup` or `MultiSelect` only a list, a
 `NumberInput` only a number, a `Checkbox` only a yes or no, a `MoneyInput` only money and a
 `DateTimeInput` only the moment, date or time its `type` names. Fields read it; an app only adds to
 it as above.

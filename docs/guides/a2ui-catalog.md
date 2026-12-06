@@ -29,8 +29,8 @@ const prompt = rouxCatalog.promptEntries;        // each component's description
   `schema`). A renderer passes it to `createComponentImplementation`; the schema's type is the props it receives.
 - `rouxCatalog.componentApis` — the same APIs, in order.
 - `rouxCatalog.catalog()` — a new web_core `Catalog` of the components and A2UI v1.0's check functions, under
-  `CATALOG_ID` (`https://jwcarman.github.io/roux/a2ui/catalog-v1.json`). `CATALOG_VERSION` (`0.15.0`) is the catalog's
-  version (0.15.0: the fields are a2ui-chakra's, renamed: `InputField` is `TextField` (`type` `multiline` for a long text), `SelectField` is `Select`, `MultiSelectField` is `CheckboxGroup` (a checkbox per option, no search), `NumberField` is `NumberInput`, `CheckboxField` is `Checkbox`, `MoneyField` is `MoneyInput`, `DateTimeField` is `DateTimeInput` (`type` `date`, `time` or `datetime`), and `helperText` is `description`; `Heading` is gone for `PageHeader`; a2ui-chakra 0.5.0; 0.14.0: a `delivery` format, a DataList item's `detail`; 0.13.0: a DataList item's `hideWhenEmpty`; 0.12.0: a `moment` format, a CardList's `link`, a Dialog's `adds` and `variant`; 0.11.0: `BarChart` is new; 0.10.0: `DataList` is new, a Button and a Dialog take `when`, and a click on a DataTable's row opens its first
+  `CATALOG_ID` (`https://jwcarman.github.io/roux/a2ui/catalog-v1.json`). `CATALOG_VERSION` (`0.16.0`) is the catalog's
+  version (0.16.0: `MultiSelect` is new, `Select` is searchable, and an option may be `inactive`; a2ui-chakra 0.6.0; 0.15.0: the fields are a2ui-chakra's, renamed: `InputField` is `TextField` (`type` `multiline` for a long text), `SelectField` is `Select`, `MultiSelectField` is `CheckboxGroup` (a checkbox per option, no search), `NumberField` is `NumberInput`, `CheckboxField` is `Checkbox`, `MoneyField` is `MoneyInput`, `DateTimeField` is `DateTimeInput` (`type` `date`, `time` or `datetime`), and `helperText` is `description`; `Heading` is gone for `PageHeader`; a2ui-chakra 0.5.0; 0.14.0: a `delivery` format, a DataList item's `detail`; 0.13.0: a DataList item's `hideWhenEmpty`; 0.12.0: a `moment` format, a CardList's `link`, a Dialog's `adds` and `variant`; 0.11.0: `BarChart` is new; 0.10.0: `DataList` is new, a Button and a Dialog take `when`, and a click on a DataTable's row opens its first
   link column's route; 0.9.0: `Dialog` is new, a DataTable takes `actions` and a `number` column, an InputField `search` and
   `url`; 0.8.0: `MoneyField` and `DateTimeField` are new; 0.7.0: `NumberField` and `CheckboxField` are new; 0.6.0: `MultiSelectField` is new; 0.5.0: `InputField` and `SelectField` lost `required`,
   `serverError` and `@checks`; a field's rules come from its command's input).
@@ -41,7 +41,7 @@ const prompt = rouxCatalog.promptEntries;        // each component's description
 
 `PRIMITIVES` is the list of definitions roux writes itself, seven: PageHeader, FilterChips, CardList, DataList, Dialog,
 DataTable and Calendar, the ones that know roux's server and router. The rest of the catalog is a2ui-chakra's
-(and a2ui-chakra-charts' `BarChart`): Column, Row, Card, Text, Stat, Button, Form, TextField, Select, CheckboxGroup,
+(and a2ui-chakra-charts' `BarChart`): Column, Row, Card, Text, Stat, Button, Form, TextField, Select, CheckboxGroup, MultiSelect,
 NumberInput, Checkbox, MoneyInput, DateTimeInput and BarChart. `rouxCatalog.apis`, `.componentApis`, `.catalog()` and
 `.promptEntries` hold roux's seven; `rouxCatalog.document` is the whole catalog's JSON, and `rouxCatalog.definition` the
 a2ui-chakra definition it and the renderer are made from. Every component takes `visible` (below), and a child of a Row
@@ -184,9 +184,11 @@ link to the record's page, the whole card a tap target:
 
 `TextField` is a text input: `label`, `value` bound to a path holding the text, and optional `description` (a line
 under the input), `placeholder` and `type` (`text`, `email`, `password`, `multiline` for a longer text, `tel`
-or `url`; a `tel` field writes an E.164 number, `+16145550142`, whatever was typed). `Select` picks one of `options`, a list of `{value, label}` (and an optional `description`), literal or
-bound to a lookup's answer (a `Select` suits more than about six). Both belong in a `Form`, sent as a text or a choice input, whose rule they take
-([Surfaces](surfaces.md#forms)).
+or `url`; a `tel` field writes an E.164 number, `+16145550142`, whatever was typed). `Select` picks one of `options`, a list of `{value, label}` (and an optional `description` and `inactive`), literal or
+bound to a lookup's answer (a `Select` suits more than about six). It is a searchable box: typing filters the options by
+label, and its list opens below it (inside the Dialog it is in). An option with `inactive: true`, such as a deactivated
+person, is never offered but still shows, marked `(inactive)`, where it is already chosen. Both belong in a `Form`, sent
+as a text or a choice input, whose rule they take ([Surfaces](surfaces.md#forms)).
 
 `CheckboxGroup` picks several: a checkbox for each of `options`. `label` names it, `value` is bound to a path
 holding the chosen values (a list of text), `options` is a list of `{value, label}`, literal or bound to a lookup's
@@ -200,6 +202,22 @@ rule it takes:
   "label": "Assigned to",
   "value": { "@path": "/draft/assigneeIds" },
   "options": { "@path": "/assignable/people" }
+}
+```
+
+`MultiSelect` picks several of many: the chosen ones show as chips (each with a `Remove <label>` button) above a search
+box that offers the rest. It takes `CheckboxGroup`'s `label`, `value`, `options` (with `inactive`, as `Select`'s) and
+`description`, and an optional `max`, the most it lets a person choose. It belongs in a `Form`, sent as a list input,
+whose rule it takes. Use a `CheckboxGroup` for a short fixed list (up to about five) and a `MultiSelect` for a longer or
+growing one, such as the people an item is assigned to:
+
+```json
+{
+  "id": "editAssignees",
+  "component": "MultiSelect",
+  "label": "Assigned to",
+  "value": { "@path": "/itemDraft/assigneeIds" },
+  "options": { "@path": "/item/people" }
 }
 ```
 

@@ -125,8 +125,9 @@ type Added struct {
 // Choice is a type of the contract. Each field's db tag is its column, snake_case, for a
 // paginator or a scan of a view with those columns.
 type Choice struct {
-	Value uuid.UUID `json:"value" db:"value"`
-	Label string    `json:"label" db:"label"`
+	Value    uuid.UUID `json:"value" db:"value"`
+	Label    string    `json:"label" db:"label"`
+	Inactive bool      `json:"inactive" db:"inactive"`
 }
 
 // Assignable is a type of the contract. Each field's db tag is its column, snake_case, for a

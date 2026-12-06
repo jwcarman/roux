@@ -75,7 +75,7 @@
     { "id": "editDone", "component": "Checkbox", "label": "Done", "value": { "@path": "/itemDraft/done" } },
     {
       "id": "editAssignees",
-      "component": "CheckboxGroup",
+      "component": "MultiSelect",
       "label": "Assigned to",
       "value": { "@path": "/itemDraft/assigneeIds" },
       "options": { "@path": "/item/people" }

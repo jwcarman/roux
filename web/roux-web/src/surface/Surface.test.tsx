@@ -215,7 +215,7 @@ describe("Surface", () => {
     renderItems(itemsBinding({ draft: { title: "Milk", day: "2026-11-27" } }));
     expect(await screen.findByLabelText(/^Title/)).toHaveValue("Milk");
     expect(screen.getByLabelText(/^Day/)).toHaveValue("2026-11-27");
-    expect(screen.getByLabelText("Status")).toHaveValue("open");
+    expect(screen.getByRole("combobox", { name: "Status" })).toHaveValue("Open");
   });
 
   it("sitsInItsAppShellsOneColumn", async () => {
@@ -243,7 +243,8 @@ describe("Surface", () => {
     await screen.findByText("Apples");
     expect(asked.at(-1)?.toString()).toBe("status=open&search=&pageIndex=0&sortBy=TITLE&sortDirection=ASC&pageSize=2");
 
-    await userEvent.selectOptions(screen.getByLabelText("Status"), "done");
+    await userEvent.click(screen.getByRole("combobox", { name: "Status" }));
+    await userEvent.click(await screen.findByRole("option", { name: "Done" }));
 
     await waitFor(() => expect(asked.at(-1)?.get("status")).toBe("done"));
     expect(await screen.findByText("Nothing yet")).toBeInTheDocument();
@@ -293,7 +294,8 @@ describe("Surface", () => {
     renderWithProviders(<Surface surface={cards} binding={binding} />);
     expect(await screen.findByText("Cheese")).toBeInTheDocument();
 
-    await userEvent.selectOptions(screen.getByLabelText("Status"), "done");
+    await userEvent.click(screen.getByRole("combobox", { name: "Status" }));
+    await userEvent.click(await screen.findByRole("option", { name: "Done" }));
 
     await waitFor(() => expect(asked.at(-1)?.get("status")).toBe("done"));
     expect(asked.at(-1)?.get("pageIndex")).toBe("1");
@@ -392,7 +394,8 @@ describe("Surface", () => {
     await screen.findByText("Apples");
     server.use(http.get("/api/queries/items", () => serverError()));
 
-    await userEvent.selectOptions(screen.getByLabelText("Status"), "done");
+    await userEvent.click(screen.getByRole("combobox", { name: "Status" }));
+    await userEvent.click(await screen.findByRole("option", { name: "Done" }));
 
     expect(await screen.findByRole("alert")).toHaveTextContent("Could not load this");
     expect(screen.getByText("Apples")).toBeInTheDocument();
@@ -769,9 +772,11 @@ describe("Surface", () => {
     server.use(http.post("/api/commands/addItem", () => HttpResponse.json({ result: { id: "i1" }, events: [] })));
     renderItems();
     await screen.findByText("Apples");
-    await userEvent.selectOptions(screen.getByLabelText("Status"), "done");
+    await userEvent.click(screen.getByRole("combobox", { name: "Status" }));
+    await userEvent.click(await screen.findByRole("option", { name: "Done" }));
     await screen.findByText("Nothing yet");
-    await userEvent.selectOptions(screen.getByLabelText("Status"), "open");
+    await userEvent.click(screen.getByRole("combobox", { name: "Status" }));
+    await userEvent.click(await screen.findByRole("option", { name: "Open" }));
     await screen.findByText("Apples");
     const before = asked.length;
 
@@ -972,7 +977,8 @@ describe("Surface", () => {
     expect(screen.queryByText("Could not save")).not.toBeInTheDocument();
 
     server.use(http.get("/api/queries/items", () => new HttpResponse(null, { status: 401 })));
-    await userEvent.selectOptions(screen.getByLabelText("Status"), "done");
+    await userEvent.click(screen.getByRole("combobox", { name: "Status" }));
+    await userEvent.click(await screen.findByRole("option", { name: "Done" }));
 
     await waitFor(() => expect(lost).toHaveBeenCalledTimes(2));
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
@@ -1307,7 +1313,8 @@ describe("Surface", () => {
     renderWithProviders(<Surface surface={cards} binding={binding} />);
     expect(await screen.findByText("Apples")).toBeInTheDocument();
 
-    await userEvent.selectOptions(screen.getByLabelText("Status"), "done");
+    await userEvent.click(screen.getByRole("combobox", { name: "Status" }));
+    await userEvent.click(await screen.findByRole("option", { name: "Done" }));
 
     await waitFor(() => expect(asked.at(-1)?.toString()).toBe("status=done&pageSize=2"));
   });
@@ -1326,7 +1333,8 @@ describe("Surface", () => {
 
     await waitFor(() => expect(screen.getByLabelText(/^Title/)).toHaveValue("Eggs"));
     expect(await screen.findByText("Apples")).toBeInTheDocument();
-    await userEvent.selectOptions(screen.getByLabelText("Status"), "done");
+    await userEvent.click(screen.getByRole("combobox", { name: "Status" }));
+    await userEvent.click(await screen.findByRole("option", { name: "Done" }));
     await waitFor(() => expect(asked.at(-1)?.get("status")).toBe("done"));
   });
 

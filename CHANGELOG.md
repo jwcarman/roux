@@ -6,6 +6,25 @@ All notable changes to this project are documented in this file. The format foll
 
 ## [Unreleased]
 
+### Added
+
+- **`MultiSelect`** picks several of many for a list input: the chosen ones as chips, each with a
+  `Remove <label>` button, above a search box; `max` limits how many. Use it for a long or growing
+  list (people), a `CheckboxGroup` for a short fixed one. Roux The Day's item page assigns people with it.
+- **An option may be `inactive`**: never offered, but shown, marked `(inactive)`, where already chosen.
+  Roux The Day's deactivated assignees are inactive options (`Choice` gains `inactive`), no longer
+  labelled `(deactivated)`.
+
+### Changed
+
+- **Breaking (tests): a surface's `Select` is searchable.** It is a combobox, not the browser's
+  `<select>`: typing filters its options. `userEvent.selectOptions` (Playwright's `selectOption`) fails
+  on it; click the box, then the option. The box shows the chosen label. A hand-written form's
+  `SelectField` is unchanged. `roux new surface` writes its route test that way.
+- roux's `Dialog` opens a `Select`'s or `MultiSelect`'s list inside itself, so picking an option is not
+  a click outside the dialog.
+- roux is on a2ui-chakra and a2ui-chakra-charts 0.6.0; the catalog is version 0.16.0.
+
 ## [0.17.0] - 2026-12-05
 
 ### Changed

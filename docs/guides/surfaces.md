@@ -215,9 +215,11 @@ surface writes no rule and no message:
   `Could not save` toast (`version: Must not be empty`), so nothing the server says goes unseen. An edit clears the field's message; the next
   submit replaces them all.
 
-A `CheckboxGroup` fills a list input (`"assigneeIds": { "type": "id[]", "max": 50 }`): a checkbox
-per option. Its value is a path holding the chosen values, and its `options` a list of `{value,
-label}`, literal or bound to a lookup's answer. Roux The Day's Add row assigns people from its `assignable` lookup:
+A `CheckboxGroup` or a `MultiSelect` fills a list input (`"assigneeIds": { "type": "id[]", "max": 50 }`):
+a `CheckboxGroup` draws a checkbox per option, for a short fixed list; a `MultiSelect` shows the chosen ones as chips
+above a search box, for a longer or growing one (Roux The Day's item page assigns people with one). Either's value is a
+path holding the chosen values, and its `options` a list of `{value, label}`, literal or bound to a lookup's answer.
+Roux The Day's Add row assigns people from its `assignable` lookup:
 
 ```json
 {
@@ -280,7 +282,7 @@ every Form against its command when it starts, and refuses, naming the fix:
   needs: `NumberInput`, `Checkbox`, `MoneyInput`, `DateTimeInput with "type": "date"`, `"time"` or
   `"datetime"`);
 - `CheckboxGroup "draftWho": addItem's "title" is text, which a CheckboxGroup can't fill; it sends a
-  list (id[] in the contract)`, and the same for a `NumberInput` (`it sends a number (integer or
+  list (id[] in the contract)`, and the same for a `MultiSelect`, a `NumberInput` (`it sends a number (integer or
   number in the contract)`), a `Checkbox` (`it sends a yes or no (boolean in the contract)`), a
   `MoneyInput` (`it sends an amount of money (money in the contract)`) or a `DateTimeInput` (`it
   sends a date (date in the contract)`, `a time (time in the contract)` or `a moment (moment in the
@@ -596,5 +598,6 @@ This round, a surface can't do everything a hand-written page could:
 - **No detail surfaces, modals, tabs or composites.** A surface has no route parameters yet, so a
   screen about one record (Roux The Day's item page) stays React for now. A table's column can link
   to such a page.
-- **A CheckboxGroup's options are loaded whole.** It draws a checkbox for each; a list of thousands
-  (customers, products) needs a server-searched field, which roux does not have yet.
+- **A field's options are loaded whole.** A `CheckboxGroup` draws a checkbox for each, and a `Select` or
+  `MultiSelect` searches them in the browser; a list of thousands (customers, products) needs a server-searched field,
+  which roux does not have yet.

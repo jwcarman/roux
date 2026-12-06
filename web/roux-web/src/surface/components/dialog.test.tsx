@@ -53,6 +53,29 @@ describe("Dialog", () => {
     expect(dialog).toContainElement(screen.getByRole("button", { name: "Add customer" }));
   });
 
+  it("opens a Select's list inside itself, so picking an option is not a click outside", async () => {
+    const withSize = withDialog.map((c) => (c.id === "addFields" ? { ...c, children: ["name", "size"] } : c));
+    const size = {
+      id: "size",
+      component: "Select",
+      label: "Size",
+      value: { "@path": "/draft/size" },
+      options: [
+        { value: "s", label: "Small" },
+        { value: "l", label: "Large" },
+      ],
+    };
+    renderSurface([...withSize, size], { draft: { name: "", size: "s" } });
+    await open();
+    const dialog = await screen.findByRole("dialog", { name: "Add a customer" });
+
+    await userEvent.click(within(dialog).getByRole("combobox", { name: "Size" }));
+    await userEvent.click(await within(dialog).findByRole("option", { name: "Large" }));
+
+    expect(within(dialog).getByRole("combobox", { name: "Size" })).toHaveValue("Large");
+    expect(dialog).toHaveAttribute("data-state", "open");
+  });
+
   it("acts on a record without a plus when it adds nothing, solid unless told otherwise", () => {
     renderSurface(
       [

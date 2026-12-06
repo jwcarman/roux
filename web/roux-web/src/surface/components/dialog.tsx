@@ -1,9 +1,9 @@
 // A Dialog: a button that opens its children over the page, closed again by a command its children send.
 import type { ReactComponentImplementation } from "@a2ui/react";
 import { Button, CloseButton, Dialog, Portal, VStack } from "@chakra-ui/react";
-import { FormExtraActionsContext } from "@jwcarman/a2ui-chakra";
+import { FormExtraActionsContext, OverlayContentContext } from "@jwcarman/a2ui-chakra";
 import { LuPlus } from "react-icons/lu";
-import { createContext, useContext, useEffect, useState } from "react";
+import { createContext, useContext, useEffect, useRef, useState } from "react";
 import { rouxCatalog } from "../../a2ui";
 import { buildChildren, CloseDialogContext, defineComponent, useComponentId, useSurfaceModel } from "./component";
 
@@ -32,6 +32,8 @@ export const DialogOpensContext = createContext<{ opened: (dialogId: string) => 
 const DialogC = defineComponent(DialogApi, ({ props, buildChild }) => {
   const id = useComponentId();
   const [open, setOpen] = useState(false);
+  // The lists of a Select or MultiSelect inside open within the content, so a pick is not a click outside it.
+  const content = useRef<HTMLDivElement>(null);
   // Made once, so the fields under it are not redrawn when it is.
   const [close] = useState(() => () => setOpen(false));
   const { componentsModel } = useSurfaceModel();
@@ -65,29 +67,31 @@ const DialogC = defineComponent(DialogApi, ({ props, buildChild }) => {
       <Portal>
         <Dialog.Backdrop />
         <Dialog.Positioner>
-          <Dialog.Content>
-            <Dialog.Header>
-              <Dialog.Title>{props.title}</Dialog.Title>
-            </Dialog.Header>
-            <Dialog.Body>
-              <CloseDialogContext.Provider value={close}>
-                {/* Cancel sits in its Form's action row, before the submit: the dialog has one footer. */}
-                <FormExtraActionsContext.Provider
-                  value={
-                    <Button variant="outline" onClick={close}>
-                      Cancel
-                    </Button>
-                  }
-                >
-                  <VStack align="stretch" gap="4">
-                    {buildChildren(props.children, buildChild)}
-                  </VStack>
-                </FormExtraActionsContext.Provider>
-              </CloseDialogContext.Provider>
-            </Dialog.Body>
-            <Dialog.CloseTrigger asChild>
-              <CloseButton size="sm" aria-label="Close" />
-            </Dialog.CloseTrigger>
+          <Dialog.Content ref={content}>
+            <OverlayContentContext.Provider value={content}>
+              <Dialog.Header>
+                <Dialog.Title>{props.title}</Dialog.Title>
+              </Dialog.Header>
+              <Dialog.Body>
+                <CloseDialogContext.Provider value={close}>
+                  {/* Cancel sits in its Form's action row, before the submit: the dialog has one footer. */}
+                  <FormExtraActionsContext.Provider
+                    value={
+                      <Button variant="outline" onClick={close}>
+                        Cancel
+                      </Button>
+                    }
+                  >
+                    <VStack align="stretch" gap="4">
+                      {buildChildren(props.children, buildChild)}
+                    </VStack>
+                  </FormExtraActionsContext.Provider>
+                </CloseDialogContext.Provider>
+              </Dialog.Body>
+              <Dialog.CloseTrigger asChild>
+                <CloseButton size="sm" aria-label="Close" />
+              </Dialog.CloseTrigger>
+            </OverlayContentContext.Provider>
           </Dialog.Content>
         </Dialog.Positioner>
       </Portal>
