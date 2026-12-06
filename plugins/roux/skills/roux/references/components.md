@@ -3,6 +3,15 @@
 Purpose: the props of every component a surface can draw, for a page needing one the generated pages
 lack. Form fields: `forms.md`.
 
+## Contents
+
+- Rules — counts, dashboards, calendars, permissions
+- Names — every component's props, column formats, tones
+- Example — a dashboard
+- Check — how to know it is done
+- Pitfalls — what goes wrong, and the fix
+
+
 ## Rules
 
 - Copy prop names from here: a misspelled prop passes validation and draws nothing.

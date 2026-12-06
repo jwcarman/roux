@@ -3,6 +3,15 @@
 Purpose: each kind of form field, the contract rule it takes, and the message both sides show. A
 record's edit form: `surfaces.md`.
 
+## Contents
+
+- Rules — a field's rules come from its command's input
+- Names — the field for each input kind, the Form, the refusals and the messages
+- Example — a Form in a Dialog
+- Check — how to know it is done
+- Pitfalls — what goes wrong, and the fix
+
+
 ## Rules
 
 - Put a one-input rule (required, length, range, a list's size, a choice's words) in the contract

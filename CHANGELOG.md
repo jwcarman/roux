@@ -6,6 +6,8 @@ All notable changes to this project are documented in this file. The format foll
 
 ## [Unreleased]
 
+## [0.17.0] - 2026-12-05
+
 ### Changed
 
 - **Breaking: every page gets one column, `6xl` wide.** `useWidePage()` is gone: built-in pages, your
@@ -25,6 +27,18 @@ All notable changes to this project are documented in this file. The format foll
 - **a2ui-chakra 0.5.0**: roux-web, the template and the examples take `@jwcarman/a2ui-chakra` and
   `@jwcarman/a2ui-chakra-charts` `^0.5.0` (was `^0.4.0`). Surfaces now take the app's colour palette
   and charts start blue; inputs in a Row share it by weight; a series can take a `tone`.
+- **Breaking: a surface's components are a2ui-chakra's.** roux's catalog is a2ui-chakra's
+  components and roux's own seven (`PageHeader`, `FilterChips`, `CardList`, `DataList`, `Dialog`,
+  `DataTable`, `Calendar`). The fields are renamed: `InputField` → `TextField`, `SelectField` →
+  `Select`, `MultiSelectField` → `CheckboxGroup` (a checkbox per option, no search), `NumberField`
+  → `NumberInput`, `CheckboxField` → `Checkbox`, `MoneyField` → `MoneyInput` (its draft starts
+  `null`), `DateTimeField` → `DateTimeInput`; `helperText` is `description`. A `Form` names its
+  submit Button (`submit`), holds its Buttons in `actions` and its fields in one `child`; a `Card`
+  takes one `child`; tones are `neutral`, `info`, `success`, `warning`, `error` (`danger` is
+  `error`), and a tone may be a list of `{if, then}` rules; a Button's and a Dialog's `when` is
+  `visible`; Text `muted` is `size: "sm"`; BarChart takes `data` and series `key`, and a month is
+  `YYYY-MM` text; a `tel` TextField sends E.164. The upgrading guide lists every change, old → new;
+  run `npm run surfaces` after.
 - **Breaking: a surface's title is a `PageHeader`.** roux's catalog has a `PageHeader` component
   (`title`, `back` `{to, label}`, `actions`) and no longer a `Heading`: replace each surface's title
   `Heading` (and the header `Row` around it) with one `PageHeader`, moving the Row's buttons and
@@ -1276,7 +1290,8 @@ First release: the contracts every roux application shares, on both the Java and
 - Java 25 and Spring Boot 4.1.
 - React, Chakra UI and the TanStack libraries are peer dependencies of `@jwcarman/roux-web`.
 
-[Unreleased]: https://github.com/jwcarman/roux/compare/v0.16.0...HEAD
+[Unreleased]: https://github.com/jwcarman/roux/compare/v0.17.0...HEAD
+[0.17.0]: https://github.com/jwcarman/roux/releases/tag/v0.17.0
 [0.16.0]: https://github.com/jwcarman/roux/releases/tag/v0.16.0
 [0.15.0]: https://github.com/jwcarman/roux/releases/tag/v0.15.0
 [0.14.0]: https://github.com/jwcarman/roux/releases/tag/v0.14.0
