@@ -268,17 +268,20 @@ function checkRules(surface: SurfaceJson, catalog: CatalogDocument): void {
       const where = `${component.id}'s ${name}`;
       value.forEach((rule: unknown, index) => {
         const said = `${where} rule ${index + 1}`;
-        const extra = isObject(rule) ? Object.keys(rule).find((key) => !RULE_KEYS.has(key)) : undefined;
+        if (!isObject(rule)) {
+          throw new Error(`${said} is not a rule: a rule is {"if", "then"}, and the last is {"then"} alone.`);
+        }
+        const extra = Object.keys(rule).find((key) => !RULE_KEYS.has(key));
         if (extra !== undefined) {
           throw new Error(`${said} has "${extra}": a rule is {"if", "then"}, and the last is {"then"} alone.`);
         }
         const last = index === value.length - 1;
-        if (!last && isObject(rule) && rule.if === undefined) {
+        if (!last && rule.if === undefined) {
           throw new Error(
             `${said} has no "if", so the rules after it never apply: only the last rule is {"then"} alone.`,
           );
         }
-        if (list.text && isObject(rule) && !isText(rule.then, catalog)) {
+        if (list.text && !isText(rule.then, catalog)) {
           throw new Error(`${said}'s then is not text: write text, a path to text, or a formatString call.`);
         }
       });

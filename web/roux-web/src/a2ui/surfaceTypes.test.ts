@@ -1356,6 +1356,23 @@ describe("a rule list", () => {
     expect(() => listed([{ then: searched }])).toThrow(notText);
   });
 
+  it("aRuleThatIsNotAnObjectIsRefused", () => {
+    expect(() => listed(["No match", { then: "y" }])).toThrow(
+      't\'s emptyText rule 1 is not a rule: a rule is {"if", "then"}, and the last is {"then"} alone.',
+    );
+  });
+
+  it("aCallIsTextOnlyWhereTheCatalogSaysItReturnsText", () => {
+    const noFunctions = { ...ROUX, functions: undefined } as unknown as CatalogDocument;
+    const call = [{ then: { "@call": "formatString", args: { value: "x" } } }];
+    expect(() =>
+      typesOf(
+        surface(column("root", ["t"]), { ...table("t", [{ header: "Name", field: "name" }]), emptyText: call }),
+        noFunctions,
+      ),
+    ).toThrow("t's emptyText rule 1's then is not text");
+  });
+
   it("aToneRuleListNeedsNoOtherwise", () => {
     const stat = {
       id: "s",
