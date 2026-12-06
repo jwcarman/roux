@@ -6,7 +6,6 @@ import (
 	"slices"
 	"sort"
 	"strings"
-
 )
 
 // rouxTS is the TypeScript of roux's types a contract may name, by their Go name: its name in

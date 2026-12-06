@@ -93,6 +93,8 @@ func labelsModule(t *testing.T) string {
 	root := t.TempDir()
 	for _, f := range []struct{ path, text string }{
 		{"go.mod", "module example.com/app\n"},
+		{"app.json", `{"name": "Labels", "roles": [{"id": "superadmin", "name": "Owner", "start": "/"}],
+  "nav": [{"label": "Home", "to": "/", "icon": "house", "description": "A welcome page."}]}`},
 		{"internal/labels/labels.go", "package labels\n"},
 		{"internal/labels/labels.contract.json", `{
   "permissions": {"labels.read": "See labels", "labels.manage": "Add labels"},
@@ -132,6 +134,16 @@ func TestNewSurfaceWritesAListPageAndSaysWhatIsNext(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(root, "frontend/src/labels/labels.binding.ts")); err != nil {
 		t.Error(err)
+	}
+	app, err := os.ReadFile(filepath.Join(root, "app.json"))
+	if err != nil || !strings.Contains(string(app), `"to": "/labels"`) || !strings.Contains(string(app), `"permission": "labels.read"`) {
+		t.Errorf("app.json: %s %v", app, err)
+	}
+	// Scaffolding the list again (its files kept) leaves the sidebar as it is and says so.
+	out.Reset()
+	errs.Reset()
+	if code := runWith(args, root, &out, &errs, noFormat); code != 1 || !strings.Contains(errs.String(), "already exists") {
+		t.Fatalf("again: exit %d: %s", code, errs.String())
 	}
 }
 

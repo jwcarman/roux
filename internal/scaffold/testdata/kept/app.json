@@ -1,0 +1,5 @@
+{
+  "name": "Customers",
+  "roles": [{ "id": "superadmin", "name": "Owner", "start": "/" }],
+  "nav": [{ "label": "Home", "to": "/", "icon": "house", "description": "A welcome page." }]
+}

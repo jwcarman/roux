@@ -34,7 +34,9 @@ type Page struct {
 	Files []File
 	// Kept is the surface the page was written from, left as it was ("" when it was drawn).
 	Kept string
-	Next []string
+	// AppJSON is app.json with the page's sidebar entry added; nil leaves app.json as it is.
+	AppJSON []byte
+	Next    []string
 }
 
 // New makes the page a request asks for from the app's contracts, or refuses it, naming the fix.

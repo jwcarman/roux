@@ -1,10 +1,12 @@
 package scaffold
 
 import (
+	"errors"
 	"fmt"
 	"slices"
 	"strings"
 
+	"github.com/jwcarman/roux/internal/appfile"
 	"github.com/jwcarman/roux/internal/contract"
 )
 
@@ -67,11 +69,27 @@ func list(set contract.Set, req Request, things, param string) (Page, error) {
 		File{routes + "/index.tsx", []byte(l.routeSource())},
 		File{routes + "/-index.test.tsx", []byte(l.test())},
 	)
+	label := wordsOf(things)
+	entry := appfile.NavEntry{Label: label, To: "/" + things, Icon: "list", Permission: query.Permission,
+		Description: "The " + strings.ToLower(label) + "."}
+	sidebar := fmt.Sprintf(`app.json: the %s sidebar entry has icon "list" and a stand-in description; change both to fit (a Lucide icon name, one sentence)`, label)
+	if req.Existing != nil {
+		data, ok := req.Existing("app.json")
+		if !ok {
+			return Page{}, errors.New("no app.json at the module root: every roux app declares its roles and sidebar there")
+		}
+		page.AppJSON, err = appfile.AddNavEntry(data, entry)
+		switch {
+		case errors.Is(err, appfile.ErrInSidebar):
+			sidebar = fmt.Sprintf("app.json's sidebar has %s already (%s): left as it is", label, err)
+		case err != nil:
+			return Page{}, err
+		}
+	}
 	page.Next = []string{
 		"cd frontend && npm run surfaces",
-		fmt.Sprintf(`add to src/shell/nav.ts: { label: %q, to: %q, icon: <a Lucide icon>, permission: %q, description: "<what the page is for>" }`,
-			wordsOf(things), "/"+things, query.Permission),
-		"then the gates: npm run lint && npm run coverage && npm run build",
+		sidebar,
+		"go tool roux generate (app.gen.ts), then the gates: npm run lint && npm run coverage && npm run build",
 	}
 	return page, nil
 }

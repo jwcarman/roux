@@ -140,8 +140,8 @@ func TestListNextSteps(t *testing.T) {
 	}
 	want := []string{
 		"cd frontend && npm run surfaces",
-		`add to src/shell/nav.ts: { label: "Labels", to: "/labels", icon: <a Lucide icon>, permission: "labels.read", description: "<what the page is for>" }`,
-		"then the gates: npm run lint && npm run coverage && npm run build",
+		`app.json: the Labels sidebar entry has icon "list" and a stand-in description; change both to fit (a Lucide icon name, one sentence)`,
+		"go tool roux generate (app.gen.ts), then the gates: npm run lint && npm run coverage && npm run build",
 	}
 	if !slices.Equal(page.Next, want) {
 		t.Errorf("next = %q, want %q", page.Next, want)
@@ -155,5 +155,27 @@ func TestListFixtureHoldsAMemberAsRouxAnswersOne(t *testing.T) {
 	}
 	if test := contentOf(t, page, "-index.test.tsx"); !strings.Contains(test, `owner: { id: "owner-1", name: "Example owner", active: true }`) {
 		t.Errorf("the row's owner isn't a Member:\n%s", test)
+	}
+}
+
+func TestAListAlreadyInTheSidebarLeavesAppJSONAsItIs(t *testing.T) {
+	app := `{"name": "L", "roles": [{"id": "superadmin", "name": "Owner", "start": "/"}],
+  "nav": [{"label": "Labels", "to": "/labels", "icon": "tag", "description": "The labels."}]}`
+	existing := func(path string) ([]byte, bool) {
+		if path == "app.json" {
+			return []byte(app), true
+		}
+		return nil, false
+	}
+	page, err := New(labels(t), Request{Route: "/labels", Query: "labels", Existing: existing})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if page.AppJSON != nil || !strings.Contains(page.Next[1], "app.json's sidebar has Labels already") {
+		t.Errorf("app.json %s, next %q", page.AppJSON, page.Next)
+	}
+	missing := func(string) ([]byte, bool) { return nil, false }
+	if _, err := New(labels(t), Request{Route: "/labels", Query: "labels", Existing: missing}); err == nil || !strings.Contains(err.Error(), "no app.json") {
+		t.Errorf("no app.json: %v", err)
 	}
 }

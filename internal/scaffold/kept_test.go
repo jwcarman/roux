@@ -56,7 +56,12 @@ func TestAPageDrawnBeforeItsBindingKeepsItsSurfaceAndIsWrittenFromIt(t *testing.
 }
 
 func TestAPageWithNoSurfaceYetIsDrawnAndKeepsNothing(t *testing.T) {
-	page, err := New(customers(t), Request{Route: "/customers", Query: "customers", Existing: func(string) ([]byte, bool) { return nil, false }})
+	page, err := New(customers(t), Request{Route: "/customers", Query: "customers", Existing: func(path string) ([]byte, bool) {
+		if path == "app.json" {
+			return keeping(path)
+		}
+		return nil, false
+	}})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -12,8 +12,9 @@ import (
 // Formatter formats files of the front end: frontend is its directory, files are relative to it.
 type Formatter func(frontend string, files []string) error
 
-// Write writes the page's files under root and formats them. It refuses, writing nothing, when any
-// of them exists: what it writes is the app's own code, never overwritten.
+// Write writes the page's files under root and formats them, and app.json with the page's sidebar
+// entry. It refuses, writing nothing, when any of the page's files exists: what it writes is the
+// app's own code, never overwritten.
 func Write(root string, page Page, format Formatter) error {
 	var existing []string
 	for _, f := range page.Files {
@@ -34,6 +35,11 @@ func Write(root string, page Page, format Formatter) error {
 			return err
 		}
 		written = append(written, strings.TrimPrefix(f.Path, "frontend/"))
+	}
+	if page.AppJSON != nil {
+		if err := os.WriteFile(filepath.Join(root, "app.json"), page.AppJSON, 0o600); err != nil {
+			return err
+		}
 	}
 	if err := format(filepath.Join(root, "frontend"), written); err != nil {
 		return fmt.Errorf("the page is written, but formatting it failed (run npm run format in frontend): %w", err)
