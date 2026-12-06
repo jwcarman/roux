@@ -152,7 +152,7 @@ func readList(file string, doc surfaceDoc, query contract.Query, row contract.Ty
 	if m.columns, err = listColumns(file, table, query, row); err != nil {
 		return m, err
 	}
-	button, err := sendingButton(file, doc, cmd)
+	button, err := sendingButton(file, doc, query.Name, cmd)
 	if err != nil {
 		return m, err
 	}
@@ -220,8 +220,9 @@ func listColumns(file string, table component, query contract.Query, row contrac
 }
 
 // sendingButton is the one Button sending the command, or nil with no command: every event the
-// surface sends must be the command's.
-func sendingButton(file string, doc surfaceDoc, cmd *contract.Command) (component, error) {
+// surface sends must be the command's, sent by a Button (a field bound to the query's args refetches
+// the list by itself, with no event).
+func sendingButton(file string, doc surfaceDoc, query string, cmd *contract.Command) (component, error) {
 	var button component
 	for _, c := range doc.components {
 		action, _ := c["action"].(map[string]any)
@@ -230,7 +231,9 @@ func sendingButton(file string, doc surfaceDoc, cmd *contract.Command) (componen
 		if name == "" {
 			continue
 		}
-		switch {
+		switch kind := c.str("component"); {
+		case kind != "Button":
+			return nil, fmt.Errorf("%s: the %q %s sends %s, but on a list page only the add Form's Button sends an event: remove the %s's action (a field bound to /%sArgs/... refetches the list as it changes)", file, c.str("label"), kind, name, kind, query)
 		case cmd == nil:
 			return nil, fmt.Errorf("%s: the %q button sends %s: name its command, --command %s", file, c.str("label"), name, name)
 		case name != cmd.Name:

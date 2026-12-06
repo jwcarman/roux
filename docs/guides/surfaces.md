@@ -265,7 +265,8 @@ the person types. The
 DateTimeInput's path holds the instant (`2026-11-25T14:30:00.000Z`), typed and shown in the organization's
 time zone. Left empty, an optional one is sent as `null`.
 
-A filter or search row is not a Form: its fields have no submit and no rules. `<Surface>` checks
+A filter or search row is not a Form: its fields have no submit, no rules and no action. A field bound to
+the query's args refetches the list as it changes; `roux new surface` refuses one that sends an event. `<Surface>` checks
 every Form against its command when it starts, and refuses, naming the fix:
 
 - `Form "addForm": its submit "save" names no Button inside it; set "submit" to the id of the Button that saves

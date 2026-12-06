@@ -87,6 +87,11 @@ func TestAKeptSurfaceThatDoesNotMatchTheContractIsRefusedNamingTheFix(t *testing
 			`frontend/src/customers/customers.surface.json: the "Save customer" button sends saveCustomer, but the command is addCustomer: name the command saveCustomer in the contract (then make generate), or the event addCustomer`},
 		{"an event with no command named", "frontend/src/customers/customers.surface.json", "", same,
 			`frontend/src/customers/customers.surface.json: the "Save customer" button sends saveCustomer: name its command, --command saveCustomer`},
+		{"a search field that sends an event", "frontend/src/customers/customers.surface.json", "saveCustomer",
+			func(s string) string {
+				return strings.Replace(s, `"components":[`, `"components":[{"id":"search","component":"TextField","label":"Search by name","value":{"@path":"/customersArgs/search"},"action":{"event":{"name":"searchCustomers"}}},`, 1)
+			},
+			`frontend/src/customers/customers.surface.json: the "Search by name" TextField sends searchCustomers, but on a list page only the add Form's Button sends an event: remove the TextField's action (a field bound to /customersArgs/... refetches the list as it changes)`},
 		{"a column the row lacks", "frontend/src/customers/customers.surface.json", "saveCustomer",
 			func(s string) string { return strings.Replace(s, `"field":"address"`, `"field":"street"`, 1) },
 			`frontend/src/customers/customers.surface.json: column "Address" shows "street", which CustomerRow doesn't have: show one of its fields (id, name, phone, email, address, createdAt)`},

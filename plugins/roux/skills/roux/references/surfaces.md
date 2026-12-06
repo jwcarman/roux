@@ -110,7 +110,8 @@ After the server (`feature.md`, "Add a field to an existing feature"):
   (the generator does); a newest-first list changes the contract, not the page (`lists.md`).
 - Give a column `sort` only from the contract query's `sorts`. Link a list's first column to its
   record's page (`link: {to, params}`): the whole row then opens it.
-- Search: a `TextField` bound to `/<x>Args/search`, passed as the query's `search`. Filter: a
+- Search: a `TextField` bound to `/<x>Args/search`, passed as the query's `search`; no `action`
+  (the bound value refetches the list; `roux new surface` refuses a search field that sends an event). Filter: a
   `Select` (or `FilterChips`) bound to `/<x>Args/<arg>`, values spelled as the arg's choice, `""` for "any".
 - Start every surface with one `PageHeader` (`title`, fixed or `{"@path": "/customer/name"}`); a
   record's page adds `back: {to: "/customers", label: "All customers"}`; the page's Buttons and
