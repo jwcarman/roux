@@ -87,7 +87,9 @@ func TestRefusals(t *testing.T) {
 		doc                    func(t *testing.T) string
 	}{
 		{"unknown key", "unknown-key", "", "name, roles, nav",
-			func(t *testing.T) string { return edit(t, `"name": "Northside Plumbing",`, `"name": "Northside Plumbing", "colour": 1,`) }},
+			func(t *testing.T) string {
+				return edit(t, `"name": "Northside Plumbing",`, `"name": "Northside Plumbing", "colour": 1,`)
+			}},
 		{"unknown role key", "unknown-key", "roles[3]", "id, name, includes, grants, start",
 			func(t *testing.T) string { return edit(t, `"grants": ["users.read"]`, `"grant": ["users.read"]`) }},
 		{"unknown nav key", "unknown-key", "nav[0]", "label, to, icon, permission, description",
@@ -97,11 +99,17 @@ func TestRefusals(t *testing.T) {
 				return edit(t, `{ "id": "superadmin", "name": "Owner", "start": "/dashboard" },`, ``)
 			}},
 		{"superadmin grants", "superadmin-grants", "roles[0]", "every permission",
-			func(t *testing.T) string { return edit(t, `"name": "Owner",`, `"name": "Owner", "grants": ["jobs.read"],`) }},
+			func(t *testing.T) string {
+				return edit(t, `"name": "Owner",`, `"name": "Owner", "grants": ["jobs.read"],`)
+			}},
 		{"superadmin included", "superadmin-included", "roles[2].includes[1]", "holds every",
-			func(t *testing.T) string { return edit(t, `"includes": ["user"]`, `"includes": ["user", "superadmin"]`) }},
+			func(t *testing.T) string {
+				return edit(t, `"includes": ["user"]`, `"includes": ["user", "superadmin"]`)
+			}},
 		{"duplicate role", "duplicate-role", "roles[3].id", `"plumber"`,
-			func(t *testing.T) string { return edit(t, `{ "id": "user", "name": "Team member"`, `{ "id": "plumber", "name": "Team member"`) }},
+			func(t *testing.T) string {
+				return edit(t, `{ "id": "user", "name": "Team member"`, `{ "id": "plumber", "name": "Team member"`)
+			}},
 		{"bad role id", "bad-role-id", "roles[3].id", "lowercase letters, digits and hyphens",
 			func(t *testing.T) string {
 				return edit(t, `{ "id": "user",`, `{ "id": "Team Member",`, `["plumber", "user"]`, `["plumber", "Team Member"]`, `"includes": ["user"]`, `"includes": ["Team Member"]`)
@@ -111,13 +119,19 @@ func TestRefusals(t *testing.T) {
 		{"unknown include", "unknown-include", "roles[2].includes[0]", "manager, plumber, user",
 			func(t *testing.T) string { return edit(t, `"includes": ["user"]`, `"includes": ["usr"]`) }},
 		{"include cycle", "include-cycle", "roles[2].includes", "plumber → user → plumber",
-			func(t *testing.T) string { return edit(t, `"grants": ["users.read"]`, `"includes": ["plumber"], "grants": ["users.read"]`) }},
+			func(t *testing.T) string {
+				return edit(t, `"grants": ["users.read"]`, `"includes": ["plumber"], "grants": ["users.read"]`)
+			}},
 		{"empty role", "empty-role", "roles[3]", "grants",
 			func(t *testing.T) string { return edit(t, `"grants": ["users.read"], `, ``) }},
 		{"missing start", "missing-start", "roles[3].start", "start",
-			func(t *testing.T) string { return edit(t, `"grants": ["users.read"], "start": "/"`, `"grants": ["users.read"]`) }},
+			func(t *testing.T) string {
+				return edit(t, `"grants": ["users.read"], "start": "/"`, `"grants": ["users.read"]`)
+			}},
 		{"start not in the sidebar", "bad-start", "roles[3].start", "sidebar",
-			func(t *testing.T) string { return edit(t, `"grants": ["users.read"], "start": "/"`, `"grants": ["users.read"], "start": "/elsewhere"`) }},
+			func(t *testing.T) string {
+				return edit(t, `"grants": ["users.read"], "start": "/"`, `"grants": ["users.read"], "start": "/elsewhere"`)
+			}},
 		{"start the role cannot see", "bad-start", "roles[2].start", `"jobs.read"`,
 			func(t *testing.T) string { return edit(t, `"start": "/today"`, `"start": "/jobs"`) }},
 		{"nav to unknown route", "nav-unknown-route", "nav[3].to", "/dashboard, /jobs",
