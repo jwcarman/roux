@@ -15,6 +15,7 @@ import (
 	"github.com/jwcarman/roux/authn"
 	"github.com/jwcarman/roux/authn/apikey"
 	"github.com/jwcarman/roux/authn/authntest"
+	"github.com/jwcarman/roux/authz"
 )
 
 var keyPattern = regexp.MustCompile(`^roux_[0-9A-Za-z]{36}$`)
@@ -173,9 +174,14 @@ func TestAKeyOnlyHoldsWhatItsOwnerHoldsNow(t *testing.T) {
 	if e.call("GET", "/api/report", key).StatusCode != 200 {
 		t.Fatal("report.read should work")
 	}
-	// Take a permission away from the owner: every key of theirs loses it at once.
-	if _, err := e.Pool.Exec(context.Background(),
-		`delete from roux_role_permission where permission = 'report.read' and role_id in (select role_id from roux_identity_role where identity_id = $1)`, e.owner); err != nil {
+	// Take a permission away from the owner: every key of theirs loses it at once. (They are given
+	// the role of someone holding report.write alone.)
+	ctx := context.Background()
+	writerRole, _, err := authz.RoleOf(ctx, e.Pool, e.Identity("report.write"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := authz.Give(ctx, e.Pool, e.owner, writerRole); err != nil {
 		t.Fatal(err)
 	}
 	e.call("GET", "/api/report", key).Want(t, 403, "a permission the owner lost")

@@ -15,7 +15,3 @@ create table roux_theme (
     modified_by   varchar(64)
 );
 insert into roux_theme (id, version) values ('00000000-0000-0000-0000-000000000001', 0);
-
-insert into roux_role_permission (role_id, permission)
-select r.id, 'theme.manage' from roux_role r where r.name = 'OWNER'
-on conflict do nothing;

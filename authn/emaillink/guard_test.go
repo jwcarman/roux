@@ -12,23 +12,19 @@ import (
 	"github.com/jwcarman/roux/problem"
 )
 
-// grant makes a role with the permissions and gives it to the identity.
-func (e *env) grant(role string, identity uuid.UUID, permissions ...string) uuid.UUID {
+// guardRoles is the roles these tests give, as an app's app.json declares them.
+var guardRoles = authz.NewRoles([]authz.Role{
+	{ID: "reader", Name: "Reader", Permissions: []string{"secrets.read"}},
+	{ID: "other", Name: "Other", Permissions: []string{"alpha.use", "secrets.read", "zeta.use"}},
+	{ID: "writer", Name: "Writer", Permissions: []string{"secrets.write"}},
+})
+
+// grant gives the identity the role, in place of the one it held.
+func (e *env) grant(role string, identity uuid.UUID) {
 	e.t.Helper()
-	ctx := context.Background()
-	roleID := uuid.New()
-	if _, err := e.pool.Exec(ctx, `insert into roux_role (id, name) values ($1, $2)`, roleID, role); err != nil {
+	if err := authz.Give(context.Background(), e.pool, identity, role); err != nil {
 		e.t.Fatal(err)
 	}
-	for _, p := range permissions {
-		if _, err := e.pool.Exec(ctx, `insert into roux_role_permission (role_id, permission) values ($1, $2)`, roleID, p); err != nil {
-			e.t.Fatal(err)
-		}
-	}
-	if err := authz.Assign(ctx, e.pool, identity, roleID); err != nil {
-		e.t.Fatal(err)
-	}
-	return roleID
 }
 
 func (e *env) signedIn() *browser {
@@ -70,8 +66,11 @@ func TestPermissionsFollowRolesOnTheNextRequest(t *testing.T) {
 	if got := perms(); len(got) != 0 {
 		t.Fatalf("a new identity holds nothing: %v", got)
 	}
-	reader := e.grant("reader", e.ownerID, "secrets.read")
-	e.grant("other", e.ownerID, "zeta.use", "alpha.use", "secrets.read") // overlaps: no duplicates
+	e.grant("reader", e.ownerID)
+	if got := perms(); len(got) != 1 || got[0] != "secrets.read" {
+		t.Fatalf("reader: %v", got)
+	}
+	e.grant("other", e.ownerID) // replaces reader
 
 	got := perms()
 	want := []string{"alpha.use", "secrets.read", "zeta.use"}
@@ -86,14 +85,6 @@ func TestPermissionsFollowRolesOnTheNextRequest(t *testing.T) {
 	if r := b.get("/api/secret"); r.StatusCode != 200 {
 		t.Fatalf("with the permission: %d", r.StatusCode)
 	}
-
-	// Taking the role away applies at once (the permission is still held through "other").
-	if err := authz.Remove(context.Background(), e.pool, e.ownerID, reader); err != nil {
-		t.Fatal(err)
-	}
-	if r := b.get("/api/secret"); r.StatusCode != 200 {
-		t.Fatal("secrets.read is still granted by the other role")
-	}
 	if _, err := e.pool.Exec(context.Background(), `delete from roux_identity_role where identity_id = $1`, e.ownerID); err != nil {
 		t.Fatal(err)
 	}
@@ -104,7 +95,7 @@ func TestPermissionsFollowRolesOnTheNextRequest(t *testing.T) {
 
 func TestGuardChecksCSRFThenSignInThenPermission(t *testing.T) {
 	e := setup(t)
-	e.grant("writer", e.ownerID, "secrets.write")
+	e.grant("writer", e.ownerID)
 
 	// No token at all: refused for that, whoever is calling.
 	anon := e.browser()

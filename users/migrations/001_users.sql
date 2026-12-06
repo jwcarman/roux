@@ -26,12 +26,7 @@ select u.id,
          where ci.identity_id = u.id
          order by e.id
          limit 1) as email,
-       (select r.name
-          from roux_identity_role ir
-          join roux_role r on r.id = ir.role_id
-         where ir.identity_id = u.id
-         order by r.name
-         limit 1) as role,
+       (select ir.role from roux_identity_role ir where ir.identity_id = u.id) as role,
        case when i.status = 'ACTIVE' then 'ACTIVE' else 'DEACTIVATED' end as status,
        i.created_at as joined_at,
        (u.first_signed_in_at is null
@@ -39,10 +34,3 @@ select u.id,
   from roux_user u
   join roux_identity i on i.id = u.id;
 
--- OWNER may do everything with users.
-insert into roux_role_permission (role_id, permission)
-select r.id, p.permission
-  from roux_role r
- cross join (values ('users.read'), ('users.invite'), ('users.manage'), ('users.owners')) as p(permission)
- where r.name = 'OWNER'
-on conflict do nothing;

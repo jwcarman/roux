@@ -13,6 +13,7 @@ import (
 	"net/http/cookiejar"
 	"net/http/httptest"
 	"net/url"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -47,6 +48,10 @@ type Env struct {
 	Host   *authn.Host
 	Clock  *Clock
 	Server *httptest.Server
+
+	// roles is the permissions of each role Identity made: held in memory, as app.json's are.
+	rolesMu sync.Mutex
+	roles   map[string][]string
 }
 
 // NewClock returns a clock at a fixed moment (2026-11-24 12:00 UTC), for a test that
@@ -73,7 +78,8 @@ func NewWithConfig(t *testing.T, clk *Clock, tune func(*authn.Config), methods [
 	t.Helper()
 	pool := pgtest.Pool(t, append([]pgdb.Migration{authn.Migration, authz.Migration}, migrations...)...)
 	mux := api.NewMux()
-	cfg := authn.Config{Pool: pool, Clock: clk.Now, Access: authz.Service{Pool: pool}.AccessOf}
+	e := &Env{T: t, Pool: pool, Mux: mux, Clock: clk, roles: map[string][]string{}}
+	cfg := authn.Config{Pool: pool, Clock: clk.Now, Access: e.access}
 	if tune != nil {
 		tune(&cfg)
 	}
@@ -81,7 +87,19 @@ func NewWithConfig(t *testing.T, clk *Clock, tune func(*authn.Config), methods [
 	if err != nil {
 		t.Fatal(err)
 	}
-	return &Env{T: t, Pool: pool, Mux: mux, Host: host, Clock: clk}
+	e.Host = host
+	return e
+}
+
+// access is authz.Service.AccessOf over the roles Identity made.
+func (e *Env) access(ctx context.Context, identityID uuid.UUID) (authn.Access, error) {
+	e.rolesMu.Lock()
+	var roles []authz.Role
+	for id, perms := range e.roles {
+		roles = append(roles, authz.Role{ID: id, Name: id, Permissions: perms})
+	}
+	e.rolesMu.Unlock()
+	return authz.Service{Pool: e.Pool, Roles: authz.NewRoles(roles)}.AccessOf(ctx, identityID)
 }
 
 // Serve starts the server; call it after registering routes.
@@ -91,7 +109,8 @@ func (e *Env) Serve() *Env {
 	return e
 }
 
-// Identity makes an active identity holding a role of its own with the permissions.
+// Identity makes an active identity holding a role of its own with the permissions, held in the
+// Env's memory as app.json's roles are in an app's.
 func (e *Env) Identity(permissions ...string) uuid.UUID {
 	e.T.Helper()
 	ctx := context.Background()
@@ -100,16 +119,11 @@ func (e *Env) Identity(permissions ...string) uuid.UUID {
 		e.T.Fatal(err)
 	}
 	if len(permissions) > 0 {
-		roleID := uuid.New()
-		if _, err := e.Pool.Exec(ctx, `insert into roux_role (id, name) values ($1, $2)`, roleID, "test-"+roleID.String()); err != nil {
-			e.T.Fatal(err)
-		}
-		for _, p := range permissions {
-			if _, err := e.Pool.Exec(ctx, `insert into roux_role_permission (role_id, permission) values ($1, $2)`, roleID, p); err != nil {
-				e.T.Fatal(err)
-			}
-		}
-		if err := authz.Assign(ctx, e.Pool, id, roleID); err != nil {
+		role := "test-" + uuid.NewString()
+		e.rolesMu.Lock()
+		e.roles[role] = slices.Sorted(slices.Values(permissions))
+		e.rolesMu.Unlock()
+		if err := authz.Give(ctx, e.Pool, id, role); err != nil {
 			e.T.Fatal(err)
 		}
 	}

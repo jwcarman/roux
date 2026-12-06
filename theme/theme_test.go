@@ -201,16 +201,6 @@ func TestInvalidThemesAreRoux400s(t *testing.T) {
 	}
 }
 
-func TestOwnerHoldsThemeManage(t *testing.T) {
-	env, _ := setup(t)
-	var n int
-	if err := env.Pool.QueryRow(context.Background(), `
-		select count(*) from roux_role_permission rp join roux_role r on r.id = rp.role_id
-		 where r.name = 'OWNER' and rp.permission = 'theme.manage'`).Scan(&n); err != nil || n != 1 {
-		t.Fatalf("OWNER should be granted theme.manage by the migration: %d %v", n, err)
-	}
-}
-
 func TestThePageCarriesTheSavedTheme(t *testing.T) {
 	env, svc := setup(t)
 	fsys := fstest.MapFS{"index.html": {Data: []byte(`<title>__APP_NAME__</title><script nonce="__CSP_NONCE__">__APP_THEME__ __APP_CONTEXT__</script>`)}}
