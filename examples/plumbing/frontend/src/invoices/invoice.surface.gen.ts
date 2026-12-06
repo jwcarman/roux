@@ -64,6 +64,7 @@ export interface InvoiceSurfaceData {
       label: string;
       value: string;
       description?: string;
+      inactive?: boolean;
     }[];
   };
   payments: {

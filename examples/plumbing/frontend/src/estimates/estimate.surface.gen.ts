@@ -55,6 +55,7 @@ export interface EstimateSurfaceData {
       label: string;
       value: string;
       description?: string;
+      inactive?: boolean;
     }[];
   };
 }

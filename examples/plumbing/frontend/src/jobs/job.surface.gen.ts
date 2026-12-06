@@ -41,6 +41,7 @@ export interface JobSurfaceData {
       label: string;
       value: string;
       description?: string;
+      inactive?: boolean;
     }[];
   };
 }

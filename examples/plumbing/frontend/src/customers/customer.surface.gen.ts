@@ -60,6 +60,7 @@ export interface CustomerSurfaceData {
       label: string;
       value: string;
       description?: string;
+      inactive?: boolean;
     }[];
   };
 }
