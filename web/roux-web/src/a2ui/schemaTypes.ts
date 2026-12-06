@@ -43,7 +43,7 @@ export function typeOf(schema: JsonSchema, indent: string): string {
 
 /** "Money" for an untitled amount (a2ui-chakra's): an object of just minorUnits and currency. */
 function moneyShaped(schema: JsonSchema): string | undefined {
-  const keys = Object.keys(schema.properties ?? {}).sort();
+  const keys = Object.keys(schema.properties ?? {}).sort((a, b) => a.localeCompare(b));
   return keys.join() === "currency,minorUnits" ? "Money" : undefined;
 }
 

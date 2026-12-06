@@ -61,6 +61,9 @@ type App struct {
 // migrated once per set of migrations (pgtest.Pool), so a test costs milliseconds, not a migration run. Add roles, register the
 // routes on Kit(), then call Serve. The outbox delivers to the inbox, as in development: Emails and Texts
 // read it.
+// fatalFormat is how rouxtest fails a test on an error it cannot go on from.
+const fatalFormat = "rouxtest: %v"
+
 func New(t *testing.T, modules ...app.Migrator) *App {
 	t.Helper()
 	// A module may bring one of roux's own (cqrs.Module brings links'): pgdb migrates it once.
@@ -96,7 +99,7 @@ func New(t *testing.T, modules ...app.Migrator) *App {
 		t.Fatal(err)
 	}
 	if a.roles, a.appJSON, err = appRoles(dir); err != nil {
-		t.Fatalf("rouxtest: %v", err)
+		t.Fatalf(fatalFormat, err)
 	}
 	env.Declare(a.roles...)
 	return a
@@ -288,7 +291,7 @@ func (a *App) TextIn(from, body string) {
 func (a *App) Role(id string, permissions ...string) {
 	a.T.Helper()
 	if err := a.mayDeclare(); err != nil {
-		a.T.Fatalf("rouxtest: %v", err)
+		a.T.Fatalf(fatalFormat, err)
 	}
 	held := slices.Sorted(slices.Values(permissions))
 	role := authz.Role{ID: id, Name: id, Permissions: held, Start: "/"}
@@ -340,7 +343,7 @@ func (a *App) Person(name, role string) uuid.UUID {
 		a.T.Fatal(err)
 	}
 	if err := a.declared(role); err != nil {
-		a.T.Fatalf("rouxtest: %v", err)
+		a.T.Fatalf(fatalFormat, err)
 	}
 	if err := authz.Give(ctx, a.Pool, id, role); err != nil {
 		a.T.Fatal(err)

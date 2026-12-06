@@ -56,6 +56,11 @@ func runWith(args []string, dir string, stdout, stderr io.Writer, format scaffol
 		}
 		return check(len(args) == 2, dir, stdout, stderr)
 	}
+	return generate(args, dir, stdout, stderr)
+}
+
+// generate is roux generate [-check]: write the generated files, or with -check say which are stale.
+func generate(args []string, dir string, stdout, stderr io.Writer) int {
 	check := len(args) == 2 && args[1] == "-check"
 	if len(args) == 0 || args[0] != "generate" || len(args) > 2 || (len(args) == 2 && !check) {
 		_, _ = fmt.Fprintln(stderr, usage)

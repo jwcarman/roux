@@ -29,18 +29,9 @@ func list(set contract.Set, req Request, things, param string) (Page, error) {
 	if len(query.Sorts) == 0 {
 		return Page{}, fmt.Errorf("the %s query is in a fixed order (no sorts), and a DataTable sorts: give it sorts, or show it another way (an ActivityList for a history)", query.Name)
 	}
-	var add *contract.Command
-	if req.Command != "" {
-		c, err := findCommand(set, req.Command)
-		if err != nil {
-			return Page{}, err
-		}
-		for _, in := range c.Input {
-			if _, ok := fieldOf(in.Type); !ok {
-				return Page{}, fmt.Errorf("%s's %s is an id the page can't offer without a choices lookup: draw its Select after scaffolding, or scaffold without --command", c.Name, in.Name)
-			}
-		}
-		add = &c
+	add, err := addCommand(set, req.Command)
+	if err != nil {
+		return Page{}, err
 	}
 	l := listPage{feature: q.feature, query: query, row: typeOf(q.feature, query.Row), add: add, route: req.Route, things: things}
 	dir := frontendDir(q.feature)
@@ -69,22 +60,9 @@ func list(set contract.Set, req Request, things, param string) (Page, error) {
 		File{routes + "/index.tsx", []byte(l.routeSource())},
 		File{routes + "/-index.test.tsx", []byte(l.test())},
 	)
-	label := wordsOf(things)
-	entry := appfile.NavEntry{Label: label, To: "/" + things, Icon: "list", Permission: query.Permission,
-		Description: "The " + strings.ToLower(label) + "."}
-	sidebar := fmt.Sprintf(`app.json: the %s sidebar entry has icon "list" and a stand-in description; change both to fit (a Lucide icon name, one sentence)`, label)
-	if req.Existing != nil {
-		data, ok := req.Existing("app.json")
-		if !ok {
-			return Page{}, errors.New("no app.json at the module root: every roux app declares its roles and sidebar there")
-		}
-		page.AppJSON, err = appfile.AddNavEntry(data, entry)
-		switch {
-		case errors.Is(err, appfile.ErrInSidebar):
-			sidebar = fmt.Sprintf("app.json's sidebar has %s already (%s): left as it is", label, err)
-		case err != nil:
-			return Page{}, err
-		}
+	sidebar, err := addSidebarEntry(&page, req, things, query.Permission)
+	if err != nil {
+		return Page{}, err
 	}
 	page.Next = []string{
 		"cd frontend && npm run surfaces && npm run build (TanStack Router adds the page to routeTree.gen.ts)",
@@ -92,6 +70,49 @@ func list(set contract.Set, req Request, things, param string) (Page, error) {
 		"go tool roux generate (app.gen.ts), then the gates: npm run lint && npm run coverage && npm run build",
 	}
 	return page, nil
+}
+
+// addCommand is the command a list's add Dialog runs, or nil without --command; refused when one of
+// its inputs is an id the Dialog could only offer through a choices lookup.
+func addCommand(set contract.Set, name string) (*contract.Command, error) {
+	if name == "" {
+		return nil, nil
+	}
+	c, err := findCommand(set, name)
+	if err != nil {
+		return nil, err
+	}
+	for _, in := range c.Input {
+		if _, ok := fieldOf(in.Type); !ok {
+			return nil, fmt.Errorf("%s's %s is an id the page can't offer without a choices lookup: draw its Select after scaffolding, or scaffold without --command", c.Name, in.Name)
+		}
+	}
+	return &c, nil
+}
+
+// addSidebarEntry puts the list's entry in app.json's sidebar (page.AppJSON), when the request can
+// read the app's files, and returns the next step that says what was done.
+func addSidebarEntry(page *Page, req Request, things, permission string) (string, error) {
+	label := wordsOf(things)
+	entry := appfile.NavEntry{Label: label, To: "/" + things, Icon: "list", Permission: permission,
+		Description: "The " + strings.ToLower(label) + "."}
+	sidebar := fmt.Sprintf(`app.json: the %s sidebar entry has icon "list" and a stand-in description; change both to fit (a Lucide icon name, one sentence)`, label)
+	if req.Existing == nil {
+		return sidebar, nil
+	}
+	data, ok := req.Existing("app.json")
+	if !ok {
+		return "", errors.New("no app.json at the module root: every roux app declares its roles and sidebar there")
+	}
+	var err error
+	page.AppJSON, err = appfile.AddNavEntry(data, entry)
+	switch {
+	case errors.Is(err, appfile.ErrInSidebar):
+		return fmt.Sprintf("app.json's sidebar has %s already (%s): left as it is", label, err), nil
+	case err != nil:
+		return "", err
+	}
+	return sidebar, nil
 }
 
 type listPage struct {

@@ -47,6 +47,9 @@ type Finding struct {
 	Message string `json:"message"`
 }
 
+// badJSON is the finding for an app.json that is not the shape of one.
+const badJSON = "bad-json"
+
 func (f Finding) String() string {
 	if f.Path == "" {
 		return "app.json: " + f.Message
@@ -64,7 +67,7 @@ var (
 func Parse(data []byte) (File, []Finding) {
 	var top map[string]json.RawMessage
 	if err := json.Unmarshal(data, &top); err != nil {
-		return File{}, []Finding{{"bad-json", "", "app.json is not a JSON object: " + err.Error()}}
+		return File{}, []Finding{{badJSON, "", "app.json is not a JSON object: " + err.Error()}}
 	}
 	findings := unknownKeys("", top, fileKeys)
 	var raw struct {
@@ -72,7 +75,7 @@ func Parse(data []byte) (File, []Finding) {
 		Nav   []map[string]json.RawMessage `json:"nav"`
 	}
 	if err := json.Unmarshal(data, &raw); err != nil {
-		return File{}, append(findings, Finding{"bad-json", "", "roles and nav must be arrays of objects: " + err.Error()})
+		return File{}, append(findings, Finding{badJSON, "", "roles and nav must be arrays of objects: " + err.Error()})
 	}
 	for i, r := range raw.Roles {
 		findings = append(findings, unknownKeys(fmt.Sprintf("roles[%d]", i), r, roleKeys)...)
@@ -84,9 +87,9 @@ func Parse(data []byte) (File, []Finding) {
 	if err := json.Unmarshal(data, &f); err != nil {
 		var typeErr *json.UnmarshalTypeError
 		if errors.As(err, &typeErr) {
-			return File{}, append(findings, Finding{"bad-json", typeErr.Field, fmt.Sprintf("must be a %s", typeErr.Type)})
+			return File{}, append(findings, Finding{badJSON, typeErr.Field, fmt.Sprintf("must be a %s", typeErr.Type)})
 		}
-		return File{}, append(findings, Finding{"bad-json", "", err.Error()})
+		return File{}, append(findings, Finding{badJSON, "", err.Error()})
 	}
 	return f, findings
 }

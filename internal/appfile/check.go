@@ -47,20 +47,7 @@ func (c *checker) roles() {
 	hasSuper := false
 	for i, r := range c.f.Roles {
 		at := fmt.Sprintf("roles[%d]", i)
-		switch {
-		case !roleID.MatchString(r.ID):
-			c.add("bad-role-id", at+".id", "%q is not a role id: use lowercase letters, digits and hyphens, starting with a letter (office-manager)", r.ID)
-		case c.byID[r.ID].ID != "":
-			c.add("duplicate-role", at+".id", "%q is declared twice: give each role its own id", r.ID)
-		default:
-			c.byID[r.ID] = r
-		}
-		if strings.TrimSpace(r.Name) == "" {
-			c.add("missing-name", at+".name", "%s has no name: give it the name people read (\"Office manager\")", r.ID)
-		}
-		if r.Start == "" {
-			c.add("missing-start", at+".start", "%s has no start: name the sidebar entry its holders open on after signing in", r.ID)
-		}
+		c.identity(at, r)
 		if r.ID == authz.SuperAdmin {
 			hasSuper = true
 			if len(r.Grants) > 0 || len(r.Includes) > 0 {
@@ -68,24 +55,54 @@ func (c *checker) roles() {
 			}
 			continue
 		}
-		if len(r.Grants) == 0 && len(r.Includes) == 0 {
-			c.add("empty-role", at, "%s holds nothing: give it grants, or includes naming roles it holds everything of", r.ID)
-		}
-		for j, p := range r.Grants {
-			if p == superAdminOnly {
-				c.add("superadmin-only", fmt.Sprintf("%s.grants[%d]", at, j),
-					"%s makes superadmins, who hold every permission, so only superadmin holds it: remove it from %s's grants", p, r.ID)
-				continue
-			}
-			if !slices.Contains(c.permissions, p) {
-				c.add("unknown-permission", fmt.Sprintf("%s.grants[%d]", at, j),
-					"%q is not a declared permission: grant one of %s", p, strings.Join(c.permissions, ", "))
-			}
-		}
+		c.grants(at, r)
 	}
 	if !hasSuper {
 		c.add("superadmin-missing", "roles", `there is no "superadmin" role: declare { "id": "superadmin", "name": "Owner", "start": "/" }, with the name and start you want`)
 	}
+	c.includes()
+	c.cycles()
+}
+
+// identity checks a role's id, name and start, and records it by id.
+func (c *checker) identity(at string, r RoleDecl) {
+	switch {
+	case !roleID.MatchString(r.ID):
+		c.add("bad-role-id", at+".id", "%q is not a role id: use lowercase letters, digits and hyphens, starting with a letter (office-manager)", r.ID)
+	case c.byID[r.ID].ID != "":
+		c.add("duplicate-role", at+".id", "%q is declared twice: give each role its own id", r.ID)
+	default:
+		c.byID[r.ID] = r
+	}
+	if strings.TrimSpace(r.Name) == "" {
+		c.add("missing-name", at+".name", "%s has no name: give it the name people read (\"Office manager\")", r.ID)
+	}
+	if r.Start == "" {
+		c.add("missing-start", at+".start", "%s has no start: name the sidebar entry its holders open on after signing in", r.ID)
+	}
+}
+
+// grants checks what a role other than superadmin holds: something, and only declared permissions
+// superadmin need not keep to itself.
+func (c *checker) grants(at string, r RoleDecl) {
+	if len(r.Grants) == 0 && len(r.Includes) == 0 {
+		c.add("empty-role", at, "%s holds nothing: give it grants, or includes naming roles it holds everything of", r.ID)
+	}
+	for j, p := range r.Grants {
+		path := fmt.Sprintf("%s.grants[%d]", at, j)
+		switch {
+		case p == superAdminOnly:
+			c.add("superadmin-only", path,
+				"%s makes superadmins, who hold every permission, so only superadmin holds it: remove it from %s's grants", p, r.ID)
+		case !slices.Contains(c.permissions, p):
+			c.add("unknown-permission", path,
+				"%q is not a declared permission: grant one of %s", p, strings.Join(c.permissions, ", "))
+		}
+	}
+}
+
+// includes checks every role's includes name a declared role other than superadmin.
+func (c *checker) includes() {
 	others := c.otherIDs()
 	for i, r := range c.f.Roles {
 		for j, inc := range r.Includes {
@@ -98,7 +115,6 @@ func (c *checker) roles() {
 			}
 		}
 	}
-	c.cycles()
 }
 
 // otherIDs is the declared ids but superadmin, sorted.
