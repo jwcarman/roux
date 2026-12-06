@@ -7,7 +7,8 @@ import {
 
 /** The app under test, where the inbox is: roux keeps every email and text there instead of delivering it. */
 export const baseURL = process.env.E2E_BASE_URL ?? "http://localhost:8099";
-export const ownerEmail = process.env.E2E_SUPERADMIN_EMAIL ?? "owner@example.test";
+export const ownerEmail =
+  process.env.E2E_SUPERADMIN_EMAIL ?? "owner@example.test";
 /** What the app is called until the owner renames it: cmd/server/main.go's DisplayName. */
 export const appName = process.env.E2E_APP_NAME ?? "Roux App";
 export const ownerName = process.env.E2E_SUPERADMIN_NAME ?? "Olive Owner";
@@ -163,7 +164,7 @@ export async function signInByLink(
     page.getByRole("heading", { name: /^Sign in to /, level: 1 }),
   ).toBeVisible();
   const seen = await inboxSnapshot(request, address);
-  await page.getByLabel("Email").fill(address);
+  await page.getByRole("textbox", { name: "Email", exact: true }).fill(address);
   const ask = page.getByRole("button", { name: "Email me a link" });
   await ask.click();
   await expect(
@@ -234,9 +235,11 @@ export async function invite(
     .click();
   const seen = await inboxSnapshot(request, email);
   const dialog = await openDialog(page, "Invite user", "Invite a user");
-  await dialog.getByLabel("Name").fill(name);
-  await dialog.getByLabel("Email").fill(email);
-  await dialog.getByLabel("Role").selectOption({ label: role });
+  await dialog.getByRole("textbox", { name: "Name", exact: true }).fill(name);
+  await dialog.getByRole("textbox", { name: "Email", exact: true }).fill(email);
+  await dialog
+    .getByRole("combobox", { name: "Role", exact: true })
+    .selectOption({ label: role });
   await dialog.getByRole("button", { name: "Send invitation" }).click();
   await expect(
     page.getByRole("status").filter({ hasText: "Invitation sent" }),

@@ -38,7 +38,9 @@ test("a passkey is added in Settings, signs the person in, and can be removed", 
   await expect(page.getByText("No passkeys yet.")).toBeVisible();
 
   await page.getByRole("button", { name: "Add a passkey" }).click();
-  await page.getByLabel("Passkey label").fill(label);
+  await page
+    .getByRole("textbox", { name: "Passkey label", exact: true })
+    .fill(label);
   await page.getByRole("button", { name: "Add", exact: true }).click();
   await expect(
     page.getByRole("status").filter({ hasText: "Passkey added" }),

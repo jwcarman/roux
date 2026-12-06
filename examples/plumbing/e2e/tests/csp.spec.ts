@@ -68,7 +68,9 @@ test("the app runs under its Content-Security-Policy without a violation", async
     page.getByRole("heading", { name: "History", level: 3 }),
   ).toBeVisible();
   await page.goto("/settings");
-  await page.getByLabel("Display name").fill(`${ownerName}`);
+  await page
+    .getByRole("textbox", { name: "Display name", exact: true })
+    .fill(`${ownerName}`);
   await page.getByRole("button", { name: "Save profile" }).click();
   await expect(
     page.getByRole("status").filter({ hasText: "Profile saved" }),

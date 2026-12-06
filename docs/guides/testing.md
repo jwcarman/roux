@@ -530,6 +530,13 @@ that needs a bounce calls `bounce(request, address)`, which reports the latest e
 bounced, as the provider's webhook would. Passkeys use Chrome's virtual authenticator (the DevTools `WebAuthn`
 domain). Requests a test intercepts are sign-in's, under `/api/roux/auth`.
 
+Find a field by its role and exact name, as assistive technology does:
+`dialog.getByRole("textbox", { name: "Name", exact: true })`. A text, number, money, date or time
+field is a `textbox`, a search field a `searchbox`, a `Select` a `combobox`, a checkbox a `checkbox`.
+Not `getByLabel`: a required field's label holds its `*` (hidden from assistive technology, so the
+field's name is still "Name"), so `getByLabel("Name", { exact: true })` finds nothing, and
+`getByLabel("Name")` also finds "Display name".
+
 ### The Content-Security-Policy test
 
 roux's browser code runs under a strict policy (`script-src 'self' 'nonce-...'`, no `unsafe-eval`;

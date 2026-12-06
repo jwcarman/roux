@@ -40,27 +40,41 @@ test("the owner schedules a sold job, the plumber checks in and out from a phone
   // A service, a customer and an estimate the customer accepts.
   await nav.getByRole("link", { name: "Price book" }).click();
   const addService = await openDialog(page, "New service", "Add a service");
-  await addService.getByLabel("Name").fill(service);
-  await addService.getByLabel("Price").fill("350");
+  await addService
+    .getByRole("textbox", { name: "Name", exact: true })
+    .fill(service);
+  await addService
+    .getByRole("textbox", { name: "Price", exact: true })
+    .fill("350");
   await addService.getByRole("button", { name: "Add service" }).click();
   await expect(page.getByRole("cell", { name: service })).toBeVisible();
 
   await nav.getByRole("link", { name: "Customers" }).click();
   const addCustomer = await openDialog(page, "New customer", "Add a customer");
-  await addCustomer.getByLabel("Name").fill(customer);
+  await addCustomer
+    .getByRole("textbox", { name: "Name", exact: true })
+    .fill(customer);
   // Sending needs an address: the estimate and the invoice go to the customer by email.
   await addCustomer
-    .getByLabel("Email")
+    .getByRole("textbox", { name: "Email", exact: true })
     .fill(`customer-${Date.now()}@example.test`);
   // And the customer takes texts: the plumber texts them when on the way.
-  await addCustomer.getByLabel("Phone").fill(`614-555-${last4}`);
+  await addCustomer
+    .getByRole("textbox", { name: "Phone", exact: true })
+    .fill(`614-555-${last4}`);
   await addCustomer.getByText("Send texts").click();
   await expect(
     addCustomer.getByRole("checkbox", { name: "Send texts" }),
   ).toBeChecked();
-  await addCustomer.getByLabel("Property address").fill("12 Elm St");
-  await addCustomer.getByLabel("City").fill("Dublin");
-  await addCustomer.getByLabel("Postal code").fill("43017");
+  await addCustomer
+    .getByRole("textbox", { name: "Property address", exact: true })
+    .fill("12 Elm St");
+  await addCustomer
+    .getByRole("textbox", { name: "City", exact: true })
+    .fill("Dublin");
+  await addCustomer
+    .getByRole("textbox", { name: "Postal code", exact: true })
+    .fill("43017");
   await addCustomer.getByRole("button", { name: "Add customer" }).click();
   await page.getByRole("cell", { name: customer }).click();
   const start = await openDialog(page, "New estimate", "Start an estimate");
@@ -86,8 +100,10 @@ test("the owner schedules a sold job, the plumber checks in and out from a phone
     timeZone: "America/New_York",
   }).format(new Date());
   const schedule = await openDialog(page, "Schedule", "Schedule the job");
-  await schedule.getByLabel("Day").fill(today);
-  await schedule.getByLabel("Time").fill("00:30");
+  await schedule.getByRole("textbox", { name: "Day", exact: true }).fill(today);
+  await schedule
+    .getByRole("textbox", { name: "Time", exact: true })
+    .fill("00:30");
   await choose(schedule, "Length", "2 hours");
   await choose(schedule, "Plumber", plumber);
   await schedule.getByRole("button", { name: "Schedule" }).click();
@@ -158,8 +174,8 @@ test("the owner schedules a sold job, the plumber checks in and out from a phone
     .locator("xpath=following-sibling::*[1]");
   const owed = (await balance.innerText()).replace(/[$,]/g, "");
   const pay = await openDialog(page, "Record payment", "Record a payment");
-  await pay.getByLabel("Amount").fill(owed);
-  await pay.getByLabel("Paid on").fill(today);
+  await pay.getByRole("textbox", { name: "Amount", exact: true }).fill(owed);
+  await pay.getByRole("textbox", { name: "Paid on", exact: true }).fill(today);
   await pay.getByRole("button", { name: "Record payment" }).click();
   await expect(pay).toBeHidden();
   await expect(balance).toHaveText("$0.00");

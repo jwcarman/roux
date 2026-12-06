@@ -96,7 +96,7 @@ test("an item added at a time of day is in that hour on the time grid", async ({
   const nav = page.getByRole("navigation", { name: "Main" });
   await nav.getByRole("link", { name: "Items" }).click();
   await page.getByRole("textbox", { name: "New item" }).fill(title);
-  await page.getByLabel("Time").fill("09:30");
+  await page.getByRole("textbox", { name: "Time", exact: true }).fill("09:30");
   await page.getByRole("button", { name: "Add item" }).click();
   await expect(
     page.getByRole("status").filter({ hasText: "Item added" }),

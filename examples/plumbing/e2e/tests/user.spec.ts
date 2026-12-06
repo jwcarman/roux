@@ -31,9 +31,13 @@ test("an invited user signs in by link, sees the directory, and cannot invite", 
     page.getByRole("heading", { name: "Users", level: 2 }),
   ).toBeVisible();
   const dialog = await openDialog(page, "Invite user", "Invite a user");
-  await dialog.getByLabel("Name").fill("Ada Lovelace");
-  await dialog.getByLabel("Email").fill(user);
-  await dialog.getByLabel("Role").selectOption({ label: "Office" });
+  await dialog
+    .getByRole("textbox", { name: "Name", exact: true })
+    .fill("Ada Lovelace");
+  await dialog.getByRole("textbox", { name: "Email", exact: true }).fill(user);
+  await dialog
+    .getByRole("combobox", { name: "Role", exact: true })
+    .selectOption({ label: "Office" });
   await dialog.getByRole("button", { name: "Send invitation" }).click();
   await expect(
     page.getByRole("status").filter({ hasText: "Invitation sent" }),
@@ -115,7 +119,9 @@ test("an invited user signs in by link, sees the directory, and cannot invite", 
   await expect(
     userPage.getByRole("main").getByText(user, { exact: true }),
   ).toBeVisible();
-  await userPage.getByLabel("Display name").fill("Ada King");
+  await userPage
+    .getByRole("textbox", { name: "Display name", exact: true })
+    .fill("Ada King");
   await userPage.getByRole("button", { name: "Save profile" }).click();
   await expect(
     userPage.getByRole("status").filter({ hasText: "Profile saved" }),
@@ -128,7 +134,9 @@ test("an invited user signs in by link, sees the directory, and cannot invite", 
 
   // The owner finds the user under the new name.
   await page.reload();
-  await page.getByLabel("Search users").fill("ada");
+  await page
+    .getByRole("searchbox", { name: "Search users", exact: true })
+    .fill("ada");
   const table = page.getByRole("table", { name: "Users" });
   await expect(
     table.getByRole("cell", { name: "Ada King", exact: true }),

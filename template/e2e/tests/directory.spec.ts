@@ -27,8 +27,12 @@ test("the owner sees their name and sorts the directory by role name", async ({
 
   // A user whose name sorts before the owner's, so only the role sort can put the owner first.
   const dialog = await openDialog(page, "Invite user", "Invite a user");
-  await dialog.getByLabel("Name").fill("Aaron User");
-  await dialog.getByLabel("Email").fill(`aaron-${Date.now()}@example.test`);
+  await dialog
+    .getByRole("textbox", { name: "Name", exact: true })
+    .fill("Aaron User");
+  await dialog
+    .getByRole("textbox", { name: "Email", exact: true })
+    .fill(`aaron-${Date.now()}@example.test`);
   await dialog.getByRole("button", { name: "Send invitation" }).click();
   await expect(
     table.getByRole("cell", { name: "Aaron User", exact: true }),

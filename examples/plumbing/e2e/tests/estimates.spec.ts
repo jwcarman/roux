@@ -29,18 +29,32 @@ test("the owner prices a job for a new customer and the customer accepts it from
 
   await nav.getByRole("link", { name: "Price book" }).click();
   const addService = await openDialog(page, "New service", "Add a service");
-  await addService.getByLabel("Name").fill(service);
-  await addService.getByLabel("Price").fill("200");
+  await addService
+    .getByRole("textbox", { name: "Name", exact: true })
+    .fill(service);
+  await addService
+    .getByRole("textbox", { name: "Price", exact: true })
+    .fill("200");
   await addService.getByRole("button", { name: "Add service" }).click();
   await expect(page.getByRole("cell", { name: service })).toBeVisible();
 
   await nav.getByRole("link", { name: "Customers" }).click();
   const addCustomer = await openDialog(page, "New customer", "Add a customer");
-  await addCustomer.getByLabel("Name").fill(customer);
-  await addCustomer.getByLabel("Email").fill(customerEmail);
-  await addCustomer.getByLabel("Property address").fill("7 Birch Ln");
-  await addCustomer.getByLabel("City").fill("Dublin");
-  await addCustomer.getByLabel("Postal code").fill("43017");
+  await addCustomer
+    .getByRole("textbox", { name: "Name", exact: true })
+    .fill(customer);
+  await addCustomer
+    .getByRole("textbox", { name: "Email", exact: true })
+    .fill(customerEmail);
+  await addCustomer
+    .getByRole("textbox", { name: "Property address", exact: true })
+    .fill("7 Birch Ln");
+  await addCustomer
+    .getByRole("textbox", { name: "City", exact: true })
+    .fill("Dublin");
+  await addCustomer
+    .getByRole("textbox", { name: "Postal code", exact: true })
+    .fill("43017");
   await addCustomer.getByRole("button", { name: "Add customer" }).click();
 
   await page.getByRole("cell", { name: customer }).click();
@@ -84,7 +98,9 @@ test("the owner prices a job for a new customer and the customer accepts it from
   const accepting = customerPage.getByRole("dialog", {
     name: "Accept this estimate",
   });
-  await accepting.getByLabel("Your name").fill(customer);
+  await accepting
+    .getByRole("textbox", { name: "Your name", exact: true })
+    .fill(customer);
   await accepting.getByRole("button", { name: "Accept estimate" }).click();
   await expect(
     customerPage.getByText("Accepted", { exact: true }),
@@ -126,18 +142,32 @@ test("an estimate whose email bounces shows Not delivered", async ({
 
   await nav.getByRole("link", { name: "Price book" }).click();
   const addService = await openDialog(page, "New service", "Add a service");
-  await addService.getByLabel("Name").fill(service);
-  await addService.getByLabel("Price").fill("150");
+  await addService
+    .getByRole("textbox", { name: "Name", exact: true })
+    .fill(service);
+  await addService
+    .getByRole("textbox", { name: "Price", exact: true })
+    .fill("150");
   await addService.getByRole("button", { name: "Add service" }).click();
   await expect(page.getByRole("cell", { name: service })).toBeVisible();
 
   await nav.getByRole("link", { name: "Customers" }).click();
   const addCustomer = await openDialog(page, "New customer", "Add a customer");
-  await addCustomer.getByLabel("Name").fill(customer);
-  await addCustomer.getByLabel("Email").fill(customerEmail);
-  await addCustomer.getByLabel("Property address").fill("3 Ash Ct");
-  await addCustomer.getByLabel("City").fill("Dublin");
-  await addCustomer.getByLabel("Postal code").fill("43017");
+  await addCustomer
+    .getByRole("textbox", { name: "Name", exact: true })
+    .fill(customer);
+  await addCustomer
+    .getByRole("textbox", { name: "Email", exact: true })
+    .fill(customerEmail);
+  await addCustomer
+    .getByRole("textbox", { name: "Property address", exact: true })
+    .fill("3 Ash Ct");
+  await addCustomer
+    .getByRole("textbox", { name: "City", exact: true })
+    .fill("Dublin");
+  await addCustomer
+    .getByRole("textbox", { name: "Postal code", exact: true })
+    .fill("43017");
   await addCustomer.getByRole("button", { name: "Add customer" }).click();
 
   await page.getByRole("cell", { name: customer }).click();

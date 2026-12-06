@@ -6,6 +6,16 @@ All notable changes to this project are documented in this file. The format foll
 
 ## [Unreleased]
 
+### Changed
+
+- `roux new surface` refuses a field that sends an event on a list page by what it is ("the
+  \"Search by name\" TextField sends searchCustomers"), and says to remove the action: a field
+  bound to the query's args refetches the list by itself. It used to call it a button and ask for a
+  command.
+- The template's and the examples' Playwright tests find fields by role and exact name
+  (`getByRole("textbox", { name: "Name", exact: true })`), as the testing guide now says: a required
+  field's label holds its `*`, so `getByLabel` with `exact` finds nothing.
+
 ## [0.19.0] - 2026-12-06
 
 ### Changed

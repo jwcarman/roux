@@ -27,9 +27,11 @@ test("an owner invites, deactivates and reactivates a user, with the history to 
     .click();
   const seen = await inboxSnapshot(request, email);
   const dialog = await openDialog(page, "Invite user", "Invite a user");
-  await dialog.getByLabel("Name").fill(name);
-  await dialog.getByLabel("Email").fill(email);
-  await dialog.getByLabel("Role").selectOption({ label: "Office" });
+  await dialog.getByRole("textbox", { name: "Name", exact: true }).fill(name);
+  await dialog.getByRole("textbox", { name: "Email", exact: true }).fill(email);
+  await dialog
+    .getByRole("combobox", { name: "Role", exact: true })
+    .selectOption({ label: "Office" });
   await dialog.getByRole("button", { name: "Send invitation" }).click();
   await expect(
     page.getByRole("status").filter({ hasText: "Invitation sent" }),
@@ -46,7 +48,9 @@ test("an owner invites, deactivates and reactivates a user, with the history to 
   ).toBeVisible();
 
   // Her name in the directory leads to her page.
-  await page.getByLabel("Search users").fill(tag);
+  await page
+    .getByRole("searchbox", { name: "Search users", exact: true })
+    .fill(tag);
   await page.getByRole("link", { name, exact: true }).click();
   await expect(page.getByRole("heading", { name, level: 2 })).toBeVisible();
   // The Status value (a <dd>), not the history line that says the same word.
@@ -75,7 +79,9 @@ test("an owner invites, deactivates and reactivates a user, with the history to 
 
   // The directory shows her only under Deactivated.
   await page.getByRole("link", { name: "All users" }).click();
-  await page.getByLabel("Search users").fill(tag);
+  await page
+    .getByRole("searchbox", { name: "Search users", exact: true })
+    .fill(tag);
   await expect(page.getByText("No users found.")).toBeVisible();
   await page
     .getByRole("group", { name: "Status" })

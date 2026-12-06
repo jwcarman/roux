@@ -52,11 +52,15 @@ test("the users table keeps its page, sort and search in the URL", async ({
   await expect(page.getByText(/^Showing 2 to 2 of \d+ rows$/)).toBeVisible();
 
   // A search goes into the URL from the first page, and the field shows it after a reload.
-  await page.getByLabel("Search users").fill(tag);
+  await page
+    .getByRole("searchbox", { name: "Search users", exact: true })
+    .fill(tag);
   await expect(page).toHaveURL(new RegExp(`search=${tag}`));
   await expect(page).not.toHaveURL(/pageIndex=/);
   await page.reload();
-  await expect(page.getByLabel("Search users")).toHaveValue(tag);
+  await expect(
+    page.getByRole("searchbox", { name: "Search users", exact: true }),
+  ).toHaveValue(tag);
   await expect(page.getByText(/^Showing 1 to 1 of 2 rows$/)).toBeVisible();
 
   // A filter chip goes into the URL and survives a reload.

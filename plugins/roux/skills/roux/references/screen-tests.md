@@ -98,6 +98,10 @@ for one file). The skill's check script does not run it.
 - It starts nothing: `make services` first (Postgres in Docker), or give `DATABASE_URL` (a database
   on the server; `app_e2e` is made beside it) as a variable, service binding or `.env` line
   (app-setup.md). `cmd/e2eservices` finds it for run.sh.
+- Find a field by role and exact name: `getByRole("textbox", { name: "Name", exact: true })` (text,
+  number, money, date and time fields are `textbox`; search `searchbox`; `Select` `combobox`). Never
+  `getByLabel`: a required label holds its `*`, so an exact match finds nothing and a loose one
+  matches "Display name" too.
 - `make verify`, fastest first: static checks (Go's and the front end's, `npm run typecheck`
   included), the tests (Go, Vitest), `make build`, then the suite. With `DATABASE_URL` and `TEST_DATABASE_URL` set it needs no Docker.
 

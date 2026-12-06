@@ -232,19 +232,27 @@ test("an item added with a cost and when it was finished shows both on its page,
   const title = `Order the venue ${Date.now()}`;
   await openItems(page, request);
   await page.getByRole("textbox", { name: "New item" }).fill(title);
-  await page.getByLabel("Cost").fill("450.50");
-  await page.getByLabel("Finished at").fill("2026-11-25T09:30");
+  await page.getByRole("textbox", { name: "Cost", exact: true }).fill("450.50");
+  await page
+    .getByRole("textbox", { name: "Finished at", exact: true })
+    .fill("2026-11-25T09:30");
   await page.getByRole("button", { name: "Add item" }).click();
   await expect(
     page.getByRole("status").filter({ hasText: "Item added" }),
   ).toBeVisible();
-  await expect(page.getByLabel("Cost")).toHaveValue("");
+  await expect(
+    page.getByRole("textbox", { name: "Cost", exact: true }),
+  ).toHaveValue("");
 
   await page.getByRole("textbox", { name: "Search" }).fill(title);
   await dataRows(page)
     .filter({ hasText: title })
     .getByRole("link", { name: title })
     .click();
-  await expect(page.getByLabel("Cost")).toHaveValue("450.50");
-  await expect(page.getByLabel("Finished at")).toHaveValue("2026-11-25T09:30");
+  await expect(
+    page.getByRole("textbox", { name: "Cost", exact: true }),
+  ).toHaveValue("450.50");
+  await expect(
+    page.getByRole("textbox", { name: "Finished at", exact: true }),
+  ).toHaveValue("2026-11-25T09:30");
 });
