@@ -187,10 +187,28 @@ func (l listPage) surface() []byte {
 		{"pageIndex", at("/" + l.args() + "/pageIndex")},
 		{"sortBy", at("/" + l.args() + "/sortBy")},
 		{"sortDirection", at("/" + l.args() + "/sortDirection")},
-		{"emptyText", "No " + strings.ToLower(wordsOf(name)) + " yet"},
+		{"emptyText", l.emptyText()},
 		{"columns", columns},
 	})
 	return surfaceOf(name, components)
+}
+
+// emptyText is what the table says with no rows: that there are none yet, or, while a search is typed,
+// that nothing matches it. "Has text" is required(...): web_core reads text itself as never true.
+func (l listPage) emptyText() any {
+	words := strings.ToLower(wordsOf(l.query.Name))
+	none := "No " + words + " yet"
+	if !l.query.Search {
+		return none
+	}
+	search := "/" + l.args() + "/search"
+	return []obj{
+		{
+			{"if", obj{{"@call", "required"}, {"args", obj{{"value", at(search)}}}}},
+			{"then", obj{{"@call", "formatString"}, {"args", obj{{"value", "No " + words + " match \"${" + search + "}\""}}}}},
+		},
+		{{"then", none}},
+	}
 }
 
 func (l listPage) binding() string {

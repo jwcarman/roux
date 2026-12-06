@@ -125,7 +125,27 @@
       "sortDirection": {
         "@path": "/labelsArgs/sortDirection"
       },
-      "emptyText": "No labels yet",
+      "emptyText": [
+        {
+          "if": {
+            "@call": "required",
+            "args": {
+              "value": {
+                "@path": "/labelsArgs/search"
+              }
+            }
+          },
+          "then": {
+            "@call": "formatString",
+            "args": {
+              "value": "No labels match \"${/labelsArgs/search}\""
+            }
+          }
+        },
+        {
+          "then": "No labels yet"
+        }
+      ],
       "columns": [
         {
           "header": "Name",

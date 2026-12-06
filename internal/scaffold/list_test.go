@@ -1,6 +1,8 @@
 package scaffold
 
 import (
+	"bytes"
+	"encoding/json"
 	"flag"
 	"os"
 	"path"
@@ -177,5 +179,52 @@ func TestAListAlreadyInTheSidebarLeavesAppJSONAsItIs(t *testing.T) {
 	missing := func(string) ([]byte, bool) { return nil, false }
 	if _, err := New(labels(t), Request{Route: "/labels", Query: "labels", Existing: missing}); err == nil || !strings.Contains(err.Error(), "no app.json") {
 		t.Errorf("no app.json: %v", err)
+	}
+}
+
+// emptyTextOf is the list table's emptyText, as JSON.
+func emptyTextOf(t *testing.T, page Page) string {
+	t.Helper()
+	var surface struct {
+		Components []map[string]json.RawMessage `json:"components"`
+	}
+	if err := json.Unmarshal([]byte(contentOf(t, page, "labels.surface.json")), &surface); err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range surface.Components {
+		if string(c["id"]) == `"table"` {
+			var compact bytes.Buffer
+			if err := json.Compact(&compact, c["emptyText"]); err != nil {
+				t.Fatal(err)
+			}
+			return compact.String()
+		}
+	}
+	t.Fatal("no table")
+	return ""
+}
+
+func TestAListWithSearchSaysWhenNothingMatches(t *testing.T) {
+	page, err := New(labels(t), Request{Route: "/labels", Query: "labels"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := `[{"if":{"@call":"required","args":{"value":{"@path":"/labelsArgs/search"}}},` +
+		`"then":{"@call":"formatString","args":{"value":"No labels match \"${/labelsArgs/search}\""}}},` +
+		`{"then":"No labels yet"}]`
+	if got := emptyTextOf(t, page); got != want {
+		t.Errorf("emptyText is\n%s\nnot\n%s", got, want)
+	}
+}
+
+func TestAListWithoutSearchSaysOnlyThatThereAreNone(t *testing.T) {
+	set := labels(t)
+	set.Features[0].Queries[0].Search = false
+	page, err := New(set, Request{Route: "/labels", Query: "labels"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := emptyTextOf(t, page); got != `"No labels yet"` {
+		t.Errorf("emptyText is %s, not \"No labels yet\"", got)
 	}
 }
