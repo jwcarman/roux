@@ -90,7 +90,7 @@
       },
       "options": [
         {
-          "value": "anyone",
+          "value": "",
           "label": "Anyone"
         },
         {
@@ -113,7 +113,7 @@
       },
       "options": [
         {
-          "value": "all",
+          "value": "",
           "label": "Any time"
         },
         {
@@ -314,7 +314,53 @@
       "sortDirection": {
         "@path": "/itemsArgs/sortDirection"
       },
-      "emptyText": "No items yet",
+      "emptyText": [
+        {
+          "if": {
+            "@call": "or",
+            "args": {
+              "values": [
+                {
+                  "@call": "required",
+                  "args": {
+                    "value": {
+                      "@path": "/itemsArgs/search"
+                    }
+                  }
+                },
+                {
+                  "@call": "required",
+                  "args": {
+                    "value": {
+                      "@path": "/itemsArgs/when"
+                    }
+                  }
+                },
+                {
+                  "@call": "required",
+                  "args": {
+                    "value": {
+                      "@path": "/itemsArgs/status"
+                    }
+                  }
+                },
+                {
+                  "@call": "required",
+                  "args": {
+                    "value": {
+                      "@path": "/itemsArgs/assignee"
+                    }
+                  }
+                }
+              ]
+            }
+          },
+          "then": "No items match these filters"
+        },
+        {
+          "then": "No items yet"
+        }
+      ],
       "columns": [
         {
           "header": "Day",

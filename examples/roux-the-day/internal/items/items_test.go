@@ -226,7 +226,7 @@ func TestListFilters(t *testing.T) {
 	f := listFixture(t)
 	for query, want := range map[string][]string{
 		"":                               {"Last week", "Yesterday", "Done yesterday", "Today", "Sunday", "Next Monday"},
-		"?when=all":                      {"Last week", "Yesterday", "Done yesterday", "Today", "Sunday", "Next Monday"},
+		"?when=":                         {"Last week", "Yesterday", "Done yesterday", "Today", "Sunday", "Next Monday"},
 		"?when=overdue":                  {"Last week", "Yesterday"},
 		"?when=today":                    {"Today"},
 		"?when=week":                     {"Yesterday", "Done yesterday", "Today", "Sunday"},
@@ -288,7 +288,7 @@ func TestListRefusesAnUnknownWhenStatusOrAssignee(t *testing.T) {
 	for query, field := range map[string]string{
 		"?when=tomorrow":                      "when",
 		"?status=closed":                      "status",
-		"?assignee=" + uuid.NewString():       "assignee", // anyone or me, not a person
+		"?assignee=" + uuid.NewString():       "assignee", // me, not a person
 		"?sortBy=PRICE":                       "sortBy",
 		"?search=" + strings.Repeat("x", 201): "search",
 		"?from=soon":                          "from",

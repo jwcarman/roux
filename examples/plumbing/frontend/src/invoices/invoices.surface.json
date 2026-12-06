@@ -142,7 +142,37 @@
       "sortDirection": {
         "@path": "/invoicesArgs/sortDirection"
       },
-      "emptyText": "No invoices yet: make one from a job that is done",
+      "emptyText": [
+        {
+          "if": {
+            "@call": "or",
+            "args": {
+              "values": [
+                {
+                  "@call": "required",
+                  "args": {
+                    "value": {
+                      "@path": "/invoicesArgs/search"
+                    }
+                  }
+                },
+                {
+                  "@call": "required",
+                  "args": {
+                    "value": {
+                      "@path": "/invoicesArgs/status"
+                    }
+                  }
+                }
+              ]
+            }
+          },
+          "then": "No invoices match these filters"
+        },
+        {
+          "then": "No invoices yet: make one from a job that is done"
+        }
+      ],
       "columns": [
         {
           "header": "Invoice",

@@ -32,19 +32,18 @@ func (f *fx) rows(query string) (titles, statuses []string) {
 func TestItemsQueryFiltersByWhenStatusAndAssignee(t *testing.T) {
 	f := listFixture(t)
 	for query, want := range map[string][]string{
-		"":                                 {"Last week", "Yesterday", "Done yesterday", "Today", "Sunday", "Next Monday"},
-		"?when=all&status=&assignee=":      {"Last week", "Yesterday", "Done yesterday", "Today", "Sunday", "Next Monday"},
-		"?when=overdue":                    {"Last week", "Yesterday"},
-		"?when=today":                      {"Today"},
-		"?when=week":                       {"Yesterday", "Done yesterday", "Today", "Sunday"},
-		"?status=done":                     {"Done yesterday"},
-		"?status=open&when=week":           {"Yesterday", "Today", "Sunday"},
-		"?assignee=anyone":                 {"Last week", "Yesterday", "Done yesterday", "Today", "Sunday", "Next Monday"},
-		"?assignee=me":                     {"Last week", "Yesterday", "Done yesterday", "Sunday", "Next Monday"},
-		"?search=yesterday":                {"Yesterday", "Done yesterday"},
-		"?when=overdue&status=done":        {},
-		"?sortBy=TITLE&search=yesterday":   {"Done yesterday", "Yesterday"},
-		"?pageSize=2&pageIndex=1&when=all": {"Done yesterday", "Today"},
+		"":                               {"Last week", "Yesterday", "Done yesterday", "Today", "Sunday", "Next Monday"},
+		"?when=&status=&assignee=":       {"Last week", "Yesterday", "Done yesterday", "Today", "Sunday", "Next Monday"},
+		"?when=overdue":                  {"Last week", "Yesterday"},
+		"?when=today":                    {"Today"},
+		"?when=week":                     {"Yesterday", "Done yesterday", "Today", "Sunday"},
+		"?status=done":                   {"Done yesterday"},
+		"?status=open&when=week":         {"Yesterday", "Today", "Sunday"},
+		"?assignee=me":                   {"Last week", "Yesterday", "Done yesterday", "Sunday", "Next Monday"},
+		"?search=yesterday":              {"Yesterday", "Done yesterday"},
+		"?when=overdue&status=done":      {},
+		"?sortBy=TITLE&search=yesterday": {"Done yesterday", "Yesterday"},
+		"?pageSize=2&pageIndex=1&when=":  {"Done yesterday", "Today"},
 	} {
 		got, _ := f.rows(query)
 		if !slices.Equal(got, want) {

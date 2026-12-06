@@ -65,7 +65,7 @@ describe("/week", () => {
     expect(latest()).toEqual({
       from: "2026-11-29",
       to: "2026-12-05",
-      assignee: "anyone",
+      assignee: "",
       pageIndex: "0",
       pageSize: "100",
     });

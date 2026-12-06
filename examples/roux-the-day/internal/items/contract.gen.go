@@ -37,9 +37,9 @@ const (
 
 // What a violation says about a choice, in the browser's words.
 const (
-	mustBeOneOfAllOverdueTodayWeek = "Must be one of all, overdue, today, week"
-	mustBeOneOfOpenDone            = "Must be one of open, done"
-	mustBeOneOfAnyoneMe            = "Must be one of anyone, me"
+	mustBeOneOfOverdueTodayWeek = "Must be one of overdue, today, week"
+	mustBeOneOfOpenDone         = "Must be one of open, done"
+	mustBeOneOfMe               = "Must be one of me"
 )
 
 // ItemRowStatus is ItemRow's status: one of Open, Done.
@@ -151,11 +151,10 @@ type Deleted struct {
 	ID uuid.UUID `json:"id" db:"id"`
 }
 
-// ItemsArgsWhen is ItemsArgs's when: one of all, overdue, today, week.
+// ItemsArgsWhen is ItemsArgs's when: one of overdue, today, week.
 type ItemsArgsWhen string
 
 const (
-	ItemsArgsWhenAll     ItemsArgsWhen = "all"
 	ItemsArgsWhenOverdue ItemsArgsWhen = "overdue"
 	ItemsArgsWhenToday   ItemsArgsWhen = "today"
 	ItemsArgsWhenWeek    ItemsArgsWhen = "week"
@@ -169,12 +168,11 @@ const (
 	ItemsArgsStatusDone ItemsArgsStatus = "done"
 )
 
-// ItemsArgsAssignee is ItemsArgs's assignee: one of anyone, me.
+// ItemsArgsAssignee is ItemsArgs's assignee: one of me.
 type ItemsArgsAssignee string
 
 const (
-	ItemsArgsAssigneeAnyone ItemsArgsAssignee = "anyone"
-	ItemsArgsAssigneeMe     ItemsArgsAssignee = "me"
+	ItemsArgsAssigneeMe ItemsArgsAssignee = "me"
 )
 
 // ItemsArgs are the items endpoint's args.
@@ -187,9 +185,9 @@ type ItemsArgs struct {
 }
 
 type itemsArgsWire struct {
-	When     string `query:"when" oneof:"all,overdue,today,week"`
+	When     string `query:"when" oneof:"overdue,today,week"`
 	Status   string `query:"status" oneof:"open,done"`
-	Assignee string `query:"assignee" oneof:"anyone,me"`
+	Assignee string `query:"assignee" oneof:"me"`
 	From     string `query:"from"`
 	To       string `query:"to"`
 }
@@ -212,8 +210,8 @@ func (w itemsArgsWire) parse() (ItemsArgs, error) {
 func (w itemsArgsWire) parseWhen(a *ItemsArgs) []problem.Violation {
 	var bad []problem.Violation
 	if s := strings.TrimSpace(w.When); s != "" {
-		if v := ItemsArgsWhen(s); !slices.Contains([]ItemsArgsWhen{ItemsArgsWhenAll, ItemsArgsWhenOverdue, ItemsArgsWhenToday, ItemsArgsWhenWeek}, v) {
-			bad = append(bad, problem.Violation{Field: "when", Message: mustBeOneOfAllOverdueTodayWeek})
+		if v := ItemsArgsWhen(s); !slices.Contains([]ItemsArgsWhen{ItemsArgsWhenOverdue, ItemsArgsWhenToday, ItemsArgsWhenWeek}, v) {
+			bad = append(bad, problem.Violation{Field: "when", Message: mustBeOneOfOverdueTodayWeek})
 		} else {
 			a.When = &v
 		}
@@ -238,8 +236,8 @@ func (w itemsArgsWire) parseStatus(a *ItemsArgs) []problem.Violation {
 func (w itemsArgsWire) parseAssignee(a *ItemsArgs) []problem.Violation {
 	var bad []problem.Violation
 	if s := strings.TrimSpace(w.Assignee); s != "" {
-		if v := ItemsArgsAssignee(s); !slices.Contains([]ItemsArgsAssignee{ItemsArgsAssigneeAnyone, ItemsArgsAssigneeMe}, v) {
-			bad = append(bad, problem.Violation{Field: "assignee", Message: mustBeOneOfAnyoneMe})
+		if v := ItemsArgsAssignee(s); !slices.Contains([]ItemsArgsAssignee{ItemsArgsAssigneeMe}, v) {
+			bad = append(bad, problem.Violation{Field: "assignee", Message: mustBeOneOfMe})
 		} else {
 			a.Assignee = &v
 		}

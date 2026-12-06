@@ -43,9 +43,9 @@
       "permission": "items.read",
       "dependsOn": ["itemsChanged"],
       "args": {
-        "when": { "choice": ["all", "overdue", "today", "week"], "optional": true },
+        "when": { "choice": ["overdue", "today", "week"], "optional": true },
         "status": { "choice": ["open", "done"], "optional": true },
-        "assignee": { "choice": ["anyone", "me"], "optional": true },
+        "assignee": { "choice": ["me"], "optional": true },
         "from": "date?",
         "to": "date?"
       },

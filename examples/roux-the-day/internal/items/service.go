@@ -26,7 +26,6 @@ type Service struct {
 type When string
 
 const (
-	Anytime  When = "all"
 	Overdue  When = "overdue" // open, and before today
 	Today    When = "today"
 	ThisWeek When = "week" // Monday to Sunday

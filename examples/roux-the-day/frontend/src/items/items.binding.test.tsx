@@ -78,9 +78,9 @@ describe("the items surface", () => {
     expect(openCount()).toBe("1");
     expect(latest()).toEqual({
       search: "",
-      when: "all",
+      when: "",
       status: "",
-      assignee: "anyone",
+      assignee: "",
       pageIndex: "0",
       sortBy: "DAY",
       sortDirection: "ASC",

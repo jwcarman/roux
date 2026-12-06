@@ -78,9 +78,9 @@ export interface ItemRow {
 }
 
 export interface ItemsArgs {
-  when?: "all" | "overdue" | "today" | "week";
+  when?: "overdue" | "today" | "week";
   status?: "open" | "done";
-  assignee?: "anyone" | "me";
+  assignee?: "me";
   from?: string;
   to?: string;
 }

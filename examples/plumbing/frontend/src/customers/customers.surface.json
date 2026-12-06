@@ -35,7 +35,27 @@
       "sortDirection": {
         "@path": "/customersArgs/sortDirection"
       },
-      "emptyText": "No customers yet",
+      "emptyText": [
+        {
+          "if": {
+            "@call": "required",
+            "args": {
+              "value": {
+                "@path": "/customersArgs/search"
+              }
+            }
+          },
+          "then": {
+            "@call": "formatString",
+            "args": {
+              "value": "No customers match \"${/customersArgs/search}\""
+            }
+          }
+        },
+        {
+          "then": "No customers yet"
+        }
+      ],
       "columns": [
         {
           "header": "Name",

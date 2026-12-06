@@ -110,12 +110,12 @@ test("the owner adds an item for today, sees the counts move, and finds it by se
     "aria-pressed",
     "false",
   );
-  await expect(page.getByText("No items yet")).toBeVisible();
+  await expect(page.getByText("No items match these filters")).toBeVisible();
   await chip("When", "Today").click();
   await expect(row).toHaveCount(1);
   await chip("Status", "Done").click();
   await expect(chip("Status", "Done")).toHaveAttribute("aria-pressed", "true");
-  await expect(page.getByText("No items yet")).toBeVisible();
+  await expect(page.getByText("No items match these filters")).toBeVisible();
   await chip("Status", "Open").click();
   await expect(row).toHaveCount(1);
   await expect(row.getByRole("cell", { name: "All day" })).toBeVisible();

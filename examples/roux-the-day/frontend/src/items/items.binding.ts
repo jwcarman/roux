@@ -5,9 +5,9 @@ import type { ItemsSurfaceData, ItemsSurfaceEvents } from "./items.surface.gen";
 /** The list's filters, page and sort: every day, any status, anyone's, by day. */
 const FIRST_ARGS = {
   search: "",
-  when: "all",
+  when: "",
   status: "",
-  assignee: "anyone",
+  assignee: "",
   pageIndex: 0,
   sortBy: "DAY",
   sortDirection: "ASC",

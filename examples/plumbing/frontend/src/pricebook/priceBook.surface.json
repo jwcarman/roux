@@ -62,7 +62,27 @@
       "sortDirection": {
         "@path": "/priceItemsArgs/sortDirection"
       },
-      "emptyText": "No items",
+      "emptyText": [
+        {
+          "if": {
+            "@call": "required",
+            "args": {
+              "value": {
+                "@path": "/priceItemsArgs/search"
+              }
+            }
+          },
+          "then": {
+            "@call": "formatString",
+            "args": {
+              "value": "No items match \"${/priceItemsArgs/search}\""
+            }
+          }
+        },
+        {
+          "then": "No items"
+        }
+      ],
       "columns": [
         {
           "header": "Service",

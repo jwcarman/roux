@@ -10,7 +10,7 @@ export const weekBinding = bind<WeekSurfaceData, WeekSurfaceEvents>(({ d, query,
     week: url("week", ""),
     view: url("view", "week"),
     layout: url("layout", "stacked"),
-    whose: url("whose", "anyone"),
+    whose: url("whose", ""),
   },
   events: {},
 }));

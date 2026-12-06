@@ -69,7 +69,37 @@
       "sortDirection": {
         "@path": "/estimatesArgs/sortDirection"
       },
-      "emptyText": "No estimates yet: start one from a customer's page",
+      "emptyText": [
+        {
+          "if": {
+            "@call": "or",
+            "args": {
+              "values": [
+                {
+                  "@call": "required",
+                  "args": {
+                    "value": {
+                      "@path": "/estimatesArgs/search"
+                    }
+                  }
+                },
+                {
+                  "@call": "required",
+                  "args": {
+                    "value": {
+                      "@path": "/estimatesArgs/status"
+                    }
+                  }
+                }
+              ]
+            }
+          },
+          "then": "No estimates match these filters"
+        },
+        {
+          "then": "No estimates yet: start one from a customer's page"
+        }
+      ],
       "columns": [
         {
           "header": "Estimate",
