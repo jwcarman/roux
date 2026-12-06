@@ -6,6 +6,8 @@ All notable changes to this project are documented in this file. The format foll
 
 ## [Unreleased]
 
+## [0.19.0] - 2026-12-06
+
 ### Changed
 
 - **Breaking: roles and the sidebar are in `app.json`.** One file at the app's root declares the app's
@@ -1349,7 +1351,8 @@ First release: the contracts every roux application shares, on both the Java and
 - Java 25 and Spring Boot 4.1.
 - React, Chakra UI and the TanStack libraries are peer dependencies of `@jwcarman/roux-web`.
 
-[Unreleased]: https://github.com/jwcarman/roux/compare/v0.18.0...HEAD
+[Unreleased]: https://github.com/jwcarman/roux/compare/v0.19.0...HEAD
+[0.19.0]: https://github.com/jwcarman/roux/releases/tag/v0.19.0
 [0.18.0]: https://github.com/jwcarman/roux/releases/tag/v0.18.0
 [0.17.0]: https://github.com/jwcarman/roux/releases/tag/v0.17.0
 [0.16.0]: https://github.com/jwcarman/roux/releases/tag/v0.16.0
