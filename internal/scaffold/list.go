@@ -87,7 +87,7 @@ func list(set contract.Set, req Request, things, param string) (Page, error) {
 		}
 	}
 	page.Next = []string{
-		"cd frontend && npm run surfaces",
+		"cd frontend && npm run surfaces && npm run build (TanStack Router adds the page to routeTree.gen.ts)",
 		sidebar,
 		"go tool roux generate (app.gen.ts), then the gates: npm run lint && npm run coverage && npm run build",
 	}

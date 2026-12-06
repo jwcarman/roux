@@ -19,7 +19,8 @@ page; `<Surface>` renders it in a route. The example is `feature.md`'s `labels`.
 ### 1. The pages: `go tool roux new surface`
 
 Write each list and record page with the generator, never by hand: it draws them the roux way and
-writes the route and its route test. Then generate the surfaces' types:
+writes the route and its route test. Then generate the surfaces' types, and build, so TanStack
+Router puts the new pages in `routeTree.gen.ts`:
 
 <!-- run: . -->
 ```bash
@@ -29,11 +30,12 @@ go tool roux new surface '/labels/$labelId' --lookup label --command editLabel
 
 <!-- run: frontend -->
 ```bash
-npm run surfaces
+npm run surfaces && npm run build
 ```
 
 - `/labels` (`--query`, optional add `--command`) writes `frontend/src/labels/labels.surface.json`,
-  `labels.binding.ts`, `frontend/src/routes/_signedIn/labels/index.tsx` and `-index.test.tsx`.
+  `labels.binding.ts`, `frontend/src/routes/_signedIn/labels/index.tsx` and `-index.test.tsx`, and
+  adds the page's sidebar entry to `app.json` (step 2).
 - `'/labels/$labelId'` (`--lookup`, optional edit `--command`) writes `label.surface.json`,
   `label.binding.ts`, `$labelId.tsx` and `-$labelId.test.tsx`. Quote a route with a `$`.
 - On a refusal, do what it names: a query with no sorts, or a query arg the route lacks (draw that
@@ -47,21 +49,30 @@ npm run surfaces
   each input by its name from one path (`/draft/<input>`). On a refusal, change what it names (the
   surface's word, or the contract's command name, then `make generate`) and run it again.
 
-### 2. The nav entry: `frontend/src/shell/nav.ts`
+### 2. The sidebar entry: `app.json`
 
-One entry; `icon` from `react-icons/lu` only, `permission` the one the route checks:
+`go tool roux new surface` added the list page to `app.json`'s `nav`, after the last entry, with
+icon `list`, the query's `permission` and a stand-in description. Make the icon fit (a Lucide icon
+by Lucide's own name, lowercase with hyphens) and the description say what the page is for, in one
+sentence; move the entry where it belongs in the sidebar:
 
-<!-- fragment: nav -->
-```ts
-import { LuHouse, LuPalette, LuTag, LuUsers } from "react-icons/lu"; // LuTag added to nav.ts's one icon import
-
+<!-- fragment: app-json-nav -->
+```json
 {
-  label: "Labels",
-  to: "/labels",
-  icon: LuTag,
-  permission: "labels.read",
-  description: "The tags an item can carry.",
-},
+  "label": "Labels",
+  "to": "/labels",
+  "icon": "tag",
+  "permission": "labels.read",
+  "description": "The tags an item can carry."
+}
+```
+
+Then regenerate `app.gen.ts` (the build above put the page in `routeTree.gen.ts`, which
+`go tool roux generate` checks the entry against):
+
+<!-- run: . -->
+```bash
+go tool roux generate
 ```
 
 ## Adding a field to an existing page

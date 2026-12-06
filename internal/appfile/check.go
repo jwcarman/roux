@@ -149,7 +149,7 @@ func (c *checker) nav() {
 		case strings.Contains(e.To, "$"):
 			c.add("nav-record-page", at+".to", "%q is a record page (it has a path parameter): the sidebar lists pages, such as the list the record is in", e.To)
 		case c.routes != nil && !slices.Contains(c.routes, e.To):
-			c.add("nav-unknown-route", at+".to", "%q is not a page of the app: use one of %s, or make the page first (go tool roux new surface)", e.To, strings.Join(c.pages(), ", "))
+			c.add("nav-unknown-route", at+".to", "%q is not a page of the app: use one of %s, or make the page first (go tool roux new surface), then cd frontend && npm run build, so TanStack Router lists it in routeTree.gen.ts", e.To, strings.Join(c.pages(), ", "))
 		}
 		tos[e.To] = true
 		if !iconName.MatchString(e.Icon) {

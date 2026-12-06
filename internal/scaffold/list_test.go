@@ -139,7 +139,7 @@ func TestListNextSteps(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := []string{
-		"cd frontend && npm run surfaces",
+		"cd frontend && npm run surfaces && npm run build (TanStack Router adds the page to routeTree.gen.ts)",
 		`app.json: the Labels sidebar entry has icon "list" and a stand-in description; change both to fit (a Lucide icon name, one sentence)`,
 		"go tool roux generate (app.gen.ts), then the gates: npm run lint && npm run coverage && npm run build",
 	}

@@ -126,7 +126,7 @@ func TestNewSurfaceWritesAListPageAndSaysWhatIsNext(t *testing.T) {
 	for _, want := range []string{
 		"wrote frontend/src/labels/labels.surface.json",
 		"wrote frontend/src/routes/_signedIn/labels/-index.test.tsx",
-		"next: cd frontend && npm run surfaces",
+		"next: cd frontend && npm run surfaces && npm run build",
 	} {
 		if !strings.Contains(out.String(), want) {
 			t.Errorf("out lacks %q:\n%s", want, out.String())

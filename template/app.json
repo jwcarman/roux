@@ -1,0 +1,24 @@
+{
+  "name": "Roux App",
+  "roles": [
+    { "id": "superadmin", "name": "Owner", "start": "/" },
+    { "id": "user", "name": "Team member", "grants": ["users.read"], "start": "/" }
+  ],
+  "nav": [
+    { "label": "Home", "to": "/", "icon": "house", "description": "A welcome page." },
+    {
+      "label": "Users",
+      "to": "/users",
+      "icon": "users",
+      "permission": "users.read",
+      "description": "Who can use the app and what they may do."
+    },
+    {
+      "label": "Appearance",
+      "to": "/appearance",
+      "icon": "palette",
+      "permission": "theme.manage",
+      "description": "The app's colours, corners and font."
+    }
+  ]
+}

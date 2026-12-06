@@ -136,6 +136,8 @@ func TestRefusals(t *testing.T) {
 			func(t *testing.T) string { return edit(t, `"start": "/today"`, `"start": "/jobs"`) }},
 		{"nav to unknown route", "nav-unknown-route", "nav[3].to", "/dashboard, /jobs",
 			func(t *testing.T) string { return edit(t, `"to": "/jobs"`, `"to": "/jbos"`) }},
+		{"nav to a page the route tree does not list yet", "nav-unknown-route", "nav[3].to", "npm run build",
+			func(t *testing.T) string { return edit(t, `"to": "/jobs"`, `"to": "/jbos"`) }},
 		{"nav to a record page", "nav-record-page", "nav[3].to", "record",
 			func(t *testing.T) string { return edit(t, `"to": "/jobs"`, `"to": "/jobs/$jobId"`) }},
 		{"nav unknown permission", "nav-unknown-permission", "nav[3].permission", "jobs.read, jobs.work",

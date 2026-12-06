@@ -49,23 +49,13 @@ select l.id, l.name, l.colour, l.version,
        u.display_name as created_by_name
   from label l
   join roux_user u on u.id = l.created_by;
-
--- Every member may see the labels; only an owner may add and change them.
-insert into roux_role_permission (role_id, permission)
-select r.id, 'labels.read' from roux_role r where r.name in ('USER', 'OWNER')
-on conflict do nothing;
-
-insert into roux_role_permission (role_id, permission)
-select r.id, 'labels.manage' from roux_role r where r.name = 'OWNER'
-on conflict do nothing;
 ```
 
 - Files run in name order, each once, in its own transaction. A later change is a new file
   (`002_label_order.sql`).
 - The `check` repeats the contract's `max`; the unique index guards the race the service's own
   check cannot see (roux answers it `409`).
-- The grants are by role **name**, never id. Grant to `OWNER` every permission; to `USER` (the app's
-  role) what members may do.
+- No grants here: who holds a permission is `app.json`'s (step 6), never SQL.
 
 ### 2. The contract: `internal/labels/labels.contract.json`
 
@@ -137,17 +127,8 @@ Go that implements it is checked by the compiler.
 }
 ```
 
-<!-- run: . -->
-```bash
-make generate
-```
+`make generate` turns it into Go and TypeScript once the package exists (step 3).
 
-- It writes `internal/labels/contract.gen.go` (the permission constants `LabelsRead`,
-  `LabelsManage` and `Permissions`; the event `LabelsChanged`; the types; the args `LabelsArgs`; the
-  sorts `LabelsSortName`...; each command's checked input `AddLabel`, `EditLabel`; the `Handlers`
-  interface and `Endpoints`), `frontend/src/contract.gen.ts` and `frontend/src/permissions.gen.ts`.
-  Commit them; never open or edit them. `go doc ./internal/labels Handlers` prints the methods step 4
-  writes.
 - The contract's shape and limits are checked before your code runs, each a `400` under its field:
   a required member missing, text blank once trimmed, a choice outside its words, text over its
   `max`. Text arrives trimmed; an optional one left blank is `nil`. The browser's forms check the
@@ -189,7 +170,7 @@ type Module struct {
 func (Module) Name() string { return "labels" }
 
 func (Module) Migrations() []pgdb.Migration {
-	return []pgdb.Migration{{Name: "labels", FS: migrations, Dir: "migrations", After: []string{"roux-users", "app-roles"}}}
+	return []pgdb.Migration{{Name: "labels", FS: migrations, Dir: "migrations", After: []string{"roux-users"}}}
 }
 
 func (m Module) Mount(_ context.Context, k *app.Kit) error {
@@ -202,8 +183,21 @@ func (m Module) Mount(_ context.Context, k *app.Kit) error {
 }
 ```
 
-- `After` must name `app-roles` (the migration that creates `USER`): without it the grant to `USER`
-  may run first, finds no role, and grants nothing, silently.
+- `After` names `roux-users`: the view joins `roux_user`.
+
+Now generate the contract's code (the generator needs the package beside the contract):
+
+<!-- run: . -->
+```bash
+make generate
+```
+
+- It writes `internal/labels/contract.gen.go` (the permission constants `LabelsRead`,
+  `LabelsManage` and `Permissions`; the event `LabelsChanged`; the types; the args `LabelsArgs`; the
+  sorts `LabelsSortName`...; each command's checked input `AddLabel`, `EditLabel`; the `Handlers`
+  interface and `Endpoints`), `frontend/src/contract.gen.ts` and `frontend/src/permissions.gen.ts`.
+  Commit them; never open or edit them. `go doc ./internal/labels Handlers` prints the methods step 4
+  writes.
 
 <!-- file: internal/labels/service.go -->
 ```go
@@ -380,19 +374,20 @@ import (
 	"testing"
 
 	"github.com/jwcarman/roux/authn/authntest"
+	"github.com/jwcarman/roux/authz"
 	"github.com/jwcarman/roux/cqrs"
 	"github.com/jwcarman/roux/rouxtest"
 
 	"roux-app/internal/labels"
 )
 
-// setup is the labels' endpoints over a database of the test's own, with Olive (OWNER) and Ada (USER) signed in.
+// setup is the labels' endpoints over a database of the test's own, with Olive (superadmin) and Ada (user) signed in.
 func setup(t *testing.T) (owner, user *authntest.Browser) {
 	t.Helper()
-	a := rouxtest.New(t, rouxtest.Roles("USER"), cqrs.Module{}, labels.Module{})
+	a := rouxtest.New(t, cqrs.Module{}, labels.Module{})
 	cqrs.Mount(a.Kit(), labels.Endpoints(labels.Service{Clock: a.Clock.Now})...)
 	a.Serve()
-	return a.SignedIn(a.Person("Olive Owner", "OWNER")), a.SignedIn(a.Person("Ada Lovelace", "USER"))
+	return a.SignedIn(a.Person("Olive Owner", authz.SuperAdmin)), a.SignedIn(a.Person("Ada Lovelace", "user"))
 }
 
 // names is the names on the labels query's page, as b sees it.
@@ -428,7 +423,7 @@ func TestAnOwnerAddsALabelThatEveryoneSees(t *testing.T) {
 
 func TestOnlyAnOwnerAddsLabels(t *testing.T) {
 	_, user := setup(t)
-	user.Post("/api/commands/addLabel", add("Waiting", "yellow")).Want(t, 403, "a USER")
+	user.Post("/api/commands/addLabel", add("Waiting", "yellow")).Want(t, 403, "a team member")
 }
 
 func TestALabelNeedsANameAndAColourItKnows(t *testing.T) {
@@ -488,7 +483,7 @@ func TestAnOwnerEditsALabelFromTheVersionTheyLoaded(t *testing.T) {
 		t.Fatalf("label %+v", got)
 	}
 	edit := map[string]any{"id": id, "name": "Soon", "colour": "yellow", "version": 0}
-	user.Post("/api/commands/editLabel", edit).Want(t, 403, "a USER")
+	user.Post("/api/commands/editLabel", edit).Want(t, 403, "a team member")
 	owner.Post("/api/commands/editLabel", edit).Want(t, 200, "edit")
 	owner.Post("/api/commands/editLabel", edit).Want(t, 409, "an edit from a stale version")
 	user.Get("/api/queries/label?id="+id).Want(t, 200, "after").Decode(t, &got)
@@ -499,9 +494,10 @@ func TestAnOwnerEditsALabelFromTheVersionTheyLoaded(t *testing.T) {
 }
 ```
 
-- `rouxtest.New(t, rouxtest.Roles("USER"), cqrs.Module{}, labels.Module{})` is a database of the
-  test's own with roux's tables, the app's role (before the feature's migration grants to it) and
-  the modules' migrations, copied from a template migrated once. `a.Person(name, role)` makes a member,
+- `rouxtest.New(t, cqrs.Module{}, labels.Module{})` is a database of the test's own with roux's
+  tables and the modules' migrations, copied from a template migrated once; the roles are the app's
+  `app.json`'s. `a.Person(name, role)` makes a member holding a role by its id (`authz.SuperAdmin`,
+  `"user"`),
   `a.SignedIn(id)` a browser signed in as them; `Want(t, status, what)` fails with the body.
 - One test per behaviour: a success, the permission (`403`), each limit and `Validate` rule (`400`),
   each service rule, the list's filters, sorts and refusals. Nothing forces the Go paths, so write
@@ -535,7 +531,7 @@ import (
 )
 
 func TestTheListMatchesTheDatabase(t *testing.T) {
-	a := rouxtest.New(t, rouxtest.Roles("USER"), labels.Module{})
+	a := rouxtest.New(t, labels.Module{})
 	if err := labels.List.Check(context.Background(), a.Pool); err != nil {
 		t.Fatal(err)
 	}
@@ -559,16 +555,26 @@ The module, at the end of the line that adds `email`, `members` and `cqrs.Module
 mods = append(mods, email, texts, members, cqrs.Module{}, labels.Module{})
 ```
 
-Its generated permissions, in `permissions()` (the roles test checks every grant against them):
+Its permissions, granted in `app.json` (the app's root): add each to the `grants` of the roles that
+should hold it. A permission no role grants is superadmin's alone. Every member may see the labels;
+only the owner may add and change them, so `labels.read` joins the template's `user` role and
+`labels.manage` goes nowhere:
 
-<!-- fragment: permissions -->
-```go
-return slices.Concat(app.RouxPermissions(), labels.Permissions)
+<!-- fragment: app-json-role -->
+```json
+{ "id": "user", "name": "Team member", "grants": ["users.read", "labels.read"], "start": "/" }
 ```
 
-A later feature adds one more argument to `permissions()`. The front end's
-`permissions.gen.ts` (`LABELS_READ`, `LABELS_MANAGE`) and `contract.gen.ts` (the `labels` query,
-the `addLabel` command and their types) were written by `make generate` in step 2.
+Then regenerate, so `app.gen.ts` holds the grant (a stale one fails `rouxtest.Generated`):
+
+<!-- run: . -->
+```bash
+make generate
+```
+
+`go tool roux check` prints each role and what it holds. The front end's `permissions.gen.ts`
+(`LABELS_READ`, `LABELS_MANAGE`) and `contract.gen.ts` (the `labels` query, the `addLabel` command
+and their types) were written by `make generate` in step 3.
 
 ### Next: the pages
 
@@ -595,7 +601,8 @@ Run the skill's check script (SKILL.md, "Before you finish") until it ends `chec
 
 - A command without `cqrs.Module{}` turned on before the feature: the command log's table is
   missing and every command is a `500`.
-- A migration without `After: []string{"roux-users", "app-roles"}`, or `rouxtest.New` without
-  `rouxtest.Roles("USER")`: the grant to `USER` silently grants nothing.
+- A permission granted in a migration: there is no grant table; grant it in `app.json`.
+- A `go tool roux generate` that refuses a sidebar `to`: the page's route is not in
+  `routeTree.gen.ts` yet; `cd frontend && npm run build`, then generate again.
 - A choice spelled differently in the contract and a page's options: a `400`.
 - Test data that breaks your own rules: read each body against the contract and `Validate`.
