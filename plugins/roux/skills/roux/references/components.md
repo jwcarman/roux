@@ -51,7 +51,8 @@ Definitions: `a2ui-catalog.md`. `{ "@path": ... }` binds a prop; `[...]` is a li
   default, `ghost`), `tone` (`error` for a delete), `size`, `disabled`, `visible` (bound to a
   yes-or-no: `{ "@path": "/item/canDelete" }`; every component takes it).
 - `DataTable`: `rows`, `columns` `[{header, field, sort?, format?, tones?, link?, emptyText?}]`,
-  `pageIndex`, `sortBy`, `sortDirection` (always bound), `emptyText`, `actions` (row commands,
+  `pageIndex`, `sortBy`, `sortDirection` (always bound), `emptyText` (text, or `if`/`then` rules:
+  `surfaces.md`), `actions` (row commands,
   `surfaces.md`: each `{label, event, context, when?}`, `when` the name of a yes-or-no field of the
   row, not a bound value).
 - Column `format`: `text` (default), `number`, `money` (`{minorUnits, currency}`; both end-aligned),

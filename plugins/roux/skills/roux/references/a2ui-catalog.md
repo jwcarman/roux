@@ -32,7 +32,7 @@ them.
   pass it to `createComponentImplementation`), `.componentApis` (in order), `.catalog()` (a new web_core `Catalog`
   with v1.0's checks), `.document` (the A2UI catalog JSON; typing under `metadata.extensions.roux`),
   `.promptEntries` (a `PromptEntry` each: `name`, `description`, `schema`).
-- `CATALOG_ID` (`https://jwcarman.github.io/roux/a2ui/catalog-v1.json`), `CATALOG_VERSION` (`0.16.0`),
+- `CATALOG_ID` (`https://jwcarman.github.io/roux/a2ui/catalog-v1.json`), `CATALOG_VERSION` (`0.20.0`),
   `PRIMITIVES`: roux's own seven, PageHeader, FilterChips, CardList, DataList, Dialog, DataTable,
   Calendar. The rest of the catalog is a2ui-chakra's (and a2ui-chakra-charts' BarChart): Column, Row,
   Card, Text, TextField, Select, CheckboxGroup, MultiSelect, NumberInput, Checkbox, MoneyInput, DateTimeInput, Form,
@@ -72,7 +72,7 @@ them.
   `.describe(text)`, `.build()` → `ComponentDef`. `PropsOf<typeof def>` is the renderer's props type.
 - Types: `text`, `email`, `url`, `phone`, `date`, `time`, `number`, `integer`, `money`, `id`, `boolean`,
   `oneOf([...])`, `record({...}, name?)`, `map(type)`, `list(type)`, `options(type)`, `array(type)`, `param("T")`,
-  `fieldOf(T)` (`fieldOf(T, boolean)`: a field of that type, a row action's `when`), `optional(type)`, `nullable(scalar)` (`number | null`: a field's value while empty).
+  `fieldOf(T)` (`fieldOf(T, boolean)`: a field of that type, a row action's `when`), `conditional(type)` (the value, or `{"if", "then"}` rules whose `then`s are `type`, written or bound; `emptyText` is `conditional(text)`), `optional(type)`, `nullable(scalar)` (`number | null`: a field's value while empty).
 - Props: `bindable(type)` (literal or `{"@path"}`), `literal(type)`, `event()`, `children()` (ids; a template
   `{path, componentId}` is refused by the surface generator), `child()`, `checks()`; `optional(prop)`.
 - `toA2ui(defs, { catalogId, version })` → `A2uiCatalog`.
@@ -94,7 +94,7 @@ const { catalog, apis } = toA2ui([Badge], { catalogId: "https://example.test/cat
 ## Lowering
 
 A bindable text-like type, `oneOf` or `fieldOf` → `DynamicString`; `number`/`integer` → `DynamicNumber`;
-`boolean` → `DynamicBoolean`; anything else bound → `DynamicValue`. A literal `fieldOf(T)` → a string. A child prop
+`boolean` → `DynamicBoolean`; anything else bound → `DynamicValue`. A literal `fieldOf(T)` → a string. A literal `conditional(type)` → the value, or a list of `{if: DynamicBoolean, then: <type, bound>}`. A child prop
 → an optional prop on every component.
 
 ## Rendering

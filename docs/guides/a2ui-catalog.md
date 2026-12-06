@@ -29,8 +29,8 @@ const prompt = rouxCatalog.promptEntries;        // each component's description
   `schema`). A renderer passes it to `createComponentImplementation`; the schema's type is the props it receives.
 - `rouxCatalog.componentApis` — the same APIs, in order.
 - `rouxCatalog.catalog()` — a new web_core `Catalog` of the components and A2UI v1.0's check functions, under
-  `CATALOG_ID` (`https://jwcarman.github.io/roux/a2ui/catalog-v1.json`). `CATALOG_VERSION` (`0.16.0`) is the catalog's
-  version (0.16.0: `MultiSelect` is new, `Select` is searchable, and an option may be `inactive`; a2ui-chakra 0.6.0; 0.15.0: the fields are a2ui-chakra's, renamed: `InputField` is `TextField` (`type` `multiline` for a long text), `SelectField` is `Select`, `MultiSelectField` is `CheckboxGroup` (a checkbox per option, no search), `NumberField` is `NumberInput`, `CheckboxField` is `Checkbox`, `MoneyField` is `MoneyInput`, `DateTimeField` is `DateTimeInput` (`type` `date`, `time` or `datetime`), and `helperText` is `description`; `Heading` is gone for `PageHeader`; a2ui-chakra 0.5.0; 0.14.0: a `delivery` format, a DataList item's `detail`; 0.13.0: a DataList item's `hideWhenEmpty`; 0.12.0: a `moment` format, a CardList's `link`, a Dialog's `adds` and `variant`; 0.11.0: `BarChart` is new; 0.10.0: `DataList` is new, a Button and a Dialog take `when`, and a click on a DataTable's row opens its first
+  `CATALOG_ID` (`https://jwcarman.github.io/roux/a2ui/catalog-v1.json`). `CATALOG_VERSION` (`0.20.0`) is the catalog's
+  version (0.20.0: a DataTable's, CardList's and Calendar's `emptyText` may be a rule list; 0.16.0: `MultiSelect` is new, `Select` is searchable, and an option may be `inactive`; a2ui-chakra 0.6.0; 0.15.0: the fields are a2ui-chakra's, renamed: `InputField` is `TextField` (`type` `multiline` for a long text), `SelectField` is `Select`, `MultiSelectField` is `CheckboxGroup` (a checkbox per option, no search), `NumberField` is `NumberInput`, `CheckboxField` is `Checkbox`, `MoneyField` is `MoneyInput`, `DateTimeField` is `DateTimeInput` (`type` `date`, `time` or `datetime`), and `helperText` is `description`; `Heading` is gone for `PageHeader`; a2ui-chakra 0.5.0; 0.14.0: a `delivery` format, a DataList item's `detail`; 0.13.0: a DataList item's `hideWhenEmpty`; 0.12.0: a `moment` format, a CardList's `link`, a Dialog's `adds` and `variant`; 0.11.0: `BarChart` is new; 0.10.0: `DataList` is new, a Button and a Dialog take `when`, and a click on a DataTable's row opens its first
   link column's route; 0.9.0: `Dialog` is new, a DataTable takes `actions` and a `number` column, an InputField `search` and
   `url`; 0.8.0: `MoneyField` and `DateTimeField` are new; 0.7.0: `NumberField` and `CheckboxField` are new; 0.6.0: `MultiSelectField` is new; 0.5.0: `InputField` and `SelectField` lost `required`,
   `serverError` and `@checks`; a field's rules come from its command's input).
@@ -73,6 +73,26 @@ A `tone` is `neutral` (the default), `info`, `success`, `warning` or `error`: th
 component's own `tone`, and a Stat's `trend`, may instead be a list of rules, `{ "if", "then" }`, where the first
 rule whose `if` is true gives the value and a last rule without `if` is the otherwise. A column's or an item's `tones`
 is not a rule list but a lookup by the value itself (`{ "Done": "success" }`).
+
+A DataTable's, CardList's or Calendar's `emptyText`, what it says with no rows, may be a rule list too, so a list can
+tell "nothing matches your search" from "nothing yet":
+
+```json
+"emptyText": [
+  { "if": { "@call": "required", "args": { "value": { "@path": "/customersArgs/search" } } },
+    "then": { "@call": "formatString", "args": { "value": "No customers match \"${/customersArgs/search}\"" } } },
+  { "then": "No customers yet" }
+]
+```
+
+Each `then` is text: written, a path to text, or a `formatString` call, which puts data into text with `${/path}`. A
+text rule list ends in a rule with only a `then`, the text shown when no `if` matches; without one, or with a rule
+lacking `if` before the last, the surface's types are refused, naming the rule. An `if` is a path to a yes-or-no value
+or a call, and text is never true, so "the search has text" is `required` of its path, and `or`, `and` and `not` join
+conditions (`{ "@call": "or", "args": { "values": [...] } }`). A filter's show-everything option has the value `""`,
+so `required` of its path says the filter is on. These five, `formatString`, `required`, `and`, `or` and `not`, are
+the functions a surface uses: a column's `format` formats numbers, money and dates. A column's or an item's own
+`emptyText` stays plain text.
 
 `Stat` shows one headline figure: a `label`, a `value` (a number with a `format`, or a short text), and optionally a
 `description` under it and a `change` with its `trend` (`up`, `down`, `flat`): "vs 1,110 last year". Its `format` is
@@ -264,7 +284,7 @@ and the runtime fetches every page of it: a calendar has no pager. Past 1,000 it
 - `badge` colours an item by one of its fields (`{"field": "status", "tones": {"Done": "success"}}`); `link` makes each
   item a link to an app route, its params read from the row (`{"to": "/jobs/$id", "params": {"id": "id"}}`).
 - `navigation: false` hides Previous, Today and Next, for a page that moves the date itself; `emptyText` is what an
-  empty day says.
+  empty day says, text or a rule list.
 
 On a phone, week, workWeek and agenda draw as the agenda, and a month shows a dot an item.
 
@@ -281,14 +301,14 @@ On a phone, week, workWeek and agenda draw as the agenda, and a month shows a do
 A definition is built with `component(name)`, then made with `.build()` into a `ComponentDef` (plain data):
 
 ```ts
-import { array, bindable, component, fieldOf, list, literal, optional, param, record, text } from "@jwcarman/roux-web/a2ui";
+import { array, bindable, component, conditional, fieldOf, list, literal, optional, param, record, text } from "@jwcarman/roux-web/a2ui";
 
 const T = param("T");
 const DataTable = component("DataTable")
   .generic(T)
   .prop("columns", literal(array(record({ header: text, field: fieldOf(T) }))))
   .prop("rows", bindable(list(T)))
-  .prop("emptyText", optional(literal(text)))
+  .prop("emptyText", optional(literal(conditional(text))))
   .rule("a column's format fits its field's type")
   .describe("A paged, sortable table of records. ...")
   .build();
@@ -300,7 +320,8 @@ words), `record({...}, name?)` (named fields; a name makes it one of the app's s
 to a value), `list(type)` (a page: `{data, pagination}`; every list the server sends is paged), `options(type)` (a
 capped set of `{value, label}`), `array(type)` (written in the component), `param("T")` (a type parameter, declared
 with `.generic(T)`) and `fieldOf(T)` (the name of a field of `T`'s records; `fieldOf(T, boolean)` one holding that
-scalar, as a row action's `when` must). `optional(type)` makes a record field
+scalar, as a row action's `when` must). `conditional(type)` is the value itself or a list of `{"if", "then"}`
+rules whose `then`s are values of `type`, written or bound (`emptyText` is `conditional(text)`). `optional(type)` makes a record field
 optional. `nullable(scalar)` is a scalar or `null` (`nullable(number)` is `number | null` in the generated types):
 a field's value while empty.
 
@@ -335,6 +356,7 @@ Misuse fails at `.build()` or before, saying what to do: two props with one name
 | a bindable `boolean` | `DynamicBoolean` |
 | any other bindable type | `DynamicValue` |
 | `fieldOf(T)` written literally | a string |
+| `conditional(type)` written literally | the value, or a list of `{if: DynamicBoolean, then: <type, bound>}` |
 | a child prop | an optional prop on every component |
 | `children()`, `child()`, `event()`, `checks()` | `ChildList`, `Child`, `Action`, `@checks` |
 

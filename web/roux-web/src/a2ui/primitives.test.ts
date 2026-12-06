@@ -34,7 +34,7 @@ describe("roux's catalog", () => {
     expect(Object.keys(components).sort()).toEqual([...CHAKRA, ...ROUX].sort());
     expect(PRIMITIVES.map((def) => def.name).sort()).toEqual(ROUX);
     expect(rouxCatalog.document.catalogId).toBe(CATALOG_ID);
-    expect(CATALOG_VERSION).toBe("0.16.0");
+    expect(CATALOG_VERSION).toBe("0.20.0");
   });
 
   it("has one set of tones, a2ui-chakra's, with no danger", () => {

@@ -48,7 +48,8 @@ permission, a stand-in description). Then it prints what is left: `npm run surfa
 - **A list** is a `PageHeader` with a New dialog holding the add form (a field per command input, each
   the field its kind needs: a `TextField`, a `Select` for a choice, a `MoneyInput`...), a
   search when the query searches, and a `DataTable` with a column per field of the row, formatted by
-  its kind and sortable where the query sorts.
+  its kind and sortable where the query sorts. With a search, the table's `emptyText` is a rule list that says
+  `No customers match "bob"` while the search has text and `No customers yet` otherwise.
 - **A record** is its name as the `PageHeader` (with `back` to its list), a Details card listing its fields, and an Edit dialog
   whose form is a `draft` of the lookup ([Editing a record](#editing-a-record)): it opens filled
   with the record and saves with the version it was loaded at.
@@ -266,7 +267,11 @@ DateTimeInput's path holds the instant (`2026-11-25T14:30:00.000Z`), typed and s
 time zone. Left empty, an optional one is sent as `null`.
 
 A filter or search row is not a Form: its fields have no submit, no rules and no action. A field bound to
-the query's args refetches the list as it changes; `roux new surface` refuses one that sends an event. `<Surface>` checks
+the query's args refetches the list as it changes; `roux new surface` refuses one that sends an event. A filter's
+show-everything option is `""`, and the list's `emptyText` says when nothing matches: a rule list whose `if` is
+`required` of the search's path, or `or` of each filter's, and whose last rule, with only a `then`, is the text for an
+empty list ([The A2UI catalog](a2ui-catalog.md) has the rules). Text is never true, so an `if` bound straight to the
+search's path never wins; `npm run surfaces` refuses it and names `required`. `<Surface>` checks
 every Form against its command when it starts, and refuses, naming the fix:
 
 - `Form "addForm": its submit "save" names no Button inside it; set "submit" to the id of the Button that saves

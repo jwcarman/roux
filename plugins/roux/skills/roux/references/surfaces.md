@@ -113,6 +113,14 @@ After the server (`feature.md`, "Add a field to an existing feature"):
 - Search: a `TextField` bound to `/<x>Args/search`, passed as the query's `search`; no `action`
   (the bound value refetches the list; `roux new surface` refuses a search field that sends an event). Filter: a
   `Select` (or `FilterChips`) bound to `/<x>Args/<arg>`, values spelled as the arg's choice, `""` for "any".
+- Make a searchable or filtered list's `emptyText` a rule list, so it tells "nothing matches" from
+  "nothing yet" (`roux new surface` writes it for search): the first true `if` wins, and the last rule
+  is `{"then"}` alone (required for text; the types refuse a list without it). A `then` is text, a
+  path to text or `{"@call": "formatString", "args": {"value": "No customers match \"${/customersArgs/search}\""}}`.
+  An `if` is never bare text (text is never true): "has text" or "filter on" is
+  `{"@call": "required", "args": {"value": {"@path": "/customersArgs/search"}}}`, several joined by
+  `{"@call": "or", "args": {"values": [...]}}` (`and`, `not` too). Use only these functions:
+  `formatString`, `required`, `and`, `or`, `not`; a column's `format` formats values.
 - Start every surface with one `PageHeader` (`title`, fixed or `{"@path": "/customer/name"}`); a
   record's page adds `back: {to: "/customers", label: "All customers"}`; the page's Buttons and
   Dialogs go in its `actions`. Nothing else titles a page (there is no `Heading`).
@@ -191,5 +199,7 @@ mock of roux.
   build fails at the binding's line. Fix the contract or the surface, then regenerate.
 - A misspelled prop passes validation and draws nothing: copy props from `components.md`.
 - One path used as two types: `npm run surfaces` refuses, naming it.
+- An `if` bound straight to a search or other text path: text is never true, so the rule never
+  wins; `npm run surfaces` refuses it and names the `required` form.
 - Two fields with one label: tests that find by label fail.
 - A filter option spelled differently from the arg's choice: choosing it is a `400`.

@@ -6,6 +6,16 @@ All notable changes to this project are documented in this file. The format foll
 
 ## [Unreleased]
 
+### Added
+
+- A DataTable's, CardList's or Calendar's `emptyText` may be a rule list, as a `tone` is, so a list tells "nothing
+  matches your search" from "nothing yet": `[{"if": ..., "then": ...}, ..., {"then": ...}]`. A `then` is text, a
+  path to text, or `formatString` (`"No customers match \"${/customersArgs/search}\""`); an `if` is a yes-or-no
+  path or `required`, `and`, `or`, `not` of them. `npm run surfaces` refuses a text rule list without a last
+  `{"then"}`, a rule with another key, a `then` that is not text, and an `if` bound straight to text (never true),
+  naming `required`. `conditional(type)` is the catalog type; `CATALOG_VERSION` is 0.20.0.
+- `roux new surface` writes that rule list for a list whose query searches.
+
 ### Changed
 
 - `roux new surface` refuses a field that sends an event on a list page by what it is ("the

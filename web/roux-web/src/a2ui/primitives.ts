@@ -27,7 +27,7 @@ import {
 import { toA2ui, type A2uiCatalog } from "./translate";
 
 export const CATALOG_ID = "https://jwcarman.github.io/roux/a2ui/catalog-v1.json";
-export const CATALOG_VERSION = "0.16.0";
+export const CATALOG_VERSION = "0.20.0";
 
 const tone = oneOf(["neutral", "info", "success", "warning", "error"]);
 
