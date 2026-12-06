@@ -185,8 +185,21 @@ function sentFields(component: SurfaceComponent): Set<string> {
 
 /** Throws, naming each, the problems a2ui-surface-schema found. */
 function refuse(surface: SurfaceJson, problems: readonly Problem[]): never {
-  const said = problems.map((problem) => `${problem.code}: ${problem.message}`).join("\n");
+  const ifs = bareIfPaths(surface);
+  const said = problems.map((problem) => `${problem.code}: ${problem.message}${hintFor(problem, ifs)}`).join("\n");
   throw new Error(`${surface.id} is not a surface roux can type:\n${said}`);
+}
+
+/**
+ * The fix for a path an `if` binds that is also text: web_core reads text as never true, so "has text" is `required`.
+ * Empty for any other problem.
+ */
+function hintFor(problem: Problem, ifs: Set<string>): string {
+  if (problem.code !== "conflictingTypes" || problem.path === undefined || !ifs.has(problem.path)) return "";
+  return (
+    `\nAn "if" is true or false, and text never is: for "has text", write ` +
+    `{"@call": "required", "args": {"value": {"@path": "${problem.path}"}}}.`
+  );
 }
 
 /** Where a component's args would go in an example: beside the first path it binds (`/customers` → `customersArgs`). */
@@ -213,12 +226,92 @@ function checkRequired(surface: SurfaceJson, catalog: CatalogDocument): void {
   }
 }
 
+/** What a rule list's rule may hold: its condition and its value. */
+const RULE_KEYS = new Set(["if", "then"]);
+
+/**
+ * A prop's rule-list shape, from its catalog schema: a conditional value (`tone`, `emptyText`) may be a list of
+ * `{"if", "then"}` rules. Undefined for any other prop. `text` says the rules choose text (a `then` is a DynamicString),
+ * which must end in an otherwise; a tone needs none, since no match leaves it plain.
+ */
+function ruleListOf(schema: JsonSchema | undefined): { text: boolean } | undefined {
+  const options = (schema?.anyOf ?? []) as JsonSchema[];
+  for (const option of options) {
+    const rule = (option.items as JsonSchema | undefined)?.properties as Record<string, JsonSchema> | undefined;
+    if (rule?.if !== undefined && rule.then !== undefined) {
+      const ref = rule.then.$ref;
+      return { text: typeof ref === "string" && ref.endsWith("/DynamicString") };
+    }
+  }
+  return undefined;
+}
+
+/** True when a text rule's `then` is text: written, a path, or a call of a function that returns a string. */
+function isText(then: unknown, catalog: CatalogDocument): boolean {
+  if (typeof then === "string" || pathOf(then) !== undefined) return true;
+  const functions = (catalog as { functions?: Record<string, { returnType?: string }> }).functions ?? {};
+  return isObject(then) && typeof then["@call"] === "string" && functions[then["@call"]]?.returnType === "string";
+}
+
+/**
+ * Throws, naming the component, prop and rule (from 1), when a rule list is not `[{"if", "then"}, ..., {"then"}]`:
+ * a rule with another key, a rule without `if` before the last (the rules after it could never apply), and for text,
+ * a list with no otherwise or a `then` that is not text. A2UI's validation would let some of these through to draw
+ * nothing.
+ */
+function checkRules(surface: SurfaceJson, catalog: CatalogDocument): void {
+  for (const component of surface.components) {
+    const { properties = {} } = (catalog.components[component.component] ?? {}) as Partial<ObjectSchema>;
+    for (const [name, value] of Object.entries(component)) {
+      const list = ruleListOf(properties[name]);
+      if (list === undefined || !Array.isArray(value)) continue;
+      const where = `${component.id}'s ${name}`;
+      value.forEach((rule: unknown, index) => {
+        const said = `${where} rule ${index + 1}`;
+        const extra = isObject(rule) ? Object.keys(rule).find((key) => !RULE_KEYS.has(key)) : undefined;
+        if (extra !== undefined) {
+          throw new Error(`${said} has "${extra}": a rule is {"if", "then"}, and the last is {"then"} alone.`);
+        }
+        const last = index === value.length - 1;
+        if (!last && isObject(rule) && rule.if === undefined) {
+          throw new Error(
+            `${said} has no "if", so the rules after it never apply: only the last rule is {"then"} alone.`,
+          );
+        }
+        if (list.text && isObject(rule) && !isText(rule.then, catalog)) {
+          throw new Error(`${said}'s then is not text: write text, a path to text, or a formatString call.`);
+        }
+      });
+      const final: unknown = value.at(-1);
+      if (list.text && isObject(final) && final.if !== undefined) {
+        throw new Error(`${where} needs a last rule with only a "then": the text shown when no "if" matches.`);
+      }
+    }
+  }
+}
+
+/** Every path a rule list's `if` binds directly: one that is text is never true, and wants `required`. */
+function bareIfPaths(surface: SurfaceJson): Set<string> {
+  const paths = new Set<string>();
+  for (const component of surface.components) {
+    for (const value of Object.values(component)) {
+      if (!Array.isArray(value)) continue;
+      for (const rule of value) {
+        const path = isObject(rule) ? pathOf(rule.if) : undefined;
+        if (path !== undefined) paths.add(path);
+      }
+    }
+  }
+  return paths;
+}
+
 /** The TypeScript an app's binding of the surface must satisfy: its data, by top-level path, and its events' contexts. */
 export function surfaceTypes(surface: SurfaceJson, catalog: CatalogDocument): string {
   if (!/^[A-Za-z][A-Za-z0-9]*$/.test(surface.id)) {
     throw new Error(`Surface id "${surface.id}" must be letters and digits, starting with a letter.`);
   }
   checkRequired(surface, catalog);
+  checkRules(surface, catalog);
   let derived: ReturnType<typeof surfaceSchema>;
   try {
     derived = surfaceSchema(catalog, surface.components);

@@ -1313,3 +1313,74 @@ describe("the output is stable", () => {
     expect(out.indexOf("b: string")).toBeLessThan(out.indexOf("a: string"));
   });
 });
+
+describe("a rule list", () => {
+  const ROUX = rouxCatalog.document as unknown as CatalogDocument;
+  const searched = { "@call": "required", args: { value: at("/rowsArgs/search") } };
+  const search: SurfaceComponent = {
+    id: "search",
+    component: "TextField",
+    label: "Search",
+    value: at("/rowsArgs/search"),
+  };
+  const listed = (emptyText: unknown) =>
+    typesOf(
+      surface(column("root", ["search", "t"]), search, {
+        ...table("t", [{ header: "Name", field: "name" }]),
+        emptyText,
+      }),
+      ROUX,
+    );
+
+  it("aRuleWithAnotherKeyIsRefused", () => {
+    expect(() => listed([{ when: searched, then: "x" }, { then: "y" }])).toThrow(
+      't\'s emptyText rule 1 has "when": a rule is {"if", "then"}, and the last is {"then"} alone.',
+    );
+  });
+
+  it("anEarlyOtherwiseIsRefused", () => {
+    expect(() => listed([{ then: "x" }, { if: searched, then: "y" }])).toThrow(
+      't\'s emptyText rule 1 has no "if", so the rules after it never apply: only the last rule is {"then"} alone.',
+    );
+  });
+
+  it("aTextRuleListNeedsAnOtherwise", () => {
+    expect(() => listed([{ if: searched, then: "x" }])).toThrow(
+      't\'s emptyText needs a last rule with only a "then": the text shown when no "if" matches.',
+    );
+  });
+
+  it("aThenThatIsNotTextIsRefused", () => {
+    const notText = "t's emptyText rule 1's then is not text: write text, a path to text, or a formatString call.";
+    expect(() => listed([{ then: 5 }])).toThrow(notText);
+    expect(() => listed([{ then: searched }])).toThrow(notText);
+  });
+
+  it("aToneRuleListNeedsNoOtherwise", () => {
+    const stat = {
+      id: "s",
+      component: "Stat",
+      label: "Overdue",
+      value: at("/c/count"),
+      tone: [{ if: at("/c/any"), then: "error" }],
+    };
+    expect(typesOf(surface(column("root", ["s"]), stat), ROUX)).toContain("any: boolean;");
+  });
+
+  it("aTextPathAsAnIfNamesRequired", () => {
+    expect(() => listed([{ if: at("/rowsArgs/search"), then: "x" }, { then: "y" }])).toThrow(
+      'An "if" is true or false, and text never is: for "has text", write {"@call": "required", "args": {"value": {"@path": "/rowsArgs/search"}}}.',
+    );
+  });
+
+  it("aGoodRuleListTypesItsPaths", () => {
+    const out = listed([
+      { if: searched, then: { "@call": "formatString", args: { value: "No match for ${/rowsArgs/search}" } } },
+      { if: at("/flags/stale"), then: at("/msg") },
+      { then: "Nothing yet" },
+    ]);
+    expect(out).toContain("search: string;");
+    expect(out).toContain("stale: boolean;");
+    expect(out).toContain("msg: string;");
+  });
+});
