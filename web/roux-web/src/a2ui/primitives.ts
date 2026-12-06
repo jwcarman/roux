@@ -10,6 +10,7 @@ import {
   boolean,
   children,
   component,
+  conditional,
   date,
   fieldOf,
   integer,
@@ -97,7 +98,7 @@ const DataTable = component("DataTable")
   .prop("pageIndex", bindable(integer))
   .prop("sortBy", bindable(text))
   .prop("sortDirection", bindable(oneOf(["ASC", "DESC"])))
-  .prop("emptyText", optional(literal(text)))
+  .prop("emptyText", optional(literal(conditional(text))))
   .prop(
     "actions",
     optional(
@@ -152,7 +153,7 @@ const CardList = component("CardList")
   )
   .prop("badge", optional(literal(record({ field: fieldOf(CardRow), tones: optional(map(tone)) }))))
   .prop("link", optional(literal(record({ to: text, params: map(fieldOf(CardRow)) }))))
-  .prop("emptyText", optional(literal(text)))
+  .prop("emptyText", optional(literal(conditional(text))))
   .rule("a line's format fits its field's type: money for a money field, date for a date field")
   .describe(
     "The phone-friendly list: one card per record. Use instead of DataTable on phone moments. " +
@@ -243,7 +244,7 @@ const Calendar = component("Calendar")
   .prop("badge", optional(literal(record({ field: fieldOf(CalendarRow), tones: optional(map(tone)) }))))
   .prop("link", optional(literal(record({ to: text, params: map(fieldOf(CalendarRow)) }))))
   .prop("navigation", optional(literal(boolean)))
-  .prop("emptyText", optional(literal(text)))
+  .prop("emptyText", optional(literal(conditional(text))))
   .rule("a Calendar's query takes from and to as dates, read from the paths the Calendar writes")
   .describe(
     "Records over time, in the views of a calendar app: day, workWeek (Monday to Friday), week, month, agenda (a row " +

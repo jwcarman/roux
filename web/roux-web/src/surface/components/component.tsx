@@ -7,7 +7,7 @@ import {
   type ReactComponentImplementation,
 } from "@a2ui/react";
 import type { ComponentApi } from "@a2ui/web_core";
-import { phoneDisplay } from "@jwcarman/a2ui-chakra";
+import { phoneDisplay, resolveChoice } from "@jwcarman/a2ui-chakra";
 import { createContext, useContext, type ComponentType, type ReactNode } from "react";
 import { formatDate, formatDateTime, formatTime } from "../../dates";
 import { formatMoney, type Money } from "../../money";
@@ -98,3 +98,13 @@ function plainText(value: unknown): string {
 
 export const TONES = { neutral: "gray", info: "blue", success: "green", warning: "orange", error: "red" } as const;
 export type Tone = keyof typeof TONES;
+
+/**
+ * The text a conditional text prop (`emptyText`) stands for: the text itself, or the `then` of the first rule whose
+ * `if` is true, which web_core has already resolved (a path, a formatString). Undefined when it is left out, so the
+ * component's own default shows. Every component reads such a prop through this, so the rule cannot drift.
+ */
+export function chosenText(value: unknown): string | undefined {
+  const chosen = resolveChoice(value);
+  return typeof chosen === "string" ? chosen : undefined;
+}

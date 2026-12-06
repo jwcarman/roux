@@ -47,6 +47,9 @@ export interface A2uiCatalog<Defs extends readonly ComponentDef[]> {
   promptEntries: PromptEntry[];
 }
 
+/** What a conditional value may be, said when one is neither. */
+const CONDITIONAL_FORM = 'the value itself, or a list of {"if", "then"} rules whose last is {"then"} alone';
+
 const TEXT_LIKE = new Set(["text", "email", "url", "phone", "date", "time", "id"]);
 
 function boundSchema(type: Type): z.ZodTypeAny {
@@ -96,6 +99,16 @@ function literalSchema(type: Type): z.ZodTypeAny {
       return z.array(z.object({ value: z.string(), label: z.string() }));
     case "param":
       return z.unknown();
+    case "conditional":
+      return z.union(
+        [
+          literalSchema(type.of),
+          z
+            .array(z.object({ if: CommonSchemas.DynamicBoolean.optional(), then: boundSchema(type.of) }).strict())
+            .min(1),
+        ],
+        { errorMap: () => ({ message: CONDITIONAL_FORM }) },
+      );
   }
 }
 

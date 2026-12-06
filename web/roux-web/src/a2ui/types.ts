@@ -29,6 +29,7 @@ export type TypeShape =
   | { readonly kind: "array"; readonly of: Type }
   | { readonly kind: "param"; readonly name: string }
   | { readonly kind: "fieldOf"; readonly param: string; readonly holds?: Scalar }
+  | { readonly kind: "conditional"; readonly of: Type }
   | { readonly kind: "optional"; readonly of: Type }
   | { readonly kind: "nullable"; readonly of: ScalarType };
 
@@ -37,6 +38,9 @@ export type ScalarType<V = unknown> = Type<V> & { readonly kind: "scalar" };
 
 /** A type whose literal A2UI value is `V`. */
 export type Type<V = unknown> = TypeShape & { readonly [WIRE]?: V };
+
+/** One rule of a conditional value: when `if` is true (or absent, on the last rule), the value is `then`. */
+export type ConditionalRule<V> = { if?: DynamicBoolean; then: BoundValue<Type<V>> };
 
 /** The literal A2UI value of a type. */
 export type ValueOf<T> = T extends Type<infer V> ? V : never;

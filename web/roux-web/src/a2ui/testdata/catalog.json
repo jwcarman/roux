@@ -3073,7 +3073,32 @@
             "additionalProperties": false
           },
           "emptyText": {
-            "type": "string"
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "if": {
+                      "$ref": "common_types.json#/$defs/DynamicBoolean",
+                      "description": "A boolean value that can be a literal, a path, or a function call returning a boolean or a validation result object (coerced to its 'valid' boolean)."
+                    },
+                    "then": {
+                      "$ref": "common_types.json#/$defs/DynamicString",
+                      "description": "Represents a string"
+                    }
+                  },
+                  "required": [
+                    "then"
+                  ],
+                  "additionalProperties": false
+                },
+                "minItems": 1
+              }
+            ]
           }
         },
         "required": [
@@ -3378,7 +3403,32 @@
             "description": "Represents a string"
           },
           "emptyText": {
-            "type": "string"
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "if": {
+                      "$ref": "common_types.json#/$defs/DynamicBoolean",
+                      "description": "A boolean value that can be a literal, a path, or a function call returning a boolean or a validation result object (coerced to its 'valid' boolean)."
+                    },
+                    "then": {
+                      "$ref": "common_types.json#/$defs/DynamicString",
+                      "description": "Represents a string"
+                    }
+                  },
+                  "required": [
+                    "then"
+                  ],
+                  "additionalProperties": false
+                },
+                "minItems": 1
+              }
+            ]
           },
           "actions": {
             "type": "array",
@@ -3584,7 +3634,32 @@
             "type": "boolean"
           },
           "emptyText": {
-            "type": "string"
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "if": {
+                      "$ref": "common_types.json#/$defs/DynamicBoolean",
+                      "description": "A boolean value that can be a literal, a path, or a function call returning a boolean or a validation result object (coerced to its 'valid' boolean)."
+                    },
+                    "then": {
+                      "$ref": "common_types.json#/$defs/DynamicString",
+                      "description": "Represents a string"
+                    }
+                  },
+                  "required": [
+                    "then"
+                  ],
+                  "additionalProperties": false
+                },
+                "minItems": 1
+              }
+            ]
           }
         },
         "required": [
@@ -4452,8 +4527,11 @@
                 "emptyText": {
                   "kind": "literal",
                   "type": {
-                    "kind": "scalar",
-                    "scalar": "text"
+                    "kind": "conditional",
+                    "of": {
+                      "kind": "scalar",
+                      "scalar": "text"
+                    }
                   },
                   "optional": true
                 }
@@ -4754,8 +4832,11 @@
                 "emptyText": {
                   "kind": "literal",
                   "type": {
-                    "kind": "scalar",
-                    "scalar": "text"
+                    "kind": "conditional",
+                    "of": {
+                      "kind": "scalar",
+                      "scalar": "text"
+                    }
                   },
                   "optional": true
                 },
@@ -4982,8 +5063,11 @@
                 "emptyText": {
                   "kind": "literal",
                   "type": {
-                    "kind": "scalar",
-                    "scalar": "text"
+                    "kind": "conditional",
+                    "of": {
+                      "kind": "scalar",
+                      "scalar": "text"
+                    }
                   },
                   "optional": true
                 }
@@ -5240,7 +5324,32 @@
             "additionalProperties": false
           },
           "emptyText": {
-            "type": "string"
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "if": {
+                      "$ref": "common_types.json#/$defs/DynamicBoolean",
+                      "description": "A boolean value that can be a literal, a path, or a function call returning a boolean or a validation result object (coerced to its 'valid' boolean)."
+                    },
+                    "then": {
+                      "$ref": "common_types.json#/$defs/DynamicString",
+                      "description": "Represents a string"
+                    }
+                  },
+                  "required": [
+                    "then"
+                  ],
+                  "additionalProperties": false
+                },
+                "minItems": 1
+              }
+            ]
           }
         },
         "required": [
@@ -5557,7 +5666,32 @@
             "description": "Represents a string"
           },
           "emptyText": {
-            "type": "string"
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "if": {
+                      "$ref": "common_types.json#/$defs/DynamicBoolean",
+                      "description": "A boolean value that can be a literal, a path, or a function call returning a boolean or a validation result object (coerced to its 'valid' boolean)."
+                    },
+                    "then": {
+                      "$ref": "common_types.json#/$defs/DynamicString",
+                      "description": "Represents a string"
+                    }
+                  },
+                  "required": [
+                    "then"
+                  ],
+                  "additionalProperties": false
+                },
+                "minItems": 1
+              }
+            ]
           },
           "actions": {
             "type": "array",
@@ -5767,7 +5901,32 @@
             "type": "boolean"
           },
           "emptyText": {
-            "type": "string"
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "if": {
+                      "$ref": "common_types.json#/$defs/DynamicBoolean",
+                      "description": "A boolean value that can be a literal, a path, or a function call returning a boolean or a validation result object (coerced to its 'valid' boolean)."
+                    },
+                    "then": {
+                      "$ref": "common_types.json#/$defs/DynamicString",
+                      "description": "Represents a string"
+                    }
+                  },
+                  "required": [
+                    "then"
+                  ],
+                  "additionalProperties": false
+                },
+                "minItems": 1
+              }
+            ]
           }
         },
         "required": [

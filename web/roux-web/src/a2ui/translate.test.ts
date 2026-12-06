@@ -17,6 +17,7 @@ import {
   child,
   children,
   component,
+  conditional,
   date,
   email,
   event,
@@ -313,5 +314,35 @@ describe("the catalog document's valueSchema annotations", () => {
       version: "1",
       types: ROUX_VALUE_TYPES,
     });
+  });
+});
+
+describe("conditional props", () => {
+  const prop = () => lowered(literal(conditional(text)));
+  const needsQuery = { "@call": "required", args: { value: { "@path": "/args/q" } } };
+
+  it("take the plain value", () => {
+    expect(accepts(prop(), "No customers yet")).toBe(true);
+  });
+
+  it("take a rule list whose then is text, a path or a call", () => {
+    const rules = [
+      { if: needsQuery, then: "x" },
+      { if: { "@path": "/a" }, then: { "@path": "/m" } },
+      { then: { "@call": "formatString", args: { value: "No match for ${/args/q}" } } },
+    ];
+    expect(accepts(prop(), rules)).toBe(true);
+  });
+
+  it("refuse a rule with another key", () => {
+    expect(accepts(prop(), [{ when: true, then: "x" }])).toBe(false);
+  });
+
+  it("refuse an empty rule list", () => {
+    expect(accepts(prop(), [])).toBe(false);
+  });
+
+  it("type the value as the plain value or the rules", () => {
+    expectTypeOf(conditional(text)).toExtend<{ readonly kind: "conditional" }>();
   });
 });

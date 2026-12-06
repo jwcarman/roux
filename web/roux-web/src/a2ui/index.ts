@@ -6,6 +6,7 @@ export {
   child,
   children,
   component,
+  conditional,
   date,
   email,
   event,

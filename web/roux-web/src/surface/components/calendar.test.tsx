@@ -130,6 +130,14 @@ describe("Calendar", () => {
     expect((await screen.findByText("Offsite")).closest("li")).not.toHaveAttribute("data-tone");
   });
 
+  it("shows the otherwise of a rule-list emptyText on an empty day", async () => {
+    show(
+      { items: pageOf([], {}), busy: false },
+      { emptyText: [{ if: { "@path": "/busy" }, then: "Busy" }, { then: "Free" }] },
+    );
+    expect(await screen.findAllByText("Free")).toHaveLength(7);
+  });
+
   it("says Nothing planned on an empty day without its own empty text", async () => {
     show({ items: pageOf([], {}) }, { emptyText: undefined });
     expect(await screen.findAllByText("Nothing planned")).toHaveLength(7);

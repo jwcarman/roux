@@ -8,7 +8,7 @@ import { CalendarView, type CalendarItemOf } from "../../calendar/CalendarView";
 import { rangeOf, validDate, type CalendarLayout, type CalendarViewName } from "../../calendar/range";
 import { useToday } from "../../organization/useToday";
 import { asRows, isServerPage } from "./data";
-import { defineComponent, formatValue, useComponentId, type Tone } from "./component";
+import { chosenText, defineComponent, formatValue, useComponentId, type Tone } from "./component";
 
 const { Calendar: CalendarApi } = rouxCatalog.apis;
 
@@ -59,7 +59,7 @@ const Calendar = defineComponent(CalendarApi, ({ props }) => {
         view={props.view as string | undefined}
         layout={props.layout as string | undefined}
         navigation={props.navigation ?? true}
-        emptyText={props.emptyText ?? "Nothing planned"}
+        emptyText={chosenText(props.emptyText) ?? "Nothing planned"}
         onDateChange={props.setDate as (date: string) => void}
         onViewChange={props.setView as (view: CalendarViewName) => void}
         onLayoutChange={props.setLayout as (layout: CalendarLayout) => void}

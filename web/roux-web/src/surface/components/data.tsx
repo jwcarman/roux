@@ -29,7 +29,15 @@ import type { ReactNode } from "react";
 import type { z } from "zod3";
 import { rouxCatalog } from "../../a2ui";
 import { TableView } from "../../table";
-import { defineComponent, formatValue, TONES, useComponentId, useSurfaceModel, type Tone } from "./component";
+import {
+  chosenText,
+  defineComponent,
+  formatValue,
+  TONES,
+  useComponentId,
+  useSurfaceModel,
+  type Tone,
+} from "./component";
 
 const { CardList: CardListApi, DataList: DataListApi, DataTable: DataTableApi } = rouxCatalog.apis;
 
@@ -243,11 +251,11 @@ const DataTable = defineComponent(DataTableApi, ({ props }) => (
         actions={props.actions}
         page={props.rows}
         paging={props}
-        emptyText={props.emptyText}
+        emptyText={chosenText(props.emptyText)}
       />
     ) : (
       <Text color="fg.muted" data-data-table-empty="">
-        {props.emptyText ?? "Nothing yet"}
+        {chosenText(props.emptyText) ?? "Nothing yet"}
       </Text>
     )}
   </Box>
@@ -272,7 +280,7 @@ const CardList = defineComponent(CardListApi, ({ props }) => {
   return (
     <VStack data-component-id={useComponentId()} align="stretch" gap="3">
       {rows.length === 0 ? (
-        <Text color="fg.muted">{props.emptyText ?? "Nothing yet"}</Text>
+        <Text color="fg.muted">{chosenText(props.emptyText) ?? "Nothing yet"}</Text>
       ) : (
         rows.map((row) => (
           <OpenableCard key={rowKeyOf(row)} link={props.link} row={row}>

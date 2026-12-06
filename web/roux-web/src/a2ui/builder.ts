@@ -6,6 +6,7 @@ import type {
   ChecksValue,
   ChildrenValue,
   ChildValue,
+  ConditionalRule,
   EventValue,
   Prop,
   PropShape,
@@ -86,6 +87,15 @@ export function fieldOf(of: { readonly kind: "param"; readonly name: string }, h
   return holds === undefined
     ? { kind: "fieldOf", param: of.name }
     : { kind: "fieldOf", param: of.name, holds: holds.scalar };
+}
+
+/**
+ * A value chosen by the data's state: the value itself, or a list of rules `[{"if", "then"}, ..., {"then"}]` whose first
+ * true `if` picks its `then`. Each `if` is a yes-or-no binding or call; each `then` is a value of `of`, bound or literal.
+ * The same shape as a2ui-chakra's conditional `tone`.
+ */
+export function conditional<V>(of: Type<V>): Type<V | ConditionalRule<V>[]> & { readonly kind: "conditional" } {
+  return { kind: "conditional", of };
 }
 
 /** A value that may be bound to the data model (`{"@path": ...}`), or written literally. */
@@ -237,6 +247,7 @@ export class ComponentBuilder<N extends string, P, C> {
       case "options":
       case "array":
       case "optional":
+      case "conditional":
         this.#checkParams(type.of);
     }
   }

@@ -796,3 +796,43 @@ describe("DataList", () => {
     expect(within(valueOf("Name")).getByText("—")).toBeInTheDocument();
   });
 });
+
+describe("a list's emptyText", () => {
+  const searched = { "@call": "required", args: { value: { "@path": "/args/search" } } };
+  const rules = [
+    { if: searched, then: { "@call": "formatString", args: { value: 'No jobs match "${/args/search}"' } } },
+    { then: "No jobs yet" },
+  ];
+
+  it("aPlainEmptyTextShowsAsBefore", () => {
+    renderSurface(table({ emptyText: "No jobs yet" }), { jobs: pageOf([], {}) });
+    expect(screen.getByText("No jobs yet")).toBeTruthy();
+  });
+
+  it("theEmptyTextFollowsTheSearch", () => {
+    const { write } = renderSurface(table({ emptyText: rules }), { jobs: pageOf([], {}), args: { search: "bob" } });
+    expect(screen.getByText('No jobs match "bob"')).toBeTruthy();
+    write("/args/search", "");
+    expect(screen.getByText("No jobs yet")).toBeTruthy();
+    expect(screen.queryByText(/No jobs match/)).toBeNull();
+  });
+
+  it("rowsHideTheEmptyText", () => {
+    renderSurface(table({ emptyText: rules }), { jobs: pageOf(names, {}), args: { search: "" } });
+    expect(screen.getByText("Ann Lee")).toBeTruthy();
+    expect(screen.queryByText("No jobs yet")).toBeNull();
+  });
+
+  it("shows the winning rule before the rows arrive", () => {
+    renderSurface(table({ emptyText: rules }), { args: { search: "" } });
+    expect(screen.getByText("No jobs yet")).toBeTruthy();
+  });
+
+  it("a CardList shows the winning rule", () => {
+    const cards = [
+      { id: "root", component: "CardList", rows: { "@path": "/jobs" }, title: "name", lines: [], emptyText: rules },
+    ];
+    renderSurface(cards, { jobs: pageOf([], {}), args: { search: "bob" } });
+    expect(screen.getByText('No jobs match "bob"')).toBeTruthy();
+  });
+});

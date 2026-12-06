@@ -101,7 +101,9 @@ describe("roux-surface-types", () => {
     expect(run.err[0]).toContain(
       "list (DataTable) is not what the catalog allows: columns.0.format: Invalid enum value.",
     );
-    expect(run.err[0]).toContain("; emptyText: Expected string, received number");
+    expect(run.err[0]).toContain(
+      '; emptyText: the value itself, or a list of {"if", "then"} rules whose last is {"then"} alone',
+    );
   });
 
   it("writesTheGeneratedFileBesideTheSurface", () => {
