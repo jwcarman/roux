@@ -9,14 +9,18 @@ import (
 	"slices"
 	"sort"
 	"strings"
+
+	"github.com/jwcarman/roux/app"
+	"github.com/jwcarman/roux/internal/appfile"
 )
 
 // generated is the name of each package's generated Go.
 const generated = "contract.gen.go"
 
-// Files is everything the contracts under root generate, by path relative to root: each feature's
-// contract.gen.go and, when root has a front end (frontend/src), its contract.gen.ts and
-// permissions.gen.ts.
+// Files is everything the contracts and app.json under root generate, by path relative to root:
+// each feature's contract.gen.go and, when root has a front end (frontend/src), its contract.gen.ts,
+// permissions.gen.ts and app.gen.ts, and app.gen.go beside app.json. A front end needs an app.json;
+// an app.json roux check refuses is an error naming each finding.
 func Files(root string) (map[string][]byte, error) {
 	set, err := Load(root)
 	if err != nil {
@@ -37,8 +41,32 @@ func Files(root string) (map[string][]byte, error) {
 		}
 		out["frontend/src/contract.gen.ts"] = ts
 		out["frontend/src/permissions.gen.ts"] = PermissionsFile(set)
+		l, err := appfile.Load(root, DeclaredPermissions(set))
+		if err != nil {
+			return nil, err
+		}
+		if len(l.Findings) > 0 {
+			lines := make([]string, len(l.Findings))
+			for i, f := range l.Findings {
+				lines[i] = "  " + f.String()
+			}
+			return nil, fmt.Errorf("app.json is wrong (go tool roux check says the same):\n%s", strings.Join(lines, "\n"))
+		}
+		out["frontend/src/app.gen.ts"] = appfile.TypeScriptFile(l.File, l.Roles)
+		out["app.gen.go"] = appfile.GoFile(l.Permissions)
 	}
 	return out, nil
+}
+
+// DeclaredPermissions is every permission an app declares: roux's own, then each contract's.
+func DeclaredPermissions(s Set) []string {
+	permissions := app.RouxPermissions()
+	for _, f := range s.Features {
+		for _, p := range f.Permissions {
+			permissions = append(permissions, p.Name)
+		}
+	}
+	return permissions
 }
 
 // generatedByRoux is whether the file at path starts with the header roux generate writes: a

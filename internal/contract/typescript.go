@@ -7,7 +7,6 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/jwcarman/roux/app"
 )
 
 // rouxTS is the TypeScript of roux's types a contract may name, by their Go name: its name in
@@ -330,12 +329,7 @@ func PermissionConstant(permission string) string {
 // contract's, each a constant named after it (items.delete.any is ITEMS_DELETE_ANY; roux.admin is
 // ADMIN), and PERMISSIONS, every one, for the navigation.
 func PermissionsFile(s Set) []byte {
-	permissions := app.RouxPermissions()
-	for _, f := range s.Features {
-		for _, p := range f.Permissions {
-			permissions = append(permissions, p.Name)
-		}
-	}
+	permissions := DeclaredPermissions(s)
 	var b strings.Builder
 	b.WriteString("// Generated from the contract files by roux generate. Do not edit.\n\n")
 	names := make([]string, len(permissions))

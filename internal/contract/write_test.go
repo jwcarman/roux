@@ -10,7 +10,11 @@ import (
 	"github.com/jwcarman/roux/internal/contract"
 )
 
-// app is a module with one feature and a front end.
+// appJSON is the smallest app.json: superadmin and Home.
+const appJSON = `{"name": "Items", "roles": [{"id": "superadmin", "name": "Owner", "start": "/"}],
+  "nav": [{"label": "Home", "to": "/", "icon": "house", "description": "A welcome page."}]}`
+
+// app is a module with one feature, a front end and its app.json.
 func app(t *testing.T) string {
 	t.Helper()
 	root := t.TempDir()
@@ -18,7 +22,30 @@ func app(t *testing.T) string {
 	if err := os.MkdirAll(filepath.Join(root, "frontend", "src"), 0o750); err != nil {
 		t.Fatal(err)
 	}
+	if err := os.WriteFile(filepath.Join(root, "app.json"), []byte(appJSON), 0o600); err != nil {
+		t.Fatal(err)
+	}
 	return root
+}
+
+func TestAFrontEndWithoutAppJSONIsRefused(t *testing.T) {
+	root := app(t)
+	if err := os.Remove(filepath.Join(root, "app.json")); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := contract.Write(root); err == nil || !strings.Contains(err.Error(), "no app.json at the module root") {
+		t.Fatalf("err %v", err)
+	}
+}
+
+func TestABadAppJSONIsRefusedNamingTheFinding(t *testing.T) {
+	root := app(t)
+	if err := os.WriteFile(filepath.Join(root, "app.json"), []byte(strings.Replace(appJSON, `"house"`, `"LuHouse"`, 1)), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := contract.Write(root); err == nil || !strings.Contains(err.Error(), "nav[0].icon") {
+		t.Fatalf("err %v", err)
+	}
 }
 
 func TestWriteWritesEveryFileAndThenNothingIsStale(t *testing.T) {
@@ -27,7 +54,8 @@ func TestWriteWritesEveryFileAndThenNothingIsStale(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := []string{"wrote frontend/src/contract.gen.ts", "wrote frontend/src/permissions.gen.ts", "wrote internal/items/contract.gen.go"}
+	want := []string{"wrote app.gen.go", "wrote frontend/src/app.gen.ts", "wrote frontend/src/contract.gen.ts",
+		"wrote frontend/src/permissions.gen.ts", "wrote internal/items/contract.gen.go"}
 	if !slices.Equal(written, want) {
 		t.Errorf("written = %v, want %v", written, want)
 	}

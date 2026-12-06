@@ -191,3 +191,77 @@ func TestNewSurfaceUsage(t *testing.T) {
 		}
 	}
 }
+
+// app is a module with a front end, a route tree and an app.json.
+func app(t *testing.T, appJSON string) string {
+	t.Helper()
+	root := module(t)
+	for path, text := range map[string]string{
+		"app.json":                      appJSON,
+		"frontend/src/routeTree.gen.ts": "export interface FileRoutesByTo {\n  '/': typeof A\n  '/labels': typeof A\n}\n",
+	} {
+		full := filepath.Join(root, path)
+		if err := os.MkdirAll(filepath.Dir(full), 0o750); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(full, []byte(text), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return root
+}
+
+const labelsApp = `{"name": "Labels", "roles": [
+  {"id": "superadmin", "name": "Owner", "start": "/"},
+  {"id": "user", "name": "Team member", "grants": ["labels.read"], "start": "/labels"}],
+  "nav": [{"label": "Home", "to": "/", "icon": "house", "description": "A welcome page."},
+          {"label": "Labels", "to": "/labels", "icon": "tag", "permission": "labels.read", "description": "The labels."}]}`
+
+func TestCheckReportsTheRolesAndWhatOnlySuperadminHolds(t *testing.T) {
+	root := app(t, labelsApp)
+	var out, errs bytes.Buffer
+	if code := run([]string{"check"}, root, &out, &errs); code != 0 {
+		t.Fatalf("exit %d: %s %s", code, out.String(), errs.String())
+	}
+	for _, want := range []string{"app.json is right", "user (Team member) starts on /labels, holds labels.read", "Only superadmin holds: theme.manage"} {
+		if !strings.Contains(out.String(), want) {
+			t.Errorf("no %q in %s", want, out.String())
+		}
+	}
+}
+
+func TestCheckJSONIsVersionOne(t *testing.T) {
+	root := app(t, labelsApp)
+	var out, errs bytes.Buffer
+	if code := run([]string{"check", "--json"}, root, &out, &errs); code != 0 {
+		t.Fatalf("exit %d: %s", code, errs.String())
+	}
+	if !strings.HasPrefix(out.String(), "{\n  \"version\": 1,") || !strings.Contains(out.String(), `"inSidebar": true`) {
+		t.Errorf("out = %s", out.String())
+	}
+}
+
+func TestCheckExitsOneOnAFinding(t *testing.T) {
+	root := app(t, strings.Replace(labelsApp, `"to": "/labels", "icon"`, `"to": "/lables", "icon"`, 1))
+	var out, errs bytes.Buffer
+	if code := run([]string{"check"}, root, &out, &errs); code != 1 {
+		t.Fatalf("exit %d", code)
+	}
+	if !strings.Contains(out.String(), `nav[1].to: "/lables" is not a page of the app`) {
+		t.Errorf("out = %s", out.String())
+	}
+	if code := run([]string{"check", "--yaml"}, root, &out, &errs); code != 2 {
+		t.Errorf("a bad flag: exit %d", code)
+	}
+}
+
+func TestGenerateRefusesABadAppJSON(t *testing.T) {
+	root := app(t, strings.Replace(labelsApp, `"labels.read"]`, `"labels.raed"]`, 1))
+	var out, errs bytes.Buffer
+	if code := run([]string{"generate"}, root, &out, &errs); code != 1 {
+		t.Fatalf("exit %d", code)
+	}
+	if !strings.Contains(errs.String(), "roles[1].grants[0]") {
+		t.Errorf("errs = %s", errs.String())
+	}
+}

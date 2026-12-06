@@ -1,0 +1,162 @@
+{
+  "version": 1,
+  "findings": [],
+  "roles": [
+    {
+      "id": "superadmin",
+      "name": "Owner",
+      "start": "/dashboard",
+      "permissions": [
+        "customers.read",
+        "jobs.read",
+        "jobs.work",
+        "theme.manage",
+        "users.read"
+      ]
+    },
+    {
+      "id": "manager",
+      "name": "Office manager",
+      "start": "/dashboard",
+      "permissions": [
+        "customers.read",
+        "jobs.read",
+        "jobs.work",
+        "users.read"
+      ]
+    },
+    {
+      "id": "plumber",
+      "name": "Plumber",
+      "start": "/today",
+      "permissions": [
+        "jobs.work",
+        "users.read"
+      ]
+    },
+    {
+      "id": "user",
+      "name": "Team member",
+      "start": "/",
+      "permissions": [
+        "users.read"
+      ]
+    }
+  ],
+  "permissions": [
+    {
+      "name": "customers.read",
+      "roles": [
+        "superadmin",
+        "manager"
+      ]
+    },
+    {
+      "name": "jobs.read",
+      "roles": [
+        "superadmin",
+        "manager"
+      ]
+    },
+    {
+      "name": "jobs.work",
+      "roles": [
+        "superadmin",
+        "manager",
+        "plumber"
+      ]
+    },
+    {
+      "name": "theme.manage",
+      "roles": [
+        "superadmin"
+      ]
+    },
+    {
+      "name": "users.read",
+      "roles": [
+        "superadmin",
+        "manager",
+        "plumber",
+        "user"
+      ]
+    }
+  ],
+  "pages": [
+    {
+      "path": "/",
+      "record": false,
+      "inSidebar": true
+    },
+    {
+      "path": "/dashboard",
+      "record": false,
+      "inSidebar": true,
+      "permission": "customers.read"
+    },
+    {
+      "path": "/jobs",
+      "record": false,
+      "inSidebar": true,
+      "permission": "jobs.read"
+    },
+    {
+      "path": "/jobs/$jobId",
+      "record": true,
+      "inSidebar": false
+    },
+    {
+      "path": "/signin",
+      "record": false,
+      "inSidebar": false
+    },
+    {
+      "path": "/today",
+      "record": false,
+      "inSidebar": true,
+      "permission": "jobs.work"
+    },
+    {
+      "path": "/users",
+      "record": false,
+      "inSidebar": true,
+      "permission": "users.read"
+    }
+  ],
+  "sidebar": [
+    {
+      "label": "Home",
+      "to": "/",
+      "icon": "house",
+      "description": "A welcome page."
+    },
+    {
+      "label": "Dashboard",
+      "to": "/dashboard",
+      "icon": "layout-dashboard",
+      "permission": "customers.read",
+      "description": "At a glance."
+    },
+    {
+      "label": "Today",
+      "to": "/today",
+      "icon": "sun",
+      "permission": "jobs.work",
+      "description": "Your jobs today."
+    },
+    {
+      "label": "Jobs",
+      "to": "/jobs",
+      "icon": "wrench",
+      "permission": "jobs.read",
+      "description": "The work."
+    },
+    {
+      "label": "Users",
+      "to": "/users",
+      "icon": "users",
+      "permission": "users.read",
+      "description": "The team."
+    }
+  ]
+}
