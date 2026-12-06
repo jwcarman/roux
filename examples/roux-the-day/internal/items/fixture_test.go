@@ -7,13 +7,14 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/jwcarman/roux/authn/authntest"
+	"github.com/jwcarman/roux/authz"
 	"github.com/jwcarman/roux/cqrs"
 	"github.com/jwcarman/roux/rouxtest"
 
 	"roux-the-day/internal/items"
 )
 
-// fx is the items API over a fresh schema, with a team: Olive (OWNER), Ada and Grace (USER).
+// fx is the items API over a fresh schema, with a team: Olive (superadmin), Ada and Grace (user), as app.json declares them.
 type fx struct {
 	*rouxtest.App
 	zone                string
@@ -23,14 +24,14 @@ type fx struct {
 
 func setup(t *testing.T) *fx {
 	t.Helper()
-	a := rouxtest.New(t, rouxtest.Roles("USER"), cqrs.Module{}, items.Module{})
+	a := rouxtest.New(t, cqrs.Module{}, items.Module{})
 	f := &fx{App: a, zone: "America/New_York"}
 	svc := items.Service{Clock: a.Clock.Now, Zone: func() string { return f.zone }}
 	cqrs.Mount(a.Kit(), items.Endpoints(svc)...)
 	a.Serve()
-	f.olive = a.Person("Olive Owner", "OWNER")
-	f.ada = a.Person("Ada Lovelace", "USER")
-	f.grace = a.Person("Grace Hopper", "USER")
+	f.olive = a.Person("Olive Owner", authz.SuperAdmin)
+	f.ada = a.Person("Ada Lovelace", "user")
+	f.grace = a.Person("Grace Hopper", "user")
 	f.asOlive, f.asAda, f.asG = a.SignedIn(f.olive), a.SignedIn(f.ada), a.SignedIn(f.grace)
 	return f
 }

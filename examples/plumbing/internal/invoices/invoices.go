@@ -34,7 +34,7 @@ func (Module) Name() string { return "invoices" }
 
 func (Module) Migrations() []pgdb.Migration {
 	return []pgdb.Migration{{Name: "invoices", FS: migrations, Dir: "migrations",
-		After: []string{"roux-users", "roux-links", "roux-outbox", "app-roles", "customers", "pricebook", "estimates", "jobs"}}}
+		After: []string{"roux-users", "roux-links", "roux-outbox", "customers", "pricebook", "estimates", "jobs"}}}
 }
 
 func (m Module) Mount(_ context.Context, k *app.Kit) error {

@@ -7,6 +7,7 @@ import { DEFAULT_PAGE_SIZE, DebouncedSearchInput, FilterChips, QueryTable } from
 import { type User, usersPage } from "@jwcarman/roux-web/users";
 import { useMe } from "../routes/_signedIn";
 import { USERS_INVITE } from "../permissions.gen";
+import { APP } from "../app.gen";
 import { roleLabel } from "./users";
 import { InviteForm } from "./InviteForm";
 
@@ -15,14 +16,11 @@ export const USER_SORTS = ["NAME", "EMAIL", "ROLE"] as const;
 type UserSort = (typeof USER_SORTS)[number];
 
 /** The directory's defaults, left out of the URL. */
-/** The directory's filters: the app's roles (db/changelog/roles.xml) and the server's UserStatus values. */
-export const USER_ROLES = ["OWNER", "USER"] as const;
+/** The directory's filters: the app's role ids (app.json) and the server's UserStatus values. */
+export const USER_ROLES = APP.roles.map((role) => role.id);
 export const USER_STATUSES = ["ACTIVE", "DEACTIVATED"] as const;
 
-const ROLE_CHIPS = [
-  { value: "OWNER", label: "Owners" },
-  { value: "USER", label: "Users" },
-] as const;
+const ROLE_CHIPS = APP.roles.map((role) => ({ value: role.id, label: role.name }));
 
 const STATUS_CHIPS = [
   { value: "ACTIVE", label: "Active" },
@@ -31,7 +29,7 @@ const STATUS_CHIPS = [
 
 /** The directory's URL: page, sort and search, plus its filters (all optional). */
 export type UsersSearch = TableSearch<UserSort> & {
-  role?: (typeof USER_ROLES)[number];
+  role?: string;
   status?: (typeof USER_STATUSES)[number];
 };
 
@@ -82,7 +80,9 @@ export function Users() {
 
   return (
     <Stack gap="6">
-      <PageHeader title="Users">{me.permissions.includes(USERS_INVITE) && <InviteForm />}</PageHeader>
+      <PageHeader title="Users">
+        {me.permissions.includes(USERS_INVITE) && <InviteForm permissions={me.permissions} />}
+      </PageHeader>
       <DebouncedSearchInput
         label="Search users"
         placeholder="Search users"

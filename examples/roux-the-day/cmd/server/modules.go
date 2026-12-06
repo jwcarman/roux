@@ -3,11 +3,9 @@ package main
 import (
 	"embed"
 	"io/fs"
-	"slices"
 
 	"github.com/jwcarman/roux/app"
 	"github.com/jwcarman/roux/cqrs"
-	"github.com/jwcarman/roux/pgdb"
 
 	"roux-the-day/internal/items"
 )
@@ -17,7 +15,7 @@ import (
 // environment; the optional ones (passkeys, API keys, providers, bearer tokens) are nil when
 // their setting is not there, and one that needs another takes it.
 func modules(k *app.Kit) ([]app.Module, error) {
-	mods := []app.Module{&appRoles{}}
+	var mods []app.Module
 	emails, err := fs.Sub(emailFiles, "emails")
 	if err != nil {
 		return nil, err
@@ -67,21 +65,3 @@ func modules(k *app.Kit) ([]app.Module, error) {
 //
 //go:embed emails
 var emailFiles embed.FS
-
-//go:embed migrations/*.sql
-var appMigrations embed.FS
-
-// appRoles is this application's own roles (migrations/): roux's modules grant their permissions to
-// OWNER, and the application defines the rest.
-type appRoles struct{}
-
-func (*appRoles) Name() string { return "app-roles" }
-func (*appRoles) Migrations() []pgdb.Migration {
-	return []pgdb.Migration{{Name: "app-roles", FS: appMigrations, Dir: "migrations", After: []string{"roux-users"}}}
-}
-
-// permissions is every permission the application checks: roux's, then its own. Its permissions
-// test writes them into the front end (frontend/src/permissions.gen.ts) and checks the grants.
-func permissions() []string {
-	return slices.Concat(app.RouxPermissions(), items.Permissions)
-}

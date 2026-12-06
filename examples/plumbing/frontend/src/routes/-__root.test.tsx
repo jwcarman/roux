@@ -13,7 +13,7 @@ const GRACE = {
   id: "u-1",
   displayName: "Grace Hopper",
   email: "grace@example.org",
-  role: "USER",
+  role: "user",
   status: "ACTIVE",
   joinedAt: "2026-11-01T12:00:00Z",
 };

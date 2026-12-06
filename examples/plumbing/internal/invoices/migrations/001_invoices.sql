@@ -122,10 +122,3 @@ select j.id, j.reference, j.customer_name, j.property_label, j.work, j.done_at
   from job_list j
  where j.state = 'done'
    and not exists (select 1 from invoice i where i.job_id = j.id and i.state <> 'void');
-
-insert into roux_role_permission (role_id, permission)
-select r.id, p.permission
-  from roux_role r
- cross join (values ('invoices.read'), ('invoices.write')) as p (permission)
- where r.name = 'OWNER'
-on conflict do nothing;

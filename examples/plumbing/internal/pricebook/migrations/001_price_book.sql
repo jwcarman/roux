@@ -25,10 +25,3 @@ select i.id, i.name, i.description, i.taxable, i.version,
        i.retired_at is null as can_retire,
        i.retired_at is not null as can_restore
   from price_item i;
-
-insert into roux_role_permission (role_id, permission)
-select r.id, p.permission
-  from roux_role r
- cross join (values ('pricebook.read'), ('pricebook.manage')) as p (permission)
- where r.name = 'OWNER'
-on conflict do nothing;

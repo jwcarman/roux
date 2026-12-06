@@ -12,14 +12,14 @@ const USERS = [
     id: "u-1",
     displayName: "Ada Lovelace",
     email: "ada@example.org",
-    role: "OWNER",
+    role: "superadmin",
     status: "ACTIVE",
   },
   {
     id: "u-2",
     displayName: "Grace Hopper",
     email: "grace@example.org",
-    role: "USER",
+    role: "user",
     status: "ACTIVE",
   },
 ];
@@ -44,18 +44,17 @@ beforeEach(() => {
       const pageSize = Number(params.get("pageSize") ?? 20);
       return HttpResponse.json(pageOf(pageIndex === 0 ? USERS : MANY, { pageIndex, pageSize }));
     }),
-    http.get("/api/roux/roles/invitable", () => HttpResponse.json(["USER"])),
   );
 });
 
 describe("/users", () => {
-  it("lists the users, each name a link to their page and each role by its label", async () => {
+  it("lists the users, each name a link to their page and each role by its name", async () => {
     renderRoute("/users", { permissions: [USERS_READ] });
 
     const table = await screen.findByRole("table", { name: "Users" });
     expect(await within(table).findByRole("link", { name: "Grace Hopper" })).toHaveAttribute("href", "/users/u-2");
     expect(within(table).getByRole("cell", { name: "Owner" })).toBeInTheDocument();
-    expect(within(table).getByRole("cell", { name: "User" })).toBeInTheDocument();
+    expect(within(table).getByRole("cell", { name: "Team member" })).toBeInTheDocument();
   });
 
   it("has a Name, an Email and a Role column, sorted by name to start", async () => {
@@ -86,14 +85,14 @@ describe("/users", () => {
   });
 
   it("filters by role and status from the URL, and leaves out values it does not know", async () => {
-    const { router } = renderRoute("/users?role=OWNER&status=DEACTIVATED", {
+    const { router } = renderRoute("/users?role=superadmin&status=DEACTIVATED", {
       permissions: [USERS_READ],
     });
     await waitFor(() => expect(requests.length).toBeGreaterThan(0));
-    expect(requests.at(-1)?.get("role")).toBe("OWNER");
+    expect(requests.at(-1)?.get("role")).toBe("superadmin");
     expect(requests.at(-1)?.get("status")).toBe("DEACTIVATED");
 
-    await router.navigate({ to: "/users", search: { role: "BOGUS" } as never });
+    await router.navigate({ to: "/users", search: { role: "OWNER" } as never });
     await waitFor(() => expect(router.state.location.search).toEqual({}));
   });
 
@@ -101,23 +100,21 @@ describe("/users", () => {
     const { router } = renderRoute("/users", { permissions: [USERS_READ] });
     const user = userEvent.setup();
 
-    await user.click(
-      within(await screen.findByRole("group", { name: "Role" })).getByRole("button", { name: "Owners" }),
-    );
-    await waitFor(() => expect(router.state.location.search).toEqual({ role: "OWNER" }));
+    await user.click(within(await screen.findByRole("group", { name: "Role" })).getByRole("button", { name: "Owner" }));
+    await waitFor(() => expect(router.state.location.search).toEqual({ role: "superadmin" }));
 
     await user.click(
       within(screen.getByRole("group", { name: "Status" })).getByRole("button", { name: "Deactivated" }),
     );
     await waitFor(() =>
       expect(router.state.location.search).toEqual({
-        role: "OWNER",
+        role: "superadmin",
         status: "DEACTIVATED",
       }),
     );
 
     await user.click(within(screen.getByRole("group", { name: "Status" })).getByRole("button", { name: "Active" }));
-    await waitFor(() => expect(router.state.location.search).toEqual({ role: "OWNER" }));
+    await waitFor(() => expect(router.state.location.search).toEqual({ role: "superadmin" }));
   });
 
   it("searches as the user types, replacing the history entry, and starts again from the first page", async () => {

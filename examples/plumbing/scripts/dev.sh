@@ -3,7 +3,7 @@
 # `make dev`'s two processes, run together: the server under air (rebuilt and restarted when a Go
 # file changes, .air.toml) and Vite (the pages, reloaded as you edit). Browsers use Vite's address,
 # which passes /api to the server, so sign-in links, passkeys and cookies all name it. Each setting
-# gives way to the environment and to .env: OWNER_EMAIL=you@example.com make dev, or that line in .env.
+# gives way to the environment and to .env: SUPERADMIN_EMAIL=you@example.com make dev, or that line in .env.
 #
 # One Ctrl-C stops both and exits 0. If either exits by itself the other is stopped and this exits
 # with a non-zero status.
@@ -20,15 +20,14 @@ default() {
     export "${name}=${value}"
   fi
 }
-default OWNER_EMAIL owner@example.com
-default OWNER_NAME Owner
+default SUPERADMIN_EMAIL owner@example.com
+default SUPERADMIN_NAME Owner
 default CODE_SECRET development-only-code-secret-do-not-deploy
 default DATABASE_URL postgres://app:app@localhost:5432/plumbing
 default PUBLIC_URL http://localhost:5173
 default ORG_TIME_ZONE America/New_York
 default ORG_CURRENCY USD
 default TAX_RATE 7.25
-default INVITABLE_ROLES USER,PLUMBER
 # The server fills in the source index.html; Vite asks it for the page (vite.config.ts, serverShell).
 # It listens on this machine only: people use Vite's address, and the source is not for the network.
 export FRONTEND_DIR=frontend
@@ -58,7 +57,7 @@ web=$!
 # own, macOS can refuse the move and bash prints "child setpgid ... Operation not permitted").
 set +m
 
-echo "Open ${PUBLIC_URL:-the PUBLIC_URL in .env} (sign in as ${OWNER_EMAIL:-the OWNER_EMAIL in .env}; the link is in the inbox, ${PUBLIC_URL:-http://localhost:5173}/api/roux/inbox). Ctrl-C stops the server and Vite."
+echo "Open ${PUBLIC_URL:-the PUBLIC_URL in .env} (sign in as ${SUPERADMIN_EMAIL:-the SUPERADMIN_EMAIL in .env}; the link is in the inbox, ${PUBLIC_URL:-http://localhost:5173}/api/roux/inbox). Ctrl-C stops the server and Vite."
 
 # Wait for either to exit; polling because `wait -n` is not in the bash macOS ships.
 while kill -0 "$server" 2>/dev/null && kill -0 "$web" 2>/dev/null; do

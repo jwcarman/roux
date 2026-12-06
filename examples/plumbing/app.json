@@ -1,0 +1,92 @@
+{
+  "name": "Northside Plumbing",
+  "roles": [
+    {
+      "id": "superadmin",
+      "name": "Owner",
+      "start": "/dashboard"
+    },
+    {
+      "id": "plumber",
+      "name": "Plumber",
+      "grants": [
+        "users.read",
+        "jobs.work"
+      ],
+      "start": "/today"
+    },
+    {
+      "id": "user",
+      "name": "Office",
+      "grants": [
+        "users.read"
+      ],
+      "start": "/users"
+    }
+  ],
+  "nav": [
+    {
+      "label": "Dashboard",
+      "to": "/dashboard",
+      "icon": "layout-dashboard",
+      "permission": "estimates.read",
+      "description": "What is open, won and lost, at a glance."
+    },
+    {
+      "label": "Today",
+      "to": "/today",
+      "icon": "sun",
+      "permission": "jobs.work",
+      "description": "Your jobs today: where, what, and checking in and out."
+    },
+    {
+      "label": "Jobs",
+      "to": "/jobs",
+      "icon": "wrench",
+      "permission": "jobs.read",
+      "description": "The work sold, waiting for a day and a plumber, then booked."
+    },
+    {
+      "label": "Customers",
+      "to": "/customers",
+      "icon": "contact",
+      "permission": "customers.read",
+      "description": "Who the work is for, and where."
+    },
+    {
+      "label": "Estimates",
+      "to": "/estimates",
+      "icon": "file-text",
+      "permission": "estimates.read",
+      "description": "Prices offered for a job, until the customer decides."
+    },
+    {
+      "label": "Invoices",
+      "to": "/invoices",
+      "icon": "receipt",
+      "permission": "invoices.read",
+      "description": "What done work is billed, what is paid, and what is owed."
+    },
+    {
+      "label": "Price book",
+      "to": "/price-book",
+      "icon": "book-open",
+      "permission": "pricebook.read",
+      "description": "The services offered, at a fixed price."
+    },
+    {
+      "label": "Users",
+      "to": "/users",
+      "icon": "users",
+      "permission": "users.read",
+      "description": "Who can use the app and what they may do."
+    },
+    {
+      "label": "Appearance",
+      "to": "/appearance",
+      "icon": "palette",
+      "permission": "theme.manage",
+      "description": "The app's colours, corners and font."
+    }
+  ]
+}

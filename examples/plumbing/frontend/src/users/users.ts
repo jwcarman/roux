@@ -1,11 +1,7 @@
-/** A role as people read it, for a user's page, the directory and the invite form. */
-export const ROLE_LABELS: Readonly<Record<string, string>> = {
-  OWNER: "Owner",
-  USER: "User",
-  PLUMBER: "Plumber",
-};
+import { roleName } from "@jwcarman/roux-web/navigation";
+import { APP } from "../app.gen";
 
-/** How a role reads: its label, else its name; nothing when there is none. */
+/** How a role reads, for a user's page and the directory: its name in app.json; nothing when there is none. */
 export function roleLabel(role: string | null): string {
-  return role === null ? "" : (ROLE_LABELS[role] ?? role);
+  return role === null ? "" : roleName(APP, role);
 }

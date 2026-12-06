@@ -39,7 +39,7 @@ test("the owner sees their name and sorts the directory by role name", async ({
 
   const role = table.getByRole("columnheader", { name: "Role" });
   await table.getByRole("button", { name: "Role" }).click();
-  // roux sorts by the role's name: OWNER, then USER.
+  // roux sorts by the role's id: superadmin (Owner), then user.
   await expect(role).toHaveAttribute("aria-sort", "ascending");
   await expect(
     table.getByRole("row").nth(1).getByRole("cell").nth(2),

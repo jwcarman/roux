@@ -1,5 +1,5 @@
 -- Northside Plumbing's sample data, for a dev database the server has just migrated (sign in once first, or
--- start it with OWNER_EMAIL set, so an owner exists): five customers with a property each, a price book, six
+-- start it with SUPERADMIN_EMAIL set, so an owner exists): five customers with a property each, a price book, six
 -- months of estimates, two plumbers, the jobs the accepted estimates sold, and invoices and payments for the done ones.
 -- psql "$DATABASE_URL" -f scripts/seed.sql
 with o as (select id from roux_identity limit 1),
@@ -87,8 +87,8 @@ ci as (insert into roux_credential_identity (credential_id, identity_id) select 
 u as (
   insert into roux_user (id, version, display_name, created_date, modified_date)
   select id, 0, n, now(), now() from people returning id)
-insert into roux_identity_role (identity_id, role_id)
-select p.id, r.id from people p join roux_role r on r.name = 'PLUMBER';
+insert into roux_identity_role (identity_id, role)
+select p.id, 'plumber' from people p;
 
 -- A job for each accepted estimate, newest decided first: the two newest wait to be scheduled; the next six are
 -- booked from today on (Rosa has one this afternoon); the rest are done, a few days after they were accepted, every
@@ -97,8 +97,8 @@ select p.id, r.id from people p join roux_role r on r.name = 'PLUMBER';
 with o as (select id from roux_identity order by created_at limit 1),
 plumbers as (
   select u.id, row_number() over (order by u.display_name) - 1 as n
-    from roux_user u join roux_identity_role ir on ir.identity_id = u.id join roux_role r on r.id = ir.role_id
-   where r.name = 'PLUMBER'),
+    from roux_user u join roux_identity_role ir on ir.identity_id = u.id
+   where ir.role = 'plumber'),
 sold as (
   select e.id, e.decided_at, row_number() over (order by e.decided_at desc, e.number) as rn
     from estimate e where e.state = 'accepted'),

@@ -1,0 +1,45 @@
+{
+  "name": "Roux The Day",
+  "roles": [
+    { "id": "superadmin", "name": "Owner", "start": "/" },
+    {
+      "id": "user",
+      "name": "Team member",
+      "includes": ["viewer"],
+      "grants": ["items.write"],
+      "start": "/"
+    },
+    { "id": "viewer", "name": "Viewer", "grants": ["users.read", "items.read"], "start": "/" }
+  ],
+  "nav": [
+    { "label": "Home", "to": "/", "icon": "house", "description": "A welcome page." },
+    {
+      "label": "Items",
+      "to": "/items",
+      "icon": "list-todo",
+      "permission": "items.read",
+      "description": "The team's plans: what is happening, when, and who has it."
+    },
+    {
+      "label": "Week",
+      "to": "/week",
+      "icon": "calendar-days",
+      "permission": "items.read",
+      "description": "The week at a glance: Monday to Sunday, a day at a time."
+    },
+    {
+      "label": "Users",
+      "to": "/users",
+      "icon": "users",
+      "permission": "users.read",
+      "description": "Who can use the app and what they may do."
+    },
+    {
+      "label": "Appearance",
+      "to": "/appearance",
+      "icon": "palette",
+      "permission": "theme.manage",
+      "description": "The app's colours, corners and font."
+    }
+  ]
+}

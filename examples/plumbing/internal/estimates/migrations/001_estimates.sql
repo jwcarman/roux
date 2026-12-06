@@ -85,10 +85,3 @@ select e.id, e.number, e.customer_id, c.name as customer_name, p.label as proper
   left join roux_link l on l.kind = 'estimate' and l.subject = e.id and l.revoked_at is null
   -- Whether the emails and texts sending it reached the customer: null until it is sent.
   left join roux_delivery d on d.about_kind = 'estimate' and d.about_id = e.id;
-
-insert into roux_role_permission (role_id, permission)
-select r.id, p.permission
-  from roux_role r
- cross join (values ('estimates.read'), ('estimates.write')) as p (permission)
- where r.name = 'OWNER'
-on conflict do nothing;

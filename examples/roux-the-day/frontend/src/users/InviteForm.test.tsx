@@ -7,7 +7,22 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Toaster, toaster } from "@jwcarman/roux-web/feedback";
 import { userKeys } from "@jwcarman/roux-web/users";
 import { invalidFields, renderWithProviders, server, serverError } from "@jwcarman/roux-web/testing";
+import { USERS_INVITE, USERS_READ } from "../permissions.gen";
 import { InviteForm } from "./InviteForm";
+
+// An owner, a team member, and a team lead an inviter may give only while holding users.invite.
+vi.mock("../app.gen", async (importOriginal) => {
+  const real = await importOriginal<typeof import("../app.gen")>();
+  const roles = [
+    { id: "superadmin", name: "Owner", permissions: ["users.read", "users.invite"], start: "/" },
+    { id: "user", name: "Team member", permissions: ["users.read"], start: "/" },
+    { id: "lead", name: "Team lead", permissions: ["users.read", "users.invite"], start: "/" },
+  ];
+  return { ...real, APP: { ...real.APP, roles } };
+});
+
+/** What the inviter holds: enough to give either role. */
+const INVITER = [USERS_READ, USERS_INVITE];
 
 /** Answers the invitation with `response`, and counts how many invitations were sent. */
 function answer(response: () => Response) {
@@ -21,11 +36,6 @@ function answer(response: () => Response) {
   return sent;
 }
 
-/** The roles the server says an invitation may give, in its order. */
-function invitable(roles: string[]) {
-  server.use(http.get("/api/roux/roles/invitable", () => HttpResponse.json(roles)));
-}
-
 /** A list of users on the page: the invitation refreshes it. `load` answers each fetch. */
 function UserList({ load }: { load: () => Promise<string> }) {
   const list = useQuery({ queryKey: userKeys.list({}), queryFn: load });
@@ -35,15 +45,13 @@ function UserList({ load }: { load: () => Promise<string> }) {
 async function openInvite(load: () => Promise<string> = () => Promise.resolve("loaded")) {
   const { client } = renderWithProviders(
     <>
-      <InviteForm />
+      <InviteForm permissions={INVITER} />
       <UserList load={load} />
       <Toaster />
     </>,
   );
   const invalidate = vi.spyOn(client, "invalidateQueries");
   const user = userEvent.setup();
-  // the button waits for the server's roles
-  await waitFor(() => expect(screen.getByRole("button", { name: "Invite user" })).toBeEnabled());
   await user.click(screen.getByRole("button", { name: "Invite user" }));
   const dialog = await screen.findByRole("dialog", { name: "Invite a user" });
   return { invalidate, user, dialog };
@@ -60,7 +68,6 @@ async function invite(name: string, email: string, load?: () => Promise<string>)
 describe("InviteForm", () => {
   beforeEach(() => {
     document.cookie = "XSRF-TOKEN=token";
-    invitable(["USER", "ADMIN"]);
   });
 
   afterEach(() => {
@@ -78,7 +85,7 @@ describe("InviteForm", () => {
     });
   });
 
-  it("invites as a user unless another role is chosen", async () => {
+  it("invites as a team member unless another role is chosen", async () => {
     const bodies: unknown[] = [];
     server.use(
       http.post("/api/roux/users/invitations", async ({ request }) => {
@@ -88,12 +95,12 @@ describe("InviteForm", () => {
     );
     const { user } = await openInvite();
     const role = screen.getByLabelText(/^Role/);
-    expect(role).toHaveValue("USER");
+    expect(role).toHaveValue("user");
     expect(
       within(role)
         .getAllByRole("option")
         .map((option) => option.textContent),
-    ).toEqual(["User", "Admin"]);
+    ).toEqual(["Team member", "Team lead"]);
 
     await user.type(screen.getByLabelText(/^Name/), "Ivy");
     await user.type(screen.getByLabelText(/^Email/), "ivy@example.com");
@@ -102,50 +109,30 @@ describe("InviteForm", () => {
     expect(bodies[0]).toEqual({
       name: "Ivy",
       email: "ivy@example.com",
-      role: "USER",
+      role: "user",
     });
   });
 
-  it("offers only the roles the server lists, the first chosen", async () => {
-    invitable(["ADMIN"]);
-    await openInvite();
+  it("offers only the roles whose every permission the inviter holds, never the owner", async () => {
+    renderWithProviders(<InviteForm permissions={[USERS_READ]} />);
+    await userEvent.setup().click(screen.getByRole("button", { name: "Invite user" }));
 
-    const role = screen.getByLabelText(/^Role/);
-    expect(role).toHaveValue("ADMIN");
+    const role = await screen.findByLabelText(/^Role/);
     expect(
       within(role)
         .getAllByRole("option")
-        .map((option) => option.textContent),
-    ).toEqual(["Admin"]);
-  });
-
-  it("names a role it has no label for as the server does", async () => {
-    invitable(["USER", "COACH"]);
-    await openInvite();
-
-    expect(
-      within(screen.getByLabelText(/^Role/))
-        .getAllByRole("option")
         .map((option) => option.getAttribute("value")),
-    ).toEqual(["USER", "COACH"]);
+    ).toEqual(["user"]);
   });
 
-  it("cannot be opened until the server has said which roles may be invited", () => {
-    server.use(http.get("/api/roux/roles/invitable", () => new Promise<Response>(() => undefined)));
-    renderWithProviders(<InviteForm />);
+  it("cannot be opened when no role may be given", () => {
+    renderWithProviders(<InviteForm permissions={[]} />);
 
     expect(screen.getByRole("button", { name: "Invite user" })).toBeDisabled();
-  });
-
-  it("cannot be opened when no role may be invited", async () => {
-    invitable([]);
-    renderWithProviders(<InviteForm />);
-
-    await waitFor(() => expect(screen.getByRole("button", { name: "Invite user" })).toBeDisabled());
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 
-  it("invites an instructor when Instructor is chosen", async () => {
+  it("invites a team lead when Team lead is chosen", async () => {
     const bodies: unknown[] = [];
     server.use(
       http.post("/api/roux/users/invitations", async ({ request }) => {
@@ -157,14 +144,14 @@ describe("InviteForm", () => {
 
     await user.type(screen.getByLabelText(/^Name/), "Ivy");
     await user.type(screen.getByLabelText(/^Email/), "ivy@example.com");
-    await user.selectOptions(screen.getByLabelText(/^Role/), "ADMIN");
+    await user.selectOptions(screen.getByLabelText(/^Role/), "lead");
     await user.click(screen.getByRole("button", { name: "Send invitation" }));
 
     await waitFor(() => expect(bodies).toHaveLength(1));
     expect(bodies[0]).toEqual({
       name: "Ivy",
       email: "ivy@example.com",
-      role: "ADMIN",
+      role: "lead",
     });
   });
 

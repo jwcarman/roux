@@ -4,8 +4,7 @@ export const THEME_MANAGE = "theme.manage";
 export const USERS_READ = "users.read";
 export const USERS_INVITE = "users.invite";
 export const USERS_MANAGE = "users.manage";
-export const USERS_OWNERS = "users.owners";
-export const ADMIN = "roux.admin";
+export const USERS_SUPERADMINS = "users.superadmins";
 export const CUSTOMERS_READ = "customers.read";
 export const CUSTOMERS_WRITE = "customers.write";
 export const ESTIMATES_READ = "estimates.read";
@@ -24,8 +23,7 @@ export const PERMISSIONS = [
   USERS_READ,
   USERS_INVITE,
   USERS_MANAGE,
-  USERS_OWNERS,
-  ADMIN,
+  USERS_SUPERADMINS,
   CUSTOMERS_READ,
   CUSTOMERS_WRITE,
   ESTIMATES_READ,

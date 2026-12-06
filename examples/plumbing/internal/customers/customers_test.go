@@ -6,19 +6,20 @@ import (
 	"testing"
 
 	"github.com/jwcarman/roux/authn/authntest"
+	"github.com/jwcarman/roux/authz"
 	"github.com/jwcarman/roux/cqrs"
 	"github.com/jwcarman/roux/rouxtest"
 
 	"plumbing/internal/customers"
 )
 
-// setup is the customers' endpoints over a fresh schema, with Olive (OWNER) and Pat (USER) signed in.
+// setup is the customers' endpoints over a fresh schema, with Olive (superadmin) and Pat (user) signed in.
 func setup(t *testing.T) (*rouxtest.App, *authntest.Browser, *authntest.Browser) {
 	t.Helper()
-	a := rouxtest.New(t, rouxtest.Roles("USER"), cqrs.Module{}, customers.Module{})
+	a := rouxtest.New(t, cqrs.Module{}, customers.Module{})
 	cqrs.Mount(a.Kit(), customers.Endpoints(customers.Service{Clock: a.Clock.Now})...)
 	a.Serve()
-	return a, a.SignedIn(a.Person("Olive Owner", "OWNER")), a.SignedIn(a.Person("Pat Plumber", "USER"))
+	return a, a.SignedIn(a.Person("Olive Owner", authz.SuperAdmin)), a.SignedIn(a.Person("Pat Plumber", "user"))
 }
 
 func customer(name, address string) map[string]any {

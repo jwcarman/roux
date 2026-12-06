@@ -179,8 +179,7 @@ func TestAssignableIsTheActiveTeamByName(t *testing.T) {
 
 func TestOnlyAWriterMayEditAnItem(t *testing.T) {
 	f := setup(t)
-	f.Role("READER", "items.read")
-	reader := f.SignedIn(f.Person("Rita Reader", "READER"))
+	reader := f.SignedIn(f.Person("Rita Reader", "viewer"))
 	id := f.add(f.asAda, nil)["id"].(string)
 	if got := f.detail(f.asG, id).Want(t, 200, "as a writer").JSON(t); got["canEdit"] != true {
 		t.Errorf("a writer: canEdit %v", got["canEdit"])
@@ -192,8 +191,7 @@ func TestOnlyAWriterMayEditAnItem(t *testing.T) {
 
 func TestAReaderMayLoadAssignableSoTheItemsPageLoads(t *testing.T) {
 	f := setup(t)
-	f.Role("READER", "items.read")
-	reader := f.SignedIn(f.Person("Rita Reader", "READER"))
+	reader := f.SignedIn(f.Person("Rita Reader", "viewer"))
 	reader.Get("/api/queries/assignable").Want(t, 200, "GET assignable as a reader")
 }
 

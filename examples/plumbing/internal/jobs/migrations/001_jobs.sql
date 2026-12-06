@@ -68,14 +68,3 @@ select j.id, j.number, j.number::text as reference, j.estimate_id, e.number as e
   join property_list p on p.id = e.property_id
   join job_work w on w.id = j.id
   left join roux_user u on u.id = j.plumber_id;
-
-insert into roux_role_permission (role_id, permission)
-select r.id, p.permission
-  from roux_role r
- cross join (values ('jobs.read'), ('jobs.manage'), ('jobs.work')) as p (permission)
- where r.name = 'OWNER'
-on conflict do nothing;
-
-insert into roux_role_permission (role_id, permission)
-select r.id, 'jobs.work' from roux_role r where r.name = 'PLUMBER'
-on conflict do nothing;

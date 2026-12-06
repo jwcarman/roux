@@ -12,7 +12,7 @@ const GRACE: UserDetail = {
   id: "g1",
   displayName: "Grace Hopper",
   email: "grace@example.org",
-  role: "USER",
+  role: "user",
   status: "ACTIVE",
   joinedAt: "2026-11-01T09:00:00Z",
   invited: false,
@@ -61,7 +61,7 @@ describe("UserDetailView", () => {
 
   it("shows an owner's role by name", () => {
     answer(() => HttpResponse.json(GRACE));
-    show({ ...GRACE, role: "OWNER" }, false);
+    show({ ...GRACE, role: "superadmin" }, false);
     expect(screen.getByText("Owner")).toBeInTheDocument();
   });
 
@@ -70,7 +70,7 @@ describe("UserDetailView", () => {
     show(GRACE, false);
     expect(screen.getByRole("heading", { name: "Grace Hopper" })).toBeInTheDocument();
     expect(screen.getByText("grace@example.org")).toBeInTheDocument();
-    expect(screen.getByText("User")).toBeInTheDocument();
+    expect(screen.getByText("Office")).toBeInTheDocument();
     expect(screen.getByText("Active")).toBeInTheDocument();
   });
 

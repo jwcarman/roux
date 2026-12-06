@@ -11,6 +11,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/jwcarman/roux/authn"
+	"github.com/jwcarman/roux/authz"
 	"github.com/jwcarman/roux/outbox"
 	"github.com/jwcarman/roux/page"
 	"github.com/jwcarman/roux/problem"
@@ -55,6 +56,8 @@ type Service struct {
 	Organization orgContext
 	// SMS texts the customer that their plumber is on the way (Kit.SMS).
 	SMS *sms.Texter
+	// Roles is app.json's roles (Kit.Roles): who may do the work is whoever holds jobs.work.
+	Roles authz.Roles
 }
 
 // header is what the rules need to know of a job, read under a lock.
@@ -151,7 +154,7 @@ func (s Service) Schedule(ctx context.Context, tx pgx.Tx, caller *authn.Principa
 	if in.Day.Before(today) {
 		return problem.InvalidField("day", TodayOrLater)
 	}
-	if err := users.MustBeActiveWith(ctx, tx, "plumberId", JobsWork, []uuid.UUID{in.PlumberID}); err != nil {
+	if err := users.MustBeActiveWith(ctx, tx, s.Roles, "plumberId", JobsWork, []uuid.UUID{in.PlumberID}); err != nil {
 		return err
 	}
 	if _, err := tx.Exec(ctx, `

@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/jwcarman/roux/authn/authntest"
+	"github.com/jwcarman/roux/authz"
 	"github.com/jwcarman/roux/cqrs"
 	"github.com/jwcarman/roux/rouxtest"
 
@@ -14,11 +15,11 @@ import (
 
 func setup(t *testing.T) (*rouxtest.App, *authntest.Browser, *authntest.Browser) {
 	t.Helper()
-	a := rouxtest.New(t, rouxtest.Roles("USER"), cqrs.Module{}, pricebook.Module{})
+	a := rouxtest.New(t, cqrs.Module{}, pricebook.Module{})
 	svc := pricebook.Service{Clock: a.Clock.Now, Locale: func() string { return "en-US" }}
 	cqrs.Mount(a.Kit(), pricebook.Endpoints(svc)...)
 	a.Serve()
-	return a, a.SignedIn(a.Person("Olive Owner", "OWNER")), a.SignedIn(a.Person("Pat Plumber", "USER"))
+	return a, a.SignedIn(a.Person("Olive Owner", authz.SuperAdmin)), a.SignedIn(a.Person("Pat Plumber", "user"))
 }
 
 func item(name string, cents int64, taxable bool) map[string]any {

@@ -7,10 +7,10 @@ import {
 
 /** The app under test, where the inbox is: roux keeps every email and text there instead of delivering it. */
 export const baseURL = process.env.E2E_BASE_URL ?? "http://localhost:8099";
-export const ownerEmail = process.env.E2E_OWNER_EMAIL ?? "owner@example.test";
+export const ownerEmail = process.env.E2E_SUPERADMIN_EMAIL ?? "owner@example.test";
 /** What the app is called until the owner renames it: cmd/server/main.go's DisplayName. */
 export const appName = process.env.E2E_APP_NAME ?? "Northside Plumbing";
-export const ownerName = process.env.E2E_OWNER_NAME ?? "Olive Owner";
+export const ownerName = process.env.E2E_SUPERADMIN_NAME ?? "Olive Owner";
 
 /** An email or text in the inbox (/api/roux/inbox/messages), newest first. */
 interface InboxMessage {
@@ -270,7 +270,7 @@ export async function invite(
   request: APIRequestContext,
   name: string,
   email: string,
-  role: "User" | "Plumber",
+  role: "Office" | "Plumber",
 ): Promise<string> {
   await page
     .getByRole("navigation", { name: "Main" })

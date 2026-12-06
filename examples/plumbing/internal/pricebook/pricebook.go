@@ -26,7 +26,7 @@ type Module struct {
 func (Module) Name() string { return "pricebook" }
 
 func (Module) Migrations() []pgdb.Migration {
-	return []pgdb.Migration{{Name: "pricebook", FS: migrations, Dir: "migrations", After: []string{"roux-users", "app-roles"}}}
+	return []pgdb.Migration{{Name: "pricebook", FS: migrations, Dir: "migrations", After: []string{"roux-users"}}}
 }
 
 func (m Module) Mount(_ context.Context, k *app.Kit) error {

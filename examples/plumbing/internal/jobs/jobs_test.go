@@ -10,6 +10,7 @@ import (
 
 	"github.com/jwcarman/roux/authn"
 	"github.com/jwcarman/roux/authn/authntest"
+	"github.com/jwcarman/roux/authz"
 	"github.com/jwcarman/roux/cqrs"
 	"github.com/jwcarman/roux/organization"
 	"github.com/jwcarman/roux/problem"
@@ -22,8 +23,8 @@ import (
 	"plumbing/internal/pricebook"
 )
 
-// fx is the jobs over a fresh schema, with the estimates that make them: Olive (OWNER), Rosa and Tom (PLUMBER) and Pat
-// (USER) signed in, and a customer at a property with a price book. The organization is in New York; the clock starts
+// fx is the jobs over a fresh schema, with the estimates that make them: Olive (superadmin), Rosa and Tom (plumber) and Pat
+// (user) signed in, and a customer at a property with a price book. The organization is in New York; the clock starts
 // at 10am there on Tuesday 1 December 2026.
 type fx struct {
 	*rouxtest.App
@@ -34,7 +35,7 @@ type fx struct {
 
 func setup(t *testing.T) *fx {
 	t.Helper()
-	a := rouxtest.New(t, rouxtest.Roles("USER", "PLUMBER"), cqrs.Module{}, customers.Module{}, pricebook.Module{}, estimates.Module{}, jobs.Module{})
+	a := rouxtest.New(t, cqrs.Module{}, customers.Module{}, pricebook.Module{}, estimates.Module{}, jobs.Module{})
 	a.At(time.Date(2026, 12, 1, 15, 0, 0, 0, time.UTC))
 	k := a.Kit()
 	newYork, err := organization.NewCalendar("America/New_York", "en-US", a.Clock.Now)
@@ -44,12 +45,12 @@ func setup(t *testing.T) *fx {
 	cqrs.Mount(k, customers.Endpoints(customers.Service{Clock: a.Clock.Now})...)
 	cqrs.Mount(k, pricebook.Endpoints(pricebook.Service{Clock: a.Clock.Now, Locale: func() string { return "en-US" }})...)
 	cqrs.Mount(k, estimates.Endpoints(estimates.Service{Clock: a.Clock.Now, Organization: k.Organization, TaxRate: "0", Mail: k.Mail, SMS: k.SMS})...)
-	cqrs.Mount(k, jobs.Endpoints(jobs.Service{Clock: a.Clock.Now, Organization: newYork.WithCurrency("USD").Context, SMS: k.SMS})...)
+	cqrs.Mount(k, jobs.Endpoints(jobs.Service{Clock: a.Clock.Now, Organization: newYork.WithCurrency("USD").Context, SMS: k.SMS, Roles: k.Roles})...)
 	a.Serve()
-	f := &fx{App: a, olive: a.Person("Olive Owner", "OWNER"), rosa: a.Person("Rosa Diaz", "PLUMBER"),
-		tom: a.Person("Tom Becker", "PLUMBER")}
+	f := &fx{App: a, olive: a.Person("Olive Owner", authz.SuperAdmin), rosa: a.Person("Rosa Diaz", "plumber"),
+		tom: a.Person("Tom Becker", "plumber")}
 	f.signIn()
-	f.pat = a.SignedIn(a.Person("Pat Office", "USER"))
+	f.pat = a.SignedIn(a.Person("Pat Office", "user"))
 	f.customer = f.id(t, "/api/commands/addCustomer", map[string]any{"name": "Dana Diaz", "email": "dana@example.com", "phone": "614-555-0142",
 		"address": "12 Elm St", "city": "Columbus", "postalCode": "43215"})
 	if _, err := a.Pool.Exec(t.Context(), `update property set note = 'Dog in the yard'`); err != nil {

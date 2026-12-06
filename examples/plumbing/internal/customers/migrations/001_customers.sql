@@ -39,11 +39,3 @@ select c.id, c.name, c.email, c.phone, c.send_texts, c.version,
        (select p.label from property_list p where p.customer_id = c.id order by p.created_at, p.id limit 1)
            as first_address
   from customer c;
-
--- Customers are the owner's: plumbers see a job's address, never the customer list.
-insert into roux_role_permission (role_id, permission)
-select r.id, p.permission
-  from roux_role r
- cross join (values ('customers.read'), ('customers.write')) as p (permission)
- where r.name = 'OWNER'
-on conflict do nothing;

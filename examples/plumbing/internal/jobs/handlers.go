@@ -51,8 +51,8 @@ func (s Service) MyJob(ctx context.Context, db page.Querier, caller *authn.Princ
 }
 
 // Plumbers is who a job may go to: every active member who does the work.
-func (Service) Plumbers(ctx context.Context, db page.Querier, _ *authn.Principal) (Plumbers, error) {
-	members, err := users.ActiveMembersWith(ctx, db, JobsWork)
+func (s Service) Plumbers(ctx context.Context, db page.Querier, _ *authn.Principal) (Plumbers, error) {
+	members, err := users.ActiveMembersWith(ctx, db, s.Roles, JobsWork)
 	if err != nil {
 		return Plumbers{}, err
 	}

@@ -10,8 +10,8 @@ import {
 } from "@jwcarman/roux-web/navigation";
 import { SignInFrame } from "@jwcarman/roux-web/signin";
 import { ColorModeButton, ColorModeSwitch, useShellTheme } from "@jwcarman/roux-web/theme";
+import { APP } from "../app.gen";
 import { Logo } from "./Logo";
-import { nav } from "./nav";
 import { useSession } from "@jwcarman/roux-web/session";
 
 /**
@@ -38,7 +38,7 @@ export function Layout() {
   }
 
   return (
-    <AppShell nav={nav} permissions={me.permissions} appName={appName} logo={<Logo />} account={accountArea}>
+    <AppShell app={APP} permissions={me.permissions} appName={appName} logo={<Logo />} account={accountArea}>
       <Outlet />
     </AppShell>
   );

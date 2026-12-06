@@ -7,6 +7,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/jwcarman/roux/authn/authntest"
+	"github.com/jwcarman/roux/authz"
 	"github.com/jwcarman/roux/cqrs"
 	"github.com/jwcarman/roux/money"
 	"github.com/jwcarman/roux/rouxtest"
@@ -19,7 +20,7 @@ import (
 )
 
 // fx is the invoices over a fresh schema, with what makes them: a customer, a price book, estimates accepted into
-// jobs, and Rosa to do them. Olive (OWNER), Rosa (PLUMBER) and Pat (USER) are signed in; the organization is the
+// jobs, and Rosa to do them. Olive (superadmin), Rosa (plumber) and Pat (user) are signed in; the organization is the
 // Kit's (UTC, USD), its tax 7.25%, and the clock starts at 3pm on Tuesday 1 December 2026.
 type fx struct {
 	*rouxtest.App
@@ -30,18 +31,18 @@ type fx struct {
 
 func setup(t *testing.T) *fx {
 	t.Helper()
-	a := rouxtest.New(t, rouxtest.Roles("USER", "PLUMBER"), cqrs.Module{}, customers.Module{}, pricebook.Module{}, estimates.Module{}, jobs.Module{}, invoices.Module{})
+	a := rouxtest.New(t, cqrs.Module{}, customers.Module{}, pricebook.Module{}, estimates.Module{}, jobs.Module{}, invoices.Module{})
 	a.At(time.Date(2026, 12, 1, 15, 0, 0, 0, time.UTC))
 	k := a.Kit()
 	cqrs.Mount(k, customers.Endpoints(customers.Service{Clock: a.Clock.Now})...)
 	cqrs.Mount(k, pricebook.Endpoints(pricebook.Service{Clock: a.Clock.Now, Locale: func() string { return "en-US" }})...)
 	cqrs.Mount(k, estimates.Endpoints(estimates.Service{Clock: a.Clock.Now, Organization: k.Organization, TaxRate: "7.25", Mail: k.Mail, SMS: k.SMS})...)
-	cqrs.Mount(k, jobs.Endpoints(jobs.Service{Clock: a.Clock.Now, Organization: k.Organization})...)
+	cqrs.Mount(k, jobs.Endpoints(jobs.Service{Clock: a.Clock.Now, Organization: k.Organization, Roles: k.Roles})...)
 	cqrs.Mount(k, invoices.Endpoints(invoices.Service{Clock: a.Clock.Now, Organization: k.Organization, Mail: k.Mail, SMS: k.SMS})...)
 	a.Serve()
-	f := &fx{App: a, olive: a.Person("Olive Owner", "OWNER"), rosa: a.Person("Rosa Diaz", "PLUMBER")}
+	f := &fx{App: a, olive: a.Person("Olive Owner", authz.SuperAdmin), rosa: a.Person("Rosa Diaz", "plumber")}
 	f.signIn()
-	f.pat = a.SignedIn(a.Person("Pat Office", "USER"))
+	f.pat = a.SignedIn(a.Person("Pat Office", "user"))
 	f.customer = f.id(t, "/api/commands/addCustomer", map[string]any{"name": "Dana Diaz", "email": "dana@example.com", "address": "12 Elm St",
 		"city": "Columbus", "postalCode": "43215"})
 	var choices customers.PropertyChoices

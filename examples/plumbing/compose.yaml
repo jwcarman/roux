@@ -32,12 +32,11 @@ services:
       SMS_PROVIDER: inbox
       CODE_SECRET: development-only-code-secret-do-not-deploy
       PUBLIC_URL: http://localhost:8080
-      OWNER_EMAIL: ${OWNER_EMAIL:-owner@example.com}
-      OWNER_NAME: ${OWNER_NAME:-Owner}
+      SUPERADMIN_EMAIL: ${SUPERADMIN_EMAIL:-owner@example.com}
+      SUPERADMIN_NAME: ${SUPERADMIN_NAME:-Owner}
       ORG_TIME_ZONE: America/New_York
       ORG_CURRENCY: USD # the price book and estimates are in dollars
       TAX_RATE: "7.25" # sales tax, a percentage
-      INVITABLE_ROLES: USER,PLUMBER # the office and the plumbers; never OWNER
       # Telemetry goes to an OpenTelemetry Collector when one is named: unset, the app exports
       # nothing. With `--profile otel` it is http://otel-collector:4318; a solution's own collector
       # tags everything it forwards (solution.id), or set OTEL_RESOURCE_ATTRIBUTES=solution.id=...
