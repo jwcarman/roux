@@ -6,6 +6,42 @@ All notable changes to this project are documented in this file. The format foll
 
 ## [Unreleased]
 
+### Changed
+
+- **Breaking: roles and the sidebar are in `app.json`.** One file at the app's root declares the app's
+  name, its roles (each one's `grants`, `includes` and `start`) and its sidebar. roux reads it at
+  startup (`app.Config.AppJSON`, from the generated `app.gen.go`), refuses a wrong one naming each
+  mistake, and keeps the roles in memory; the database holds only who holds which role
+  (`roux_identity_role.role`). `roux_role` and `roux_role_permission` are gone, with every SQL grant.
+  `go tool roux generate` writes `app.gen.go` and `frontend/src/app.gen.ts` (`APP`, `SUPERADMIN`).
+  See the upgrading guide.
+- **Breaking: `OWNER` is `superadmin`**, roux's role holding every permission the app declares:
+  `OWNER_EMAIL`/`OWNER_NAME` are `SUPERADMIN_EMAIL`/`SUPERADMIN_NAME`, `users.owners` is
+  `users.superadmins`, `MakeOwner` is `MakeSuperAdmin` (`POST /users/{id}/superadmin`),
+  `authz.EnsureAdmin` is `authz.EnsureSuperAdmin`. Messages name roles by their `app.json` name ("The
+  last Owner can't be removed").
+- **Breaking (roux-web):** `AppShell` and `NavLinks` take `app` (`APP`); `navItemsFor`, `startFor`,
+  `givableRoles` and `roleName` replace `defineNav`, `openingRedirect` and `startPathFor`; a person
+  opens on their role's `start`. `Me` has `role`. `invitableRolesQuery` is gone. `signedInAs` takes an
+  optional role.
+- **Breaking (tests):** `rouxtest.New` reads `app.json`; `rouxtest.Roles` and `rouxtest.CheckGrants`
+  are gone. `users.ActiveMembersWith` and `users.MustBeActiveWith` take `k.Roles`.
+- `go tool roux new surface` adds a list page's entry to `app.json`'s sidebar, and says to build the
+  front end before generating, so the page is in `routeTree.gen.ts`.
+
+### Added
+
+- **`go tool roux check [--json]`** checks `app.json` against the contracts and the route tree, with
+  no build and no database, and reports each role's permissions, who holds each permission, every
+  page and the sidebar (`--json`: `"version": 1`). It exits 1 on a mistake.
+- Removing a role people hold is refused at startup, naming them: move them first, then remove it.
+
+### Removed
+
+- `INVITABLE_ROLES`, `authz.Invitable` and `GET /api/roux/roles/invitable`: the pickers offer every
+  role but superadmin whose permissions the inviter holds. `authz.Admin` (`roux.admin`) and
+  `authz.RoleOwner`.
+
 ## [0.18.0] - 2026-12-05
 
 ### Added

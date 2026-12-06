@@ -43,36 +43,39 @@ when it fails: its address is in the test's log, to look at with `psql`.
 ### The app: `rouxtest.New`
 
 ```go
-// setup is the labels' endpoints over a database of the test's own, with Olive (OWNER) and Ada (USER) signed in.
+// setup is the labels' endpoints over a database of the test's own, with Olive (superadmin) and Ada (user) signed in.
 func setup(t *testing.T) (owner, user *authntest.Browser) {
 	t.Helper()
-	a := rouxtest.New(t, rouxtest.Roles("USER"), cqrs.Module{}, labels.Module{})
+	a := rouxtest.New(t, cqrs.Module{}, labels.Module{})
 	cqrs.Mount(a.Kit(), labels.Endpoints(labels.Service{Clock: a.Clock.Now})...)
 	a.Serve()
-	return a.SignedIn(a.Person("Olive Owner", "OWNER")), a.SignedIn(a.Person("Ada Lovelace", "USER"))
+	return a.SignedIn(a.Person("Olive Owner", authz.SuperAdmin)), a.SignedIn(a.Person("Ada Lovelace", "user"))
 }
 ```
 
 - `rouxtest.New(t, modules...)` is a database of the test's own with roux's tables (identities,
-  roles, sign-in by email, users, the activity log, the outbox) and the migrations of the modules
-  given, listed as the app lists them: `rouxtest.Roles("USER")` (the app's own roles, as its
-  `app-roles` migration makes them), `cqrs.Module{}` (its idempotency table) and the feature's
-  `Module{}`. A feature's migration runs after the roles it grants to, as in the app.
-- `a.Role(name, permissions...)` makes a role if there is none of that name and grants it the
-  permissions. `OWNER` exists already.
-- `a.Migrate(migrations...)` runs migrations known only once the kit exists: the permissions test,
-  which builds the app's modules from `a.Kit()`. A feature's test passes its modules to `New`, where
-  the template holds them.
+  roles held, sign-in by email, users, the activity log, the outbox) and the migrations of the modules
+  given, listed as the app lists them: `cqrs.Module{}` (its idempotency table) and the feature's
+  `Module{}`. Its roles are the app's own: it reads `app.json` at the module root, so a test signs
+  people in as the roles the app declares, by id.
+- `a.Role(id, permissions...)` declares a role, for roux's own tests, which have no `app.json`; in an
+  app it fails the test, naming the roles `app.json` declares.
+- `a.Migrate(migrations...)` runs migrations known only once the kit exists. A feature's test passes
+  its modules to `New`, where the template holds them.
 - `a.Kit()` is the kit `cqrs.Mount` mounts the feature's queries and commands on, with the test's
   pool; `a.Serve()` starts the HTTP test server. Mount every endpoint before it.
 - `a.Person(name, role)` makes a member of the team (an identity, a user named `name`, an address,
-  the role) and returns their id. `a.Deactivate(id)` deactivates them and ends their sessions.
+  the role, by its id: `authz.SuperAdmin`, `"user"`) and returns their id; a role `app.json` does not
+  declare fails the test. `a.Deactivate(id)` deactivates them and ends their sessions.
 - `a.SignedIn(id)` is a browser signed in as them; `a.Browser()` is a signed-out one.
 - `a.Pool` is the database, for arranging rows a test needs and checking what was stored.
 
 ### Signed-in browsers
 
-`rouxtest.App` embeds an `authntest.Env` (the pool, the clock, the test server). A browser
+`rouxtest.App` embeds an `authntest.Env` (the pool, the clock, the test server). Its sign-in knows
+the roles `rouxtest` read from `app.json`; a test of roux's own, with no app, gives them with
+`env.Declare(roles ...authz.Role)`, or signs in someone holding exactly some permissions with
+`env.Identity(permissions...)`. A browser
 (`*authntest.Browser`) keeps its cookies, and sends the CSRF token on every unsafe
 request, as roux-web's client does:
 
@@ -358,22 +361,15 @@ A page that keeps its state in the URL (a `QueryTable` with `params`) is tested 
 and its `App`), opens a path in the whole app, signed in with roux-web's `signedInAs`:
 
 ```tsx
-import {
-  createBrowserHistory,
-  createMemoryHistory,
-} from "@tanstack/react-router";
+import { createBrowserHistory, createMemoryHistory } from "@tanstack/react-router";
 import { render } from "@testing-library/react";
 import { App, createAppRouter } from "../App";
-import {
-  server,
-  signedInAs,
-  testQueryClient,
-} from "@jwcarman/roux-web/testing";
+import { server, signedInAs, testQueryClient } from "@jwcarman/roux-web/testing";
 
 /**
  * Opens `path` in the whole app, as TanStack's file-based routing guide tests routes: a router
- * built from the generated route tree, in memory, signed in with `permissions` (or signed out with
- * `null`). Returns the router, so a test can check where it ended up. `browserHistory` uses the
+ * built from the generated route tree, in memory, signed in with `permissions` and `role` (a role id from
+ * app.json, `me.role`), or signed out with `null`. Returns the router, so a test can check where it ended up. `browserHistory` uses the
  * window's own address bar instead of memory, for what only the browser's history does (a page that
  * rewrites the address itself, as the sign-in link's does).
  */
@@ -381,27 +377,27 @@ export function renderRoute(
   path: string,
   {
     permissions,
+    role = null,
     browserHistory = false,
-  }: { permissions: string[] | null; browserHistory?: boolean },
+  }: { permissions: string[] | null; role?: string | null; browserHistory?: boolean },
 ) {
-  server.use(...signedInAs(permissions));
+  server.use(...signedInAs(permissions, role));
   const client = testQueryClient();
   if (browserHistory) {
     window.history.replaceState({}, "", path);
   }
   const router = createAppRouter(
     client,
-    browserHistory
-      ? createBrowserHistory()
-      : createMemoryHistory({ initialEntries: [path] }),
+    browserHistory ? createBrowserHistory() : createMemoryHistory({ initialEntries: [path] }),
   );
   render(<App queryClient={client} router={router} />);
   return { router, client };
 }
 ```
 
-`signedInAs(permissions)` answers the session's two requests (`/api/roux/auth/me` and
-`/api/roux/users/me`) for `TEST_USER` holding the permissions, or for nobody (`null`). The helper
+`signedInAs(permissions, role?)` answers the session's two requests (`/api/roux/auth/me` and
+`/api/roux/users/me`) for `TEST_USER` holding the permissions (and the role, by its `app.json` id, which
+`me.role` answers and `startFor` reads), or for nobody (`null`). The helper
 renders the app's own `App`, so the providers and the router's context are the ones `main.tsx`
 uses.
 
@@ -526,7 +522,7 @@ each package starts a Postgres container). With both set, `make verify` runs eve
 Docker.
 
 The suite also takes the address of the app (`E2E_BASE_URL`) and the owner run.sh makes
-(`E2E_OWNER_EMAIL`, `E2E_OWNER_NAME`).
+(`E2E_SUPERADMIN_EMAIL`, `E2E_SUPERADMIN_NAME`).
 
 The suite signs in as a user does: it asks for a link on the sign-in page, reads the link from
 the inbox's API (`/api/roux/inbox/messages?to=`, in `e2e/tests/helpers.ts`), and opens it. A test

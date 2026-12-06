@@ -54,8 +54,8 @@ The contract's keys:
 
 What `make generate` writes, for the example below:
 
-- Go: `LabelsRead`, `LabelsManage`, `Permissions` (an argument of `permissions()` in
-  `cmd/server/modules.go`); `LabelsChanged`.
+- Go: `LabelsRead`, `LabelsManage`, `Permissions` (granted in `app.json`, `app-json.md`);
+  `LabelsChanged`.
 - `LabelRow`, `LabelCount`, `Added`: structs with `json` and `db` tags (`createdByName` is
   `created_by_name`). Optional is a pointer; a list is never `null` in JSON.
 - `LabelsArgs{Colour *LabelsArgsColour}`, `LabelsArgsColourGray`...; `LabelsSort`, `LabelsSortName`,

@@ -52,9 +52,11 @@ drops and recreates the dev database (`app`), its data gone. `npm run lint`/`for
 
 ## Names: the server
 
-- `cmd/server/main.go`: `app.Main(app.Config{Name, DisplayName, Frontend: frontend.Dist, Modules: modules})`.
+- `cmd/server/main.go`: `app.Main(app.Config{Name, AppJSON: appjson.AppJSON, Frontend: frontend.Dist, Modules: modules})`;
+  `appjson` is the module root's package (`appjson "roux-app"`), `app.gen.go`, from `app.json`
+  (`app-json.md`).
 - `cmd/server/modules.go`: `modules(k *app.Kit) ([]app.Module, error)`, roux's modules then the
-  app's; and `permissions()` (`permissions.md`).
+  app's. `k.Roles` is `app.json`'s roles.
 - Stock modules (the optional ones nil when turned off): `app.EmailLinkFromEnv(appName, emails)` (needs
   `CODE_SECRET`; `emails` is `cmd/server/emails`, `email.md`), `app.SMSFromEnv(email)` (texts, `email.md`), `app.UsersFromEnv(email)`, `app.PasskeysFromEnv(appName, email)`
   (on unless `PASSKEYS=false`), `app.APIKeysFromEnv(email)`, `app.OIDCFromEnv(email, members)`
@@ -78,11 +80,10 @@ drops and recreates the dev database (`app`), its data gone. `npm run lint`/`for
 | --- | --- |
 | `DATABASE_URL` | PostgreSQL; required |
 | `ADDR`, `PUBLIC_URL`, `COOKIE_SECURE` | where it listens (`:8080`), where browsers reach it (links point here; `https://` makes cookies Secure) |
-| `APP_NAME` | the app's name, instead of `DisplayName` |
+| `APP_NAME` | the app's name, instead of `app.json`'s `name` |
 | `CODE_SECRET` | ≥ 32 random characters, the same on every instance; required. Under about 128 bits (length × log2 of the character kinds used) logs a WARN: make one with `openssl rand -base64 32`. `make dev`'s secret is refused when `PUBLIC_URL` starts with `https://` |
 | `SMTP_ADDR`, `MAIL_FROM`, `SMTP_USERNAME`, `SMTP_PASSWORD`, `SMTP_ALLOW_PLAINTEXT`, `EMAIL_RESEND_INTERVAL`, `EMAIL_TOKEN_TTL` | email (`email.md`) |
-| `OWNER_EMAIL`, `OWNER_NAME` | the first owner, both or neither; required until someone can manage the team |
-| `INVITABLE_ROLES` | roles invitations may give (default `USER`); never `OWNER` |
+| `SUPERADMIN_EMAIL`, `SUPERADMIN_NAME` | the first superadmin, both or neither; required until one is active |
 | `ORG_TIME_ZONE`, `ORG_LOCALE` | the organization's zone and locale (`dates.md`) |
 | `ORG_WEEK_START` | the week's first day (`dates.md`); default from `ORG_LOCALE`'s region |
 | `ORG_CURRENCY` | once the app has money (`money.md`) |
@@ -131,7 +132,7 @@ createRoot(document.getElementById("root")!).render(
 
 - `createQueryClient()` (never `new QueryClient()`); `shouldRetry` is its retry rule (no retry on
   a 4xx).
-- `SessionProvider` / `useSession()` → `Session`: `me` (`Me`, from `/api/roux/auth/me`; `undefined` loading, `null`
+- `SessionProvider` / `useSession()` → `Session`: `me` (`Me`: `permissions`, `role` (an `app.json` id or `null`)...; from `/api/roux/auth/me`; `undefined` loading, `null`
   signed out), `profile` (`Profile`), `refresh`, `refreshProfile`, `signOut`, `currentMe()`.
 - Guards for `beforeLoad`: `requireSignedIn(me)`, `requireSignedOut(me)`,
   `requirePermission(context.me, PERM)`.
@@ -159,11 +160,13 @@ createRoot(document.getElementById("root")!).render(
 - Browser (`/theme`): `ThemeProvider` (replaces `ChakraProvider`), `useShellTheme()` →
   `ShellThemeState` (`shown.appName`), `createThemeSystem`, `cspNonce()`, `AppearanceSettings` (the
   whole Appearance page, guarded by `theme.manage`); types `Palette`, `Shape`, `Depth`, `Font`.
-- Navigation (`/navigation`): `defineNav(PERMISSIONS, [{ label, to, icon, permission?, description, start? }])`
-  → `Nav` of `NavEntry` (`to` is a `NavTo`); `navItemsFor`, `startPathFor`, `openingRedirect`;
-  `start: true` per role (owner's Dashboard, plumber's Today): `/` opens the first start place the caller may
-  open; a start place after one with no permission throws;
-  `AppShell` (`AppShellProps`: `nav`, `permissions`, `appName`, `logo`, `account` as an
+- Navigation (`/navigation`): the sidebar is `app.json`'s `nav` (`app-json.md`); `APP` in
+  `app.gen.ts` is an `AppDefinition` (`name`, `roles` of `AppRole`: `id`, `name`, `permissions`,
+  `start`; `nav` of `NavEntry`, `to` a `NavTo`). `navItemsFor(APP, permissions)`;
+  `startFor(APP, me.role, location.state)` in the index route's `beforeLoad` (the role's start, or
+  `null`); `givableRoles(APP, me.permissions)` for the invite and change-role pickers;
+  `roleName(APP, id)`; `Permissions` (a caller's list);
+  `AppShell` (`AppShellProps`: `app`, `permissions`, `appName`, `logo`, `account` as an
   `AccountLayout`; every page gets its one `6xl` column), `NavLinks` (`NavLinksProps`), `RAIL_LABELS`; `AccountMenu` (`AccountMenuProps`)
   with `AccountMenuLink`, `AccountMenuItem`, `AccountMenuSwitch`, `AccountMenuSeparator`;
   `PageHeader` (`PageHeaderProps`: `title`, `back` `{to, label}` for a record's page, actions as children); `PublicFrame` (`PublicFrameProps`:

@@ -39,26 +39,29 @@ them. An app adds what its own people are, never a second user table.
   (a contract lookup, `"taskAssignees": { "permission": "tasks.read", "result": "users.Member[]" }`,
   whose handler returns `users.ActiveMembers(ctx, db)`), never by querying
   `roux_user_directory` yourself.
-- `users.ActiveMembersWith(ctx, db, permission)` and `users.MustBeActiveWith(ctx, tx, field, permission, ids)`:
+- `users.ActiveMembersWith(ctx, db, k.Roles, permission)` and `users.MustBeActiveWith(ctx, tx, k.Roles, field, permission, ids)`:
   the same, narrowed to members whose role holds `permission` (work only some roles do: a job's plumber,
   `jobs.work`); the refusal is `users.MustBeActiveMembersWith`, "Must be active members who may do this work".
 - `users.Members(ctx, db, ids)`: each as `users.Member` (`ID`, `Name`, `Active`), by name, leaving
   out ids that are no member; for showing people a record keeps, including those who left.
 - `users.Service`: `Invite(ctx, name, email, role) (linkSent bool, err error)`, `Rename`,
-  `ChangeRole`, `Deactivate`, `Reactivate`, `MakeOwner`, `SignOutEverywhere`, `List`, `Detail`,
+  `ChangeRole`, `Deactivate`, `Reactivate`, `MakeSuperAdmin`, `SignOutEverywhere`, `List`, `Detail`,
   `Me`, `Names`.
 - `users.MaxNameLength` (80); `users.StatusActive`, `users.StatusDeactivated`; `users.NotFound()` (404 "No such user");
   `users.BasePath` (`/api/roux/users`).
-- Permissions, granted to `OWNER` by roux: `users.read` (`users.UsersRead`), `users.invite`
-  (`users.UsersInvite`), `users.manage` (`users.UsersManage`), `users.owners`
-  (`users.UsersOwners`). The template grants `users.read` to `USER`.
+- Permissions, superadmin's, granted to other roles in `app.json` (`app-json.md`): `users.read`
+  (`users.UsersRead`), `users.invite` (`users.UsersInvite`), `users.manage` (`users.UsersManage`),
+  `users.superadmins` (`users.UsersSuperAdmins`, granted to no role). The template's `user` role
+  grants `users.read`.
 - `roux_user_directory` (a view): `id`, `version`, `display_name`, `email` (the oldest address),
   `role`, `status` (`ACTIVE` or `DEACTIVATED`), `joined_at`, `invited`.
 - Endpoints under `/api/roux/users`: `GET /me`, `PUT /me` (rename yourself); `GET /` (page; `search`,
   `role`, `status`; sorts `NAME`, `EMAIL`, `ROLE`, `JOINED`); `GET /{id}`; `GET /{id}/activities` (roux's `user.*` kinds only: an app's rows about a person never show there; never name an app's kinds `user.*`);
   `POST /invitations` (`{ name, email, role }`, `202 { linkSent }`); `POST /{id}/invitation`
   (resend); `PUT /{id}/name`; `PUT /{id}/role`; `POST /{id}/deactivate`; `POST /{id}/reactivate`;
-  `POST /{id}/sign-out`; `POST /{id}/owner` (needs `users.owners` and a sign-in within 10 minutes).
+  `POST /{id}/sign-out`; `POST /{id}/superadmin` (needs `users.superadmins` and a sign-in within 10
+  minutes). A role given by an invitation or `PUT /{id}/role` is an `app.json` id other than
+  `superadmin`, whose every permission the caller holds; anything else is a `400` on `role`.
 - Activities recorded against a user: `user.invited` (`users.UserInvited`), `user.signed_up`
   (`users.UserSignedUp`), `user.renamed` (`users.UserRenamed`), `user.deactivated`
   (`users.UserDeactivated`), `user.reactivated` (`users.UserReactivated`), `user.role_changed`
@@ -105,7 +108,7 @@ err := pgx.BeginFunc(ctx, s.Pool, func(tx pgx.Tx) error {
 
 `@jwcarman/roux-web/users` is the client for roux's endpoints: `usersApi` (`list`, `get`,
 `invite`, `changeStatus`, `renameMe`); queries `usersPage(filters)` (`UserFilters`; rows are
-`User`), `userQuery(id)` (`UserDetail`), `userActivitiesPage(id)`, `invitableRolesQuery`, keyed
+`User`), `userQuery(id)` (`UserDetail`), `userActivitiesPage(id)`, keyed
 under `userKeys`; mutations `inviteUser` (an `Invitation`, answering an `InvitationResult`),
 `changeUserStatus(id)` (a `UserStatusAction`), `renameMe(version)`; schemas `invitationSchema`,
 `renameSchema`; `MAX_NAME` (80). The signed-in person's name and

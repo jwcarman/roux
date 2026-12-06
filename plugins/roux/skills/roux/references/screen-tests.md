@@ -36,8 +36,8 @@ Playwright suite. The Go tests are `tests.md`.
   404, `stale()` 409, `serverError(errorId?)` 500.
 - `pageOf(rows, params)`: a page as a list endpoint answers.
 - `TEST_USER`: who `signedInAs` signs in as (`id`, `displayName`, `email`).
-- `signedInAs(permissions)`: the handlers for `/api/roux/auth/me` and `/api/roux/users/me`, signed in (`null`: signed out)
-  with those permissions.
+- `signedInAs(permissions, role?)`: the handlers for `/api/roux/auth/me` and `/api/roux/users/me`, signed in (`null`: signed out)
+  with those permissions and that role id (`me.role`; `null` when left out).
 - Styles: `rulesFor(element)`, `paletteOf(element)`. Dates:
   `setOrganization(testOrganization({ today: "2026-11-17" }))` (`dates.md`).
 

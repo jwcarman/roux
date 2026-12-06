@@ -68,7 +68,7 @@ elif ! (cd "$app/e2e" && npm ci --ignore-scripts --no-audit --no-fund && node_mo
 else
   (cd "$app" && CODE_SECRET=acceptance-only-code-secret-not-for-anything-else \
     DATABASE_URL="$database_url" \
-    OWNER_EMAIL=owner@example.test OWNER_NAME="Olive Owner" \
+    SUPERADMIN_EMAIL=owner@example.test SUPERADMIN_NAME="Olive Owner" \
     ADDR="127.0.0.1:$APP_PORT" PUBLIC_URL="$url" EMAIL_RESEND_INTERVAL=1s \
     MAIL_PROVIDER=inbox SMS_PROVIDER=inbox ORG_CURRENCY=USD FRONTEND_DIR=frontend/dist LOG_FORMAT=text \
     exec bin/accept-server) >"$work/app.log" 2>&1 &
@@ -82,7 +82,7 @@ else
     sleep 1
   done
   if $started; then
-    (cd "$app/e2e" && E2E_BASE_URL="$url" E2E_OWNER_EMAIL=owner@example.test E2E_OWNER_NAME="Olive Owner" \
+    (cd "$app/e2e" && E2E_BASE_URL="$url" E2E_SUPERADMIN_EMAIL=owner@example.test E2E_SUPERADMIN_NAME="Olive Owner" \
       PLAYWRIGHT_JSON_OUTPUT_NAME="$work/playwright.json" \
       node_modules/.bin/playwright test --reporter=json) >"$work/playwright.log" 2>&1 || true
   else

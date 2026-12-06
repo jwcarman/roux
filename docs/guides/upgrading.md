@@ -82,6 +82,74 @@ Upgrade one release at a time, oldest first: each section assumes the one before
 | --- | --- |
 | `frontend/src/routes/_signedIn/-appearance.test.tsx` | The theme in its fixture adds `depth: "flat"`. |
 
+## 0.18.0 to 0.19.0
+
+Roles, what each grants and the sidebar move into one file, `app.json`, at the app's root
+([Roles and permissions](roles.md)). roux's own migration changed in place, so a dev database starts
+over: `make db-reset` (its data goes; nothing on roux is live).
+
+**The packages.** Raise both:
+
+```bash
+go get github.com/jwcarman/roux@v0.19.0 && go mod tidy
+(cd frontend && npm install @jwcarman/roux-web@0.19.0)
+```
+
+**`app.json`.** Write it from what the app had:
+
+- `name`: `app.Config.DisplayName`.
+- `roles`: `{ "id": "superadmin", "name": "Owner", "start": "/" }` first (`OWNER` is `superadmin`
+  now), then each role the app's migrations made, its id lowercase (`USER` is `user`), its `name`
+  what people read, its `grants` every permission the migrations granted it, its `start` the
+  sidebar page it should open on (`/` for Home).
+- `nav`: `shell/nav.ts`'s entries, `icon` as Lucide's name (`LuListTodo` is `list-todo`), no
+  `start` (it is on the roles now).
+
+Then `go tool roux generate` (it writes `app.gen.go` at the module root and
+`frontend/src/app.gen.ts`) and `go tool roux check`, which names each mistake and its fix.
+
+**The server.**
+
+- `cmd/server/main.go`: `app.Config{..., AppJSON: appjson.AppJSON, ...}` in place of `DisplayName`,
+  importing the module root as `appjson "team-planner"`.
+- `cmd/server/modules.go`: delete `appRoles`, its `//go:embed migrations/*.sql` and `permissions()`;
+  start the list with `var mods []app.Module`. Delete `cmd/server/migrations/` and
+  `cmd/server/permissions_test.go`.
+- Each feature's migration: delete every `insert into roux_role_permission ...` (grant in
+  `app.json`), and `"app-roles"` from the module's `After`.
+- Tests: `rouxtest.New` takes no `Roles(...)` option (it reads `app.json`); `a.Person` takes a role
+  id (`authz.SuperAdmin`, `"user"`); `a.Role` is for roux's own tests only.
+- `users.ActiveMembersWith` and `users.MustBeActiveWith` take `k.Roles` after `db`.
+- Renamed: `UsersOwners` (`users.owners`) is `users.UsersSuperAdmins` (`users.superadmins`),
+  `MakeOwner` is `MakeSuperAdmin`, `POST /api/roux/users/{id}/owner` is `.../superadmin`;
+  `EnsureAdmin`, `ErrLastAdmin` and `LastAdminProblem()` (authz) are `EnsureSuperAdmin`,
+  `ErrLastSuperAdmin` and `LastSuperAdminProblem(name)`; `Assign` is `authz.Give`. Gone:
+  `RoleOwner`, `Admin` (`roux.admin`) and `Invitable` (authz), `CheckGrants` (rouxtest),
+  `GET /api/roux/roles/invitable`.
+
+**The front end.**
+
+- Delete `src/shell/nav.ts` and its test. `src/shell/Layout.tsx`: `<AppShell app={APP} ...>`
+  (`import { APP } from "../app.gen"`).
+- `src/routes/_signedIn/index.tsx`: `startFor(APP, context.me.role, location.state)` in place of
+  `openingRedirect(nav, ...)`.
+- The users pages: the invite form offers `givableRoles(APP, me.permissions)` (`invitableRolesQuery`
+  is gone), and a role shows as `roleName(APP, id)`; the role filter's values are `APP.roles`' ids.
+- `.prettierignore`: `src/app.gen.ts`. `src/testing/route.tsx`: a `role` option passed to
+  `signedInAs(permissions, role)`.
+- Tests: role ids are lowercase (`"user"`, `"superadmin"`).
+
+**The settings.** `OWNER_EMAIL` and `OWNER_NAME` are `SUPERADMIN_EMAIL` and `SUPERADMIN_NAME`
+(`compose.yaml`, `scripts/dev.sh`, `e2e/run.sh`, and the e2e's `E2E_SUPERADMIN_*`).
+`INVITABLE_ROLES` is gone: the pickers offer every role but superadmin the inviter may give.
+`OIDC_SIGNUP_ROLE` is a role id; unset, the first role after superadmin.
+
+**The template files.** From a fresh 0.19.0 app: `app.json`, `app.gen.go`, `cmd/server/main.go`,
+`cmd/server/modules.go`, `compose.yaml`, `Makefile`, `scripts/dev.sh`, `e2e/run.sh`,
+`e2e/tests/helpers.ts`, `frontend/.prettierignore`, `frontend/src/app.gen.ts`,
+`frontend/src/app.gen.test.ts`, `frontend/src/shell/Layout.tsx`,
+`frontend/src/routes/_signedIn/index.tsx`, `frontend/src/testing/route.tsx` and `frontend/src/users/`.
+
 ## 0.17.0 to 0.18.0
 
 **The packages.** Raise both, then run `npm run surfaces` and the build:

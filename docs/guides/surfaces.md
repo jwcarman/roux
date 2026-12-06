@@ -40,8 +40,10 @@ Each writes four files and formats them with the app's Prettier: the surface's J
 in `frontend/src/<feature>/`, the route in `frontend/src/routes/_signedIn/<feature>/`
 (`index.tsx` or `$labelId.tsx`, guarded by the query's or lookup's permission), and the route's
 test beside it (`-index.test.tsx`, `-$labelId.test.tsx`), which answers with MSW and checks what
-the page sends. Then it prints what is left: `npm run surfaces`, and, for a list, the entry for
-`src/shell/nav.ts`.
+the page sends. A list page also gets its sidebar entry in `app.json` (icon `list`, the query's
+permission, a stand-in description). Then it prints what is left: `npm run surfaces && npm run build`
+(the build puts the page in `routeTree.gen.ts`), an icon and description that fit, and
+`go tool roux generate`.
 
 - **A list** is a `PageHeader` with a New dialog holding the add form (a field per command input, each
   the field its kind needs: a `TextField`, a `Select` for a choice, a `MoneyInput`...), a

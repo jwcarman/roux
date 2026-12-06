@@ -37,17 +37,18 @@ Either way, features use roux by importing from it; no plumbing is written in th
    `/api` to the server, and sign-in links, passkeys and cookies all name that address. Edit a page
    and it reloads; edit Go (or a migration or an email template) and air rebuilds and restarts the
    server, printing the compiler's error when the build fails. Each setting gives way to the
-   environment: `OWNER_EMAIL=you@example.com make dev` makes you the owner instead. One Ctrl-C stops
+   environment: `SUPERADMIN_EMAIL=you@example.com make dev` makes you the owner instead. One Ctrl-C stops
    both; if either stops on its own, the other is stopped and `make dev` fails.
 3. **Sign in as the owner.** On the sign-in page, ask for a link for the owner's address and open
-   it from the inbox. roux made that address the `OWNER` on the first start.
+   it from the inbox. roux made that address the `superadmin` (named Owner in `app.json`) on the
+   first start.
 4. **Add a first page.** Ask your agent for it: roux's Claude Code plugin (the `roux` skill) says
    where each piece goes, and the app's `.claude/settings.json` names it, so Claude Code offers to
    install it when you trust the folder: accept. By hand, a feature is a Go package in
    `internal/<feature>/` listed in `cmd/server/modules.go` ([A feature](features.md)),
    and its list and record pages are written from its contract by `go tool roux new surface`
-   ([Surfaces](surfaces.md#starting-a-page)), with an entry in `frontend/src/shell/nav.ts`
-   ([The shell](shell.md)).
+   ([Surfaces](surfaces.md#starting-a-page)), which also adds its entry to `app.json`'s sidebar
+   ([The shell](shell.md)). Who may open it is a grant in `app.json` ([Roles and permissions](roles.md)).
 
 `make verify` runs every check, fastest first, stopping at the first failure: the static checks
 (gofmt, `go vet`, golangci-lint, Prettier, ESLint, `npm run typecheck`), then the tests (Go and
@@ -91,11 +92,12 @@ package main
 
 import (
 	"github.com/jwcarman/roux/app"
+	appjson "team-planner"
 	web "team-planner/frontend"
 )
 
 func main() {
-	app.Main(app.Config{Name: "team-planner", DisplayName: "Team Planner", Frontend: web.Dist, Modules: modules})
+	app.Main(app.Config{Name: "team-planner", AppJSON: appjson.AppJSON, Frontend: web.Dist, Modules: modules})
 }
 ```
 
@@ -110,7 +112,7 @@ signals and the exit.
 | `app.Config` field | What it is |
 | --- | --- |
 | `Name` | The service's name in traces and logs. |
-| `DisplayName` | The app's name on its pages and in its emails, unless `APP_NAME` says otherwise (and until the owner renames it). |
+| `AppJSON` | `app.json` and every permission the app declares: `appjson.AppJSON`, from `app.gen.go`, which `go tool roux generate` writes at the module root. It holds the app's name (on its pages and in its emails, unless `APP_NAME` says otherwise, and until the owner renames it), its roles and its sidebar ([Roles and permissions](roles.md)). Startup refuses an empty or wrong one, naming each mistake. |
 | `Frontend` | The front end built into the binary: the `frontend` package's `Dist`. |
 | `Modules` | `func(k *app.Kit) ([]app.Module, error)`: what the app is made of. |
 
@@ -185,18 +187,17 @@ has a unit (`30s`).
 | `ADDR` | Where the server listens (default `:8080`). |
 | `PUBLIC_URL` | Where browsers reach the app (default `http://localhost:8080`): sign-in links point here, and `https://` marks every cookie Secure. Behind a load balancer that ends TLS, set it to the `https` address. |
 | `COOKIE_SECURE` | `true` or `false`, overriding what `PUBLIC_URL` says. A `PUBLIC_URL` of `http://` for a host other than this machine is refused unless this is `false`. |
-| `APP_NAME` | The app's name, instead of `DisplayName`. |
+| `APP_NAME` | The app's name, instead of `app.json`'s `name`. |
 | `CODE_SECRET` | At least 32 random characters (`openssl rand -base64 32`), the same on every instance: keys the typed sign-in codes. Required. A secret weaker than about 128 bits (its length times log2 of the character kinds it uses: lower case, upper case, numerals, others; one repeated character counts once) logs a warning at startup. `make dev`'s secret is not warned about, but is refused when `PUBLIC_URL` starts with `https://`. |
 | `MAIL_PROVIDER`, `MAIL_FROM` | Who delivers the email, `resend`, `smtp` or `inbox` (unset is the inbox on an `http://` `PUBLIC_URL`, and refused behind `https://`), and the sender (default `no-reply@localhost`). Resend takes `RESEND_API_KEY` and `RESEND_WEBHOOK_SECRET`; SMTP takes `SMTP_ADDR`, and `SMTP_USERNAME` and `SMTP_PASSWORD` both or neither ([Email and texts](email.md#the-provider)). |
 | `EMAIL_RESEND_INTERVAL`, `EMAIL_TOKEN_TTL` | How soon another sign-in email may be asked for, and how long a link or code lasts (defaults `60s` and `5m`). |
-| `OWNER_EMAIL`, `OWNER_NAME` | The first owner: while no active user holds `OWNER`, roux creates one at startup, who signs in with that address. Both or neither; once an active owner exists they change nothing, and an address that belongs to someone else stops startup. With neither and nobody able to manage the team, startup stops. |
-| `INVITABLE_ROLES` | The roles an invitation may give, comma separated, in the order an invite form offers them (default `USER`). Each must be a role a migration creates; `OWNER` is refused. See [Roles and permissions](roles.md). |
+| `SUPERADMIN_EMAIL`, `SUPERADMIN_NAME` | The first superadmin: while no active user holds `superadmin`, roux creates one at startup, who signs in with that address. Both or neither; once an active superadmin exists they change nothing, and an address that belongs to someone else stops startup. With neither and no active superadmin, startup stops. See [Roles and permissions](roles.md). |
 | `ORG_TIME_ZONE`, `ORG_LOCALE` | The organization's IANA time zone (default `UTC`) and BCP 47 locale (default `en-US`): where its day starts and ends, and how dates, numbers and amounts are written. See [Dates and time](dates-and-time.md). |
 | `ORG_WEEK_START` | The first day of the organization's week (`Monday`); without it, where `ORG_LOCALE`'s region starts the week (Sunday for `en-US`). See [Dates and time](dates-and-time.md#weeks). |
 | `ORG_CURRENCY` | The organization's one currency, an ISO 4217 code (`USD`), once the app has money. See [Money](money.md). |
 | `PASSKEYS`, `PASSKEY_RP_ID`, `PASSKEY_ORIGINS` | Passkeys follow `PUBLIC_URL`: its host is the relying party and its address is allowed. `PASSKEYS=false` turns them off; `PASSKEY_RP_ID` names a parent domain instead (`example.com` for `app.example.com`); `PASSKEY_ORIGINS` adds addresses, comma separated. |
 | `API_KEYS`, `API_KEY_PREFIX`, `API_KEY_HEADER`, `API_KEY_MAX_LIFETIME` | API keys: `false` to turn them off; what every key starts with (default `roux_`); the header (default `X-API-Key`); the longest a key may last (default a year). |
-| `OIDC_PROVIDERS_FILE` | A JSON list of OpenID Connect providers; `${NAME}` in it is an environment variable. Each provider's callback is `PUBLIC_URL/api/roux/auth/oidc/callback/{id}`. `OIDC_SUCCESS_URL`, `OIDC_FAILURE_URL`, `OIDC_LINK_URL` and `OIDC_SIGNUP_ROLE` tune where people land and the role a sign-up gets. |
+| `OIDC_PROVIDERS_FILE` | A JSON list of OpenID Connect providers; `${NAME}` in it is an environment variable. Each provider's callback is `PUBLIC_URL/api/roux/auth/oidc/callback/{id}`. `OIDC_SUCCESS_URL`, `OIDC_FAILURE_URL`, `OIDC_LINK_URL` and `OIDC_SIGNUP_ROLE` tune where people land and the role a sign-up gets (an `app.json` role id; unset, the first role after `superadmin`). |
 | `JWT_ISSUER`, `JWT_AUDIENCES`, `JWT_JWKS_URL` | Bearer tokens: the authorization server's issuer, the audiences a token must name one of, and the keys' address for a server without discovery. |
 | `FRONTEND_DIR` | Serve the front end from this directory (`frontend/dist`) instead of the one in the binary. The page is read once, at startup: restart the server after rebuilding the front end. |
 | `LOG_FORMAT` | `json` (the default) or `text`. |
@@ -211,7 +212,7 @@ variable already set, so the first of these wins:
 1. A variable set in the environment (an empty one counts as unset).
 2. A service binding the platform mounts (below).
 3. `.env` in the working directory: one line `NAME=value` each, for this machine's settings, such as
-   its secrets or `OWNER_EMAIL=you@example.com`. The template's `.gitignore` and `.dockerignore`
+   its secrets or `SUPERADMIN_EMAIL=you@example.com`. The template's `.gitignore` and `.dockerignore`
    keep it out of git and the image. A `.env` that cannot be read stops startup.
 4. roux's default, where the table above gives one (`make dev` adds its own, after `.env`).
 
@@ -429,8 +430,8 @@ The users module serves the theme:
 
 - `GET /api/roux/theme`, open to anyone, signed out too (the sign-in page needs its look): the
   whole theme and its `version`, 0 until the first save.
-- `PUT /api/roux/theme`, for whoever holds `theme.manage` (`theme.ThemeManage`, granted to
-  `OWNER`): the theme with the `version` the owner read. A stale one is a `409`, a missing one a
+- `PUT /api/roux/theme`, for whoever holds `theme.manage` (`theme.ThemeManage`, superadmin's
+  unless `app.json` grants it to another role): the theme with the `version` the owner read. A stale one is a `409`, a missing one a
   `400` on `version`. The values are the shell's own: palette
   `gray|red|orange|yellow|green|teal|blue|cyan|purple|pink|brand`, shape
   `square|slight|medium|round|extra-round`, depth `flat|raised`, fonts `standard|modern|friendly|classic`, a `#rrggbb`

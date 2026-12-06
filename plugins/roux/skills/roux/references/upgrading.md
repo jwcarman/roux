@@ -8,6 +8,7 @@ first.
 
 - Rules — one release at a time
 - Steps — packages, template, check
+- 0.18.0 to 0.19.0
 - 0.17.0 to 0.18.0
 - 0.16.0 to 0.17.0
 - 0.15.0 to 0.16.0
@@ -48,6 +49,34 @@ first.
 3. The release's section below.
 4. Run the skill's `scripts/check.sh` until `check: ok`; then `make dev` starts and answers at
    <http://localhost:5173>.
+
+## 0.18.0 to 0.19.0
+
+- Packages: `go get github.com/jwcarman/roux@v0.19.0 && go mod tidy`; in `frontend/`
+  `npm install @jwcarman/roux-web@0.19.0`. roux's migration changed in place: `make db-reset` (ask
+  the user first; the dev data goes).
+- Write `app.json` (`app-json.md`): `name` from `DisplayName`; `superadmin` (was `OWNER`, name
+  "Owner") first, then each migration-made role with a lowercase id, its `grants` (what its SQL
+  granted) and a `start`; `nav` from `shell/nav.ts` (Lucide names, `LuListTodo` is `list-todo`; no
+  `start`). Then `go tool roux generate` and `go tool roux check` until it says `app.json is right`.
+- Server: `main.go` passes `AppJSON: appjson.AppJSON` (import the module root as `appjson`), no
+  `DisplayName`; `modules.go` loses `appRoles`, its embed and `permissions()` (`var mods
+  []app.Module`); delete `cmd/server/migrations/` and `permissions_test.go`; strip every
+  `roux_role_permission` insert and `"app-roles"` from `After`.
+- Go names: `rouxtest.New` takes no `Roles(...)` (it reads `app.json`), `a.Person(name, "user")`;
+  `users.ActiveMembersWith`/`MustBeActiveWith` take `k.Roles`; `UsersOwners`→`UsersSuperAdmins`,
+  `MakeOwner`→`MakeSuperAdmin`, `/owner`→`/superadmin`, `EnsureAdmin`→`EnsureSuperAdmin`,
+  `LastAdminProblem()`→`LastSuperAdminProblem(name)`, `Assign`→`Give`; gone: `RoleOwner`, `Admin`,
+  `Invitable`, `CheckGrants`, `/roles/invitable`.
+- Front end: delete `shell/nav.ts`; `<AppShell app={APP}>`; index route
+  `startFor(APP, context.me.role, location.state)`; invite picker `givableRoles(APP, me.permissions)`,
+  role labels `roleName(APP, id)`; `.prettierignore` gets `src/app.gen.ts`; `renderRoute` passes a
+  `role` to `signedInAs(permissions, role)`; tests use lowercase role ids.
+- Settings: `OWNER_*` → `SUPERADMIN_*` (and `E2E_SUPERADMIN_*`); `INVITABLE_ROLES` gone.
+- Template files to copy from a fresh 0.19.0 app: `app.json`, `app.gen.go`, `cmd/server/main.go`,
+  `modules.go`, `compose.yaml`, `Makefile`, `scripts/dev.sh`, `e2e/run.sh`, `e2e/tests/helpers.ts`,
+  `frontend/.prettierignore`, `src/app.gen.ts`, `src/app.gen.test.ts`, `src/shell/Layout.tsx`,
+  `src/routes/_signedIn/index.tsx`, `src/testing/route.tsx`, `src/users/`.
 
 ## 0.17.0 to 0.18.0
 

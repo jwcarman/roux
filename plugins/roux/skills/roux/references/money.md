@@ -58,9 +58,9 @@ database, the wire and the browser. An app has one currency, `ORG_CURRENCY`.
    `make generate`. The checks (an amount, not negative, the organization's currency) are generated.
 3. `ORG_CURRENCY` set wherever the app runs (without it the app stops at startup, naming it). Three
    lines, each beside its file's other settings:
-   - `scripts/dev.sh`, after `default OWNER_NAME Owner`: `default ORG_CURRENCY USD`
-   - `compose.yaml`, the `app` service's `environment`, after `OWNER_NAME`: `ORG_CURRENCY: USD`
-   - `e2e/run.sh`, in the server's settings, after `OWNER_NAME="$OWNER_NAME"`: `ORG_CURRENCY=USD`
+   - `scripts/dev.sh`, after `default SUPERADMIN_NAME Owner`: `default ORG_CURRENCY USD`
+   - `compose.yaml`, the `app` service's `environment`, after `SUPERADMIN_NAME`: `ORG_CURRENCY: USD`
+   - `e2e/run.sh`, in the server's settings, after `SUPERADMIN_NAME="$SUPERADMIN_NAME"`: `ORG_CURRENCY=USD`
 4. Service: write `in.Price.MinorUnits, in.Price.Currency` (for an optional one, `nil` for both when it
    is `nil`); the view's `price` column scans into the row's `money.Money`.
 5. Surface: a `MoneyInput` sent as the input, its draft `null`, `"min": 0` for a price (`forms.md`). A React form: `money()` in

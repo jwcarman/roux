@@ -92,7 +92,7 @@ describe("/users", () => {
     expect(requests.at(-1)?.get("role")).toBe("superadmin");
     expect(requests.at(-1)?.get("status")).toBe("DEACTIVATED");
 
-    await router.navigate({ to: "/users", search: { role: "OWNER" } as never });
+    await router.navigate({ to: "/users", search: { role: "BOGUS" } as never });
     await waitFor(() => expect(router.state.location.search).toEqual({}));
   });
 

@@ -143,8 +143,8 @@ end's `frontend/src/contract.gen.ts` and `frontend/src/permissions.gen.ts`. It r
 
 The Go, for the items above:
 
-- the permissions as constants (`ItemsRead`, `ItemsWrite`) and `Permissions`, every one, for the
-  app's `permissions()`; the events as constants (`ItemsChanged`);
+- the permissions as constants (`ItemsRead`, `ItemsWrite`) and `Permissions`, every one (granted in
+  `app.json`; `app.gen.go` lists them all for `app.Config.AppJSON`); the events as constants (`ItemsChanged`);
 - each type as a struct (`ItemRow`) whose fields carry their `json` name and a `db` tag, the name
   in snake_case (`assigneeNames` is `assignee_names`), so a `page.New` paginator over a view with
   those columns answers it directly. An optional value is a pointer; a list is never `null` in JSON;
@@ -334,14 +334,14 @@ An app doesn't write these by hand: its contract file is the one way to add an e
 
 ## Testing
 
-A feature's Go tests mount its endpoints over a database of their own with `rouxtest`, the app's
-roles and the command log's module first, and call them as signed-in browsers:
+A feature's Go tests mount its endpoints over a database of their own with `rouxtest` (the app's
+roles read from `app.json`), the command log's module first, and call them as signed-in browsers:
 
 ```go
-a := rouxtest.New(t, rouxtest.Roles("USER"), cqrs.Module{}, labels.Module{})
+a := rouxtest.New(t, cqrs.Module{}, labels.Module{})
 cqrs.Mount(a.Kit(), labels.Endpoints(labels.Service{Clock: a.Clock.Now})...)
 a.Serve()
-owner := a.SignedIn(a.Person("Olive Owner", "OWNER"))
+owner := a.SignedIn(a.Person("Olive Owner", authz.SuperAdmin))
 owner.Post("/api/commands/addLabel", map[string]any{"name": "Urgent", "colour": "red"}).Want(t, 200, "add")
 ```
 

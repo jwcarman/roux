@@ -23,7 +23,8 @@ code here compiles and passes.
 | `internal/labels/service.go` | The domain service: the rules, the SQL, the list |
 | `internal/labels/handlers.go` | The handlers the contract asks for, and the command's own rule |
 | `internal/labels/labels_test.go` | The endpoints over a real database, one test per rule ([Testing](testing.md)) |
-| `cmd/server/modules.go` | The module in the list, its permissions in `permissions()` |
+| `cmd/server/modules.go` | The module in the list |
+| `app.json` | Who holds the feature's permissions (`grants`), and its sidebar entry |
 | `frontend/src/labels/`, `frontend/src/routes/_signedIn/labels/` | The list and record pages, their bindings, routes and tests, written by `roux new surface` |
 
 The template ships the surfaces' setup (the A2UI SDK, two scripts, Vite's chunks, `make generate`
@@ -52,15 +53,6 @@ select l.id, l.name, l.colour, l.version,
        u.display_name as created_by_name
   from label l
   join roux_user u on u.id = l.created_by;
-
--- Every member may see the labels; only an owner may add and change them.
-insert into roux_role_permission (role_id, permission)
-select r.id, 'labels.read' from roux_role r where r.name in ('USER', 'OWNER')
-on conflict do nothing;
-
-insert into roux_role_permission (role_id, permission)
-select r.id, 'labels.manage' from roux_role r where r.name = 'OWNER'
-on conflict do nothing;
 ```
 
 - **A migration is a `.sql` file in the feature's `migrations/` folder**, run in name order
@@ -82,9 +74,8 @@ on conflict do nothing;
   at once), which roux answers `409`.
 - **The list is a view**: one row per label with every column the screen shows, sorts by or
   searches, joined values (`created_by_name`) among them ([Tables and paging](tables-and-paging.md)).
-- **The feature's permissions are granted in its own migration**, by role name, after the roles
-  exist. roux creates `OWNER`; the app's own roles (`USER`) are made by `cmd/server/migrations/`,
-  which is why the module's migration runs `After` `app-roles` ([Roles and permissions](roles.md)).
+- **No grants in SQL.** Who holds the feature's permissions is `app.json`'s
+  ([Turning it on](#turning-it-on)).
 
 ## The contract
 
@@ -201,7 +192,7 @@ type Module struct {
 func (Module) Name() string { return "labels" }
 
 func (Module) Migrations() []pgdb.Migration {
-	return []pgdb.Migration{{Name: "labels", FS: migrations, Dir: "migrations", After: []string{"roux-users", "app-roles"}}}
+	return []pgdb.Migration{{Name: "labels", FS: migrations, Dir: "migrations", After: []string{"roux-users"}}}
 }
 
 func (m Module) Mount(_ context.Context, k *app.Kit) error {
@@ -404,17 +395,22 @@ func (s Service) EditLabel(ctx context.Context, tx pgx.Tx, caller *authn.Princip
 ## Turning it on
 
 In `cmd/server/modules.go`, the module joins the list after the command log (`cqrs.Module{}`, which
-must come first), and its generated permissions join `permissions()`:
+must come first):
 
 ```go
 mods = append(mods, email, texts, members, cqrs.Module{}, labels.Module{})
 ```
 
-```go
-return slices.Concat(app.RouxPermissions(), labels.Permissions)
+Its permissions are granted in `app.json`: each joins the `grants` of the roles that should hold it,
+and one no role grants is superadmin's alone. Every member may see the labels; only the owner may add
+and change them:
+
+```json
+{ "id": "user", "name": "Team member", "grants": ["users.read", "labels.read"], "start": "/" }
 ```
 
-The grants test checks every grant against `permissions()` ([Roles and permissions](roles.md)).
+Then `make generate` again (`app.gen.ts` holds each role's permissions), and `go tool roux check`
+prints who holds what ([Roles and permissions](roles.md)).
 
 ## The server's test
 
@@ -427,19 +423,20 @@ import (
 	"testing"
 
 	"github.com/jwcarman/roux/authn/authntest"
+	"github.com/jwcarman/roux/authz"
 	"github.com/jwcarman/roux/cqrs"
 	"github.com/jwcarman/roux/rouxtest"
 
 	"roux-app/internal/labels"
 )
 
-// setup is the labels' endpoints over a database of the test's own, with Olive (OWNER) and Ada (USER) signed in.
+// setup is the labels' endpoints over a database of the test's own, with Olive (superadmin) and Ada (user) signed in.
 func setup(t *testing.T) (owner, user *authntest.Browser) {
 	t.Helper()
-	a := rouxtest.New(t, rouxtest.Roles("USER"), cqrs.Module{}, labels.Module{})
+	a := rouxtest.New(t, cqrs.Module{}, labels.Module{})
 	cqrs.Mount(a.Kit(), labels.Endpoints(labels.Service{Clock: a.Clock.Now})...)
 	a.Serve()
-	return a.SignedIn(a.Person("Olive Owner", "OWNER")), a.SignedIn(a.Person("Ada Lovelace", "USER"))
+	return a.SignedIn(a.Person("Olive Owner", authz.SuperAdmin)), a.SignedIn(a.Person("Ada Lovelace", "user"))
 }
 
 // names is the names on the labels query's page, as b sees it.
@@ -475,7 +472,7 @@ func TestAnOwnerAddsALabelThatEveryoneSees(t *testing.T) {
 
 func TestOnlyAnOwnerAddsLabels(t *testing.T) {
 	_, user := setup(t)
-	user.Post("/api/commands/addLabel", add("Waiting", "yellow")).Want(t, 403, "a USER")
+	user.Post("/api/commands/addLabel", add("Waiting", "yellow")).Want(t, 403, "a team member")
 }
 
 func TestALabelNeedsANameAndAColourItKnows(t *testing.T) {
@@ -535,7 +532,7 @@ func TestAnOwnerEditsALabelFromTheVersionTheyLoaded(t *testing.T) {
 		t.Fatalf("label %+v", got)
 	}
 	edit := map[string]any{"id": id, "name": "Soon", "colour": "yellow", "version": 0}
-	user.Post("/api/commands/editLabel", edit).Want(t, 403, "a USER")
+	user.Post("/api/commands/editLabel", edit).Want(t, 403, "a team member")
 	owner.Post("/api/commands/editLabel", edit).Want(t, 200, "edit")
 	owner.Post("/api/commands/editLabel", edit).Want(t, 409, "an edit from a stale version")
 	user.Get("/api/queries/label?id="+id).Want(t, 200, "after").Decode(t, &got)
@@ -546,8 +543,8 @@ func TestAnOwnerEditsALabelFromTheVersionTheyLoaded(t *testing.T) {
 }
 ```
 
-`rouxtest.New` is the feature over a database of the test's own with roux's tables, the app's roles
-(`rouxtest.Roles("USER")`, made before the feature's migration grants to them) and the modules given; `Person` is a member of the team in a role,
+`rouxtest.New` is the feature over a database of the test's own with roux's tables and the modules
+given, its roles read from `app.json`; `Person` is a member of the team in one of them, by id,
 and `SignedIn` a browser signed in as them, with the CSRF token. One test per behaviour: a success,
 the permission, the input's rules, the service's rules, and the list's filters, sorts and refusals.
 [Testing](testing.md) says more.
@@ -639,8 +636,9 @@ are the app's, edited like any other ([Surfaces](surfaces.md)): a column's `form
 field, the heading. Run `npm run surfaces` after every change to a surface's JSON, and add a test
 for each event an edit adds; the front end's coverage gate is 100%.
 
-One more entry in `frontend/src/shell/nav.ts` puts the list in the sidebar ([The shell](shell.md));
-the command prints it.
+`roux new surface` adds the list's entry to `app.json`'s sidebar, with icon `list` and a stand-in
+description: make both fit, build the front end (so `routeTree.gen.ts` lists the page) and
+`go tool roux generate` ([The shell](shell.md)).
 
 ## Endpoints that are not queries or commands
 

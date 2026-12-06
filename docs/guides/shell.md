@@ -177,7 +177,7 @@ throws outside one):
 const { me, profile, refresh, refreshProfile, signOut, currentMe } = useSession();
 ```
 
-- `me` is the caller (`Me`: `identityId`, `permissions`, ...), from `/api/roux/auth/me`: `undefined` while it loads, `null` when signed out.
+- `me` is the caller (`Me`: `identityId`, `permissions`, `role`, the id of the role they hold or `null`, ...), from `/api/roux/auth/me`: `undefined` while it loads, `null` when signed out.
 - `profile` is the person's own `Profile` from `/api/roux/users/me` (`displayName`, `email`,
   `version`): `undefined` while it loads, `null` when there is none to show. `refreshProfile()` reloads it
   after a rename.
@@ -199,40 +199,47 @@ The guards, for `beforeLoad`, throw TanStack's redirect:
 
 ## Navigation
 
-`@jwcarman/roux-web/navigation` owns the sidebar. The app declares its places in a typed module:
+`@jwcarman/roux-web/navigation` owns the sidebar. The app declares its places in `app.json`'s `nav`
+([Roles and permissions](roles.md)), in order:
 
-```ts
-// nav.ts
-import { LuHouse, LuUsers } from "react-icons/lu";
-import { defineNav } from "@jwcarman/roux-web/navigation";
-import { PERMISSIONS } from "./api"; // ["users.read", ...] as const
-
-export const nav = defineNav(PERMISSIONS, [
-  { label: "Home", to: "/", icon: LuHouse, description: "A welcome page." },
-  { label: "Users", to: "/users", icon: LuUsers, permission: "users.read", description: "Who can use the app." },
-]);
+```json
+"nav": [
+  { "label": "Home", "to": "/", "icon": "house", "description": "A welcome page." },
+  { "label": "Users", "to": "/users", "icon": "users", "permission": "users.read",
+    "description": "Who can use the app and what they may do." }
+]
 ```
 
-`to` is a route the router knows (a misspelt route is a type error), `icon` is a component, and
-`permission` must be one of the app's declared permissions: TypeScript checks it, and `defineNav` throws
-when the module loads for a typo that gets past it, for two items with one place or label, a start place after
-one everyone may open (no one would start on it), and a Home item beside a start place elsewhere. A renamed server permission therefore fails at once, in dev
-and in tests (import `nav` in a test), instead of hiding a page from everyone.
+`to` is a page of the app (no path parameter), `icon` a Lucide icon by Lucide's own name, `permission`
+one the app declares (absent: everyone signed in sees it), `description` one sentence. `go tool roux new
+surface` adds a list page's entry. `go tool roux check` and `go tool roux generate` refuse a `to` that is
+not in `routeTree.gen.ts` (build the front end after adding a page), a duplicate label or `to`, an icon
+that is not Lucide's and a permission nobody declares.
 
-`start: true` makes an item a start place: opening `/` sends a caller there. Each role may have its own, the
-owner's Dashboard and a plumber's Today: a caller opens on the first start place they may open, in the
-navigation's order, so put the narrower one (behind a permission only some roles hold) first when both apply:
+`go tool roux generate` writes `frontend/src/app.gen.ts`: `APP`, an `AppDefinition` (`name`, `roles`,
+`nav`, each icon imported from `react-icons/lu`, each `to` typed against the route tree), and `SUPERADMIN`.
+Read it; never edit it.
+
+Where a person opens is their role's `start`, not the sidebar's: `startFor(APP, me.role, location.state)`
+in the index route's `beforeLoad` answers the role's start, or `null` for `/` itself (and for a caller a
+guard sent Home, so a start page that refuses them cannot loop):
 
 ```ts
-{ label: "Dashboard", to: "/dashboard", icon: LuLayoutDashboard, permission: "dashboard.read", start: true, description: "…" },
-{ label: "Today", to: "/today", icon: LuSun, permission: "jobs.work", start: true, description: "…" },
+beforeLoad: ({ context, location }) => {
+  const to = startFor(APP, context.me.role, location.state);
+  if (to) {
+    redirect({ to, throw: true });
+  }
+},
 ```
 
-`navItemsFor(nav, permissions)` is what a person may open (`me.permissions`, a `Permissions` list; none when
-signed out); `startPathFor` and `openingRedirect(nav, permissions, home)` say where `/` sends them. The
-types are `Nav` (what `defineNav` returns), `NavEntry` (one item) and `NavTo` (a route the router knows).
+`navItemsFor(APP, permissions)` is what a person may open (`me.permissions`, a `Permissions` list; none
+when signed out). `givableRoles(APP, permissions)` is the roles a person may invite someone to or give
+(every one but superadmin whose permissions they all hold, in `app.json`'s order), and
+`roleName(APP, id)` a role's name. The types are `AppDefinition`, `AppRole` (`id`, `name`,
+`permissions`, `start`), `NavEntry` (one item) and `NavTo` (a route the router knows).
 
-`<AppShell>` is the signed-in frame (`AppShellProps`: `nav`, `permissions`, `appName`, `logo`, `account`): a sidebar
+`<AppShell>` is the signed-in frame (`AppShellProps`: `app`, `permissions`, `appName`, `logo`, `account`): a sidebar
 from `lg`, an icon rail at `md`, and a drawer opened by "Open navigation" below. The page is its `children`
 (`<Outlet />`), and `account` draws the person's area under the links, given an `AccountLayout`
 (`({ compact, close }) => ...`: `compact` in the rail, `close` closes the drawer). `<NavLinks>`
@@ -306,4 +313,4 @@ if (customerPage) return <Outlet />;
 - Don't mount `ChakraProvider` or Emotion's `CacheProvider` yourself next to `ThemeProvider`.
 - Don't write the theme, the nonce or the page's title into `index.html` by hand: the server does.
 - Don't call `/api/roux/theme` from the app; `AppearanceSettings` is the only caller.
-- Don't hand-write sign-in calls or a navigation list of strings: use the components and `defineNav`.
+- Don't hand-write sign-in calls or a second list of sidebar entries: use the components and `APP`.

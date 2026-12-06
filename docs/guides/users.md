@@ -91,9 +91,9 @@ result or a type's field (`"assignees": "users.Member[]"`).
 ## The endpoints
 
 All under `/api/roux/users` (`users.BasePath`), each behind one of the users' permissions
-(`users.UsersRead`, `users.UsersInvite`, `users.UsersManage`, `users.UsersOwners`), which its
-migration grants to `OWNER`. Grant them to the app's own roles in the app's migration (the
-template grants `users.read` to `USER`).
+(`users.UsersRead`, `users.UsersInvite`, `users.UsersManage`, `users.UsersSuperAdmins`). superadmin
+holds them all; grant them to the app's other roles in `app.json` (the template's `user` role grants
+`users.read`; [Roles and permissions](roles.md)).
 
 | Endpoint | Permission | Does |
 | --- | --- | --- |
@@ -109,7 +109,7 @@ template grants `users.read` to `USER`).
 | `POST /{id}/deactivate` | `users.manage` | Deactivates them |
 | `POST /{id}/reactivate` | `users.manage` | Reactivates them |
 | `POST /{id}/sign-out` | `users.manage` | Ends every session they have; `204` |
-| `POST /{id}/owner` | `users.owners`, and a recent sign-in | Makes them an owner, in place of their role |
+| `POST /{id}/superadmin` | `users.superadmins`, and a recent sign-in | Makes them a superadmin, in place of their role |
 
 `email` and `role` may be `null` (someone who signs in only with a provider has no address).
 roux-web's `@jwcarman/roux-web/users` is the client for all of them.
@@ -119,31 +119,34 @@ What they refuse ([Errors](errors.md)):
 - An unknown id is `404` "No such user" (`users.NotFound()`). A stale `version` is `409`; a missing
   one a `400` on `version`.
 - A blank or overlong name is a field error on `displayName`. An address that already belongs to
-  someone is a field error on `email`, "That address already belongs to a user". A role that is not
-  invitable (`INVITABLE_ROLES`; never `OWNER`) is a field error on `role`, "That role cannot be
-  given", as is an unknown `role` filter on the list ("No such role"), and a role holding a
-  permission the caller does not hold ("You cannot give a role with permissions you do not hold").
+  someone is a field error on `email`, "That address already belongs to a user". A role `app.json` does
+  not declare is a field error on `role`, "No such role: choose one of ..." (the ids), as is an
+  unknown `role` filter on the list ("No such role"); `superadmin` is one too ("Owner is given only
+  from a person's page", with the role's name), and so is a role holding a permission the caller does
+  not hold ("You cannot give a role with permissions you do not hold").
 - Deactivating yourself is `400` "You cannot deactivate yourself". Deactivating someone deactivated
   is `409` "Already deactivated"; reactivating someone active, `409` "Already active". Resending to
   someone who has signed in is `409` "Already signed in".
-- A change that would leave no one active who can manage people is `409` with code `last-admin`
-  ([Roles](roles.md#keep-someone-who-can-manage-people)).
+- A change that would leave no active superadmin is `409` with code `last-admin`, "The last Owner
+  can't be removed" ([Roles](roles.md#keep-a-superadmin)).
 
 `users.Service` is the service behind them, for an app's own endpoint or job: `Invite`, `Rename`,
-`ChangeRole`, `Deactivate`, `Reactivate`, `MakeOwner`, `SignOutEverywhere`, `List`, `Detail`,
+`ChangeRole`, `Deactivate`, `Reactivate`, `MakeSuperAdmin`, `SignOutEverywhere`, `List`, `Detail`,
 `Me` and `Names`. `users.ListConfig` is its list's sorts (`NAME`, the default, `EMAIL`, `ROLE`,
 `JOINED`) and page sizes, for `api.PageRequest`.
 
 ## One role per user
 
 An invitation gives one role, and `PUT /{id}/role` replaces whatever the user holds with the one
-asked for. Changing to the role they hold already does nothing and records nothing. Only invitable
-roles can be given that way.
+asked for. Changing to the role they hold already does nothing and records nothing. Any role
+`app.json` declares but `superadmin` can be given that way, by a caller holding all its permissions;
+roux-web's `givableRoles(APP, me.permissions)` is the same list, for the pickers.
 
-`OWNER` is given by `POST /{id}/owner`, to someone who is already a user: invite them first, then
-make them an owner. It needs `users.owners` (granted to `OWNER` alone; leave it there, since
-whoever holds it can hand out everything) and a recent sign-in (within 10 minutes): a caller who
-signed in longer ago gets `401` and signs in again. It is recorded as `user.role_changed`.
+`superadmin` is given by `POST /{id}/superadmin`, to someone who is already a user: invite them
+first, then make them one. It needs `users.superadmins` (no role grants it, so only a superadmin
+holds it: whoever holds it can hand out everything) and a recent sign-in (within 10 minutes): a
+caller who signed in longer ago gets `401` and signs in again. It is recorded as
+`user.role_changed`, with the roles' names ("Team member" to "Owner").
 
 ## Signing out and deactivating
 
@@ -225,7 +228,7 @@ The template's Users pages are built on this client; an app's own page about peo
 
 - `usersApi`: `list`, `get`, `invite`, `changeStatus`, `renameMe`, over `/api/roux/users`.
 - Queries: `usersPage(filters)` (a `UserFilters`: `search`, `role`, `status`; rows are `User`),
-  `userQuery(id)` (a `UserDetail`), `userActivitiesPage(id)`, `invitableRolesQuery`. Their keys are
+  `userQuery(id)` (a `UserDetail`), `userActivitiesPage(id)`. Their keys are
   `userKeys`, under `["roux", "users"]`.
 - Mutations: `inviteUser` (an `Invitation`, answering an `InvitationResult` with `linkSent`),
   `changeUserStatus(id)` (a `UserStatusAction`: `deactivate` or `reactivate`), `renameMe(version)`

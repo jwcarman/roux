@@ -1,54 +1,91 @@
 # Roles and permissions
 
 A roux app checks **permissions**, never roles: a `permission` on a query or command in the
-feature's contract file, a `permission` on a navigation item. A **role** is a named set of
-permissions that people hold. Permissions are declared in the contract files (and generated as Go
-constants); roles and what they grant are **data**, changed by migrations like any schema.
+feature's contract file, a `permission` on a sidebar entry. A **role** is a named set of permissions
+that people hold. Permissions are declared in the contract files (and generated as Go constants);
+roles, what each grants and where each opens are declared in **`app.json`**, at the app's root beside
+`go.mod`. The database holds only who holds which role.
 
-## What roux gives every app
+## app.json
 
-- **`OWNER`** (`authz.RoleOwner`). roux's migrations create it, and each of roux's modules grants
-  `OWNER` its own permissions in its own migration: `theme.manage` (`theme.ThemeManage`),
-  `users.read`, `users.invite`, `users.manage` and `users.owners` (`users.UsersRead` and the others,
-  [Users](users.md)), and `roux.admin` (`authz.Admin`, below). `app.RouxPermissions()` lists them. A
-  roux upgrade that adds a permission brings its grant with it. The app grants `OWNER` its own
-  permissions.
-- **The first owner**, from `OWNER_EMAIL` and `OWNER_NAME` (both or neither). While no active
-  identity holds `OWNER`, the users module creates one at startup. Once an active owner exists, the
-  settings change nothing. If none is active (someone changed the database by hand), the next start
-  makes one again; when another identity already holds the address, startup fails.
-- **Invitable roles**, from `INVITABLE_ROLES` (comma separated, default `USER`; `OWNER` is
-  refused). An invitation or a role change that gives another role is refused, `400` on `role`. The
-  list is served at `GET /api/roux/roles/invitable` for the invite form, in the order given. List
-  only roles a migration creates.
-- **The last administrator stays.** See [Keep someone who can manage people](#keep-someone-who-can-manage-people).
+```json
+{
+  "name": "Northside Plumbing",
+  "roles": [
+    { "id": "superadmin", "name": "Owner", "start": "/dashboard" },
+    { "id": "manager", "name": "Office manager", "includes": ["plumber"],
+      "grants": ["customers.read", "estimates.read"], "start": "/dashboard" },
+    { "id": "plumber", "name": "Plumber", "includes": ["user"], "grants": ["jobs.work"], "start": "/today" },
+    { "id": "user", "name": "Team member", "grants": ["users.read"], "start": "/users" }
+  ],
+  "nav": [
+    { "label": "Dashboard", "to": "/dashboard", "icon": "layout-dashboard", "permission": "estimates.read",
+      "description": "What is open, won and lost, at a glance." },
+    { "label": "Today", "to": "/today", "icon": "sun", "permission": "jobs.work",
+      "description": "Your jobs today: where, what, and checking in and out." },
+    { "label": "Users", "to": "/users", "icon": "users", "permission": "users.read",
+      "description": "Who can use the app and what they may do." }
+  ]
+}
+```
+
+- **`name`** is the app's name, what people see (`APP_NAME` overrides it for one deployment).
+- **A role's `id`** is lowercase (`office-manager`), unique, and what code, the database and logs
+  use. **Its `name`** is what people read; every message names a role by it ("The last Owner can't be
+  removed"). A name changes freely; an id does not (below).
+- **`grants`** are declared permissions. **`includes`** are other roles' ids: a role holds its grants
+  plus everything the roles it includes hold, transitively. Every role but `superadmin` has one or
+  both.
+- **`start`** is where a holder opens after signing in: a sidebar entry the role may see.
+- **The order of `roles`** is the order the invite and change-role pickers offer them.
+- **`nav`** is the sidebar ([The app shell](shell.md)).
+
+Unknown keys are refused. Every rule below is checked by `go tool roux check`, by
+`go tool roux generate`, and again when the server starts.
+
+## superadmin
+
+`superadmin` (`authz.SuperAdmin`, `SUPERADMIN` in `app.gen.ts`) is roux's. It must be declared, since
+it needs a `name` and a `start`; it may not have `grants` or `includes`, and no role may include it.
+It holds **every permission the app declares**: every other role's, and those no role grants
+(`theme.manage`, `users.superadmins`, an app's `invoices.void`). That is how a permission becomes
+owner-only: grant it to no role.
+
+- **The first superadmin** comes from `SUPERADMIN_EMAIL` and `SUPERADMIN_NAME` (both or neither).
+  While nobody active holds `superadmin`, the users module makes this person one at startup. Once one
+  is active, the settings change nothing.
+- **It is never given by an invitation.** A superadmin makes another from that person's page
+  ([Users](users.md)), with a recent sign-in.
+- **The last active superadmin stays.** See [Keep a superadmin](#keep-a-superadmin).
 
 ## The app's permissions
 
-Constants in the package that checks them, and a list of them:
+A feature's permissions are declared in its contract file, `make generate` writes the Go constants
+and the feature's `Permissions`:
 
-```go
-// The labels' permissions (migrations/001_label.sql grants them).
-const (
-	LabelsRead   = "labels.read"
-	LabelsManage = "labels.manage"
-)
-
-// Permissions is every permission labels checks, for the app's list of them.
-var Permissions = []string{LabelsRead, LabelsManage}
+```json
+"permissions": { "labels.read": "See labels", "labels.manage": "Add and change labels" }
 ```
 
 A permission is lowercase words joined by dots: the feature, then what it allows (`labels.read`,
-`items.delete.any`). Reading and changing are usually two (`labels.read`, `labels.manage`); "only
-the owner" is a permission granted to `OWNER` alone.
+`items.delete.any`). Reading and changing are usually two.
 
-`cmd/server/modules.go` lists every permission the app checks, roux's first:
+**Granting it** is a line in `app.json`, never SQL: add it to the `grants` of the roles that should
+hold it, or to none for owner-only. roux's own permissions (`users.read`, `users.invite`,
+`users.manage`, `users.superadmins`, `theme.manage`; `app.RouxPermissions()`) are granted the same
+way: the template's `user` role grants `users.read`.
 
-```go
-func permissions() []string {
-	return slices.Concat(app.RouxPermissions(), labels.Permissions)
-}
-```
+`go tool roux generate` writes, from `app.json` and the contracts:
+
+- `app.gen.go` at the module root (package `appjson`): `appjson.AppJSON`, the file built into the
+  binary and every declared permission, which `cmd/server/main.go` passes as `app.Config.AppJSON`.
+- `frontend/src/app.gen.ts`: `APP` (the name, the roles with their permissions flattened, the
+  sidebar) and `SUPERADMIN`.
+- `frontend/src/permissions.gen.ts`: a constant per permission (`labels.read` is `LABELS_READ`) and
+  `PERMISSIONS`.
+
+Commit them; never edit them. `rouxtest.Generated`, in `cmd/server`'s contract test, fails when one is
+stale.
 
 ### Parts of a response only some callers see
 
@@ -62,115 +99,68 @@ if !caller.Has(ItemsDeleteAny) && caller.IdentityID != author {
 }
 ```
 
-`Principal.Roles` names the caller's roles, sorted. Telemetry reports them as `roux.role`. Decide
-what a caller may do by their permissions, never their roles: a role's permissions can change.
-
 `Principal.Has(permission)` answers from the permissions the caller held when the request began;
-`Principal.IdentityID` is who they are. See
+`Principal.IdentityID` is who they are. `Principal.Roles` names the caller's role; telemetry reports
+it as `roux.role`. Decide by permissions, never by role: a role's grants change. See
 [Tables and paging](tables-and-paging.md#a-column-only-some-people-see).
 
-## The app's roles
+### Who holds a permission
 
-The app's own roles are made by its own migration, `cmd/server/migrations/`, by name, inserting
-only what is missing:
+When the question is "who may do this work" (the plumbers a job may go to), ask by permission:
+`users.ActiveMembersWith(ctx, db, k.Roles, permission)` lists them, and
+`users.MustBeActiveWith(ctx, db, k.Roles, field, permission, ids)` refuses an id that is not one of
+them. `k.Roles` (`authz.Roles`) is `app.json`'s roles: `Holding(permission)` gives the ids of the
+roles that hold it, `Find(id)`, `Name(id)`, `Permissions(id)` and `All()` the rest.
 
-```sql
--- This application's own roles and what each grants. OWNER is roux's: it holds every
--- permission (each module's migration grants it its own). USER is anyone invited.
-insert into roux_role (id, name) values (gen_random_uuid(), 'USER') on conflict (name) do nothing;
-insert into roux_role_permission (role_id, permission)
-select r.id, 'users.read' from roux_role r where r.name = 'USER'
-on conflict do nothing;
+## Changing roles
+
+- **Adding a role** is an entry in `roles`. Put it where the pickers should offer it.
+- **Renaming a role** is changing its `name`.
+- **Changing what a role may do** is changing its `grants` or `includes`; it applies at the next start.
+- **Removing a role, or changing its id, while people hold it** is refused at startup, naming them:
+  roux will not leave someone with no access. Do it in two deploys: move those people to another role
+  on the users page while the old one is still declared, then remove it.
+
+## Checking app.json
+
+`go tool roux check` reads `app.json`, the contracts and `frontend/src/routeTree.gen.ts` (no build,
+no database), reports every mistake with its fix, and exits `1` when there is one:
+
+```
+app.json is right. Roles:
+  superadmin (Owner) starts on /, holds theme.manage, users.invite, users.manage, users.read, users.superadmins
+  user (Team member) starts on /, holds users.read
+Only superadmin holds: theme.manage, users.invite, users.manage, users.superadmins
 ```
 
-The template's `appRoles` module (`modules.go`) runs it, named `app-roles`, after `roux-users`.
-Each feature then grants its own permissions in its own migration, after `app-roles`:
+It refuses: an unknown key; a missing or misused `superadmin`; a duplicate or badly formed id; a
+grant naming a permission nobody declares; an `includes` naming an unknown role or making a cycle; a
+role granting nothing; a `start` the role cannot see; a sidebar `to` that is not a route (or is a
+record page), a duplicate label or `to`, an icon that is not Lucide's, a `permission` nobody
+declares. `go tool roux check --json` prints the same as data (`"version": 1`): the findings, each
+role and its permissions, each permission and who holds it, every page and the sidebar.
 
-```sql
-insert into roux_role_permission (role_id, permission)
-select r.id, p.permission
-  from roux_role r
- cross join (values ('labels.read')) as p(permission)
- where r.name in ('USER', 'OWNER')
-on conflict do nothing;
+A route mounted with `k.Handle` that needs a permission nobody holds stops startup, naming the route
+and the permission: a misspelling there would otherwise answer `403` to everyone.
 
-insert into roux_role_permission (role_id, permission)
-select r.id, 'labels.manage' from roux_role r where r.name = 'OWNER'
-on conflict do nothing;
-```
+## Keep a superadmin
 
-Never change a migration that has run; add a new one.
+roux refuses a change that would leave no active superadmin: deactivating the last one, or changing
+their role. roux's own endpoints apply it; a refused change is a `409` with code `last-admin` and the
+detail "The last Owner can't be removed" (the role's name, `authz.LastSuperAdminProblem(name)`).
 
-- **Adding a permission** is an entry under `permissions` in the feature's contract file
-  (`"labels.manage": "Add labels"`), `make generate` (which writes the Go constant `LabelsManage`,
-  the feature's `Permissions`, and the front end's `LABELS_MANAGE`), and a migration granting it to
-  `OWNER` (and to any other role that should hold it).
-- **Adding a role** is a migration in `cmd/server/migrations/` (and, if people may be invited to
-  it, an entry in `INVITABLE_ROLES`).
-- **Renaming a role** is a migration: `update roux_role set name = 'LEAD' where name = 'ORGANIZER';`.
-  Holders keep it: assignments refer to the role's id.
-- **Taking a permission away** is a migration deleting the grant from `roux_role_permission`.
-
-No startup code creates or syncs roles. A sync breaks a rolling deploy: an old instance that
-restarts meets a role the new version added, or undoes its grants.
-
-## The permissions tests
-
-`permissions()` in `cmd/server/modules.go` lists the app's permissions: roux's, then each
-feature's generated `Permissions` (`slices.Concat(app.RouxPermissions(), labels.Permissions)`).
-`cmd/server/permissions_test.go` checks the grants against it:
-
-```go
-// After every migration the app runs, OWNER holds every permission and no role grants one that
-// is not declared: a forgotten grant or a typo in a migration fails here, naming it.
-func TestEveryGrantIsADeclaredPermissionAndOwnerHoldsThemAll(t *testing.T) {
-	t.Setenv("CODE_SECRET", strings.Repeat("s", 40))
-	t.Setenv("PUBLIC_URL", "http://localhost:8080")
-	a := rouxtest.New(t)
-	mods, err := modules(a.Kit())
-	if err != nil {
-		t.Fatal(err)
-	}
-	var migrations []pgdb.Migration
-	for _, m := range mods {
-		if mg, ok := m.(app.Migrator); ok {
-			migrations = append(migrations, mg.Migrations()...)
-		}
-	}
-	a.Migrate(migrations...)
-	rouxtest.CheckGrants(t, a.Pool, permissions()...)
-}
-```
-
-- `make generate` writes `frontend/src/permissions.gen.ts` from the contracts: a constant per
-  permission, named from it (`labels.read` is `LABELS_READ`, roux's drop `roux.`: `roux.admin` is
-  `ADMIN`), and `PERMISSIONS`, the array `defineNav` takes. Commit it; never edit it.
-  `rouxtest.Generated`, in `cmd/server`'s contract test, fails when it is stale.
-- `rouxtest.CheckGrants` fails, naming each one, when `OWNER` lacks a permission, or any role
-  grants one nobody declares (a typo in a migration). It needs the database.
-- A route mounted with `k.Handle` that needs a permission no role holds stops startup, naming the
-  route and the permission: a misspelling there would otherwise answer `403` to everyone.
-
-## Keep someone who can manage people
-
-`roux.admin` (`authz.Admin`) makes its holder an administrator, and roux refuses a change that
-would leave no active identity holding it. In a roux app only `OWNER` holds it, so the rule keeps
-an active owner. roux's own endpoints (deactivating someone, changing a role) apply it; a change
-it refuses is a `409` with code `last-admin` and the detail "The team needs someone active who can
-manage people" (`authz.LastAdminProblem()`).
-
-The app's own code must apply it too, whenever it deactivates someone or takes a role away. Inside
-the transaction, after the change, call `authz.EnsureAdmin(ctx, tx)`; it returns
-`authz.ErrLastAdmin` when nobody active is left holding `roux.admin`, and the transaction must then
-roll back:
+The app's own code must apply it too, whenever it deactivates someone or gives someone a role.
+Inside the transaction, after the change, call `authz.EnsureSuperAdmin(ctx, tx)`; it returns
+`authz.ErrLastSuperAdmin` when nobody active is left holding `superadmin`, and the transaction must
+then roll back:
 
 ```go
 err := pgx.BeginFunc(ctx, pool, func(tx pgx.Tx) error {
-	if err := authz.Remove(ctx, tx, identityID, role.ID); err != nil {
+	if err := authz.Give(ctx, tx, identityID, "plumber"); err != nil {
 		return err
 	}
-	if err := authz.EnsureAdmin(ctx, tx); errors.Is(err, authz.ErrLastAdmin) {
-		return authz.LastAdminProblem()
+	if err := authz.EnsureSuperAdmin(ctx, tx); errors.Is(err, authz.ErrLastSuperAdmin) {
+		return authz.LastSuperAdminProblem(k.Roles.Name(authz.SuperAdmin))
 	} else if err != nil {
 		return err
 	}
@@ -178,32 +168,28 @@ err := pgx.BeginFunc(ctx, pool, func(tx pgx.Tx) error {
 })
 ```
 
-Two such changes at once could both pass; take a lock that serializes them first (roux's own use
-a transaction-scoped advisory lock). Prefer roux's endpoints for these changes where you can.
-
-The rule is about managing people, not the name `OWNER`: an app that also grants `roux.admin` to
-another role may remove the last owner while someone holding that role is active. Grant it to
-`OWNER` alone unless that is what you want.
+Two such changes at once could both pass; take a lock that serializes them first (roux's own use a
+transaction-scoped advisory lock). Prefer roux's endpoints for these changes where you can.
 
 ## The pieces
 
-- `authz.RoleOwner`, `authz.Admin`; `app.RouxPermissions()`.
-- `authz.FindRole(ctx, db, name)`, `authz.RolesOf(ctx, db, identityID)`, `authz.Assign`,
-  `authz.Remove`, `authz.EnsureAdmin`, `authz.ErrLastAdmin`, `authz.LastAdminProblem()`.
-- `authz.Invitable` (`NewInvitable(names)`, `Contains`, `Names`), served by
-  `authz.RegisterInvitable` at `authz.InvitablePath`.
-- `authn.Principal`: `Has(permission)`, `IdentityID`, `Permissions`.
-- `rouxtest.CheckGrants`, for the app's grants test; `rouxtest.Generated`, for its generated files.
-- The tables: `roux_role` (`id`, `name`), `roux_role_permission` (`role_id`, `permission`),
-  `roux_identity_role` (`identity_id`, `role_id`).
+- `app.json`; `go tool roux check [--json]`; `go tool roux generate`.
+- `app.AppJSON` (`File`, `Permissions`), `app.Config.AppJSON`, `app.RouxPermissions()`, `Kit.Roles`.
+- `authz.SuperAdmin`; `authz.Role` (`ID`, `Name`, `Permissions`, `Start`); `authz.Roles`
+  (`NewRoles`, `All`, `Find`, `Holding`, `Name`, `Permissions`).
+- `authz.RoleOf(ctx, db, identityID)`, `authz.Give(ctx, db, identityID, role)`,
+  `authz.EnsureSuperAdmin`, `authz.ErrLastSuperAdmin`, `authz.LastSuperAdminProblem(name)`,
+  `authz.HoldersOfUndeclared`, `authz.Holder`.
+- `authn.Principal`: `Has(permission)`, `IdentityID`, `Permissions`, `Roles`.
+- `users.ActiveMembersWith`, `users.MustBeActiveWith`.
+- `rouxtest.Generated`, for the generated files' test.
+- The table: `roux_identity_role` (`identity_id`, `role`).
 
 ## Don't
 
-- Don't check a role's name in code (`if role == "OWNER"`): check a permission.
-- Don't create roles or grant permissions from startup code (a module's `Start`); write a
-  migration.
-- Don't refer to a role by its id in a migration: ids differ between databases. Use its name.
-- Don't edit `permissions.gen.ts`, or keep a second list of permissions in the front end.
-- Don't deactivate someone or remove a role without `authz.EnsureAdmin` in the same transaction.
-- Don't list `OWNER` in `INVITABLE_ROLES`, or grant `roux.admin` to another role without meaning
-  to.
+- Don't check a role's id in code (`if role == "plumber"`): check a permission.
+- Don't grant a permission in SQL, or write to `roux_identity_role` except through `authz.Give`.
+- Don't remove a role people hold in one deploy: move them first.
+- Don't edit `app.gen.go`, `app.gen.ts` or `permissions.gen.ts`, or keep a second list of roles or
+  permissions in the front end: read `APP`.
+- Don't deactivate someone or change a role without `authz.EnsureSuperAdmin` in the same transaction.

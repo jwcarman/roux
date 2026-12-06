@@ -34,16 +34,16 @@ in `go.mod` and `@jwcarman/roux-web` in `frontend/package.json`; if older, tell 
 
 - Declare endpoints only in the contract file, then `make generate`: hand-written types and endpoints
   drift from it.
-- Never edit `contract.gen.go`, `contract.gen.ts`, `permissions.gen.ts`, `*.surface.gen.ts` or
-  `routeTree.gen.ts`: generators rewrite them.
+- Never edit `contract.gen.go`, `contract.gen.ts`, `permissions.gen.ts`, `app.gen.go`, `app.gen.ts`,
+  `*.surface.gen.ts` or `routeTree.gen.ts`: generators rewrite them.
 - Keep handlers thin; put rules in the domain service: every caller then gets them.
 - Put a one-field rule (required, length, range) in the contract as a limit: the server and the
   browser's forms both check it from there.
 - Return refusals as `*problem.Problem` (`problem.InvalidField`, `problem.NotFound`,
   `problem.Conflict`, `problem.StaleVersion`); never write an error response: roux renders the
   problem.
-- Give every endpoint a permission, never a role, and grant it by role name in the feature's
-  migration: roles are data the owner edits.
+- Give every endpoint a permission, never a role, and grant it in `app.json` (never SQL): one file
+  says who may do what.
 - Draw pages as surfaces, never hand-written React. A screen the catalog can't draw needs a roux-web
   primitive (`a2ui-catalog.md`): tell the user.
 - Take time from the module's clock and today from the organization's zone: tests set the time.
@@ -61,7 +61,8 @@ in `go.mod` and `@jwcarman/roux-web` in `frontend/package.json`; if older, tell 
 | A list's view, filters, sorts, ordered rows, a column only some see | `references/lists.md` (~1,400 tokens) |
 | A refusal: 404, a rule, a field, a 409, a stale save, another feature holds it | `references/errors.md` (~1,600 tokens) |
 | Go tests beyond the recipe: `rouxtest`, people and browsers, the clock | `references/tests.md` (~950 tokens) |
-| Permissions, roles, invitable roles, the last administrator | `references/permissions.md` (~1,400 tokens) |
+| app.json: the app's name, roles (what each grants, where each opens), the sidebar; `go tool roux check` | `references/app-json.md` (~1,250 tokens) |
+| Permissions in code: who holds one, keeping the last superadmin | `references/permissions.md` (~1,000 tokens) |
 | Users, invitations, referring to people, a table per user | `references/users.md` (~1,600 tokens) |
 | A record's history, an activity feed | `references/activity-log.md` (~2,000 tokens) |
 | Emails and texts (`mail`, `sms`, `outbox`), delivery, bounces, an emailed link to a customer's page (`links`) | `references/email.md` (~3,800 tokens) |
@@ -71,7 +72,7 @@ in `go.mod` and `@jwcarman/roux-web` in `frontend/package.json`; if older, tell 
 
 | The task | Read |
 | --- | --- |
-| **A page: starting a list or record page (`go tool roux new surface`), the nav entry, `bind`, tables, dialogs, row actions, editing a record, a field added to a page** | `references/surfaces.md` (~2,400 tokens) — start here |
+| **A page: starting a list or record page (`go tool roux new surface`), the sidebar entry, `bind`, tables, dialogs, row actions, editing a record, a field added to a page** | `references/surfaces.md` (~3,000 tokens) — start here |
 | A component the generated page doesn't have: its props (Card, Stat, CardList, BarChart, Calendar, FilterChips, DataList), a table column's formats, a dashboard | `references/components.md` (~1,600 tokens) |
 | A form field beyond the generated ones, its rule and message, two fields in order | `references/forms.md` (~1,800 tokens) |
 | Route tests beyond the generated one, MSW answers, problems, Playwright | `references/screen-tests.md` (~1,500 tokens) |
