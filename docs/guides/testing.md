@@ -152,8 +152,8 @@ func TestTwoLabelsMayNotShareANameIgnoringCase(t *testing.T) {
 
 ### The app's own tests
 
-`cmd/server` holds the tests of the app as a whole: the permissions file and the grants
-([Roles and permissions](roles.md#the-permissions-tests)), that `compose.yaml` and the `Dockerfile`
+`cmd/server` holds the tests of the app as a whole: that the generated files match `app.json` and the
+contracts (`rouxtest.Generated`, [Roles and permissions](roles.md#the-apps-permissions)), that `compose.yaml` and the `Dockerfile`
 use pinned releases, and that the front end is embedded. `make test` runs every package with
 coverage (`coverage.out`).
 

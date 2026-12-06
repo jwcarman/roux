@@ -243,4 +243,4 @@ The template's Users pages are built on this client; an app's own page about peo
 - Don't keep a copy of the user's email: read it from the directory, which follows sign-in.
 - Don't store an id of someone without `users.MustBeActive` in the same transaction.
 - Don't deactivate someone or change their role with SQL of your own: use `users.Service`, or keep
-  the last administrator ([Roles](roles.md#keep-someone-who-can-manage-people)).
+  the last superadmin ([Roles](roles.md#keep-a-superadmin)).

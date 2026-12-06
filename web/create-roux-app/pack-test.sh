@@ -36,7 +36,7 @@ mangled="$(grep -rIl --exclude-dir=.git -e '@jwcarman/acme-gym' -e 'create-acme-
 [[ -z "$mangled" ]] && pass "no starter name was renamed into the app's" || fail "no starter name was renamed into the app's: $mangled"
 grep -q '^module acme-gym$' "$app/go.mod" && pass "the Go module is acme-gym" || fail "the Go module is acme-gym"
 grep -q $'^\tgithub.com/jwcarman/roux v'"$version"'$' "$app/go.mod" && pass "roux is at the bundled version" || fail "roux is at the bundled version"
-grep -q 'DisplayName: "Acme Gym"' "$app/cmd/server/main.go" && pass "the app is called Acme Gym" || fail "the app is called Acme Gym"
+grep -q '"name": "Acme Gym"' "$app/app.json" && grep -q '"Acme Gym"' "$app/frontend/src/app.gen.ts" && pass "the app is called Acme Gym" || fail "the app is called Acme Gym"
 grep -q '"name": "acme-gym-web"' "$app/frontend/package.json" && pass "the front end is acme-gym-web" || fail "the front end is acme-gym-web"
 [[ -f "$app/.gitignore" ]] && [[ ! -e "$app/_gitignore" ]] && pass "the .gitignore is back" || fail "the .gitignore is back"
 cmp -s "$here/../../plugins/roux/skills/roux/SKILL.md" "$app/.claude/skills/roux/SKILL.md" && pass "roux's skill is in the app, as roux wrote it" || fail "roux's skill is in the app, as roux wrote it"
