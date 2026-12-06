@@ -296,14 +296,30 @@ describe("how it looks", () => {
   it("heads each day with its weekday and number, today's on the theme's palette", async () => {
     show();
     const monday = await screen.findByRole("region", { name: "Monday, November 30" });
-    const number = within(monday).getByText("30");
+    const digits = within(monday).getByText("30");
     expect(within(monday).getByText("Mon")).toBeInTheDocument();
-    expect(rulesFor(number)).toContain("background:var(--chakra-colors-color-palette-solid)");
-    expect(rulesFor(number)).toContain("color:var(--chakra-colors-color-palette-contrast)");
-    expect(rulesFor(number)).toContain("padding-inline:var(--chakra-spacing-2)");
-    const tuesday = within(region("Tuesday, December 1")).getByText("1");
+    expect(rulesFor(digits.parentElement as HTMLElement)).toContain(
+      "background:var(--chakra-colors-color-palette-solid)",
+    );
+    // Trimmed to the digits' own height, so the pill centres the digits themselves.
+    expect(rulesFor(digits)).toContain("text-box:trim-both cap alphabetic");
+    const pill = digits.parentElement as HTMLElement;
+    expect(rulesFor(pill)).toContain("color:var(--chakra-colors-color-palette-contrast)");
+    expect(rulesFor(pill)).toContain("padding-inline:var(--chakra-spacing-2)");
+    // A low pill, its number centred, two digits included.
+    for (const rule of [
+      "display:inline-flex",
+      "align-items:center",
+      "justify-content:center",
+      "min-width:var(--chakra-sizes-7)",
+      "height:25px",
+      "border-radius:var(--chakra-radii-full)",
+    ])
+      expect(rulesFor(pill)).toContain(rule);
+    const tuesday = within(region("Tuesday, December 1")).getByText("1").parentElement as HTMLElement;
     expect(rulesFor(tuesday)).not.toContain("color-palette");
     expect(rulesFor(tuesday)).not.toContain("padding-inline");
+    expect(rulesFor(tuesday)).toContain("display:inline-block");
   });
 
   it("draws a column a day, divided, the weekend shaded", async () => {
@@ -404,10 +420,12 @@ describe("Month's cells", () => {
     expect(cell("Tuesday, December 1")).not.toHaveAttribute("aria-current");
     expect(rulesFor(outside)).toContain("--chakra-colors-bg-subtle");
     expect(rulesFor(cell("Tuesday, December 1"))).not.toContain("--chakra-colors-bg-subtle");
-    const today = within(outside).getByText("30");
+    const today = within(outside).getByText("30").parentElement as HTMLElement;
     expect(rulesFor(today)).toContain("background:var(--chakra-colors-color-palette-solid)");
     expect(rulesFor(today)).toContain("color:var(--chakra-colors-color-palette-contrast)");
-    expect(rulesFor(within(cell("Friday, January 1")).getByText("1"))).toContain("--chakra-colors-fg-subtle");
+    expect(rulesFor(within(cell("Friday, January 1")).getByText("1").parentElement as HTMLElement)).toContain(
+      "--chakra-colors-fg-subtle",
+    );
     expect(rulesFor(within(cell("Tuesday, December 1")).getByText("1"))).not.toMatch(/color:var/);
   });
 
@@ -616,8 +634,9 @@ describe("the time grid", () => {
     grid();
     const tuesday = await screen.findByRole("columnheader", { name: "Tuesday, December 1" });
     expect(tuesday).not.toHaveAttribute("aria-current");
-    expect(rulesFor(within(tuesday).getByText("1"))).not.toContain("color-palette-solid");
-    const today = within(screen.getByRole("columnheader", { name: "Monday, November 30" })).getByText("30");
+    expect(rulesFor(within(tuesday).getByText("1").parentElement as HTMLElement)).not.toContain("color-palette-solid");
+    const today = within(screen.getByRole("columnheader", { name: "Monday, November 30" })).getByText("30")
+      .parentElement as HTMLElement;
     expect(rulesFor(today)).toContain("background:var(--chakra-colors-color-palette-solid)");
   });
 

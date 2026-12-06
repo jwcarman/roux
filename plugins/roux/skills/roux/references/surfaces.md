@@ -96,11 +96,16 @@ After the server (`feature.md`, "Add a field to an existing feature"):
   (the generator does); a newest-first list changes the contract, not the page (`lists.md`).
 - Give a column `sort` only from the contract query's `sorts`. Link a list's first column to its
   record's page (`link: {to, params}`): the whole row then opens it.
-- Search: an `InputField` bound to `/<x>Args/search`, passed as the query's `search`. Filter: a
-  `SelectField` bound to `/<x>Args/<arg>`, values spelled as the arg's choice, `""` for "any".
+- Search: a `TextField` bound to `/<x>Args/search`, passed as the query's `search`. Filter: a
+  `Select` (or `FilterChips`) bound to `/<x>Args/<arg>`, values spelled as the arg's choice, `""` for "any".
+- Start every surface with one `PageHeader` (`title`, fixed or `{"@path": "/customer/name"}`); a
+  record's page adds `back: {to: "/customers", label: "All customers"}`; the page's Buttons and
+  Dialogs go in its `actions`. Nothing else titles a page (there is no `Heading`).
 - Put a list's add Form in a `Dialog` (`label` "New customer", `title`, `children: ["addForm"]`) in the
-  header Row beside the Heading; write no Cancel: the Dialog adds one, closes on success and stays
+  `PageHeader`'s `actions`; write no Cancel: the Dialog adds one, closes on success and stays
   open on a refusal.
+- Give a command that can't be undone (a delete, a void) `confirm: {title, message, confirmLabel,
+  destructive: true}`: it is sent only once the person confirms.
 - On a record page: the record in a `DataList` in a Card; child records in a DataTable in another
   Card, whose `actions` hold the Dialog that adds one. A Dialog that changes the page's record takes
   `"adds": false`. One solid action per page; the others `"variant": "outline"`.
@@ -132,13 +137,14 @@ After the server (`feature.md`, "Add a field to an existing feature"):
     the route's `$customerId` (a text arg only; a route without it is refused at render, naming the fix).
     `draft(query(name, args))` (a `DraftSource`): a copy of a record a lookup answers, for a Form
     that edits it ("Rules": editing a record).
-  - `events`: every event is `command(name, (context, route) => input, { onSuccess? })` (`route`:
+  - `events`: every event is `command(name, (context, route) => input, { confirm?, onSuccess? })` (`route`:
     the page's `$params` by name; a detail page's command reads `route.customerId`, never a
     context path to the record's id),
     `navigate(to)` (goes to that page; no command) or `none()` (bound later; clicking it says so).
     The server's field problems show under the fields that send them; there is no errors path.
     `onSuccess` steps, in order: `{ reset: d.x }` (back to its `local` value; a draft to a fresh copy of its record), `{ set: d.x, value }`,
-    `{ toast: "..." }`, and last, if at all, `{ navigate: to }`.
+    `{ toast: "..." }`, and last, if at all, `{ navigate: to }`. `confirm` (a `ConfirmOptions`:
+    `title`, `message`, `confirmLabel`, `destructive?`) asks first; Cancel sends nothing.
   - `to` is a route of the app's router (`"/customers"`). One with `$params` takes `params` from the
     command's result, in `onSuccess` only: `{ navigate: "/customers/$customerId", params: (added) =>
     ({ customerId: added.id }) }`. A route that doesn't exist, a wrong param, a result field the

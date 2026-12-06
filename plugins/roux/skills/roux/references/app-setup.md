@@ -164,9 +164,9 @@ createRoot(document.getElementById("root")!).render(
   `start: true` per role (owner's Dashboard, plumber's Today): `/` opens the first start place the caller may
   open; a start place after one with no permission throws;
   `AppShell` (`AppShellProps`: `nav`, `permissions`, `appName`, `logo`, `account` as an
-  `AccountLayout`), `useWidePage()` (the wide `6xl` column while mounted; `Surface` calls it), `NavLinks` (`NavLinksProps`), `RAIL_LABELS`; `AccountMenu` (`AccountMenuProps`)
+  `AccountLayout`; every page gets its one `6xl` column), `NavLinks` (`NavLinksProps`), `RAIL_LABELS`; `AccountMenu` (`AccountMenuProps`)
   with `AccountMenuLink`, `AccountMenuItem`, `AccountMenuSwitch`, `AccountMenuSeparator`;
-  `PageHeader` (`PageHeaderProps`: `title`, actions as children); `PublicFrame` (`PublicFrameProps`:
+  `PageHeader` (`PageHeaderProps`: `title`, `back` `{to, label}` for a record's page, actions as children); `PublicFrame` (`PublicFrameProps`:
   `appName`, `logo`, `children`), a customer's page opened by an emailed link: the app's name, a
   Print button (`window.print()`), the page as a sheet that prints alone. Its routes sit beside
   `_signedIn` (`routes/customer.tsx` draws it around `<Outlet />`), and the root `Layout` returns

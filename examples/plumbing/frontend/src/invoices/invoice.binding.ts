@@ -54,6 +54,12 @@ export const invoiceBinding = bind<InvoiceSurfaceData, InvoiceSurfaceEvents>(({ 
       onSuccess: [{ reset: d.paymentDraft }, { toast: "Payment recorded" }],
     }),
     voidInvoice: command("voidInvoice", (_, route) => ({ id: route.invoiceId }), {
+      confirm: {
+        title: "Void this invoice?",
+        message: "It can no longer be paid. Reissue it to bill the customer again.",
+        confirmLabel: "Void",
+        destructive: true,
+      },
       onSuccess: [{ toast: "Invoice voided" }],
     }),
     // The reissue is a new draft: its page is where it is corrected and sent.

@@ -18,7 +18,6 @@ import (
 	"github.com/jwcarman/roux/money"
 	"github.com/jwcarman/roux/page"
 	"github.com/jwcarman/roux/problem"
-	"github.com/jwcarman/roux/users"
 )
 
 // The feature's permissions.
@@ -75,20 +74,22 @@ func (v ItemRow) MarshalJSON() ([]byte, error) {
 // Detail is a type of the contract. Each field's db tag is its column, snake_case, for a
 // paginator or a scan of a view with those columns.
 type Detail struct {
-	ID            uuid.UUID      `json:"id" db:"id"`
-	Title         string         `json:"title" db:"title"`
-	Day           string         `json:"day" db:"day"`
-	At            *string        `json:"at" db:"at"`
-	Done          bool           `json:"done" db:"done"`
-	Estimate      *int64         `json:"estimate" db:"estimate"`
-	Cost          *money.Money   `json:"cost" db:"cost"`
-	FinishedAt    *time.Time     `json:"finishedAt" db:"finished_at"`
-	AssigneeNames []string       `json:"assigneeNames" db:"assignee_names"`
-	Version       int64          `json:"version" db:"version"`
-	Notes         string         `json:"notes" db:"notes"`
-	Assignees     []users.Member `json:"assignees" db:"assignees"`
-	CreatedBy     uuid.UUID      `json:"createdBy" db:"created_by"`
-	CanDelete     bool           `json:"canDelete" db:"can_delete"`
+	ID            uuid.UUID    `json:"id" db:"id"`
+	Title         string       `json:"title" db:"title"`
+	Day           string       `json:"day" db:"day"`
+	At            *string      `json:"at" db:"at"`
+	Done          bool         `json:"done" db:"done"`
+	Estimate      *int64       `json:"estimate" db:"estimate"`
+	Cost          *money.Money `json:"cost" db:"cost"`
+	FinishedAt    *time.Time   `json:"finishedAt" db:"finished_at"`
+	AssigneeNames []string     `json:"assigneeNames" db:"assignee_names"`
+	Version       int64        `json:"version" db:"version"`
+	Notes         string       `json:"notes" db:"notes"`
+	AssigneeIDs   []uuid.UUID  `json:"assigneeIds" db:"assignee_ids"`
+	People        []Choice     `json:"people" db:"people"`
+	CreatedBy     uuid.UUID    `json:"createdBy" db:"created_by"`
+	CanDelete     bool         `json:"canDelete" db:"can_delete"`
+	CanEdit       bool         `json:"canEdit" db:"can_edit"`
 }
 
 // MarshalJSON writes an empty list where a list is nil: a list is never null.
@@ -97,8 +98,11 @@ func (v Detail) MarshalJSON() ([]byte, error) {
 	if v.AssigneeNames == nil {
 		v.AssigneeNames = []string{}
 	}
-	if v.Assignees == nil {
-		v.Assignees = []users.Member{}
+	if v.AssigneeIDs == nil {
+		v.AssigneeIDs = []uuid.UUID{}
+	}
+	if v.People == nil {
+		v.People = []Choice{}
 	}
 	return json.Marshal(plain(v))
 }

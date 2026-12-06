@@ -16,7 +16,7 @@ import { organization, today } from "../organization/organization";
 import { fieldRules } from "../form/rules";
 import { ApiError, getJson, isSessionLost, sendJson } from "../api/client";
 import { refusalToast } from "../api/serverAction";
-import { useWidePage } from "../navigation/AppShell";
+import { useConfirm } from "../feedback/ConfirmProvider";
 import { ErrorMessage } from "../feedback/ErrorMessage";
 import { notify } from "../feedback/notify";
 import { fetchRange } from "./allPages";
@@ -250,20 +250,6 @@ function readBy(rule: z.core.$ZodType, held: unknown, value: unknown): unknown {
   return read.success ? read.data : value;
 }
 
-/** Each field of a submit (input → path) whose value breaks its rule: its message, by its path. */
-function brokenFields(
-  fields: Map<string, string> | undefined,
-  rules: FormRules,
-  read: (path: string) => unknown,
-): Record<string, string> {
-  const broken: Record<string, string> = {};
-  for (const path of fields?.values() ?? []) {
-    const message = rules.rulesFor(path)?.validate?.(read(path));
-    if (message !== undefined) broken[path] = message;
-  }
-  return broken;
-}
-
 /** The input a problem's field names: its first segment (`assigneeIds` for `assigneeIds.0`). */
 const inputOf = (field: string): string => field.split(".")[0];
 
@@ -296,12 +282,12 @@ function Live({
   binding,
   params: routeParams,
 }: Readonly<{ surface: SurfaceJson; binding: Binding; params: Params }>) {
-  useWidePage();
   const wiring = wiringOf(binding);
   // Each render: a route that changes to one without the param is refused as a first render is.
   checkParams(wiring, routeParams);
   const client = useQueryClient();
   const navigate = useNavigate();
+  const confirm = useConfirm();
   // Read once, when the surface starts: a surface outside a router (a test of its own) keeps nothing in the URL.
   const router = useRouter({ warn: false }) as ReturnType<typeof useRouter> | undefined;
   const [startSearch] = useState<Search>(() => (router?.state.location.search ?? {}) as Search);
@@ -350,21 +336,23 @@ function Live({
   }, [live, wiring]);
 
   const whole = calendarPorts(surface);
-  // Every query the surface asks: its paths', and its drafts' records (one request when a path shows the same record).
+  // Every query the surface asks: its paths', and its drafts' records. A path and a draft of the same record ask once:
+  // each path reads the one answer for its query and args.
   const queried = [...wiring.ports, ...wiring.drafts];
-  const results = useQueries({
-    queries: queried.map((port) => {
-      const params = argsOf(port, read, routeParams);
-      return {
-        queryKey: ["queries", port.query, params],
-        queryFn: ({ signal }: { signal: AbortSignal }) =>
-          whole.has(port.path)
-            ? fetchRange(port.query, params, signal)
-            : getJson<unknown>(`queries/${port.query}`, { params, signal }),
-        placeholderData: keepPreviousData,
-      };
-    }),
+  const asked = queried.map((port) => ({ port, params: argsOf(port, read, routeParams) }));
+  const keyOf = ({ port, params }: (typeof asked)[number]) => JSON.stringify([port.query, params]);
+  const distinct = [...new Map(asked.map((ask) => [keyOf(ask), ask])).values()];
+  const answers = useQueries({
+    queries: distinct.map(({ port, params }) => ({
+      queryKey: ["queries", port.query, params],
+      queryFn: ({ signal }: { signal: AbortSignal }) =>
+        whole.has(port.path)
+          ? fetchRange(port.query, params, signal)
+          : getJson<unknown>(`queries/${port.query}`, { params, signal }),
+      placeholderData: keepPreviousData,
+    })),
   });
+  const results = asked.map((ask) => answers[distinct.findIndex((other) => keyOf(other) === keyOf(ask))]);
 
   // Events run commands: one in flight per event; one Idempotency-Key per attempt, reused on a retry, renewed after
   // a success.
@@ -398,8 +386,10 @@ function Live({
 
   async function run(action: ActionPayload, event: CommandWiring) {
     const { shape } = wiring.contract.commands[event.command].input;
+    // The fields of the Form that sent it (input → path); none for a Button outside a Form.
+    const fields = submits.get(action.name) ?? new Map<string, string>();
     // A Form's fields are checked first: a field breaking its rule shows its message and nothing is sent.
-    const broken = brokenFields(submits.get(action.name), rules, read);
+    const broken = rules.brokenOf(fields.values(), read);
     if (Object.keys(broken).length > 0) {
       rules.setErrors(broken);
       return;
@@ -421,6 +411,8 @@ function Live({
       notify.error(`"${action.name}": its build threw: ${String(error)}`);
       return;
     }
+    // Asked after the fields pass and the input is built, so a refusal never waits behind the question.
+    if (event.confirm && !(await confirm(event.confirm))) return;
     // The last submit's messages go as this one starts, so the same message again shows again.
     rules.setErrors({});
     const key = keys.current.get(action.name) ?? crypto.randomUUID();
@@ -431,7 +423,7 @@ function Live({
         headers: { "Idempotency-Key": key },
       });
     } catch (error) {
-      showRefusal(error, submits.get(action.name) ?? new Map<string, string>(), rules);
+      showRefusal(error, fields, rules);
       return;
     }
     keys.current.delete(action.name);

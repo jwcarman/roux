@@ -1,7 +1,6 @@
 {"id":"customers","components":[
 {"id":"root","component":"Column","gap":"lg","children":["header","table"]},
-{"id":"header","component":"Row","align":"center","justify":"spaceBetween","children":["title","newCustomer"]},
-{"id":"title","component":"Heading","level":1,"text":"Customers"},
+{"id":"header","component":"PageHeader","title":"Customers","actions":["newCustomer"]},
 {"id":"newCustomer","component":"Dialog","label":"New customer","title":"New customer","children":["customerForm"]},
 {"id":"customerForm","component":"Form","child":"fields","submit":"saveBtn","actions":["saveBtn"]},
 {"id":"fields","component":"Column","children":["fName","fPhone","fEmail","fAddress"]},

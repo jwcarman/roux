@@ -193,12 +193,15 @@ describe("/invoices/$invoiceId", () => {
     ]);
   });
 
-  it("voids the invoice named by the path", async () => {
+  it("voids the invoice named by the path once asked and confirmed", async () => {
     invoice = SENT;
     renderRoute("/invoices/i-1", { permissions: [INVOICES_READ, INVOICES_WRITE] });
     await screen.findByRole("heading", { name: "Invoice INV-0007" });
 
     await userEvent.click(screen.getByRole("button", { name: "Void" }));
+    const asking = await screen.findByRole("alertdialog", { name: "Void this invoice?" });
+    expect(sent).toEqual([]);
+    await userEvent.click(within(asking).getByRole("button", { name: "Void" }));
 
     expect(await screen.findByText("Invoice voided")).toBeInTheDocument();
     expect(sent).toEqual([{ command: "voidInvoice", body: { id: "i-1" } }]);

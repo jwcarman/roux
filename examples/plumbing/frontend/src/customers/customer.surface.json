@@ -8,11 +8,14 @@
     },
     {
       "id": "name",
-      "component": "Heading",
-      "text": {
+      "component": "PageHeader",
+      "title": {
         "@path": "/customer/name"
       },
-      "level": 1
+      "back": {
+        "to": "/customers",
+        "label": "All customers"
+      }
     },
     {
       "id": "contactCard",
@@ -31,7 +34,8 @@
       "items": [
         {
           "label": "Phone",
-          "field": "phone"
+          "field": "phone",
+          "format": "phone"
         },
         {
           "label": "Texts",

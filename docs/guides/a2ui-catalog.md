@@ -21,7 +21,7 @@ generated schemas, because web_core is built on it; the format itself is plain T
 import { rouxCatalog } from "@jwcarman/roux-web/a2ui";
 
 const catalog = rouxCatalog.catalog();           // a web_core Catalog: for MessageProcessor and renderers
-const heading = rouxCatalog.apis.Heading;        // one component's web_core API, typed
+const header = rouxCatalog.apis.PageHeader;      // one component's web_core API, typed
 const prompt = rouxCatalog.promptEntries;        // each component's description and JSON Schema
 ```
 
@@ -29,8 +29,8 @@ const prompt = rouxCatalog.promptEntries;        // each component's description
   `schema`). A renderer passes it to `createComponentImplementation`; the schema's type is the props it receives.
 - `rouxCatalog.componentApis` — the same APIs, in order.
 - `rouxCatalog.catalog()` — a new web_core `Catalog` of the components and A2UI v1.0's check functions, under
-  `CATALOG_ID` (`https://jwcarman.github.io/roux/a2ui/catalog-v1.json`). `CATALOG_VERSION` (`0.14.0`) is the catalog's
-  version (0.14.0: a `delivery` format, a DataList item's `detail`; 0.13.0: a DataList item's `hideWhenEmpty`; 0.12.0: a `moment` format, a CardList's `link`, a Dialog's `adds` and `variant`; 0.11.0: `BarChart` is new; 0.10.0: `DataList` is new, a Button and a Dialog take `when`, and a click on a DataTable's row opens its first
+  `CATALOG_ID` (`https://jwcarman.github.io/roux/a2ui/catalog-v1.json`). `CATALOG_VERSION` (`0.15.0`) is the catalog's
+  version (0.15.0: the fields are a2ui-chakra's, renamed: `InputField` is `TextField` (`type` `multiline` for a long text), `SelectField` is `Select`, `MultiSelectField` is `CheckboxGroup` (a checkbox per option, no search), `NumberField` is `NumberInput`, `CheckboxField` is `Checkbox`, `MoneyField` is `MoneyInput`, `DateTimeField` is `DateTimeInput` (`type` `date`, `time` or `datetime`), and `helperText` is `description`; `Heading` is gone for `PageHeader`; a2ui-chakra 0.5.0; 0.14.0: a `delivery` format, a DataList item's `detail`; 0.13.0: a DataList item's `hideWhenEmpty`; 0.12.0: a `moment` format, a CardList's `link`, a Dialog's `adds` and `variant`; 0.11.0: `BarChart` is new; 0.10.0: `DataList` is new, a Button and a Dialog take `when`, and a click on a DataTable's row opens its first
   link column's route; 0.9.0: `Dialog` is new, a DataTable takes `actions` and a `number` column, an InputField `search` and
   `url`; 0.8.0: `MoneyField` and `DateTimeField` are new; 0.7.0: `NumberField` and `CheckboxField` are new; 0.6.0: `MultiSelectField` is new; 0.5.0: `InputField` and `SelectField` lost `required`,
   `serverError` and `@checks`; a field's rules come from its command's input).
@@ -39,14 +39,14 @@ const prompt = rouxCatalog.promptEntries;        // each component's description
 - `rouxCatalog.promptEntries` — a `PromptEntry` per component (`name`, `description`, `schema`): what a drawing
   agent reads about each one.
 
-`PRIMITIVES` is the list of definitions behind it: Column, Row, Heading, Text, Card, Dialog, Stat, Button, DataTable,
-CardList, DataList, BarChart, Form, InputField, SelectField, MultiSelectField, NumberField, CheckboxField, MoneyField, DateTimeField, FilterChips and Calendar. Row and Column lay out like flexbox: `gap`, `justify` (start, center,
+`PRIMITIVES` is the list of definitions behind it: Column, Row, PageHeader, Text, Card, Dialog, Stat, Button, DataTable,
+CardList, DataList, BarChart, Form, TextField, Select, CheckboxGroup, NumberInput, Checkbox, MoneyInput, DateTimeInput, FilterChips and Calendar. Row and Column lay out like flexbox: `gap`, `justify` (start, center,
 end, spaceBetween, spaceAround, spaceEvenly, stretch), `align` (start, center, end, stretch), and a child's
 `weight` (its share of the spare space). A Row's children share its width equally; once the Row sets `justify`,
 each takes its own width and `justify` places them, while a weighted child still grows.
 A Button in a Row always takes its own width and lines up with the bottom of the inputs beside it (not of
 the space each field keeps under its input for a message), so an "Add" button sits level with its input whatever the
-Row's `justify` or the fields' weights, and while a field shows an error. A CheckboxField in a Row does the same: it
+Row's `justify` or the fields' weights, and while a field shows an error. A Checkbox in a Row does the same: it
 takes its own width and its box sits level with the inputs beside it. A Row inside a Row takes only the width its
 children need. A DataTable alone in a Card fills it edge to
 edge. A Card's `actions` are components (a Dialog, a Button) at the right of its title, so a card of a record's
@@ -157,39 +157,44 @@ link to the record's page, the whole card a tap target:
   "link": { "to": "/today/$jobId", "params": { "jobId": "id" } } }
 ```
 
-`MultiSelectField` picks several: a search box, each choice a chip with its own remove button. `label`
-names it, `value` is bound to a path holding the chosen values (a list of text), `options` is a list of
-`{value, label}`, literal or bound to a lookup's answer, and `placeholder` and `helperText` are optional. It
-belongs in a `Form`, sent as a list input (`id[]` in the contract), whose rule it takes
-([Surfaces](surfaces.md#forms)):
+`TextField` is a text input: `label`, `value` bound to a path holding the text, and optional `description` (a line
+under the input), `placeholder` and `type` (`text`, `email`, `password`, `multiline` for a longer text, `tel`
+or `url`). `Select` picks one of `options`, a list of `{value, label}` (and an optional `description`), literal or
+bound to a lookup's answer. Both belong in a `Form`, sent as a text or a choice input, whose rule they take
+([Surfaces](surfaces.md#forms)).
+
+`CheckboxGroup` picks several: a checkbox for each of `options`. `label` names it, `value` is bound to a path
+holding the chosen values (a list of text), `options` is a list of `{value, label}`, literal or bound to a lookup's
+answer, and `description` is optional. It belongs in a `Form`, sent as a list input (`id[]` in the contract), whose
+rule it takes:
 
 ```json
 {
   "id": "draftAssignees",
-  "component": "MultiSelectField",
+  "component": "CheckboxGroup",
   "label": "Assigned to",
   "value": { "@path": "/draft/assigneeIds" },
-  "options": { "@path": "/assignable/people" },
-  "placeholder": "Me"
+  "options": { "@path": "/assignable/people" }
 }
 ```
 
-`NumberField` is a number input: `label`, `value` bound to a path holding a number (or nothing while empty:
-`number | null` in the generated types), and an optional `helperText`. `CheckboxField` is a checkbox: `label`,
-`value` bound to a path holding `true` or `false`, and an optional `helperText`. Both belong in a `Form`, sent as
+`NumberInput` is a number input: `label`, `value` bound to a path holding a number (or nothing while empty:
+`number | null` in the generated types), and an optional `description`. `Checkbox` is a checkbox: `label`,
+`value` bound to a path holding `true` or `false`, and an optional `description`. Both belong in a `Form`, sent as
 a number input (`integer` or `number`) or a yes-or-no one (`boolean`), whose rule they take.
 
-`MoneyField` is an amount in the organization's currency: `label`, `value` bound to a path holding the text typed
-(`""` while empty), and an optional `helperText`. The currency's symbol is a panel joined to the input, on the side
+`MoneyInput` is an amount in the organization's currency: `label`, `value` bound to a path holding the text typed
+(`""` while empty), and an optional `description`. The currency's symbol is a panel joined to the input, on the side
 the organization's locale writes it (`$` before in en-US, `€` after in de-DE), and the amount is typed as that locale
-writes it (`1,234.50`, `1.234,50`). `DateTimeField` is a date and time typed and shown in the organization's time
-zone: `label`, `value` bound to a path holding the instant (ISO, `2026-11-30T14:30:00.000Z`, or `""` while empty),
-and an optional `helperText`. Both belong in a `Form`, sent as a `money` or a `moment` input, whose rule they take.
+writes it (`1,234.50`, `1.234,50`). `DateTimeInput` is a date, a time or both, by its `type` (`date`, `time` or
+`datetime`; none means date), typed and shown in the organization's time zone: `label`, `value` bound to a path
+holding the date, the time or the instant (ISO, `2026-11-30T14:30:00.000Z`, or `""` while empty), and an optional
+`description`. Both belong in a `Form`, sent as a `money`, a `date`, a `time` or a `moment` input, whose rule they take.
 
 `FilterChips` is one filter as a row of chips, one chosen at a time: `label` names the group and shows above the chips, like a field's label, `value` is bound to a
 data-model path, and `options` is a literal list of `{value, label}`. Choosing a chip writes its `value` to the
 path, and the pressed chip is the one whose value equals the bound value (none is pressed when no option matches).
-Use it for a short fixed list (up to about five) and `SelectField` for a longer or growing one. It needs no `Form`:
+Use it for a short fixed list (up to about five) and `Select` for a longer or growing one. It needs no `Form`:
 
 ```json
 { "id": "when", "component": "FilterChips", "label": "When", "value": { "@path": "/args/when" },

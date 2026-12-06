@@ -5,17 +5,20 @@
       "id": "root",
       "component": "Column",
       "children": [
-        "title",
+        "header",
         "details"
       ]
     },
     {
-      "id": "title",
-      "component": "Heading",
-      "text": {
+      "id": "header",
+      "component": "PageHeader",
+      "title": {
         "@path": "/label/name"
       },
-      "level": 1
+      "back": {
+        "to": "/labels",
+        "label": "All labels"
+      }
     },
     {
       "id": "details",

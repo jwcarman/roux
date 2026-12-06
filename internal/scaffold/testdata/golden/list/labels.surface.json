@@ -12,19 +12,11 @@
     },
     {
       "id": "header",
-      "component": "Row",
-      "justify": "spaceBetween",
-      "align": "center",
-      "children": [
-        "title",
+      "component": "PageHeader",
+      "title": "Labels",
+      "actions": [
         "adding"
       ]
-    },
-    {
-      "id": "title",
-      "component": "Heading",
-      "text": "Labels",
-      "level": 1
     },
     {
       "id": "adding",

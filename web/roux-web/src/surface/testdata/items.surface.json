@@ -8,8 +8,8 @@
     },
     {
       "id": "title",
-      "component": "Heading",
-      "text": "Items"
+      "component": "PageHeader",
+      "title": "Items"
     },
     {
       "id": "counts",

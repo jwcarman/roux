@@ -7,6 +7,7 @@ import {
   type ReactComponentImplementation,
 } from "@a2ui/react";
 import type { ComponentApi } from "@a2ui/web_core";
+import { phoneDisplay } from "@jwcarman/a2ui-chakra";
 import { createContext, useContext, type ComponentType, type ReactNode } from "react";
 import { formatDate, formatDateTime, formatTime } from "../../dates";
 import { formatMoney, type Money } from "../../money";
@@ -70,7 +71,7 @@ function Slot({ children }: Readonly<{ children: ReactNode }>) {
   return <>{children}</>;
 }
 
-export type Format = "text" | "number" | "money" | "date" | "time" | "moment" | "badge" | "list" | "boolean";
+export type Format = "text" | "number" | "money" | "phone" | "date" | "time" | "moment" | "badge" | "list" | "boolean";
 
 /** A value as the owner reads it: money and dates follow the organization's locale and currency. */
 export function formatValue(value: unknown, format?: Format): string {
@@ -83,6 +84,7 @@ function formatAs(value: unknown, format?: Format): string | undefined {
   if (format === "money" && typeof value === "object") return formatMoney(value as Money);
   if (format === "list" && Array.isArray(value)) return value.map((item) => formatValue(item)).join(", ");
   if (typeof value !== "string") return undefined;
+  if (format === "phone") return phoneDisplay(value);
   if (format === "date") return formatDate(value);
   if (format === "time") return formatTime(value);
   return format === "moment" ? formatDateTime(value) : undefined;

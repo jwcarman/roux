@@ -48,9 +48,11 @@ export interface Detail {
   assigneeNames: string[];
   version: number;
   notes: string;
-  assignees: Member[];
+  assigneeIds: string[];
+  people: Choice[];
   createdBy: string;
   canDelete: boolean;
+  canEdit: boolean;
 }
 
 export interface ItemArgs {
@@ -80,12 +82,6 @@ export interface ItemsArgs {
   assignee?: "anyone" | "me";
   from?: string;
   to?: string;
-}
-
-export interface Member {
-  id: string;
-  name: string;
-  active: boolean;
 }
 
 export type NoArgs = Record<string, never>;

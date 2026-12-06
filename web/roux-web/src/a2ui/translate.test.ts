@@ -245,6 +245,14 @@ describe("toA2ui", () => {
     expect(Object.keys((catalog.toJson() as { components: object }).components)).toEqual(["Row", "Heading"]);
   });
 
+  it("annotates only a component that binds something", () => {
+    const [api, bound] = translated.componentApis;
+    expect(api.name).toBe("Row");
+    expect(api).not.toHaveProperty("metadata");
+    expect(bound.name).toBe("Heading");
+    expect(bound).toHaveProperty(["metadata", "extensions", "com_jwcarman_valueSchema", "binds", "text"]);
+  });
+
   it("documents the catalog, with the typed definitions under extensions.roux", () => {
     const json = translated.catalog().toJson();
     const { metadata, ...rest } = translated.document as Record<string, unknown> & {

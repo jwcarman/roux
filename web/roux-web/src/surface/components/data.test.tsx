@@ -101,6 +101,29 @@ describe("DataTable", () => {
       renderSurface(table(), { jobs: pageOf(rows, {}) });
       expect(screen.getAllByRole("columnheader")).toHaveLength(3);
     });
+
+    it("has no action column when no row on the page shows an action", () => {
+      const closing = table({
+        columns: [{ header: "Name", field: "name" }],
+        actions: [{ label: "Close", event: "closeJob", context: { jobId: "id" }, when: "open" }],
+      });
+      renderSurface(closing, { jobs: pageOf([{ id: "8", name: "Bo Diaz", open: false }], {}) });
+      expect(screen.getAllByRole("columnheader").map((header) => header.textContent)).toEqual(["Name"]);
+    });
+
+    it("keeps the action column while one row on the page shows an action", () => {
+      const closing = table({
+        columns: [{ header: "Name", field: "name" }],
+        actions: [{ label: "Close", event: "closeJob", context: { jobId: "id" }, when: "open" }],
+      });
+      const rows = [
+        { id: "8", name: "Bo Diaz", open: false },
+        { id: "9", name: "Cy Fox", open: true },
+      ];
+      renderSurface(closing, { jobs: pageOf(rows, {}) });
+      expect(screen.getAllByRole("columnheader")).toHaveLength(2);
+      expect(screen.getAllByRole("button", { name: "Close" })).toHaveLength(1);
+    });
   });
 
   describe("a column's emptyText", () => {
@@ -623,7 +646,21 @@ describe("DataList", () => {
     expect(getComputedStyle(screen.getByText("Name").parentElement as HTMLElement).display).toBe("contents");
   });
 
-  it("sets money and numbers flush right in even-width digits, so amounts line up like a receipt's", () => {
+  it("sets a list of only amounts flush right in even-width digits, so they line up like a receipt's", () => {
+    renderSurface(
+      list([
+        { label: "Owed", field: "owed", format: "money" },
+        { label: "Visits", field: "visits", format: "number" },
+      ]),
+      { customer: { ...customer, visits: 12 } },
+    );
+    for (const amount of [valueOf("Owed"), valueOf("Visits")]) {
+      expect(getComputedStyle(amount).justifySelf).toBe("end");
+      expect(getComputedStyle(amount).fontVariantNumeric).toBe("tabular-nums");
+    }
+  });
+
+  it("keeps an amount beside its label in a list of other values too, in even-width digits", () => {
     renderSurface(
       list([
         { label: "Name", field: "name" },
@@ -632,12 +669,10 @@ describe("DataList", () => {
       ]),
       { customer: { ...customer, visits: 12 } },
     );
-    const amounts = [valueOf("Owed"), valueOf("Visits")];
-    for (const amount of amounts) {
-      expect(getComputedStyle(amount).justifySelf).toBe("end");
-      expect(getComputedStyle(amount).fontVariantNumeric).toBe("tabular-nums");
+    for (const label of ["Name", "Owed", "Visits"]) {
+      expect(getComputedStyle(valueOf(label)).justifySelf).not.toBe("end");
     }
-    expect(getComputedStyle(valueOf("Name")).justifySelf).not.toBe("end");
+    expect(getComputedStyle(valueOf("Owed")).fontVariantNumeric).toBe("tabular-nums");
     expect(getComputedStyle(valueOf("Name")).fontVariantNumeric).not.toBe("tabular-nums");
   });
 

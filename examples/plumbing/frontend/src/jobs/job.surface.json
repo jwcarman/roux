@@ -8,23 +8,15 @@
     },
     {
       "id": "header",
-      "component": "Row",
-      "justify": "spaceBetween",
-      "align": "center",
-      "children": ["title", "actions"]
-    },
-    {
-      "id": "title",
-      "component": "Heading",
-      "text": {
+      "component": "PageHeader",
+      "title": {
         "@path": "/job/title"
       },
-      "level": 1
-    },
-    {
-      "id": "actions",
-      "component": "Row",
-      "children": ["scheduling", "cancel", "correcting"]
+      "back": {
+        "to": "/jobs",
+        "label": "All jobs"
+      },
+      "actions": ["scheduling", "cancel", "correcting"]
     },
     {
       "id": "scheduling",
@@ -241,7 +233,8 @@
       "id": "jobCard",
       "component": "Card",
       "title": "Job",
-      "child": "jobDetails"
+      "child": "jobDetails",
+      "weight": 2
     },
     {
       "id": "jobDetails",
@@ -290,7 +283,8 @@
       "id": "scheduleCard",
       "component": "Card",
       "title": "Schedule",
-      "child": "scheduleDetails"
+      "child": "scheduleDetails",
+      "weight": 1
     },
     {
       "id": "scheduleDetails",

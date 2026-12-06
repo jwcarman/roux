@@ -22,6 +22,11 @@ describe("typeOf", () => {
     expect(typeOf({ title: "Pagination", type: "object" }, "")).toBe("Pagination");
   });
 
+  it("names a type by its title only when it is one of roux's", () => {
+    expect(typeOf({ title: "Invoice", type: "string" }, "")).toBe("string");
+    expect(typeOf({ type: "string" }, "")).toBe("string");
+  });
+
   it("writes an object's fields in the schema's order, one missing from required optional", () => {
     const schema = {
       type: "object",
@@ -64,12 +69,22 @@ describe("typeOf", () => {
     expect(typeOf({ type: "object", additionalProperties: { type: "number" } }, "")).toBe("Record<string, number>");
     expect(typeOf({ type: "object", properties: {} }, "")).toBe("Record<string, never>");
     expect(typeOf({}, "")).toBe("unknown");
+    expect(typeOf({ type: "object", additionalProperties: null }, "")).toBe("Record<string, never>");
   });
 
   it("refuses a keyword that changes a type's shape, naming it", () => {
     expect(() => typeOf({ not: { type: "string" } }, "")).toThrow("roux-surface-types can't write not as TypeScript");
     expect(() => typeOf({ if: {} }, "")).toThrow("can't write if");
   });
+
+  it.each(["not", "if", "then", "else", "$ref", "patternProperties", "prefixItems", "dependentSchemas"])(
+    "refuses %s",
+    (keyword) => {
+      expect(() => typeOf({ type: "string", [keyword]: {} }, "")).toThrow(
+        `roux-surface-types can't write ${keyword} as TypeScript`,
+      );
+    },
+  );
 });
 
 describe("declaration", () => {

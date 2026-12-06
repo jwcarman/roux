@@ -63,6 +63,13 @@ function dataRows(page: Page): Locator {
     .filter({ has: page.getByRole("cell") });
 }
 
+/** A checkbox's label, which a person clicks: Chakra's input itself is visually hidden. */
+function checkboxLabel(page: Page, name: string) {
+  return page
+    .locator("label")
+    .filter({ has: page.getByRole("checkbox", { name }) });
+}
+
 test("the owner adds an item for today, sees the counts move, and finds it by search and filter", async ({
   page,
   request,
@@ -124,15 +131,13 @@ test("the owner adds an item for today, sees the counts move, and finds it by se
   await expect(page).toHaveURL(/\/items\/[0-9a-f-]{36}$/);
   await expect(page.getByRole("textbox", { name: "Title" })).toHaveValue(title);
 
-  // Assigned to: a chip per person; search, with a space typed, and pick.
-  const owner = page.getByRole("button", { name: `Remove ${ownerName}` });
-  await owner.click();
-  await expect(owner).toHaveCount(0);
-  await page
-    .getByRole("combobox", { name: /^Assigned to/ })
-    .pressSequentially(ownerName.slice(0, 7).toLowerCase());
-  await page.getByRole("option", { name: ownerName }).click();
-  await expect(owner).toBeVisible();
+  // Assigned to: a box per person on the team, the item's own ticked.
+  const owner = page.getByRole("checkbox", { name: ownerName });
+  await expect(owner).toBeChecked();
+  await checkboxLabel(page, ownerName).click();
+  await expect(owner).not.toBeChecked();
+  await checkboxLabel(page, ownerName).click();
+  await expect(owner).toBeChecked();
   await page.getByRole("button", { name: "Save item" }).click();
   await expect(
     page.getByRole("status").filter({ hasText: "Item saved" }),
@@ -169,7 +174,6 @@ test("the add form takes its rules from the contract: a blank title is caught, a
 }) => {
   await openItems(page, request);
   const draftTitle = page.getByRole("textbox", { name: "New item" });
-  const addForm = page.locator("[data-component-id=addForm]");
 
   const adds: string[] = [];
   page.on("request", (sent) => {
@@ -179,7 +183,7 @@ test("the add form takes its rules from the contract: a blank title is caught, a
   // The contract's rule, on leaving the field: no request yet.
   await draftTitle.focus();
   await draftTitle.blur();
-  await expect(addForm.getByText("Must not be blank")).toBeVisible();
+  await expect(page.getByText("Must not be blank")).toBeVisible();
   expect(adds).toEqual([]);
 
   // The contract's limit: the field takes no more than 120 characters.
@@ -200,7 +204,7 @@ test("an item added already done keeps its estimate, and its page shows both", a
   const estimate = page.getByRole("spinbutton", { name: /^Estimate/ });
   await estimate.fill("30");
   // Chakra's checkbox input is visually hidden: a person clicks its label.
-  await page.locator("[data-component-id=draftDone]").getByText("Done").click();
+  await checkboxLabel(page, "Done").click();
   await expect(page.getByRole("checkbox", { name: "Done" })).toBeChecked();
   await page.getByRole("button", { name: "Add item" }).click();
   await expect(

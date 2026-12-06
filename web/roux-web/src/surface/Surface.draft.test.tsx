@@ -142,6 +142,21 @@ describe("a draft of a record", () => {
     expect(field("Done")).toBeChecked();
   });
 
+  it("asksForARecordOnceWhenAPathShowsItAndADraftEditsIt", async () => {
+    const asked: string[] = [];
+    answerItem({ item: milk });
+    server.events.on("request:start", ({ request }) => {
+      if (request.url.includes("/queries/item")) asked.push(request.url);
+    });
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    renderWithProviders(<Surface surface={inADialog} binding={itemBinding()} />);
+    await openEdit();
+    expect(asked).toHaveLength(1);
+    expect(warn.mock.calls.flat().join(" ")).not.toContain("Duplicate Queries");
+    warn.mockRestore();
+    server.events.removeAllListeners();
+  });
+
   it("dropsACancelledEditAndOpensAgainWithTheRecord", async () => {
     answerItem({ item: milk });
     renderWithProviders(<Surface surface={inADialog} binding={itemBinding()} />);

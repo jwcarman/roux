@@ -1,10 +1,10 @@
 // @vitest-environment jsdom
 import { Button } from "@chakra-ui/react";
-import { fireEvent, screen, waitFor } from "@testing-library/react";
+import { fireEvent, renderHook, screen, waitFor } from "@testing-library/react";
 import { paletteOf } from "../testing/css";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
-import { renderHookWithProviders, renderWithProviders } from "../testing/render";
+import { renderWithProviders } from "../testing/render";
 import { ConfirmProvider, useConfirm } from "./ConfirmProvider";
 
 function Asker({ answers, destructive = true }: { answers: boolean[]; destructive?: boolean }) {
@@ -117,7 +117,7 @@ describe("useConfirm", () => {
 
 describe("useConfirm outside a provider", () => {
   it("fails with a message that names the missing provider", () => {
-    expect(() => renderHookWithProviders(() => useConfirm())).toThrow("useConfirm outside ConfirmProvider");
+    expect(() => renderHook(() => useConfirm())).toThrow("useConfirm outside ConfirmProvider");
   });
 });
 

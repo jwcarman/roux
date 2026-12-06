@@ -35,12 +35,10 @@ function schemaAt(root: JsonSchema | undefined, keys: string[]): JsonSchema | un
   return node;
 }
 
-/** Sets the schema at `keys`, present (surface-schema placed the path, untyped). */
+/** Sets the schema at `keys`, where surface-schema placed the path untyped; `requireAll` then requires it. */
 function setAt(root: JsonSchema, keys: string[], schema: JsonSchema): void {
   const parent = schemaAt(root, keys.slice(0, -1)) as ObjectSchema;
-  const key = keys.at(-1) as string;
-  parent.properties[key] = schema;
-  parent.required = [...new Set<string>(parent.required).add(key)];
+  parent.properties[keys.at(-1) as string] = schema;
 }
 
 /**
@@ -81,7 +79,7 @@ function requireAll(schema: JsonSchema): void {
     if (!closed) schema.required = Object.keys(properties);
     Object.values(properties).forEach(requireAll);
   }
-  if (typeof schema.items === "object" && schema.items !== null) requireAll(schema.items as JsonSchema);
+  if (schema.items !== undefined) requireAll(schema.items as JsonSchema);
 }
 
 /** Each component's bound paths, by path, for naming what binds an untyped one. */
@@ -166,10 +164,12 @@ function narrowSent(components: SurfaceComponent[], data: JsonSchema): void {
 }
 
 /** The fields a component's literal props send or link with: actions' contexts, links' params. */
-function sentFields(component: SurfaceComponent): string[] {
-  const fields: string[] = [];
+function sentFields(component: SurfaceComponent): Set<string> {
+  const fields = new Set<string>();
   const named = (map: unknown): void => {
-    if (isObject(map)) fields.push(...Object.values(map).filter((field): field is string => typeof field === "string"));
+    if (isObject(map)) {
+      for (const field of Object.values(map)) if (typeof field === "string") fields.add(field);
+    }
   };
   const visit = (value: unknown): void => {
     if (Array.isArray(value)) value.forEach(visit);
@@ -179,7 +179,7 @@ function sentFields(component: SurfaceComponent): string[] {
       if (typeof value.to === "string") named(value.params);
     }
   };
-  for (const [key, value] of Object.entries(component)) if (key !== "rows" && key !== "record") visit(value);
+  Object.values(component).forEach(visit);
   return fields;
 }
 
@@ -200,11 +200,11 @@ function argsOf(component: SurfaceComponent): string {
 /** Throws, naming the prop, when a component lacks one its catalog schema requires. */
 function checkRequired(surface: SurfaceJson, catalog: CatalogDocument): void {
   for (const component of surface.components) {
-    const schema = catalog.components[component.component] as ObjectSchema | undefined;
-    for (const name of schema?.required ?? []) {
-      if (name === "component" || name === "id" || component[name] !== undefined) continue;
+    const { required = [], properties } = (catalog.components[component.component] ?? {}) as Partial<ObjectSchema>;
+    for (const name of required) {
+      if (component[name] !== undefined) continue;
       // A bindable prop is one of A2UI's dynamic types (`common_types.json#/$defs/DynamicString`).
-      const bindable = JSON.stringify(schema?.properties[name] ?? {}).includes("/$defs/Dynamic");
+      const bindable = JSON.stringify(properties?.[name] ?? {}).includes("/$defs/Dynamic");
       throw new Error(
         `${component.id} has no ${name}, which a ${component.component} always needs` +
           (bindable ? `; bind it, e.g. "${name}": {"@path": "/${argsOf(component)}/${name}"}.` : "."),
@@ -228,7 +228,8 @@ export function surfaceTypes(surface: SurfaceJson, catalog: CatalogDocument): st
   }
   const data = derived.populate;
   const binders = bindersOf(surface.components);
-  const typed = new Map<string, JsonSchema>();
+  // By path; a value bound to no path is under undefined, which nothing sets.
+  const typed = new Map<string | undefined, JsonSchema>();
   for (const path of derived.unresolved) {
     const type = rouxTypeOf(path, data);
     if (type === undefined) {
@@ -250,7 +251,7 @@ export function surfaceTypes(surface: SurfaceJson, catalog: CatalogDocument): st
   // An event's context key read from a path roux typed takes that type, and is sent.
   for (const { name, context } of eventsSent(surface.components)) {
     for (const [key, value] of Object.entries(context)) {
-      const type = typed.get(pathOf(value) ?? "");
+      const type = typed.get(pathOf(value));
       if (type === undefined || events[name] === undefined) continue;
       events[name].properties[key] = type;
       events[name].required = [...new Set<string>(events[name].required).add(key)];

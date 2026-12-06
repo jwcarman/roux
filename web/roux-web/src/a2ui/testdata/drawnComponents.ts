@@ -20,7 +20,7 @@ import {
 } from "../builder";
 import { PRIMITIVES } from "../primitives";
 
-const [FilterChips, CardList, DataList, Dialog, DataTable, Calendar] = PRIMITIVES;
+const [, FilterChips, CardList, DataList, Dialog, DataTable, Calendar] = PRIMITIVES;
 
 const justify = optional(
   literal(oneOf(["start", "center", "end", "spaceBetween", "spaceAround", "spaceEvenly", "stretch"])),

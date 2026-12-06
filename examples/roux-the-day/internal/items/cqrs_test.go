@@ -177,6 +177,19 @@ func TestAssignableIsTheActiveTeamByName(t *testing.T) {
 	}
 }
 
+func TestOnlyAWriterMayEditAnItem(t *testing.T) {
+	f := setup(t)
+	f.Role("READER", "items.read")
+	reader := f.SignedIn(f.Person("Rita Reader", "READER"))
+	id := f.add(f.asAda, nil)["id"].(string)
+	if got := f.detail(f.asG, id).Want(t, 200, "as a writer").JSON(t); got["canEdit"] != true {
+		t.Errorf("a writer: canEdit %v", got["canEdit"])
+	}
+	if got := f.detail(reader, id).Want(t, 200, "as a reader").JSON(t); got["canEdit"] != false {
+		t.Errorf("a reader: canEdit %v", got["canEdit"])
+	}
+}
+
 func TestAReaderMayLoadAssignableSoTheItemsPageLoads(t *testing.T) {
 	f := setup(t)
 	f.Role("READER", "items.read")

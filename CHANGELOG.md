@@ -8,6 +8,34 @@ All notable changes to this project are documented in this file. The format foll
 
 ### Changed
 
+- **Breaking: every page gets one column, `6xl` wide.** `useWidePage()` is gone: built-in pages, your
+  own pages and surfaces all start at the same edge, where built-in pages used to sit in a narrower,
+  centred `3xl` column. Remove any call to `useWidePage()`.
+- **`PageHeader`'s title is the size of a surface's title** (`3xl`), so a built-in page and a surface
+  page head alike. The template's `Home` uses `PageHeader`.
+- **A DataTable drops its actions column when no row on the page shows an action** (each action's
+  `when` false on every row), instead of keeping an empty column.
+- **A DataList sets its values flush right only when every item is money or a number** (a totals
+  list); in a list that mixes amounts with other values, an amount stays beside its label.
+- **Today's day number in the calendar sits in a low pill**, centred on its digits.
+- **A surface Dialog's Cancel sits in its Form's action row**, before the submit, on the right; the
+  Dialog has no footer of its own.
+- **a2ui-chakra 0.5.0**: roux-web, the template and the examples take `@jwcarman/a2ui-chakra` and
+  `@jwcarman/a2ui-chakra-charts` `^0.5.0` (was `^0.4.0`). Surfaces now take the app's colour palette
+  and charts start blue; inputs in a Row share it by weight; a series can take a `tone`.
+- **Breaking: a surface's title is a `PageHeader`.** roux's catalog has a `PageHeader` component
+  (`title`, `back` `{to, label}`, `actions`) and no longer a `Heading`: replace each surface's title
+  `Heading` (and the header `Row` around it) with one `PageHeader`, moving the Row's buttons and
+  Dialogs into its `actions`, then run `npm run surfaces`. `roux new surface` writes one, and a
+  record's page links back to its list.
+- **`PageHeader` takes `back`** (`{ to, label }`): an arrow before the title to the list a record
+  belongs to, so the title stays where every page has it. The template's user page uses it in place
+  of its "All users" link.
+- **A surface asks once for a record that a path shows and a draft edits** (the same query and
+  args), where it asked twice and React Query warned of duplicate queries.
+- **`renderWithProviders` includes the `ConfirmProvider`**, as the app does, so a test can answer a
+  confirmation.
+
 - **A2UI 0.17**: roux-web's peer range for `@a2ui/react` and `@a2ui/web_core` is now `^0.17.0`
   (was `^0.16.1`); the template's `frontend/package.json` asks for 0.17.0. Nothing roux uses
   changed: 0.17's breaking changes are to renderer function calls inside `callRendererFunction`,
@@ -37,6 +65,14 @@ All notable changes to this project are documented in this file. The format foll
   `problem.ValidPhone`: `Must have its area code, or + and its country code` (was
   `Is not in the expected format`). The form and the server now agree with texting, so a number a
   form takes is never refused when a text is sent. `contracts/phone.json` holds the cases.
+
+### Added
+
+- **A surface command can ask first**: `command(name, build, { confirm: { title, message,
+  confirmLabel, destructive } })` opens the app's confirmation dialog (`useConfirm`'s) and sends the
+  command only once the person confirms.
+- **`phone` format** for DataTable columns and DataList items: an E.164 number (`+16145550142`) shown
+  as people write it, `(614) 555-0142`.
 
 ### Fixed
 

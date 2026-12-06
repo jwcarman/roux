@@ -2,6 +2,7 @@ import { QueryClientProvider, type QueryClient } from "@tanstack/react-query";
 import { render, renderHook, type RenderOptions } from "@testing-library/react";
 import type { ReactElement, ReactNode } from "react";
 import { createQueryClient } from "../api/queryClient";
+import { ConfirmProvider } from "../feedback/ConfirmProvider";
 import { ThemeProvider } from "../theme/ThemeProvider";
 
 /**
@@ -18,18 +19,20 @@ function providers(client: QueryClient) {
   return function Providers({ children }: { children: ReactNode }) {
     return (
       <QueryClientProvider client={client}>
-        <ThemeProvider>{children}</ThemeProvider>
+        <ThemeProvider>
+          <ConfirmProvider>{children}</ConfirmProvider>
+        </ThemeProvider>
       </QueryClientProvider>
     );
   };
 }
 
-/** Renders `ui` inside roux's providers (the query client and the theme), with a fresh query client unless one is given. */
+/** Renders `ui` inside roux's providers (the query client, the theme and the confirmation dialog), with a fresh query client unless one is given. */
 export function renderWithProviders(ui: ReactElement, client = testQueryClient(), options?: RenderOptions) {
   return { client, ...render(ui, { wrapper: providers(client), ...options }) };
 }
 
-/** Renders `hook` inside roux's providers (the query client and the theme), with a fresh query client unless one is given. */
+/** Renders `hook` inside roux's providers (the query client, the theme and the confirmation dialog), with a fresh query client unless one is given. */
 export function renderHookWithProviders<Result, Props>(
   hook: (props: Props) => Result,
   client = testQueryClient(),

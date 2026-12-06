@@ -51,14 +51,36 @@ export function DayLabel({ day, isToday }: Readonly<{ day: string; isToday: bool
         textStyle="lg"
         fontWeight="semibold"
         lineHeight="1.2"
-        display="inline-block"
-        px={isToday ? "2" : undefined}
-        borderRadius="full"
-        bg={isToday ? "colorPalette.solid" : undefined}
-        color={isToday ? "colorPalette.contrast" : undefined}
+        {...(isToday
+          ? {
+              // A low pill with room around the number, two digits included.
+              display: "inline-flex",
+              alignItems: "center",
+              justifyContent: "center",
+              minW: "7",
+              // An odd height leaves the digits' 13px an even margin above and below.
+              h: "25px",
+              px: "2",
+              borderRadius: "full",
+              bg: "colorPalette.solid",
+              color: "colorPalette.contrast",
+            }
+          : { display: "inline-block" })}
       >
-        {number}
+        <Digits>{number}</Digits>
       </Text>
     </>
+  );
+}
+
+/**
+ * A number trimmed to its digits' own height (text-box), so a circle centring it centres the digits themselves, whatever
+ * the font's ascent and descent. A browser without text-box shows it untrimmed.
+ */
+export function Digits({ children }: Readonly<{ children: string }>) {
+  return (
+    <chakra.span display="block" css={{ textBox: "trim-both cap alphabetic" }}>
+      {children}
+    </chakra.span>
   );
 }

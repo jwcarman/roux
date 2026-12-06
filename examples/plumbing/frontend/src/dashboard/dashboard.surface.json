@@ -8,19 +8,13 @@
     },
     {
       "id": "title",
-      "component": "Heading",
-      "text": "Dashboard",
-      "level": 1
+      "component": "PageHeader",
+      "title": "Dashboard"
     },
     {
       "id": "stats",
       "component": "Row",
-      "children": ["owedCard", "overdueCard", "openValueCard", "wonCard"]
-    },
-    {
-      "id": "owedCard",
-      "component": "Card",
-      "child": "owed"
+      "children": ["owed", "overdue", "openValue", "won"]
     },
     {
       "id": "owed",
@@ -29,12 +23,8 @@
       "value": {
         "@path": "/invoiceSummary/owed"
       },
-      "format": "money"
-    },
-    {
-      "id": "overdueCard",
-      "component": "Card",
-      "child": "overdue"
+      "format": "money",
+      "weight": 1
     },
     {
       "id": "overdue",
@@ -51,12 +41,8 @@
           },
           "then": "error"
         }
-      ]
-    },
-    {
-      "id": "openValueCard",
-      "component": "Card",
-      "child": "openValue"
+      ],
+      "weight": 1
     },
     {
       "id": "openValue",
@@ -65,12 +51,8 @@
       "value": {
         "@path": "/summary/openValue"
       },
-      "format": "money"
-    },
-    {
-      "id": "wonCard",
-      "component": "Card",
-      "child": "won"
+      "format": "money",
+      "weight": 1
     },
     {
       "id": "won",
@@ -79,7 +61,8 @@
       "value": {
         "@path": "/summary/wonValue"
       },
-      "format": "money"
+      "format": "money",
+      "weight": 1
     },
     {
       "id": "moneyRow",
@@ -89,6 +72,7 @@
     {
       "id": "moneyCard",
       "component": "Card",
+      "weight": 1,
       "title": "Invoiced and paid",
       "child": "money"
     },
@@ -107,13 +91,15 @@
         },
         {
           "key": "paid",
-          "label": "Paid"
+          "label": "Paid",
+          "tone": "success"
         }
       ]
     },
     {
       "id": "agesCard",
       "component": "Card",
+      "weight": 1,
       "title": "Owed, by how late",
       "child": "ages"
     },
@@ -140,6 +126,7 @@
     {
       "id": "sentCard",
       "component": "Card",
+      "weight": 1,
       "title": "Estimates sent",
       "child": "sent"
     },
@@ -161,6 +148,7 @@
     {
       "id": "decidedCard",
       "component": "Card",
+      "weight": 1,
       "title": "Won and lost",
       "child": "decided"
     },
@@ -175,11 +163,13 @@
       "series": [
         {
           "key": "won",
-          "label": "Won"
+          "label": "Won",
+          "tone": "success"
         },
         {
           "key": "lost",
-          "label": "Lost"
+          "label": "Lost",
+          "tone": "error"
         }
       ]
     },
@@ -191,6 +181,7 @@
     {
       "id": "bookedCard",
       "component": "Card",
+      "weight": 1,
       "title": "Jobs booked, by week",
       "child": "booked"
     },
@@ -212,6 +203,7 @@
     {
       "id": "hoursCard",
       "component": "Card",
+      "weight": 1,
       "title": "Hours, scheduled and on site",
       "child": "hours"
     },

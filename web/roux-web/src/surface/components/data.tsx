@@ -1,4 +1,5 @@
 // Records from the data model: DataTable (roux's TableView) for desks, CardList for phones, DataList for one record.
+import type { ReactComponentImplementation } from "@a2ui/react";
 import {
   Badge,
   Box,
@@ -66,6 +67,10 @@ type Columns = z.infer<typeof DataTableApi.schema>["columns"];
 type Column = Columns[number];
 type Actions = NonNullable<z.infer<typeof DataTableApi.schema>["actions"]>;
 
+/** The actions a row shows: those without a `when`, and those whose `when` field is true on it. */
+const shownOn = (actions: Actions, row: Record): Actions =>
+  actions.filter((action) => action.when === undefined || row[action.when] === true);
+
 /**
  * A row's action buttons: each sends its event through the surface (as a Button's does) carrying the row's fields its
  * context names; one with a `when` shows only on a row where that field is true.
@@ -75,23 +80,19 @@ function RowActions({ actions, row }: Readonly<{ actions: Actions; row: Record }
   const id = useComponentId();
   return (
     <HStack gap="2" justify="flex-end">
-      {actions
-        .filter((action) => action.when === undefined || row[action.when] === true)
-        .map((action) => (
-          <Button
-            key={action.event}
-            size="xs"
-            variant="outline"
-            onClick={() => {
-              const context = Object.fromEntries(
-                Object.entries(action.context).map(([key, field]) => [key, row[field]]),
-              );
-              void surface.dispatchAction({ event: { name: action.event, context } }, id);
-            }}
-          >
-            {action.label}
-          </Button>
-        ))}
+      {shownOn(actions, row).map((action) => (
+        <Button
+          key={action.event}
+          size="xs"
+          variant="outline"
+          onClick={() => {
+            const context = Object.fromEntries(Object.entries(action.context).map(([key, field]) => [key, row[field]]));
+            void surface.dispatchAction({ event: { name: action.event, context } }, id);
+          }}
+        >
+          {action.label}
+        </Button>
+      ))}
     </HStack>
   );
 }
@@ -196,7 +197,8 @@ function ServerTableView({
     // Amounts and counts line up at the end, as a ledger's do.
     meta: c.format === "money" || c.format === "number" ? { align: "end" } : {},
   }));
-  if (actions !== undefined) {
+  // The actions column is there only while a row on the page shows an action: an empty column is space for nothing.
+  if (actions !== undefined && page.data.some((row) => shownOn(actions, row).length > 0)) {
     defs.push({
       id: "actions",
       header: "",
@@ -368,6 +370,9 @@ function ItemValue({ item, record }: Readonly<{ item: Items[number]; record: Rec
  */
 const DataListC = defineComponent(DataListApi, ({ props }) => {
   const shown = (props.record ?? {}) as Record;
+  const isAmount = (item: { format?: string }) => item.format === "money" || item.format === "number";
+  // A list of only amounts sets them flush right, as a receipt's; in a mix, an amount stays beside its label like the rest.
+  const flushRight = props.items.every(isAmount);
   return (
     <DataList.Root
       data-component-id={useComponentId()}
@@ -383,9 +388,8 @@ const DataListC = defineComponent(DataListApi, ({ props }) => {
           <DataList.Item key={item.field} display="contents">
             <DataList.ItemLabel>{item.label}</DataList.ItemLabel>
             <DataList.ItemValue
-              {...(item.format === "money" || item.format === "number"
-                ? { justifySelf: "end", fontVariantNumeric: "tabular-nums" }
-                : {})}
+              {...(isAmount(item) ? { fontVariantNumeric: "tabular-nums" } : {})}
+              {...(flushRight ? { justifySelf: "end" } : {})}
             >
               <ItemValue item={item} record={shown} />
             </DataList.ItemValue>
@@ -395,4 +399,4 @@ const DataListC = defineComponent(DataListApi, ({ props }) => {
   );
 });
 
-export const dataComponents = [DataTable, CardList, DataListC];
+export const dataComponents: ReactComponentImplementation[] = [DataTable, CardList, DataListC];

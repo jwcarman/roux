@@ -8,23 +8,15 @@
     },
     {
       "id": "header",
-      "component": "Row",
-      "justify": "spaceBetween",
-      "align": "center",
-      "children": ["title", "actions"]
-    },
-    {
-      "id": "title",
-      "component": "Heading",
-      "text": {
+      "component": "PageHeader",
+      "title": {
         "@path": "/estimate/title"
       },
-      "level": 1
-    },
-    {
-      "id": "actions",
-      "component": "Row",
-      "children": ["send", "resend", "accept", "decline"]
+      "back": {
+        "to": "/estimates",
+        "label": "All estimates"
+      },
+      "actions": ["send", "resend", "accept", "decline"]
     },
     {
       "id": "send",
@@ -89,7 +81,8 @@
       "id": "detailsCard",
       "component": "Card",
       "title": "Details",
-      "child": "details"
+      "child": "details",
+      "weight": 2
     },
     {
       "id": "details",
@@ -153,7 +146,8 @@
       "id": "totalsCard",
       "component": "Card",
       "title": "Totals",
-      "child": "totals"
+      "child": "totals",
+      "weight": 1
     },
     {
       "id": "totals",

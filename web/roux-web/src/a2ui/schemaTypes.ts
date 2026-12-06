@@ -5,7 +5,7 @@
 import type { JsonSchema } from "@jwcarman/a2ui-surface-schema";
 
 /** roux's named types: a schema with one of these titles is written by its name (`@jwcarman/roux-web/surface`). */
-const NAMED = new Set(["Money", "IsoDate", "Pagination"]);
+const NAMED: ReadonlySet<unknown> = new Set(["Money", "IsoDate", "Pagination"]);
 
 /** Keywords that change a type's shape and are not read: a schema with one is refused. */
 const REFUSED = ["not", "if", "then", "else", "$ref", "patternProperties", "prefixItems", "dependentSchemas"];
@@ -15,7 +15,6 @@ const PRIMITIVE: Record<string, string> = {
   number: "number",
   integer: "number",
   boolean: "boolean",
-  null: "null",
 };
 
 const KEY = /^[A-Za-z_$][\w$]*$/;
@@ -38,7 +37,7 @@ export function typeOf(schema: JsonSchema, indent: string): string {
   if ("const" in schema) return JSON.stringify(schema.const);
   const types = (Array.isArray(schema.type) ? schema.type : [schema.type]).filter((t) => t !== undefined) as string[];
   if (types.length === 0) return "unknown";
-  const title = typeof schema.title === "string" && NAMED.has(schema.title) ? schema.title : moneyShaped(schema);
+  const title = NAMED.has(schema.title) ? (schema.title as string) : moneyShaped(schema);
   return unionOf(types.map((type) => (type === "null" ? "null" : (title ?? shapeOf(type, schema, indent)))));
 }
 

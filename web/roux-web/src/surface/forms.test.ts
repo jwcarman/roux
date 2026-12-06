@@ -3,7 +3,7 @@ import type { SurfaceComponent, SurfaceJson } from "../a2ui/surfaceTypes";
 import itemsSurface from "./testdata/items.surface.json";
 import { z } from "zod";
 import { boolean, date, integer, list, id, moment, money, number, oneOf, text, time } from "../form/rules";
-import { checkForms, fieldsOfSubmits, formsOf } from "./forms";
+import { checkForms, childIdsOf, fieldsOfSubmits, formsOf, under } from "./forms";
 import type { Wiring } from "./bind";
 import { commandSchemas, contract } from "./testdata/items.contract";
 
@@ -134,6 +134,22 @@ describe("fieldsOfSubmits", () => {
     expect(fieldsOfSubmits(surface(title, fromData)).get("addItem")).toEqual(new Map([["title", "/draft/title"]]));
   });
 
+  it("holds a component's children, its one child and its actions, never a template's", () => {
+    expect(childIdsOf({ id: "a", component: "Row", children: ["b", "c"], child: "d", actions: ["e"] })).toEqual([
+      "b",
+      "c",
+      "d",
+      "e",
+    ]);
+    expect(childIdsOf({ id: "a", component: "Column", children: { path: "/rows", componentId: "b" } })).toEqual([]);
+    expect(childIdsOf({ id: "a", component: "Text" })).toEqual([]);
+  });
+
+  it("finds nothing under a component whose children the surface lacks", () => {
+    const column = { id: "a", component: "Column", children: ["gone"] } as SurfaceComponent;
+    expect(under(new Map([["a", column]]), column)).toEqual([]);
+  });
+
   it("skips a child id the surface lacks, and a template's children", () => {
     const forms = formsOf({
       id: "t",
@@ -145,6 +161,13 @@ describe("fieldsOfSubmits", () => {
       ] as SurfaceComponent[],
     });
     expect(forms[0].fields.map((f) => f.componentId)).toEqual(["title"]);
+  });
+  it("takes no submit when the Form's submit names a field, not a Button", () => {
+    const forms = formsOf({
+      id: "t",
+      components: [{ id: "form", component: "Form", child: "title", submit: "title" }, title] as SurfaceComponent[],
+    });
+    expect(forms[0].submit).toBeUndefined();
   });
 });
 
@@ -201,6 +224,42 @@ describe("checkForms", () => {
     ["id", id()],
   ])("passes a field sent as a %s input", (_, rule) => {
     expect(() => checkForms(surface(title, day, add(BOTH)), takes(rule))).not.toThrow();
+  });
+
+  const pick = { ...title, component: "Select", options: [] };
+
+  it.each([
+    ["text", text().max(9)],
+    ["choice", oneOf(["a", "b"])],
+  ])("passes a Select sent as a %s input", (_, rule) => {
+    expect(() => checkForms(surface(pick, day, add(BOTH)), takes(rule))).not.toThrow();
+  });
+
+  it("refuses a Select sent as a number input, naming the field to draw", () => {
+    expect(() => checkForms(surface(pick, day, add(BOTH)), takes(integer()))).toThrow(
+      `Select "title": addItem's "title" is a number, which a Select can't fill; draw a NumberInput for it`,
+    );
+  });
+
+  it.each([
+    ["date", "a date (date in the contract)"],
+    ["time", "a time (time in the contract)"],
+  ])("refuses a DateTimeInput of type %s sent as text, naming what it sends", (type, sends) => {
+    const at = { ...title, component: "DateTimeInput", type };
+    expect(() => checkForms(surface(at, day, add(BOTH)), takes(text()))).toThrow(
+      `DateTimeInput "title": addItem's "title" is text, which a DateTimeInput can't fill; it sends ${sends}`,
+    );
+  });
+
+  it.each([
+    ["text", text(), "TextField"],
+    ["a choice", oneOf(["a", "b"]), "Select"],
+    ["a time", time(), 'DateTimeInput with "type": "time"'],
+  ])("refuses a DateTimeInput of a type it lacks sent as %s, naming the field to draw", (kind, rule, draw) => {
+    const at = { ...title, component: "DateTimeInput", type: "week" };
+    expect(() => checkForms(surface(at, day, add(BOTH)), takes(rule))).toThrow(
+      `DateTimeInput "title": addItem's "title" is ${kind}, which a DateTimeInput can't fill; draw a ${draw} for it`,
+    );
   });
 
   it("passes a DateTimeInput with no type sent as a date: a date is its default", () => {

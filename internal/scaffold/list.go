@@ -100,19 +100,18 @@ func (l listPage) singular() string {
 func (l listPage) surface() []byte {
 	name := l.query.Name
 	root := []string{"header"}
-	header := []string{"title"}
 	var components []obj
 	if l.query.Search {
 		root = append(root, "search")
 	}
 	root = append(root, "table")
+	header := obj{{"id", "header"}, {"component", "PageHeader"}, {"title", wordsOf(name)}}
 	if l.add != nil {
-		header = append(header, "adding")
+		header = append(header, kv{"actions", []string{"adding"}})
 	}
 	components = append(components,
 		obj{{"id", "root"}, {"component", "Column"}, {"children", root}},
-		obj{{"id", "header"}, {"component", "Row"}, {"justify", "spaceBetween"}, {"align", "center"}, {"children", header}},
-		obj{{"id", "title"}, {"component", "Heading"}, {"text", wordsOf(name)}, {"level", 1}},
+		header,
 	)
 	if l.add != nil {
 		fields, ids := formFields("draft", "/draft", l.add.Input)

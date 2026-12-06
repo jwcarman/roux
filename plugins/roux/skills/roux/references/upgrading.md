@@ -8,6 +8,7 @@ first.
 
 - Rules — one release at a time
 - Steps — packages, template, check
+- 0.16.0 to 0.17.0
 - 0.15.0 to 0.16.0
 - 0.14.0 to 0.15.0
 - 0.13.0 to 0.14.0
@@ -46,6 +47,35 @@ first.
 3. The release's section below.
 4. Run the skill's `scripts/check.sh` until `check: ok`; then `make dev` starts and answers at
    <http://localhost:5173>.
+
+## 0.16.0 to 0.17.0
+
+- Packages: `go get github.com/jwcarman/roux@v0.17.0 && go mod tidy`; in `frontend/`
+  `npm install @jwcarman/roux-web@0.17.0 && npm run surfaces`, then the build. `npm run surfaces`
+  writes every `.surface.gen.ts` again: run it after the renames.
+- Rename the components in every `*.surface.json`:
+
+  | Was | Is |
+  | --- | --- |
+  | `InputField` | `TextField` (long text: `"type": "multiline"`) |
+  | `SelectField` | `Select` |
+  | `MultiSelectField` | `CheckboxGroup` |
+  | `NumberField` | `NumberInput` |
+  | `CheckboxField` | `Checkbox` |
+  | `MoneyField` | `MoneyInput` |
+  | `DateTimeField` | `DateTimeInput` (`"type"` `date`, `time`, `datetime`; none is date) |
+
+- `helperText` is `description`.
+- `CheckboxGroup` is a checkbox per option, no search chips: not for a list of thousands.
+- `Heading` is gone: each surface starts with one `PageHeader` (`title`, `back` `{to, label}` on a
+  record's page, `actions` the ids of its Buttons and Dialogs); delete the header `Row` and
+  `Heading`. React fields in page forms (`InputField`, `SelectField`...) keep their names.
+- `useWidePage()` is gone (every page is `6xl` wide): delete each call.
+- Template files: `frontend/package.json` asks for `@jwcarman/a2ui-chakra` and
+  `@jwcarman/a2ui-chakra-charts` `^0.5.0` (was `^0.4.0`); `frontend/src/shell/Home.tsx` uses
+  `PageHeader`; `frontend/src/users/UserDetailView.tsx` takes `back` for its `PageHeader` and
+  `UserDetail.tsx` passes `{ to: "/users", label: "All users" }` instead of its own link. Bring them
+  over, then `npm install`.
 
 ## 0.15.0 to 0.16.0
 

@@ -82,6 +82,45 @@ Upgrade one release at a time, oldest first: each section assumes the one before
 | --- | --- |
 | `frontend/src/routes/_signedIn/-appearance.test.tsx` | The theme in its fixture adds `depth: "flat"`. |
 
+## 0.16.0 to 0.17.0
+
+**The packages.** Raise both, then run `npm run surfaces` and the build:
+
+```bash
+go get github.com/jwcarman/roux@v0.17.0 && go mod tidy
+cd frontend && npm install @jwcarman/roux-web@0.17.0 && npm run surfaces
+```
+
+**Surfaces.** The catalog's fields are a2ui-chakra's, under new names. In every `*.surface.json`,
+rename the component, then run `npm run surfaces` to write the `.surface.gen.ts` files again:
+
+| Was | Is |
+| --- | --- |
+| `InputField` | `TextField` (a long text is `"type": "multiline"`) |
+| `SelectField` | `Select` |
+| `MultiSelectField` | `CheckboxGroup` |
+| `NumberField` | `NumberInput` |
+| `CheckboxField` | `Checkbox` |
+| `MoneyField` | `MoneyInput` |
+| `DateTimeField` | `DateTimeInput` (`"type"` `date`, `time` or `datetime`; none means date) |
+
+- `helperText` is `description`.
+- `MultiSelectField` was a search box with chips; `CheckboxGroup` is a checkbox for each option, with
+  no search. A list of thousands is not a fit for it.
+- `Heading` is gone: start each surface with one `PageHeader` (`title`, `back` `{ "to", "label" }` on a
+  record's page, `actions` the ids of its Buttons and Dialogs), and delete the header `Row` and
+  `Heading` it replaces. The hand-written React fields (`InputField`, `SelectField`...) a page form
+  draws keep their names.
+
+**The pages.** `useWidePage()` is gone: every page is one column, `6xl` wide. Delete each call.
+
+**The template files.** `frontend/package.json` asks for `@jwcarman/a2ui-chakra` and
+`@jwcarman/a2ui-chakra-charts` `^0.5.0` (was `^0.4.0`): bring both lines over, then `npm install`.
+`frontend/src/shell/Home.tsx` titles itself with `PageHeader`: copy it if the app never edited it.
+`frontend/src/users/UserDetailView.tsx` takes a `back` prop it passes to its `PageHeader`, and
+`frontend/src/users/UserDetail.tsx` passes `{ to: "/users", label: "All users" }` in place of its own
+back link: copy both if the app never edited them.
+
 ## 0.15.0 to 0.16.0
 
 **The packages.** Raise both:

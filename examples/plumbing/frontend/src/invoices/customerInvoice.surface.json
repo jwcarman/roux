@@ -8,11 +8,10 @@
     },
     {
       "id": "title",
-      "component": "Heading",
-      "text": {
+      "component": "PageHeader",
+      "title": {
         "@path": "/invoice/title"
-      },
-      "level": 1
+      }
     },
     {
       "id": "detailsRow",

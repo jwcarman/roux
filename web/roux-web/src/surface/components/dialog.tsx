@@ -1,5 +1,7 @@
 // A Dialog: a button that opens its children over the page, closed again by a command its children send.
+import type { ReactComponentImplementation } from "@a2ui/react";
 import { Button, CloseButton, Dialog, Portal, VStack } from "@chakra-ui/react";
+import { FormExtraActionsContext } from "@jwcarman/a2ui-chakra";
 import { LuPlus } from "react-icons/lu";
 import { createContext, useContext, useEffect, useState } from "react";
 import { rouxCatalog } from "../../a2ui";
@@ -70,16 +72,20 @@ const DialogC = defineComponent(DialogApi, ({ props, buildChild }) => {
             </Dialog.Header>
             <Dialog.Body>
               <CloseDialogContext.Provider value={close}>
-                <VStack align="stretch" gap="4">
-                  {buildChildren(props.children, buildChild)}
-                </VStack>
+                {/* Cancel sits in its Form's action row, before the submit: the dialog has one footer. */}
+                <FormExtraActionsContext.Provider
+                  value={
+                    <Button variant="outline" onClick={close}>
+                      Cancel
+                    </Button>
+                  }
+                >
+                  <VStack align="stretch" gap="4">
+                    {buildChildren(props.children, buildChild)}
+                  </VStack>
+                </FormExtraActionsContext.Provider>
               </CloseDialogContext.Provider>
             </Dialog.Body>
-            <Dialog.Footer>
-              <Button variant="outline" onClick={close}>
-                Cancel
-              </Button>
-            </Dialog.Footer>
             <Dialog.CloseTrigger asChild>
               <CloseButton size="sm" aria-label="Close" />
             </Dialog.CloseTrigger>
@@ -90,19 +96,20 @@ const DialogC = defineComponent(DialogApi, ({ props, buildChild }) => {
   );
 });
 
-/** Every component under `id`, by the children the surface's components name. */
+/**
+ * Every component under `id`, by the children the surface's components name. The components form a tree (a surface
+ * whose children loop never draws), so the walk ends.
+ */
 function descendants(
   components: ReturnType<typeof useSurfaceModel>["componentsModel"],
   id: string,
   found = new Set<string>(),
 ): Set<string> {
   for (const child of components.getChildIds(id)) {
-    if (!found.has(child)) {
-      found.add(child);
-      descendants(components, child, found);
-    }
+    found.add(child);
+    descendants(components, child, found);
   }
   return found;
 }
 
-export const dialogComponents = [DialogC];
+export const dialogComponents: ReactComponentImplementation[] = [DialogC];

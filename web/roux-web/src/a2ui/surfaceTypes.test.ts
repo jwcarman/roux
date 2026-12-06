@@ -1024,6 +1024,265 @@ describe("surfaceTypes", () => {
       "h has no ghost, which a Heading always needs.",
     );
   });
+
+  it("aPathThatIsNotTextIsNoBindingWhenAMissingPropNamesWhereToBindIt", () => {
+    const { id, component, ...rest } = without(calendar(), "from");
+    const odd = { id, component, odd: { "@path": 5 }, ...rest };
+    expect(() => types(column("root", ["c"]), odd)).toThrow(
+      'c has no from, which a Calendar always needs; bind it, e.g. "from": {"@path": "/itemsArgs/from"}.',
+    );
+  });
+
+  it("aVersionBesideNothingButItselfIsNoRecordsVersion", () => {
+    const input = { id: "i", component: "InputField", label: "At", value: at("/job/at") };
+    const go: SurfaceComponent = {
+      id: "go",
+      component: "Button",
+      label: "Go",
+      action: { event: { name: "save", context: { version: at("/job/schedule/version") } } },
+    };
+    expect(() => types(column("root", ["i", "go"]), input, go)).toThrow(
+      "demo: /job/schedule/version has no type: nothing on the surface shows or edits it (bound by go); bind it to a path a component uses.",
+    );
+  });
+
+  it("aFieldOfATemplatesRecordThatIsOnlyEditedIsStillRequired", () => {
+    const root = {
+      id: "root",
+      component: "PageHeader",
+      title: "People",
+      actions: { componentId: "row", path: "/people" },
+    };
+    const row = { id: "row", component: "TextField", label: "Name", value: at("name") };
+    const out = typesOf(surface(root, row), rouxCatalog.document as unknown as CatalogDocument);
+    expect(out).toContain("  people: {\n    name: string;\n  }[];\n");
+  });
+
+  describe("an untyped path is refused naming the component that binds it", () => {
+    const sendsNowhere = (id: string): SurfaceComponent => ({
+      id,
+      component: "Button",
+      label: "Go",
+      action: { event: { name: "save", context: { x: at("/nowhere") } } },
+    });
+    const refusal = (by: string) =>
+      `demo: /nowhere has no type: nothing on the surface shows or edits it (bound by ${by}); bind it to a path a component uses.`;
+
+    it("the first of them", () => {
+      expect(() => types(column("root", ["a", "b"]), sendsNowhere("a"), sendsNowhere("b"))).toThrow(refusal("a"));
+    });
+
+    it("even when it is the surface's first component", () => {
+      expect(() => types(sendsNowhere("only"))).toThrow(refusal("only"));
+    });
+  });
+
+  it("anEventNamedNoTextSendsNothing", () => {
+    const name = { id: "name", component: "InputField", label: "N", value: at("/draft/name") };
+    const sends = (id: string, event: unknown): SurfaceComponent => ({
+      id,
+      component: "Button",
+      label: "Go",
+      action: { event },
+    });
+    const out = types(
+      column("root", ["name", "a", "b", "c"]),
+      name,
+      sends("a", { name: "5", context: { x: at("/draft/name") } }),
+      sends("b", { name: 5, context: { v: at("/draft/version") } }),
+      sends("c", { name: "save", context: { v: at("/draft/version") } }),
+    );
+    expect(out).toContain('  "5": {\n    x: string;\n  };\n');
+    expect(out).toContain("  save: {\n    v: number;\n  };\n");
+  });
+
+  it("anEventWrittenWhereNoActionIsIsNoEvent", () => {
+    const name = { id: "name", component: "InputField", label: "N", value: at("/draft/name") };
+    const save: SurfaceComponent = {
+      id: "go",
+      component: "Button",
+      label: "Go",
+      action: { event: { name: "save", context: { v: at("/draft/version") } } },
+    };
+    const ghost = {
+      id: "g",
+      component: "Text",
+      text: { event: { name: "ghost", context: { v: at("/draft/version") } } },
+    };
+    const out = types(column("root", ["name", "go", "g"]), name, save, ghost);
+    expect(out).toContain("  save: {\n    v: number;\n  };\n");
+    expect(out).not.toContain("ghost");
+  });
+
+  it("aRowActionOfAnArrayCarriesItsItemsFieldsAsTheyAreTyped", () => {
+    const T = param("T");
+    const strip = component("Strip")
+      .generic(T)
+      .prop("rows", bindable(array(T)))
+      .prop("total", literal(fieldOf(T, number)))
+      .prop("actions", literal(array(record({ event: text, context: map(text) }))))
+      .describe("An array of records with a number and an action.")
+      .build();
+    const out = surfaceTypes(
+      {
+        id: "demo",
+        components: [
+          {
+            id: "root",
+            component: "Strip",
+            rows: at("/items"),
+            total: "total",
+            actions: [{ event: "pick", context: { chosen: "total" } }],
+          },
+        ],
+      },
+      [strip],
+    );
+    expect(out).toContain("  pick: {\n    chosen: number;\n  };\n");
+  });
+
+  it("aTablesActionsMayHoldWhatIsNoAction", () => {
+    const out = types(column("root", ["t"]), {
+      ...table("t", [{ header: "Name", field: "name" }]),
+      actions: [null, "remove", { label: "Remove" }, { event: 5 }],
+    });
+    expect(out).toContain("      name: string | null;\n");
+    expect(out).toContain("export type DemoSurfaceEvents = Record<string, never>;");
+  });
+
+  it("aLinkParamOfAListOfScalarsHasNoFieldToNarrow", () => {
+    const names = component("Names")
+      .prop("rows", bindable(array(text)))
+      .prop("note", literal(record({ to: text, params: map(text) })))
+      .describe("A list of text with a link.")
+      .build();
+    const out = surfaceTypes(
+      {
+        id: "demo",
+        components: [
+          { id: "root", component: "Names", rows: at("/names"), note: { to: "/x/$k", params: { k: "name" } } },
+        ],
+      },
+      [names],
+    );
+    expect(out).toContain("  names: string[];\n");
+  });
+
+  it("aRowActionContextValueThatIsNoTextNamesNoFieldToNarrow", () => {
+    const out = types(column("root", ["t"]), {
+      ...table("t", [{ header: "Truth", field: "true" }]),
+      actions: [{ label: "Remove", event: "removeLine", context: { id: true } }],
+    });
+    expect(out).toContain("      true: string | null;\n");
+  });
+
+  it("aLinkOfACalendarNarrowsTheFieldsItsParamsName", () => {
+    const badge = { badge: { field: "status" } };
+    const linked = calendar({ ...badge, link: { to: "/items/$itemId", params: { itemId: "status" } } });
+    expect(types(column("root", ["c"]), linked)).toContain("      status: string;\n");
+    const unlinked = calendar({ ...badge, link: { params: { itemId: "status" } } });
+    expect(types(column("root", ["c"]), unlinked)).toContain("      status: string | null;\n");
+  });
+
+  it("aContextWithNoEventSendsNothing", () => {
+    const T = param("T");
+    const probe = component("Probe")
+      .generic(T)
+      .prop("rows", bindable(array(T)))
+      .prop("columns", literal(array(record({ field: fieldOf(T) }))))
+      .prop("meta", literal(record({ context: map(text) })))
+      .describe("An array of records and a note that looks like an event.")
+      .build();
+    const out = surfaceTypes(
+      {
+        id: "demo",
+        components: [
+          {
+            id: "root",
+            component: "Probe",
+            rows: at("/items"),
+            columns: [{ field: "name" }],
+            meta: { context: { k: "name" } },
+          },
+        ],
+      },
+      [probe],
+    );
+    expect(out).toContain("  items: {\n    name: string | null;\n  }[];\n");
+  });
+
+  it("aTypeWithNullFirstIsNarrowedToItsOtherType", () => {
+    const catalog = toA2ui(DRAWN, { catalogId: "test", version: "0" }).document as unknown as CatalogDocument;
+    type Annotated = {
+      metadata: { extensions: { com_jwcarman_valueSchema: { binds: { rows: { fields: unknown[] } } } } };
+    };
+    const components = catalog.components as unknown as Record<string, Annotated>;
+    const { metadata } = components.DataTable;
+    const { binds } = metadata.extensions.com_jwcarman_valueSchema;
+    const nullFirst = { name: "/columns/*/field", type: { type: ["null", "string"] } };
+    const edited = {
+      ...catalog,
+      components: {
+        ...components,
+        DataTable: {
+          ...components.DataTable,
+          metadata: {
+            extensions: {
+              com_jwcarman_valueSchema: {
+                binds: { ...binds, rows: { ...binds.rows, fields: [nullFirst, ...binds.rows.fields.slice(1)] } },
+              },
+            },
+          },
+        },
+      },
+    } as unknown as CatalogDocument;
+    const linked = table("t", [{ header: "Name", field: "name", link: { to: "/x/$k", params: { k: "name" } } }]);
+    expect(typesOf(surface(column("root", ["t"]), linked), edited)).toContain("      name: string;\n");
+  });
+
+  it("everyProblemSurfaceSchemaFindsIsNamedOnItsOwnLine", () => {
+    const clash = (id: string, component: string, path: string) => ({ id, component, label: id, value: at(path) });
+    expect(() =>
+      types(
+        column("root", ["a", "b", "c", "d"]),
+        clash("a", "InputField", "/p"),
+        clash("b", "Stat", "/p"),
+        clash("c", "InputField", "/q"),
+        clash("d", "Stat", "/q"),
+      ),
+    ).toThrow(/^demo is not a surface roux can type:\nconflictingTypes: \/p [^\n]*\nconflictingTypes: \/q [^\n]*$/);
+  });
+
+  it("aComponentWithoutAnIdIsRefusedInSurfaceSchemasWords", () => {
+    expect(() => types({ component: "Heading", text: "Hi" } as unknown as SurfaceComponent)).toThrow(
+      'invalidComponent: components[0] isn\'t a component: it needs a string "id" and a string "component".',
+    );
+  });
+
+  it("aRequiredPropOfASchemaWithNoPropertiesIsMissingAndNotBindable", () => {
+    const catalog = toA2ui(DRAWN, { catalogId: "test", version: "0" }).document as unknown as CatalogDocument;
+    const bare = {
+      ...catalog,
+      components: { ...catalog.components, Heading: { type: "object", required: ["text"] } },
+    } as unknown as CatalogDocument;
+    expect(() => typesOf(surface({ id: "h", component: "Heading" }), bare)).toThrow(
+      "h has no text, which a Heading always needs.",
+    );
+  });
+
+  it("theSameRowActionInTwoPlacesWithOneContextIsOneEvent", () => {
+    const remove = {
+      label: "Remove",
+      event: "removeLine",
+      context: { id: "id" },
+    };
+    const out = types(
+      column("root", ["t", "u"]),
+      { ...table("t", [{ header: "Name", field: "name" }]), actions: [remove] },
+      { ...table("u", [{ header: "Name", field: "name" }], "/others"), actions: [remove] },
+    );
+    expect(out).toContain("  removeLine: {\n    id: string;\n  };\n");
+  });
 });
 
 describe("the output is stable", () => {

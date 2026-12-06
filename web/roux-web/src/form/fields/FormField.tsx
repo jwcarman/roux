@@ -5,12 +5,6 @@ import { errorMessages } from "../errors";
 import { useFieldContext } from "../formContext";
 import { rulesOfField } from "./fieldRules";
 
-/**
- * The space a field keeps under its control for a message: the line itself (spacing 4) and the gap above it
- * (spacing 1.5). A Row lines a Button up with the inputs by leaving this much under it.
- */
-export const MESSAGE_SPACE = "calc({spacing.4} + {spacing.1.5})";
-
 /** What every field takes: its label, a hint, whether it is required, and the control it frames. */
 export interface FormFieldProps {
   /** The field's label, which also names its control. */

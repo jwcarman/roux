@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
+import { z } from "zod";
 import { DataModel } from "@a2ui/web_core";
-import { act, screen, waitFor } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -9,6 +10,7 @@ import type { SurfaceJson } from "../a2ui";
 import { AppShell } from "../navigation/AppShell";
 import { defineNav } from "../navigation/nav";
 import { rulesFor } from "../testing/css";
+import type { ConfirmOptions } from "../feedback";
 import { Toaster, toaster } from "../feedback/toaster";
 import { invalidFields, serverError, stale } from "../testing/problems";
 import { pageOf } from "../testing/pages";
@@ -18,7 +20,14 @@ import { server } from "../testing/server";
 import { surfaces, type Binding, type Ref } from "./bind";
 import type { Pagination } from "./values";
 import { Surface } from "./Surface";
-import { contract, type AddItem, type Commands, type ItemRow, type Queries } from "./testdata/items.contract";
+import {
+  commandSchemas,
+  contract,
+  type AddItem,
+  type Commands,
+  type ItemRow,
+  type Queries,
+} from "./testdata/items.contract";
 
 const at = (path: string) => ({ "@path": path });
 
@@ -123,7 +132,7 @@ const cards: SurfaceJson = {
   ],
 };
 
-function itemsBinding(options: { draft?: { title: string; day: string } } = {}): Binding {
+function itemsBinding(options: { draft?: { title: string; day: string }; confirm?: ConfirmOptions } = {}): Binding {
   return bind<ItemsData, ItemsEvents>(({ d, query, local, command, none }) => ({
     data: {
       counts: query("counts"),
@@ -141,6 +150,7 @@ function itemsBinding(options: { draft?: { title: string; day: string } } = {}):
     },
     events: {
       addItem: command("addItem", (item) => ({ title: item.title, day: item.day, notes: item.notes }), {
+        ...(options.confirm ? { confirm: options.confirm } : {}),
         onSuccess: [{ set: d.itemsArgs.pageIndex, value: 0 }, { reset: d.draft }, { toast: "Item added" }],
       }),
       saveSupplier: none(),
@@ -208,7 +218,7 @@ describe("Surface", () => {
     expect(screen.getByLabelText("Status")).toHaveValue("open");
   });
 
-  it("asksItsAppShellForTheWideColumn", async () => {
+  it("sitsInItsAppShellsOneColumn", async () => {
     answerQueries();
     renderWithProviders(
       <AppShell nav={defineNav([] as const, [])} permissions={[]} appName="App">
@@ -409,6 +419,31 @@ describe("Surface", () => {
     );
     expect(sent[0].headers.get("X-XSRF-TOKEN")).toBe("t");
     await expect(sent[0].json()).resolves.toEqual({ title: "Milk", day: "2026-11-27", notes: null });
+  });
+
+  it("asksBeforeACommandWithAConfirmAndSendsOnlyOnceConfirmed", async () => {
+    answerQueries();
+    const sent: unknown[] = [];
+    server.use(
+      http.post("/api/commands/addItem", async ({ request }) => {
+        sent.push(await request.json());
+        return HttpResponse.json({ result: { id: "i1" }, events: [] });
+      }),
+    );
+    const confirm = { title: "Add Milk?", message: "It goes on today's list.", confirmLabel: "Add", destructive: true };
+    renderItems(itemsBinding({ draft: { title: "Milk", day: "2026-11-27" }, confirm }));
+    await screen.findByText("Apples");
+
+    await userEvent.click(screen.getByRole("button", { name: "Add item" }));
+    const asking = await screen.findByRole("alertdialog", { name: "Add Milk?" });
+    expect(asking).toHaveTextContent("It goes on today's list.");
+    await userEvent.click(within(asking).getByRole("button", { name: "Cancel" }));
+    expect(sent).toHaveLength(0);
+
+    await userEvent.click(screen.getByRole("button", { name: "Add item" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Add" }));
+    await waitFor(() => expect(sent).toHaveLength(1));
+    expect(await screen.findByText("Item added")).toBeInTheDocument();
   });
 
   it("aDoubleClickRunsOneCommand", async () => {
@@ -691,6 +726,42 @@ describe("Surface", () => {
     await userEvent.click(screen.getByRole("button", { name: "Add item" }));
 
     await waitFor(() => expect(bodies).toEqual([{ title: "Milk", day: "2026-11-27", notes: null }]));
+  });
+
+  it("sendsAnInputWhoseSchemaIsNotOneOfRouxsRulesAsItsFieldHoldsIt", async () => {
+    answerQueries();
+    const bodies: unknown[] = [];
+    server.use(
+      http.post("/api/commands/addItem", async ({ request }) => {
+        bodies.push(await request.json());
+        return HttpResponse.json({ result: { id: "i1" }, events: [] });
+      }),
+    );
+    const plainNotes = {
+      ...contract,
+      commands: {
+        ...contract.commands,
+        addItem: { ...contract.commands.addItem, input: commandSchemas.addItem.extend({ notes: z.string() }) },
+      },
+    };
+    const binding = surfaces<Queries, Commands>(plainNotes).bind<ItemsData, ItemsEvents>(
+      ({ d, query, local, command, none }) => ({
+        data: {
+          counts: query("counts"),
+          items: query("items", { ...paged(d), pageSize: 2 }),
+          itemsArgs: local({ search: "", status: "open", pageIndex: 0, sortBy: "", sortDirection: "" }),
+          draft: local({ ...emptyDraft, notes: "  as typed  " }),
+          errors: local(noErrors),
+        },
+        events: { addItem: command("addItem", (item) => item), saveSupplier: none() },
+      }),
+    );
+    renderItems(binding);
+    await screen.findByText("Apples");
+
+    await userEvent.click(screen.getByRole("button", { name: "Add item" }));
+
+    await waitFor(() => expect(bodies).toEqual([{ title: "Milk", day: "2026-11-27", notes: "  as typed  " }]));
   });
 
   it("refetchesOnlyTheQueriesOnScreen", async () => {

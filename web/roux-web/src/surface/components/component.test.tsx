@@ -41,4 +41,26 @@ describe("formatValue", () => {
   it("readsAValueNoFormatFitsAsNothing", () => {
     expect(formatValue({ unexpected: true })).toBe("");
   });
+
+  it("readsNothingAsBlankWhateverItsFormat", () => {
+    expect(formatValue(null, "money")).toBe("");
+    expect(formatValue(undefined, "list")).toBe("");
+  });
+
+  it("readsAValueAsPlainTextWhenItsFormatDoesNotFitItsKind", () => {
+    expect(formatValue("12.50", "money")).toBe("12.50");
+    expect(formatValue(7, "date")).toBe("7");
+    expect(formatValue(["Ann", "Bo"])).toBe("");
+    expect(formatValue("2026-11-25T15:30:00Z")).toBe("2026-11-25T15:30:00Z");
+  });
+
+  it("readsANumberAndAYesOrNoAsTheyAre", () => {
+    expect(formatValue(7)).toBe("7");
+    expect(formatValue(0)).toBe("0");
+    expect(formatValue(true)).toBe("Yes");
+  });
+
+  it("showsAPhoneNumberAsPeopleWriteIt", () => {
+    expect(formatValue("+16145550142", "phone")).toBe("(614) 555-0142");
+  });
 });

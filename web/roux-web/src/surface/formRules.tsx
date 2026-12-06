@@ -36,6 +36,7 @@ export function asText(kind: FieldRule["kind"], value: unknown): unknown {
 /** A surface's field rules and server errors; a change to the errors tells whoever subscribed. */
 export class FormRules {
   private readonly rules = new Map<string, FieldRules>();
+  private readonly checks = new Map<string, (value: unknown) => string | undefined>();
   private errors: Record<string, string> = {};
   private readonly listeners = new Set<() => void>();
 
@@ -46,7 +47,20 @@ export class FormRules {
       const { required, maxLength, kind } = fieldRules.get(rule) ?? { required: true };
       const validate = (value: unknown) => z.safeParse(rule, asText(kind, value)).error?.issues[0].message;
       this.rules.set(path, { required, maxLength, validate });
+      this.checks.set(path, validate);
     }
+  }
+
+  /** Each of `paths` whose value (by `read`) breaks its rule: its message, by its path. A path with no rule passes. */
+  brokenOf(paths: Iterable<string>, read: (path: string) => unknown): Record<string, string> {
+    const asked = new Set(paths);
+    const broken: Record<string, string> = {};
+    for (const [path, check] of this.checks) {
+      if (!asked.has(path)) continue;
+      const message = check(read(path));
+      if (message !== undefined) broken[path] = message;
+    }
+    return broken;
   }
 
   /** The rules of the field bound to `path`; undefined for one with none (a filter). */

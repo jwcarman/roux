@@ -8,9 +8,8 @@
     },
     {
       "id": "title",
-      "component": "Heading",
-      "text": "Estimates",
-      "level": 1
+      "component": "PageHeader",
+      "title": "Estimates"
     },
     {
       "id": "filterRow",

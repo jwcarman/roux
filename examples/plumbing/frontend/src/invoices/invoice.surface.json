@@ -8,23 +8,15 @@
     },
     {
       "id": "header",
-      "component": "Row",
-      "justify": "spaceBetween",
-      "align": "center",
-      "children": ["title", "actions"]
-    },
-    {
-      "id": "title",
-      "component": "Heading",
-      "text": {
+      "component": "PageHeader",
+      "title": {
         "@path": "/invoice/title"
       },
-      "level": 1
-    },
-    {
-      "id": "actions",
-      "component": "Row",
-      "children": ["send", "resend", "paying", "void", "reissue"]
+      "back": {
+        "to": "/invoices",
+        "label": "All invoices"
+      },
+      "actions": ["send", "resend", "paying", "void", "reissue"]
     },
     {
       "id": "send",
@@ -178,7 +170,8 @@
       "id": "detailsCard",
       "component": "Card",
       "title": "Details",
-      "child": "details"
+      "child": "details",
+      "weight": 2
     },
     {
       "id": "details",
@@ -242,7 +235,8 @@
       "id": "totalsCard",
       "component": "Card",
       "title": "Totals",
-      "child": "totals"
+      "child": "totals",
+      "weight": 1
     },
     {
       "id": "totals",

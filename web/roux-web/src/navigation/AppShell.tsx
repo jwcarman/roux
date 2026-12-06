@@ -1,7 +1,6 @@
 import { Box, CloseButton, Container, Drawer, Flex, Heading, IconButton, Portal, Stack, Text } from "@chakra-ui/react";
 import { useRouter, type AnyRouter } from "@tanstack/react-router";
-import { createContext, useContext, useLayoutEffect, useRef, useState, type ReactNode } from "react";
-import { flushSync } from "react-dom";
+import { useState, type ReactNode } from "react";
 import { LuMenu } from "react-icons/lu";
 import { pageFrom } from "../api/page";
 import { NavLinks, RAIL_LABELS } from "./NavLinks";
@@ -29,27 +28,6 @@ export interface AppShellProps<Permission extends string> {
   children: ReactNode;
 }
 
-/** How a page tells the {@link AppShell} it wants the wide column; absent outside one. */
-interface WideCounter {
-  enter: () => void;
-  leave: () => void;
-}
-const WidePage = createContext<WideCounter | undefined>(undefined);
-
-/**
- * Asks the enclosing {@link AppShell} for the wide column (`6xl`, not `3xl`) while the calling component is mounted.
- * Outside an `AppShell` it does nothing. `<Surface>` calls it; built-in pages keep the narrow column.
- */
-export function useWidePage(): void {
-  const wide = useContext(WidePage);
-  // In a layout effect, so the first paint is already wide. Every render, not on [wide]: the counter never changes
-  // identity, and a leave and enter in one commit cancel without touching the shell's state.
-  useLayoutEffect(() => {
-    wide?.enter();
-    return () => wide?.leave();
-  });
-}
-
 /**
  * The signed-in frame: a sidebar full from `lg`, an icon rail at `md`, and below that a top bar
  * whose menu button ("Open navigation") opens the same sidebar as a drawer. The links are
@@ -69,24 +47,6 @@ export function AppShell<Permission extends string>({
   if (router !== null) pageFrom(() => router.state.matches.map((match) => match.fullPath).pop());
   const [drawerOpen, setDrawerOpen] = useState(false);
   const close = () => setDrawerOpen(false);
-  const [wide, setWide] = useState(false);
-  const users = useRef(0);
-  const [counter] = useState<WideCounter>(() => {
-    return {
-      enter: () => {
-        users.current++;
-        setWide(true);
-      },
-      // Narrow again only if nobody is back by the end of the commit: a caller's re-render leaves and enters at once.
-      // flushSync, so the narrow column renders in this microtask, before the browser paints the next page.
-      leave: () => {
-        users.current--;
-        queueMicrotask(() => {
-          if (users.current === 0) flushSync(() => setWide(false));
-        });
-      },
-    };
-  });
 
   return (
     <Flex minH="100dvh">
@@ -113,8 +73,8 @@ export function AppShell<Permission extends string>({
             {appName}
           </Heading>
         </Flex>
-        <Container maxW={wide ? "6xl" : "3xl"} py="6" as="main">
-          <WidePage.Provider value={counter}>{children}</WidePage.Provider>
+        <Container maxW="6xl" py="6" as="main">
+          {children}
         </Container>
       </Box>
       <Drawer.Root open={drawerOpen} onOpenChange={(event) => setDrawerOpen(event.open)} placement="start" size="xs">

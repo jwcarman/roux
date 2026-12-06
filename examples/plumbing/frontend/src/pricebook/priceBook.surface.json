@@ -8,16 +8,9 @@
     },
     {
       "id": "header",
-      "component": "Row",
-      "justify": "spaceBetween",
-      "align": "center",
-      "children": ["title", "adding"]
-    },
-    {
-      "id": "title",
-      "component": "Heading",
-      "text": "Price book",
-      "level": 1
+      "component": "PageHeader",
+      "title": "Price book",
+      "actions": ["adding"]
     },
     {
       "id": "filterRow",

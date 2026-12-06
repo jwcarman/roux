@@ -1,6 +1,6 @@
 // roux's catalog: a2ui-chakra's components (and a2ui-chakra-charts' BarChart) for everything generic, and roux's own
-// six, which know roux's server: a page's paging and sorting, rows' links, a calendar's range, a dialog closed by a
-// command's success. roux's six are an a2ui-chakra extension, so the catalog is one document and one renderer.
+// seven, which know roux's server and router: a page's title and way back, a page's paging and sorting, rows' links, a
+// calendar's range, a dialog closed by a command's success. roux's seven are an a2ui-chakra extension, so the catalog is one document and one renderer.
 import { FAMILIES, defineChakraCatalog, type ChakraCatalogDefinition } from "@jwcarman/a2ui-chakra/catalog";
 import { BarChartApi, charts } from "@jwcarman/a2ui-chakra-charts/catalog";
 import { ROUX_VALUE_TYPES } from "./annotations";
@@ -42,9 +42,21 @@ const Dialog = component("Dialog")
       'record ("New customer", holding the add Form). It closes when a command one of its Buttons sends ' +
       "succeeds; Cancel, Escape and its close button close it without sending. The Dialog adds the Cancel at its " +
       "foot: give its Form no Cancel of its own, only its submit Button in the Form's actions. Put it in " +
-      "the page's header Row, beside the Heading. when, bound to a yes-or-no value, shows it only while that is " +
+      "the page's PageHeader actions. when, bound to a yes-or-no value, shows it only while that is " +
       'true ({"@path": "/estimate/canEdit"}). A Dialog that acts on the record instead of adding one ("Schedule", ' +
       '"Correct times") is adds: false, which drops the plus; variant is a Button\'s (solid, outline, ghost).',
+  )
+  .build();
+
+const PageHeader = component("PageHeader")
+  .prop("title", bindable(text))
+  .prop("back", optional(literal(record({ to: text, label: text }))))
+  .prop("actions", optional(children()))
+  .describe(
+    "The page's title, at the top of the page: Every page starts with one, and nothing else titles a page. title is " +
+      'fixed ("Customers") or bound to the record\'s name ({"@path": "/customer/name"}). back links a record\'s page to ' +
+      'the list it belongs to, as an arrow before the title ({"to": "/customers", "label": "All customers"}). actions ' +
+      'are the page\'s buttons and Dialogs ("New customer", "Delete"), at the title\'s far side.',
   )
   .build();
 
@@ -61,7 +73,19 @@ const DataTable = component("DataTable")
           sort: optional(text),
           emptyText: optional(text),
           format: optional(
-            oneOf(["text", "number", "money", "date", "time", "moment", "badge", "delivery", "list", "boolean"]),
+            oneOf([
+              "text",
+              "number",
+              "money",
+              "phone",
+              "date",
+              "time",
+              "moment",
+              "badge",
+              "delivery",
+              "list",
+              "boolean",
+            ]),
           ),
           tones: optional(map(tone)),
           link: optional(record({ to: text, params: map(fieldOf(TableRow)) })),
@@ -98,6 +122,7 @@ const DataTable = component("DataTable")
       "a click anywhere on a row opens its first link column's route, so link the record's own page on its first column. " +
       "format: date for ISO dates (yyyy-mm-dd), time for a time of day as HH:mm (10:30), moment for an instant " +
       "(2026-12-01T14:30:00Z) shown with its date and time where the organization is, money for {minorUnits, currency}, " +
+      "phone for an E.164 number (+16145550142) shown as people write it, (614) 555-0142, " +
       'badge for a short status word, list for an array of strings shown joined with ", ". ' +
       "delivery for a contract field of kind delivery (roux_delivery's state): Delivered, Sent, Sending or " +
       "Not delivered, as a badge in roux's tones. " +
@@ -151,7 +176,19 @@ const DataList = component("DataList")
           label: text,
           field: fieldOf(ListedRecord),
           format: optional(
-            oneOf(["text", "number", "money", "date", "time", "moment", "badge", "delivery", "list", "boolean"]),
+            oneOf([
+              "text",
+              "number",
+              "money",
+              "phone",
+              "date",
+              "time",
+              "moment",
+              "badge",
+              "delivery",
+              "list",
+              "boolean",
+            ]),
           ),
           emptyText: optional(text),
           hideWhenEmpty: optional(boolean),
@@ -165,7 +202,7 @@ const DataList = component("DataList")
   .describe(
     "One record's fields as labelled values, a label beside each: how a detail page shows its record " +
       '(record bound to a lookup\'s answer, {"@path": "/customer"}). Each item shows one field under its label, ' +
-      "formatted as a DataTable column's format says (money, date, time, moment, badge with tones, list, number, " +
+      "formatted as a DataTable column's format says (money, phone, date, time, moment, badge with tones, list, number, " +
       "boolean: Yes or No). " +
       'A missing value (null, "" or an empty list) shows emptyText, or a muted dash without one; ' +
       "an item with hideWhenEmpty: true is left out, label and all, until its field has a value " +
@@ -223,14 +260,13 @@ const Calendar = component("Calendar")
   .build();
 
 /** roux's own components, in the order the drawing prompt lists them. */
-export const PRIMITIVES = [FilterChips, CardList, DataList, Dialog, DataTable, Calendar] as const;
+export const PRIMITIVES = [PageHeader, FilterChips, CardList, DataList, Dialog, DataTable, Calendar] as const;
 
 /** The a2ui-chakra components roux draws with; every other a2ui-chakra component is left out. */
 const FROM_CHAKRA = new Set([
   "Column",
   "Row",
   "Card",
-  "Heading",
   "Text",
   "TextField",
   "NumberInput",
@@ -249,11 +285,10 @@ function barChartInstructions(): string {
   const lines = String(charts.instructions).split("\n");
   const lead = lines.slice(0, 1).map((line) => line.replace(" Choose by the question:", ""));
   const bar = lines
-    .find((line) => line.startsWith("- BarChart:"))
-    ?.replace(/^- /, "")
-    .replace(/ BarList:.*$/, "");
+    .filter((line) => line.startsWith("- BarChart:"))
+    .map((line) => line.slice("- ".length).replace(/ BarList:.*/, ""));
   const rest = lines.slice(1).filter((line) => !line.startsWith("- "));
-  return [...lead, bar, ...rest].filter((line) => line !== undefined && line !== "").join("\n");
+  return [...lead, ...bar, ...rest].join("\n");
 }
 
 const own = toA2ui(PRIMITIVES, { catalogId: CATALOG_ID, version: CATALOG_VERSION });
@@ -275,7 +310,7 @@ const definition: ChakraCatalogDefinition = defineChakraCatalog({
 });
 
 /**
- * roux's catalog: its own six as web_core APIs, the a2ui-chakra definition the renderer and the drawing prompt are
+ * roux's catalog: its own seven as web_core APIs, the a2ui-chakra definition the renderer and the drawing prompt are
  * built from, and the A2UI document, carrying roux's typed definitions and valueSchema types.
  */
 /**

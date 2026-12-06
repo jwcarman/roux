@@ -360,8 +360,17 @@ func TestAnItemKeepsADeactivatedAssignee(t *testing.T) {
 		t.Fatalf("listed %v", got)
 	}
 	detail := f.detail(f.asAda, id).Want(t, 200, "the item lookup").JSON(t)
-	if a := detail["assignees"].([]any)[0].(map[string]any); a["name"] != "Grace Hopper" || a["active"] != false {
-		t.Errorf("assignee %v", a)
+	if ids := detail["assigneeIds"]; !reflect.DeepEqual(ids, []any{f.grace.String()}) {
+		t.Errorf("assigneeIds %v", ids)
+	}
+	// The active team to choose from, then Grace, still on it and said to be deactivated, so she can be unticked.
+	want := []any{
+		map[string]any{"value": f.ada.String(), "label": "Ada Lovelace"},
+		map[string]any{"value": f.olive.String(), "label": "Olive Owner"},
+		map[string]any{"value": f.grace.String(), "label": "Grace Hopper (deactivated)"},
+	}
+	if people := detail["people"]; !reflect.DeepEqual(people, want) {
+		t.Errorf("people %v", people)
 	}
 	f.edit(f.asAda, edit(id, 1, f.grace)).Want(t, 400, "keeping them")
 	f.edit(f.asAda, edit(id, 1, f.ada)).Want(t, 200, "replacing them")

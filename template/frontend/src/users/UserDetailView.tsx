@@ -1,8 +1,9 @@
-import { Badge, Button, DataList, Flex, Heading, Stack } from "@chakra-ui/react";
+import { Badge, Button, DataList, Heading, Stack } from "@chakra-ui/react";
 import { LuUserCheck, LuUserX } from "react-icons/lu";
 import { useServerAction } from "@jwcarman/roux-web/api";
 import { notify, useConfirm } from "@jwcarman/roux-web/feedback";
 import { ActivityList } from "@jwcarman/roux-web/activity";
+import { PageHeader, type PageHeaderProps } from "@jwcarman/roux-web/navigation";
 import { changeUserStatus, userActivitiesPage, type UserDetail, type UserStatusAction } from "@jwcarman/roux-web/users";
 import { roleLabel } from "./users";
 import { formatDateTime } from "@jwcarman/roux-web/dates";
@@ -13,6 +14,8 @@ export interface UserDetailViewProps {
   canManage: boolean;
   /** Whether this is the viewer's own page (they cannot deactivate themselves). */
   isSelf: boolean;
+  /** The list it belongs to, as an arrow before the name: the users page. */
+  back?: PageHeaderProps["back"];
 }
 
 interface StatusChange {
@@ -22,7 +25,7 @@ interface StatusChange {
 }
 
 /** A user: who they are, Deactivate or Reactivate for a manager, and their history. */
-export function UserDetailView({ user, canManage, isSelf }: Readonly<UserDetailViewProps>) {
+export function UserDetailView({ user, canManage, isSelf, back }: Readonly<UserDetailViewProps>) {
   const confirm = useConfirm();
   const active = user.status === "ACTIVE";
   const { run, pending: busy } = useServerAction<UserDetail, StatusChange>(changeUserStatus(user.id), {
@@ -45,8 +48,7 @@ export function UserDetailView({ user, canManage, isSelf }: Readonly<UserDetailV
 
   return (
     <Stack gap="6">
-      <Flex justify="space-between" align="center" gap="3" wrap="wrap">
-        <Heading as="h2">{user.displayName}</Heading>
+      <PageHeader title={user.displayName} {...(back ? { back } : {})}>
         {canManage && !isSelf && active && (
           <Button variant="outline" colorPalette="red" loading={busy} onClick={onDeactivate}>
             <LuUserX aria-hidden />
@@ -63,7 +65,7 @@ export function UserDetailView({ user, canManage, isSelf }: Readonly<UserDetailV
             Reactivate
           </Button>
         )}
-      </Flex>
+      </PageHeader>
       <DataList.Root orientation="horizontal">
         <DataList.Item>
           <DataList.ItemLabel>Email</DataList.ItemLabel>

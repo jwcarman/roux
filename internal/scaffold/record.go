@@ -145,8 +145,8 @@ func (r recordPage) surface() []byte {
 		details = append(details, kv{"actions", []string{"editing"}}, kv{"actionsPlacement", "header"})
 	}
 	components := []obj{
-		{{"id", "root"}, {"component", "Column"}, {"children", []string{"title", "details"}}},
-		{{"id", "title"}, {"component", "Heading"}, {"text", title}, {"level", 1}},
+		{{"id", "root"}, {"component", "Column"}, {"children", []string{"header", "details"}}},
+		{{"id", "header"}, {"component", "PageHeader"}, {"title", title}, {"back", obj{{"to", "/" + r.things}, {"label", "All " + strings.ToLower(wordsOf(r.things))}}}},
 		details,
 		{{"id", "record"}, {"component", "DataList"}, {"record", at("/" + name)}, {"items", items}},
 	}

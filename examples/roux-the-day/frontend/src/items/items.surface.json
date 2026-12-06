@@ -8,9 +8,8 @@
     },
     {
       "id": "title",
-      "component": "Heading",
-      "text": "Items",
-      "level": 1
+      "component": "PageHeader",
+      "title": "Items"
     },
     {
       "id": "subtitle",
@@ -21,12 +20,7 @@
     {
       "id": "counts",
       "component": "Row",
-      "children": ["openCard", "overdueCard", "todayCard"]
-    },
-    {
-      "id": "openCard",
-      "component": "Card",
-      "child": "openStat"
+      "children": ["openStat", "overdueStat", "todayStat"]
     },
     {
       "id": "openStat",
@@ -34,12 +28,8 @@
       "label": "Open",
       "value": {
         "@path": "/counts/open"
-      }
-    },
-    {
-      "id": "overdueCard",
-      "component": "Card",
-      "child": "overdueStat"
+      },
+      "weight": 1
     },
     {
       "id": "overdueStat",
@@ -55,12 +45,8 @@
           },
           "then": "error"
         }
-      ]
-    },
-    {
-      "id": "todayCard",
-      "component": "Card",
-      "child": "todayStat"
+      ],
+      "weight": 1
     },
     {
       "id": "todayStat",
@@ -68,7 +54,8 @@
       "label": "Today",
       "value": {
         "@path": "/counts/today"
-      }
+      },
+      "weight": 1
     },
     {
       "id": "filters",

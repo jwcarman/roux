@@ -239,9 +239,8 @@ from `lg`, an icon rail at `md`, and a drawer opened by "Open navigation" below.
 (`NavLinksProps`) is the link list alone, and `RAIL_LABELS` hides labels in the rail. Needs
 `@tanstack/react-router`.
 
-The page sits in the narrow column (`3xl`). `useWidePage()` asks for the wide one (`6xl`) while the calling
-component is mounted; with two callers it stays wide until both are gone, and outside an `AppShell` it does
-nothing. Surfaces call it, so surfaces get the wide column and built-in pages keep the narrow one.
+Every page sits in one column, `6xl` wide, so a surface, a built-in page and a page of your own all start
+at the same edge.
 
 `<AccountMenu>` (`AccountMenuProps`: `name`, `email`, `compact`, `children`) is that area as one button,
 "Account": the person's initials, name and email, opening a menu above it (only the initials in the rail).
@@ -263,7 +262,10 @@ account={({ compact, close }) => (
 
 `<PageHeader title>` (`PageHeaderProps`) is a page's title, its `h2`, with the page's actions as its
 children at the far side (`<PageHeader title="Users"><InviteForm /></PageHeader>`). It stands as tall
-as a button with or without one, so the title sits in the same place on every page.
+as a button with or without one, so the title sits in the same place on every page, at the size a
+surface's title takes. A record's page gives it `back`, the list it belongs to, drawn as an arrow
+before the title (`<PageHeader title={user.displayName} back={{ to: "/users", label: "All users"
+}}>`). A surface's `PageHeader` component is the same header ([Surfaces](surfaces.md#a-pages-title)).
 
 ## A customer's page
 

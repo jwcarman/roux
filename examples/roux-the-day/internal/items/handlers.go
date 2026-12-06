@@ -11,7 +11,6 @@ import (
 	"github.com/jwcarman/roux/authn"
 	"github.com/jwcarman/roux/page"
 	"github.com/jwcarman/roux/problem"
-	"github.com/jwcarman/roux/users"
 )
 
 // The items' endpoints (items.contract.json): Service implements the generated Handlers. Each is
@@ -75,15 +74,8 @@ func (s Service) AddItem(ctx context.Context, tx pgx.Tx, caller *authn.Principal
 
 // Assignable is who an item may be assigned to now: the team's active members, by name.
 func (s Service) Assignable(ctx context.Context, db page.Querier, _ *authn.Principal) (Assignable, error) {
-	members, err := users.ActiveMembers(ctx, db)
-	if err != nil {
-		return Assignable{}, err
-	}
-	people := make([]Choice, len(members))
-	for i, m := range members {
-		people[i] = Choice{Value: m.ID, Label: m.Name}
-	}
-	return Assignable{People: people}, nil
+	people, err := activePeople(ctx, db)
+	return Assignable{People: people}, err
 }
 
 func (s Service) UpdateItem(ctx context.Context, tx pgx.Tx, caller *authn.Principal, in UpdateItem) (Detail, error) {

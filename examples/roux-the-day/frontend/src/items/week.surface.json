@@ -8,9 +8,8 @@
     },
     {
       "id": "title",
-      "component": "Heading",
-      "text": "Week",
-      "level": 1
+      "component": "PageHeader",
+      "title": "Week"
     },
     {
       "id": "whose",

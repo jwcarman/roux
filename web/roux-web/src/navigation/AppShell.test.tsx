@@ -1,15 +1,11 @@
 // @vitest-environment jsdom
-import { act, screen, within } from "@testing-library/react";
+import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { useState } from "react";
-import { createRoot } from "react-dom/client";
-import { flushSync } from "react-dom";
-import { ThemeProvider } from "../theme/ThemeProvider";
 import { describe, expect, it, vi } from "vitest";
 import { LuHouse, LuUsers } from "react-icons/lu";
 import { rulesFor } from "../testing/css";
 import { renderInRouter } from "../testing/router";
-import { AppShell, useWidePage, type AccountLayout } from "./AppShell";
+import { AppShell, type AccountLayout } from "./AppShell";
 import { pageHeaders } from "../api/page";
 import { defineNav } from "./nav";
 
@@ -161,138 +157,13 @@ describe("AppShell", () => {
     expect(drawerAccount).not.toMatch(/min-width: 48rem\)[^}]*align-items:center/);
   });
 
-  describe("the page's width", () => {
-    const widthOf = () => rulesFor(screen.getByRole("main"));
-
-    function Wide({ name }: Readonly<{ name: string }>) {
-      useWidePage();
-      return <p>{name}</p>;
-    }
-
-    function Toggle() {
-      const [first, setFirst] = useState(true);
-      const [second, setSecond] = useState(true);
-      return (
-        <>
-          <button onClick={() => setFirst(false)}>drop first</button>
-          <button onClick={() => setSecond(false)}>drop second</button>
-          {first && <Wide name="first" />}
-          {second && <Wide name="second" />}
-        </>
-      );
-    }
-
-    const shell = (children: React.ReactNode) =>
-      renderInRouter(
-        <AppShell nav={nav} permissions={[]} appName="Dojo">
-          {children}
-        </AppShell>,
-      );
-
-    it("is the narrow column by default", async () => {
-      shell(<p>plain</p>);
-      await screen.findByText("plain");
-      expect(widthOf()).toContain("max-width:var(--chakra-sizes-3xl)");
-    });
-
-    it("is the wide column while a page asks for it, and narrow again once it leaves", async () => {
-      shell(<Toggle />);
-      await screen.findByText("first");
-      expect(widthOf()).toContain("max-width:var(--chakra-sizes-6xl)");
-      expect(widthOf()).not.toContain("max-width:var(--chakra-sizes-3xl)");
-
-      await userEvent.click(screen.getByRole("button", { name: "drop first" }));
-      expect(widthOf()).toContain("max-width:var(--chakra-sizes-6xl)");
-
-      await userEvent.click(screen.getByRole("button", { name: "drop second" }));
-      expect(widthOf()).toContain("max-width:var(--chakra-sizes-3xl)");
-    });
-
-    it("is wide before anything can paint: the commit that mounts a caller is followed at once by the wide one", () => {
-      const host = document.createElement("div");
-      document.body.append(host);
-      const root = createRoot(host);
-      const actEnvironment = globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean };
-      actEnvironment.IS_REACT_ACT_ENVIRONMENT = false;
-      try {
-        // flushSync renders what a layout effect asks for before it returns; a passive effect's update would wait.
-        flushSync(() =>
-          root.render(
-            <ThemeProvider>
-              <AppShell nav={defineNav([] as const, [])} permissions={[]} appName="Dojo">
-                <Wide name="first" />
-              </AppShell>
-            </ThemeProvider>,
-          ),
-        );
-        expect(rulesFor(host.querySelector("main") as Element)).toContain("max-width:var(--chakra-sizes-6xl)");
-      } finally {
-        flushSync(() => root.unmount());
-        host.remove();
-        actEnvironment.IS_REACT_ACT_ENVIRONMENT = true;
-      }
-    });
-
-    it("is narrow again before anything can paint once the last caller has gone", async () => {
-      const host = document.createElement("div");
-      document.body.append(host);
-      const root = createRoot(host);
-      const actEnvironment = globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean };
-      actEnvironment.IS_REACT_ACT_ENVIRONMENT = false;
-      const page = (withCaller: boolean) => (
-        <ThemeProvider>
-          <AppShell nav={defineNav([] as const, [])} permissions={[]} appName="Dojo">
-            {withCaller ? <Wide name="first" /> : <p>plain</p>}
-          </AppShell>
-        </ThemeProvider>
-      );
-      try {
-        flushSync(() => root.render(page(true)));
-        flushSync(() => root.render(page(false)));
-        // Microtasks all run before the browser paints; a state update they schedule would render after it.
-        await Promise.resolve();
-        expect(rulesFor(host.querySelector("main") as Element)).toContain("max-width:var(--chakra-sizes-3xl)");
-      } finally {
-        flushSync(() => root.unmount());
-        host.remove();
-        actEnvironment.IS_REACT_ACT_ENVIRONMENT = true;
-      }
-    });
-
-    it("costs the shell nothing when a caller re-renders", async () => {
-      const renders = { account: 0 };
-      function Typing() {
-        const [text, setText] = useState("");
-        useWidePage();
-        return <input aria-label="Search" value={text} onChange={(event) => setText(event.target.value)} />;
-      }
-      renderInRouter(
-        <AppShell
-          nav={nav}
-          permissions={[]}
-          appName="Dojo"
-          account={() => {
-            renders.account++;
-            return null;
-          }}
-        >
-          <Typing />
-        </AppShell>,
-      );
-      await screen.findByLabelText("Search");
-
-      const before = renders.account;
-      await userEvent.type(screen.getByLabelText("Search"), "milk");
-      await act(async () => {
-        await Promise.resolve();
-      });
-      expect(renders.account).toBe(before);
-      expect(widthOf()).toContain("max-width:var(--chakra-sizes-6xl)");
-    });
-
-    it("does nothing outside an AppShell", async () => {
-      renderInRouter(<Wide name="alone" />);
-      expect(await screen.findByText("alone")).toBeInTheDocument();
-    });
+  it("gives every page the one wide column", async () => {
+    renderInRouter(
+      <AppShell nav={nav} permissions={[]} appName="Dojo">
+        <p>plain</p>
+      </AppShell>,
+    );
+    await screen.findByText("plain");
+    expect(rulesFor(screen.getByRole("main"))).toContain("max-width:var(--chakra-sizes-6xl)");
   });
 });

@@ -8,11 +8,14 @@
     },
     {
       "id": "title",
-      "component": "Heading",
-      "text": {
+      "component": "PageHeader",
+      "title": {
         "@path": "/job/customerName"
       },
-      "level": 1
+      "back": {
+        "to": "/today",
+        "label": "Today's jobs"
+      }
     },
     {
       "id": "actions",

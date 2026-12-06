@@ -43,18 +43,18 @@ test beside it (`-index.test.tsx`, `-$labelId.test.tsx`), which answers with MSW
 the page sends. Then it prints what is left: `npm run surfaces`, and, for a list, the entry for
 `src/shell/nav.ts`.
 
-- **A list** is a heading with a New dialog holding the add form (a field per command input, each
-  the field its kind needs: an `InputField`, a `SelectField` for a choice, a `MoneyField`...), a
+- **A list** is a `PageHeader` with a New dialog holding the add form (a field per command input, each
+  the field its kind needs: a `TextField`, a `Select` for a choice, a `MoneyInput`...), a
   search when the query searches, and a `DataTable` with a column per field of the row, formatted by
   its kind and sortable where the query sorts.
-- **A record** is its name as the heading, a Details card listing its fields, and an Edit dialog
+- **A record** is its name as the `PageHeader` (with `back` to its list), a Details card listing its fields, and an Edit dialog
   whose form is a `draft` of the lookup ([Editing a record](#editing-a-record)): it opens filled
   with the record and saves with the version it was loaded at.
 
 It refuses, writing nothing, what it can't draw, and says what to do instead: a query in a fixed
 order (a `DataTable` sorts; give the query sorts, or show it another way), a query arg the route
 doesn't have (that list is a Card on its parent's page), a lookup of more than one arg, an edit
-without `version` or with an input the record lacks, an id input (a `SelectField` needs a choices
+without `version` or with an input the record lacks, an id input (a `Select` needs a choices
 lookup: draw it after), and a binding, route or test that already exists. It never overwrites: what
 it writes is the app's from then on, edited like any other surface (below).
 
@@ -121,8 +121,8 @@ addCustomer*. A record page's surface is still drawn by the command, never kept.
 {
   "id": "items",
   "components": [
-    { "id": "root", "component": "Column", "children": ["title", "counts", "table", "addCard"] },
-    { "id": "title", "component": "Heading", "text": "Items", "size": "xl" },
+    { "id": "root", "component": "Column", "children": ["header", "counts", "table", "addCard"] },
+    { "id": "header", "component": "PageHeader", "title": "Items" },
     { "id": "counts", "component": "Row", "children": ["openCard"] },
     { "id": "openCard", "component": "Card", "children": ["openStat"] },
     { "id": "openStat", "component": "Stat", "label": "Open", "value": { "@path": "/counts/open" } },
@@ -139,10 +139,10 @@ addCustomer*. A record page's surface is still drawn by the command, never kept.
       ]
     },
     { "id": "addCard", "component": "Card", "title": "Add item", "children": ["addForm"] },
-    { "id": "addForm", "component": "Form", "children": ["draftTitle", "add"] },
+    { "id": "addForm", "component": "Form", "child": "draftTitle", "submit": "add", "actions": ["add"] },
     {
       "id": "draftTitle",
-      "component": "InputField",
+      "component": "TextField",
       "label": "Title",
       "value": { "@path": "/draft/title" }
     },
@@ -188,7 +188,7 @@ misspelled prop passes A2UI's validation and draws nothing, so copy props from t
 
 Three props shape how a screen looks: a `Stat`'s `tone` (`accent` or `danger`) colors its number unless
 it is zero or empty; a DataTable column's `emptyText` is what a cell shows, muted, when its value is
-missing (`null`, `""` or an empty list); and a Button or a CheckboxField in a Row takes its own width
+missing (`null`, `""` or an empty list); and a Button or a Checkbox in a Row takes its own width
 and lines up with the bottom of the fields beside it.
 
 ## Forms
@@ -211,72 +211,73 @@ surface writes no rule and no message:
   `Could not save` toast (`version: Must not be empty`), so nothing the server says goes unseen. An edit clears the field's message; the next
   submit replaces them all.
 
-A `MultiSelectField` fills a list input (`"assigneeIds": { "type": "id[]", "max": 50 }`): its value
-is a path holding the chosen values, and its `options` a list of `{value, label}`, literal or bound to
-a lookup's answer. Roux The Day's Add row assigns people from its `assignable` lookup:
+A `CheckboxGroup` fills a list input (`"assigneeIds": { "type": "id[]", "max": 50 }`): a checkbox
+per option. Its value is a path holding the chosen values, and its `options` a list of `{value,
+label}`, literal or bound to a lookup's answer. Roux The Day's Add row assigns people from its `assignable` lookup:
 
 ```json
 {
   "id": "draftAssignees",
-  "component": "MultiSelectField",
+  "component": "CheckboxGroup",
   "label": "Assigned to",
   "value": { "@path": "/draft/assigneeIds" },
-  "options": { "@path": "/assignable/people" },
-  "placeholder": "Me"
+  "options": { "@path": "/assignable/people" }
 }
 ```
 
 The binding reads `assignable: query("assignable")` and keeps `draft: local({ ..., assigneeIds: [] })`;
 the submit's context sends `"assigneeIds": { "@path": "/draft/assigneeIds" }`. The rule shows as a
-text field's does (an asterisk for a `min` of 1, `Must not be empty`), it offers no more once the
-list's `max` are chosen, and a reset after the save empties its chips without a message.
+text field's does (an asterisk for a `min` of 1, `Must not be empty`), a reset after the
+save unticks every box without a message.
 
-A `NumberField` fills a number input (`{ "type": "integer", "min": 0, "max": 1440, "optional": true }`)
-and a `CheckboxField` a yes-or-no one (`"done": "boolean?"`). Roux The Day's Add row has both:
+A `NumberInput` fills a number input (`{ "type": "integer", "min": 0, "max": 1440, "optional": true }`)
+and a `Checkbox` a yes-or-no one (`"done": "boolean?"`). Roux The Day's Add row has both:
 
 ```json
-{ "id": "draftEstimate", "component": "NumberField", "label": "Estimate (minutes)", "value": { "@path": "/draft/estimate" } },
-{ "id": "draftDone", "component": "CheckboxField", "label": "Done", "value": { "@path": "/draft/done" } }
+{ "id": "draftEstimate", "component": "NumberInput", "label": "Estimate (minutes)", "value": { "@path": "/draft/estimate" } },
+{ "id": "draftDone", "component": "Checkbox", "label": "Done", "value": { "@path": "/draft/done" } }
 ```
 
 The binding starts them `draft: local({ ..., estimate: null, done: false })`. An empty number is
 absent from the data model (A2UI drops a `null`), and an optional number left empty is sent as
 `null`. A reset after the save empties the number and unticks the box, without a message.
 
-A `MoneyField` fills an amount of money (`"cost": "money?"`) and a `DateTimeField` a moment
+A `MoneyInput` fills an amount of money (`"cost": "money?"`) and a `DateTimeInput` a moment
 (`"finishedAt": "moment?"`). Roux The Day's Add form has both, on its second line:
 
 ```json
-{ "id": "draftCost", "component": "MoneyField", "label": "Cost", "value": { "@path": "/draft/cost" } },
-{ "id": "draftFinishedAt", "component": "DateTimeField", "label": "Finished at", "value": { "@path": "/draft/finishedAt" } }
+{ "id": "draftCost", "component": "MoneyInput", "label": "Cost", "value": { "@path": "/draft/cost" }, "min": 0 },
+{ "id": "draftFinishedAt", "component": "DateTimeInput", "label": "Finished at", "type": "datetime", "value": { "@path": "/draft/finishedAt" } }
 ```
 
-The binding starts both `""`: `draft: local({ ..., cost: "", finishedAt: "" })`. The MoneyField's path holds
+The binding starts both `""`: `draft: local({ ..., cost: "", finishedAt: "" })`. The MoneyInput's path holds
 the text typed, in the organization's locale (`1,234.50`; `1.234,50` in de-DE), and the submit sends
 `{ "minorUnits": 123450, "currency": "USD" }` in the organization's currency ([Money](money.md)). The
-DateTimeField's path holds the instant (`2026-11-25T14:30:00.000Z`), typed and shown in the organization's
+DateTimeInput's path holds the instant (`2026-11-25T14:30:00.000Z`), typed and shown in the organization's
 time zone. Left empty, an optional one is sent as `null`.
 
 A Form with no solid Button (a filter) has no submit, and its fields no rules. `<Surface>` checks
 every Form against its command when it starts, and refuses, naming the fix:
 
-- `InputField "draftTitle": "required" is gone: a field's rules come from its command's input in
-  the contract` (the same for `@checks` and `serverError`, and for a `SelectField`);
+- `TextField "draftTitle": "required" is gone: a field's rules come from its command's input in
+  the contract` (the same for `serverError`, and for every other field);
 - `Form "addForm": its submit "addItem" is not bound to a command; bind it with command(...)` (a
   submit bound with `navigate`; one left for later with `none()` is fine until it is bound);
-- `InputField "draftNotes": no submit of its Form sends /draft/notes; add it to the submit's
+- `TextField "draftNotes": no submit of its Form sends /draft/notes; add it to the submit's
   context, or move the field out of the Form`;
-- `InputField "a" and InputField "b" are both bound to /draft/title; a path is one field's`;
-- `InputField "draftTitle": its value is not bound to a path; bind it with { "@path": "/..." }`;
+- `TextField "a" and TextField "b" are both bound to /draft/title; a path is one field's`;
+- `TextField "draftTitle": its value is not bound to a path; bind it with { "@path": "/..." }`;
 - `Form "addForm": its submit sends "colour", which addItem does not take`;
-- `InputField "draftWho": addItem's "assigneeIds" is a list, which a field's text can't fill; draw a
-  MultiSelectField for it` (for a number, `draw a NumberField`; for a yes or no, `draw a
-  CheckboxField`; for money, `draw a MoneyField`; for a moment, `draw a DateTimeField`);
-- `MultiSelectField "draftWho": addItem's "title" is text, which a MultiSelectField can't fill; it
-  sends a list (id[] in the contract)`, and the same for a `NumberField` (`it sends a number (integer
-  or number in the contract)`), a `CheckboxField` (`it sends a yes or no (boolean in the
-  contract)`), a `MoneyField` (`it sends an amount of money (money in the contract)`) or a
-  `DateTimeField` (`it sends a moment (moment in the contract)`) sent as anything else;
+- `TextField "draftWho": addItem's "assigneeIds" is a list, which a TextField can't fill; draw a
+  CheckboxGroup for it` (a `Select` is refused the same way, and the fix names the field the input
+  needs: `NumberInput`, `Checkbox`, `MoneyInput`, `DateTimeInput with "type": "date"`, `"time"` or
+  `"datetime"`);
+- `CheckboxGroup "draftWho": addItem's "title" is text, which a CheckboxGroup can't fill; it sends a
+  list (id[] in the contract)`, and the same for a `NumberInput` (`it sends a number (integer or
+  number in the contract)`), a `Checkbox` (`it sends a yes or no (boolean in the contract)`), a
+  `MoneyInput` (`it sends an amount of money (money in the contract)`) or a `DateTimeInput` (`it
+  sends a date (date in the contract)`, `a time (time in the contract)` or `a moment (moment in the
+  contract)`, by its `type`) sent as anything else;
 - `Form "addForm": addItem needs "day"; add it to the submit's context`: a required input that
   neither the context nor the binding's `build` gives. A `build` that adds one (an id from the
   page) satisfies it.
@@ -360,7 +361,7 @@ export const itemsBinding = bind<ItemsSurfaceData, ItemsSurfaceEvents>(({ d, que
   refetches. A surface whose query reads a `$param` its route lacks is refused when it renders,
   naming the param and the fix. `draft(query(name, args))` is a copy of a record a lookup answers,
   for a Form that edits it ([Editing a record](#editing-a-record)).
-- `events` names every event. `command(name, build, { onSuccess })` runs the command with the input
+- `events` names every event. `command(name, build, { confirm, onSuccess })` runs the command with the input
   `build` makes from what the event carries, each entry read by its input's rule first, and from
   the page's route params: `build`'s second argument holds them by name, so a detail page's command
   takes its record's id from the path,
@@ -374,6 +375,11 @@ export const itemsBinding = bind<ItemsSurfaceData, ItemsSurfaceEvents>(({ d, que
   another page. To a route with `$params`, it says how to fill them from the command's result:
   `{ navigate: "/customers/$customerId", params: (added) => ({ customerId: added.id }) }`, so an
   add lands on the new record's page.
+- `confirm` asks before a command that can't be undone, in the app's one confirmation dialog (the
+  one `useConfirm` opens), and sends it only when the person confirms; Cancel sends nothing:
+  `command("deleteItem", (_, route) => ({ id: route.itemId }), { confirm: { title: "Delete this
+  item?", message: "It is gone for everyone on the team.", confirmLabel: "Delete", destructive: true
+  }, onSuccess: [{ toast: "Item deleted" }, { navigate: "/items" }] })`.
 
 ## Moving between screens
 
@@ -406,16 +412,35 @@ doesn't answer, fails to compile. Nothing may follow `{ navigate }` in `onSucces
 run on a page that no longer shows the surface. A toast before it still
 shows on the next page. A refused command stays where it is.
 
+### A page's title
+
+Every surface starts with one `PageHeader`: the page's `title`, fixed or bound to the record's name,
+at the size every page's title takes. A record's page gives it `back`, an arrow before the title to
+the list the record belongs to; its `actions` are the page's Buttons and Dialogs, at the title's far
+side:
+
+```json
+{
+  "id": "header",
+  "component": "PageHeader",
+  "title": { "@path": "/item/title" },
+  "back": { "to": "/items", "label": "All items" },
+  "actions": ["remove"]
+}
+```
+
+There is no other way to title a page: the catalog has no `Heading`.
+
 ### Adding in a dialog, acting on a row
 
-A list's page adds a record in a `Dialog`: a button in the page's header Row, beside the Heading,
+A list's page adds a record in a `Dialog`: a button in the page's `PageHeader` actions,
 that opens the add Form over the page. It closes once a command one of its Buttons sends succeeds
 (after the `onSuccess` steps' reset and toast; a `navigate` leaves the page anyway), and stays open
 showing a refusal under its field. The Dialog ends the Form with Cancel and then its solid Button,
 at the bottom right; write no Cancel Button yourself. The binding is the Form's, as on any page:
 
 ```json
-{ "id": "header", "component": "Row", "justify": "spaceBetween", "align": "center", "children": ["title", "adding"] },
+{ "id": "header", "component": "PageHeader", "title": "Customers", "actions": ["adding"] },
 { "id": "adding", "component": "Dialog", "label": "New customer", "title": "Add a customer", "children": ["addForm"] }
 ```
 
@@ -511,9 +536,6 @@ export const Route = createFileRoute("/_signedIn/items/")({
 });
 ```
 
-A surface page gets the wide column of the `AppShell` (`useWidePage`, see the shell guide); built-in pages keep
-the narrow one.
-
 `<Surface>` draws the JSON with `surfaceComponents`, the catalog's Chakra implementation, through the
 A2UI React renderer, on a data model that starts from the binding's `local` values. It belongs in a
 route: a table's `link` columns are TanStack Router links.
@@ -567,5 +589,5 @@ This round, a surface can't do everything a hand-written page could:
 - **No detail surfaces, modals, tabs or composites.** A surface has no route parameters yet, so a
   screen about one record (Roux The Day's item page) stays React for now. A table's column can link
   to such a page.
-- **A MultiSelectField's options are loaded whole.** It filters them in the browser; a list of
-  thousands (customers, products) needs a server-searched field, which roux does not have yet.
+- **A CheckboxGroup's options are loaded whole.** It draws a checkbox for each; a list of thousands
+  (customers, products) needs a server-searched field, which roux does not have yet.

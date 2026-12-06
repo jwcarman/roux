@@ -8,9 +8,8 @@
     },
     {
       "id": "title",
-      "component": "Heading",
-      "text": "Invoices",
-      "level": 1
+      "component": "PageHeader",
+      "title": "Invoices"
     },
     {
       "id": "readyCard",

@@ -1,5 +1,6 @@
 // The Calendar primitive: its bound paths handed to the renderer (calendar/CalendarView), and the range it shows
 // written to from and to, which its query reads.
+import type { ReactComponentImplementation } from "@a2ui/react";
 import { Box } from "@chakra-ui/react";
 import { useEffect } from "react";
 import { rouxCatalog } from "../../a2ui";
@@ -67,4 +68,4 @@ const Calendar = defineComponent(CalendarApi, ({ props }) => {
   );
 });
 
-export const calendarComponents = [Calendar];
+export const calendarComponents: ReactComponentImplementation[] = [Calendar];

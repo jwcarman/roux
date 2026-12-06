@@ -57,19 +57,35 @@ describe("FormRules", () => {
     expect(check("/at", "09:30:00")).toBeUndefined();
   });
 
+  it("names each of a submit's paths whose value breaks its rule, and checks no other field", () => {
+    const rules = new FormRules(
+      new Map<string, z.core.$ZodType>([
+        ["/draft/title", text().max(5)],
+        ["/draft/notes", text().optional()],
+        ["/other/title", text()],
+      ]),
+    );
+    const values: Record<string, unknown> = { "/draft/title": "", "/draft/notes": "fine", "/other/title": "" };
+    const read = (path: string) => values[path];
+    expect(rules.brokenOf(["/draft/title", "/draft/notes", "/draft/unruled"], read)).toEqual({
+      "/draft/title": "Must not be blank",
+    });
+    expect(rules.brokenOf([], read)).toEqual({});
+  });
+
   it("tells its readers when the server's messages change, until they stop reading", () => {
     const rules = new FormRules();
     const told = vi.fn<() => void>();
     const stop = rules.subscribe(told);
 
-    rules.setErrors({ "/draft/title": "Taken" });
-    expect(rules.errorsNow()).toEqual({ "/draft/title": "Taken" });
+    rules.setErrors({ "/draft/title": "Taken", "/draft/notes": "Too long" });
+    expect(rules.errorsNow()).toEqual({ "/draft/title": "Taken", "/draft/notes": "Too long" });
     expect(told).toHaveBeenCalledTimes(1);
 
     rules.clearError("/draft/day");
     expect(told).toHaveBeenCalledTimes(1);
     rules.clearError("/draft/title");
-    expect(rules.errorsNow()).toEqual({});
+    expect(rules.errorsNow()).toEqual({ "/draft/notes": "Too long" });
     expect(told).toHaveBeenCalledTimes(2);
 
     stop();
@@ -86,6 +102,7 @@ describe("asText", () => {
     expect(asText("number", null)).toBeUndefined();
     expect(asText("time", "14:30:00")).toBe("14:30");
     expect(asText("time", null)).toBe("");
+    expect(asText("time", undefined)).toBe("");
     expect(asText("text", undefined)).toBe("");
     expect(asText("boolean", undefined)).toBe(false);
     expect(asText("list", undefined)).toEqual([]);

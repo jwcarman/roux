@@ -44,7 +44,7 @@ func TestRecordReadsItsIdFromTheRoute(t *testing.T) {
 	}
 	for _, want := range []string{
 		`"version":{"@path":"/labelDraft/version"}`,
-		`"text":{"@path":"/label/name"}`,
+		`"title":{"@path":"/label/name"},"back":{"to":"/labels","label":"All labels"}`,
 	} {
 		if !strings.Contains(compact.String(), want) {
 			t.Errorf("the surface lacks %s:\n%s", want, compact.String())

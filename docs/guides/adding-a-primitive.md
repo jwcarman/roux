@@ -54,10 +54,10 @@ const BadgeC = defineComponent(BadgeApi, ({ props }) => (
 `defineComponent(rouxCatalog.apis.X, render)` makes the A2UI React implementation; `render` gets the
 props resolved from the data model, typed by the definition (`PropsOf<typeof def>`), an event prop as
 a function to call, and `buildChild` for child ids. Draw with Chakra and roux-web's own components
-(a field goes through the form bridge in `form.tsx`, as `InputField` does, so it gets roux's labels,
-messages and blur behaviour). Put `data-component-id={useComponentId()}` on the outer element. Add it
-to its group's list (`layoutComponents`, `dataComponents`, `formComponents`), which
-`surfaceComponents` is made from; a test fails until every primitive has an implementation.
+(an input field is not roux's to add: the fields are a2ui-chakra's). Put
+`data-component-id={useComponentId()}` on the outer element. Add it to the list of its file in
+`web/roux-web/src/surface/components/` (`dataComponents`, `dialogComponents`...), which
+`surfaceComponents` in `index.ts` is made from; a test fails until every primitive has an implementation.
 
 ### 3. Tests
 

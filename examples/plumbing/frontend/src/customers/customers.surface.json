@@ -8,16 +8,9 @@
     },
     {
       "id": "header",
-      "component": "Row",
-      "justify": "spaceBetween",
-      "align": "center",
-      "children": ["title", "adding"]
-    },
-    {
-      "id": "title",
-      "component": "Heading",
-      "text": "Customers",
-      "level": 1
+      "component": "PageHeader",
+      "title": "Customers",
+      "actions": ["adding"]
     },
     {
       "id": "searchField",
@@ -61,7 +54,8 @@
         },
         {
           "header": "Phone",
-          "field": "phone"
+          "field": "phone",
+          "format": "phone"
         },
         {
           "header": "Email",

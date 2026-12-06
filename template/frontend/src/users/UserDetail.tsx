@@ -1,7 +1,5 @@
-import { Link, Stack } from "@chakra-ui/react";
 import { useSuspenseQuery } from "@tanstack/react-query";
-import { getRouteApi, Link as RouterLink } from "@tanstack/react-router";
-import { LuArrowLeft } from "react-icons/lu";
+import { getRouteApi } from "@tanstack/react-router";
 import { useMe } from "../routes/_signedIn";
 import { USERS_MANAGE } from "../permissions.gen";
 import { userQuery } from "@jwcarman/roux-web/users";
@@ -15,18 +13,11 @@ export function UserDetail() {
   const { data: user } = useSuspenseQuery(userQuery(userId));
   const me = useMe();
   return (
-    <Stack gap="4">
-      <Link asChild alignSelf="start" fontSize="sm">
-        <RouterLink to="/users">
-          <LuArrowLeft aria-hidden />
-          All users
-        </RouterLink>
-      </Link>
-      <UserDetailView
-        user={user}
-        canManage={me.permissions.includes(USERS_MANAGE)}
-        isSelf={me.identityId === user.id}
-      />
-    </Stack>
+    <UserDetailView
+      user={user}
+      canManage={me.permissions.includes(USERS_MANAGE)}
+      isSelf={me.identityId === user.id}
+      back={{ to: "/users", label: "All users" }}
+    />
   );
 }

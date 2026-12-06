@@ -7,7 +7,7 @@ type Components = Record<string, { properties: Record<string, unknown>; descript
 const accepts = (name: string, props: unknown) =>
   (rouxCatalog.apis[name as keyof typeof rouxCatalog.apis].schema as unknown as z.ZodTypeAny).safeParse(props).success;
 
-/** The a2ui-chakra components roux draws with, then roux's own six. */
+/** The a2ui-chakra components roux draws with, then roux's own seven. */
 const CHAKRA = [
   "BarChart",
   "Button",
@@ -17,7 +17,6 @@ const CHAKRA = [
   "Column",
   "DateTimeInput",
   "Form",
-  "Heading",
   "MoneyInput",
   "NumberInput",
   "Row",
@@ -26,10 +25,10 @@ const CHAKRA = [
   "Text",
   "TextField",
 ];
-const ROUX = ["Calendar", "CardList", "DataList", "DataTable", "Dialog", "FilterChips"];
+const ROUX = ["Calendar", "CardList", "DataList", "DataTable", "Dialog", "FilterChips", "PageHeader"];
 
 describe("roux's catalog", () => {
-  it("is a2ui-chakra's components roux draws with, its BarChart, and roux's own six", () => {
+  it("is a2ui-chakra's components roux draws with, its BarChart, and roux's own seven", () => {
     const components = rouxCatalog.document.components as Components;
     expect(Object.keys(components).sort()).toEqual([...CHAKRA, ...ROUX].sort());
     expect(PRIMITIVES.map((def) => def.name).sort()).toEqual(ROUX);
@@ -55,6 +54,21 @@ describe("roux's catalog", () => {
     expect(chart?.apis.map((api) => api.name)).toEqual(["BarChart"]);
     expect(chart?.instructions).toContain("BarChart:");
     expect(chart?.instructions).not.toContain("LineChart");
+  });
+
+  it("cuts a2ui-chakra-charts' guidance to its overview, its BarChart line and its closing notes", () => {
+    const chart = rouxCatalog.definition.collections.find((collection) =>
+      collection.apis.some((api) => api.name === "BarChart"),
+    );
+    expect(chart?.instructions?.split("\n")).toEqual([
+      expect.stringMatching(/^Charts: every chart takes rows in data.* so the numbers are always visible\.$/),
+      "BarChart: a comparison of up to 6 categories, with one or more series.",
+      "A percent format reads fractions: 0.25 is 25%.",
+    ]);
+  });
+
+  it("builds its web_core catalog under the catalog id", () => {
+    expect(rouxCatalog.catalog().id).toBe(CATALOG_ID);
   });
 
   it("carries each of roux's components' description and valueSchema annotation", () => {
@@ -107,7 +121,7 @@ describe("roux's catalog", () => {
     });
     const columns = JSON.stringify(props?.columns);
     expect(columns).toContain(
-      '"values":["text","number","money","date","time","moment","badge","delivery","list","boolean"]',
+      '"values":["text","number","money","phone","date","time","moment","badge","delivery","list","boolean"]',
     );
     expect(columns).toContain('"sort"');
     expect(columns).toContain('"link"');
@@ -135,6 +149,19 @@ describe("roux's catalog", () => {
     expect(accepts("DataTable", { ...table, columns: [{ ...column, link: { to: "/x", params: { id: 1 } } }] })).toBe(
       false,
     );
+  });
+});
+
+describe("the catalog an agent reads", () => {
+  // Every word of it is the contract a drawing agent works from: a change to a description, a format or a prop shows
+  // here as a diff to review. Run `npx vitest run -u` to accept one.
+  it("is the document and the prompt entries in testdata/catalog.json", async () => {
+    const read = {
+      document: rouxCatalog.document,
+      prompt: rouxCatalog.promptEntries,
+      instructions: rouxCatalog.definition.collections.map(({ name, instructions }) => ({ name, instructions })),
+    };
+    await expect(JSON.stringify(read, null, 2) + "\n").toMatchFileSnapshot("./testdata/catalog.json");
   });
 });
 
@@ -216,5 +243,24 @@ describe("Calendar", () => {
     expect(def?.rules).toEqual([
       "a Calendar's query takes from and to as dates, read from the paths the Calendar writes",
     ]);
+  });
+});
+
+describe("PageHeader", () => {
+  it("takes a title, bound or fixed; a back link and actions are optional", () => {
+    expect(accepts("PageHeader", { title: "Items" })).toBe(true);
+    expect(accepts("PageHeader", { title: { "@path": "/item/title" } })).toBe(true);
+    expect(
+      accepts("PageHeader", { title: "Item", back: { to: "/items", label: "All items" }, actions: ["remove"] }),
+    ).toBe(true);
+    expect(accepts("PageHeader", { title: "Item", back: { to: "/items" } })).toBe(false);
+    expect(accepts("PageHeader", { title: "Item", back: { "@path": "/back" } })).toBe(false);
+    expect(accepts("PageHeader", {})).toBe(false);
+  });
+
+  it("is the one way to title a page: a2ui-chakra's Heading is left out", () => {
+    const entry = rouxCatalog.promptEntries.find((e) => e.name === "PageHeader");
+    expect(entry?.description).toContain("Every page starts with one");
+    expect(rouxCatalog.promptEntries.find((e) => e.name === "Heading")).toBeUndefined();
   });
 });

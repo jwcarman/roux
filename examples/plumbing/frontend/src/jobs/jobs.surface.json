@@ -8,9 +8,8 @@
     },
     {
       "id": "title",
-      "component": "Heading",
-      "text": "Jobs",
-      "level": 1
+      "component": "PageHeader",
+      "title": "Jobs"
     },
     {
       "id": "waitingCard",

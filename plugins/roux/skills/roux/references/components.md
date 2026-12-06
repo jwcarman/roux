@@ -23,7 +23,8 @@ lack. Form fields: `forms.md`.
 Definitions: `a2ui-catalog.md`. `{ "@path": ... }` binds a prop; `[...]` is a literal list.
 
 - `Column`, `Row`: `children` (ids), `gap`, `justify`, `align`; a child's `weight`.
-- `Heading`: `text`, `size`. `Text`: `text`, `muted`.
+- `PageHeader` (first on every page): `title`, `back` (`{to, label}`, a record's page), `actions` (ids).
+- `Text`: `text`, `muted`.
 - `Card`: `title`, `tone`, `children`, `actions` (ids, right of the title).
 - `Stat`: `label`, `value`, `format` (`number` or `money`).
 - `Button`: `label`, `action`, `variant`, `disabled`, `when`.

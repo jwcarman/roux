@@ -5,6 +5,7 @@
 // what its event carries, and a page is a route of the app.
 import type { LinkProps } from "@tanstack/react-router";
 import type { z } from "zod";
+import type { ConfirmOptions } from "../feedback/ConfirmProvider";
 import type { Pagination } from "./values";
 
 /**
@@ -137,6 +138,7 @@ export type NavigateStep<R = unknown> =
 export type CommandBinding<X> = {
   command: string;
   build: (context: X, route: Readonly<Record<string, string>>) => unknown;
+  confirm?: ConfirmOptions;
   onSuccess?: Steps<never>;
 };
 /** The steps after a command's success, whose result is `R`: a navigate, if there is one, comes last. */
@@ -181,11 +183,13 @@ export type Tools<D, Q, C> = {
    * input's rule (text trimmed, an optional blank as null), and from the page's route params, by name (a detail
    * page's `route.customerId` on `/customers/$customerId`; one the route lacks throws, naming it). The server's message for an input shows under the field
    * that sends it, or in a toast when none does; `onSuccess` runs after the queries the command affects are refetched.
+   * `confirm` asks first, in the app's one confirmation dialog (`useConfirm`'s): the command is sent only when the
+   * person confirms (`{ title: "Delete this item?", message: "…", confirmLabel: "Delete", destructive: true }`).
    */
   command: <N extends keyof C & string, X>(
     name: N,
     build: (context: ReadBy<X, InputOf<C, N>>, route: Readonly<Record<string, string>>) => InputOf<C, N>,
-    then?: { onSuccess?: Steps<ResultOf<C, N>> },
+    then?: { confirm?: ConfirmOptions; onSuccess?: Steps<ResultOf<C, N>> },
   ) => CommandBinding<X>;
   /** Goes to the page `to`, a route of the app. */
   navigate: (to: Page) => NavigateBinding;
@@ -216,6 +220,7 @@ export type Effect =
 export type CommandWiring = {
   command: string;
   build: (context: Record<string, unknown>, route: Readonly<Record<string, string>>) => unknown;
+  confirm?: ConfirmOptions;
   onSuccess: Effect[];
 };
 export type EventWiring = CommandWiring | { navigate: string };
@@ -302,6 +307,7 @@ function bindWith<D, E, Q, C>(contract: ContractEvents, spec: (tools: Tools<D, Q
       wiring.events[name] = {
         command: binding.command,
         build: binding.build,
+        ...(binding.confirm ? { confirm: binding.confirm } : {}),
         onSuccess: (binding.onSuccess ?? []).map((step) => effectOf(step as Step | NavigateWiring)),
       };
     }

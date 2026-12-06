@@ -97,7 +97,7 @@ func TestAKeptSurfaceThatDoesNotMatchTheContractIsRefusedNamingTheFix(t *testing
 			`frontend/src/customers/customers.surface.json has no DataTable whose rows are /customers: bind the table's rows to the customers query's name`},
 		{"a path the page can't fill", "frontend/src/customers/customers.surface.json", "saveCustomer",
 			func(s string) string {
-				return strings.Replace(s, `"text":"Customers"`, `"text":{"@path":"/title"}`, 1)
+				return strings.Replace(s, `"title":"Customers"`, `"title":{"@path":"/title"}`, 1)
 			},
 			`frontend/src/customers/customers.surface.json binds /title, which new surface can't fill: a list page binds /customers, /customersArgs/..., and the paths its Form's button sends`},
 	} {

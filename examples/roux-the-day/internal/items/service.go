@@ -114,12 +114,36 @@ func get(ctx context.Context, db page.Querier, caller *authn.Principal, id uuid.
 		return Detail{}, err
 	}
 	d := Detail{ID: r.ID, Title: r.Title, Day: r.Day, At: r.At, Done: r.Done, Estimate: r.Estimate, Cost: r.Cost, FinishedAt: r.FinishedAt, AssigneeNames: r.AssigneeNames,
-		Version: r.Version, Notes: r.Notes, CreatedBy: r.CreatedBy, CanDelete: mayDelete(caller, r.CreatedBy)}
-	// A deactivated assignee is shown, and must be replaced to save the item.
-	if d.Assignees, err = users.Members(ctx, db, assignees); err != nil {
+		Version: r.Version, Notes: r.Notes, CreatedBy: r.CreatedBy, CanDelete: mayDelete(caller, r.CreatedBy),
+		CanEdit: caller.Has(ItemsWrite)}
+	members, err := users.Members(ctx, db, assignees)
+	if err != nil {
 		return Detail{}, err
 	}
+	if d.People, err = activePeople(ctx, db); err != nil {
+		return Detail{}, err
+	}
+	for _, m := range members {
+		d.AssigneeIDs = append(d.AssigneeIDs, m.ID)
+		// A deactivated assignee stays ticked among the people, said to be deactivated, and must be unticked to save.
+		if !m.Active {
+			d.People = append(d.People, Choice{Value: m.ID, Label: m.Name + " (deactivated)"})
+		}
+	}
 	return d, nil
+}
+
+// activePeople is the team's active members by name: who an item may be assigned to now.
+func activePeople(ctx context.Context, db page.Querier) ([]Choice, error) {
+	members, err := users.ActiveMembers(ctx, db)
+	if err != nil {
+		return nil, err
+	}
+	people := make([]Choice, len(members))
+	for i, m := range members {
+		people[i] = Choice{Value: m.ID, Label: m.Name}
+	}
+	return people, nil
 }
 
 func mayDelete(caller *authn.Principal, author uuid.UUID) bool {

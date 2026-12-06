@@ -82,8 +82,7 @@ function bindOf(type: TypeShape, def: ComponentDef): BindAnnotation {
 }
 
 function records(container: string, of: TypeShape, def: ComponentDef): BindAnnotation {
-  const param = of.kind === "param" ? of.name : undefined;
-  return { container, fields: param === undefined ? [] : fieldsOf(param, def) };
+  return { container, fields: of.kind === "param" ? fieldsOf(of.name, def) : [] };
 }
 
 /** A non-generic type as JSON Schema: a one-of and a field's name are text, as the surface types read them. */

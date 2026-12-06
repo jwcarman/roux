@@ -8,9 +8,8 @@
     },
     {
       "id": "title",
-      "component": "Heading",
-      "text": "Today",
-      "level": 1
+      "component": "PageHeader",
+      "title": "Today"
     },
     {
       "id": "jobs",

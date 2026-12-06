@@ -26,9 +26,11 @@
       "assigneeNames": "text[]",
       "version": "integer",
       "notes": "text",
-      "assignees": "users.Member[]",
+      "assigneeIds": "id[]",
+      "people": "Choice[]",
       "createdBy": "id",
-      "canDelete": "boolean"
+      "canDelete": "boolean",
+      "canEdit": "boolean"
     },
     "ItemCounts": { "open": "integer", "overdue": "integer", "today": "integer", "anyOverdue": "boolean" },
     "Added": { "id": "id" },

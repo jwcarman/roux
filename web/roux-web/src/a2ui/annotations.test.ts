@@ -3,9 +3,12 @@ import { ROUX_VALUE_TYPES, valueSchemaOf } from "./annotations";
 import {
   array,
   bindable,
+  boolean,
   component,
   date,
   fieldOf,
+  integer,
+  list,
   literal,
   nullable,
   oneOf,
@@ -135,6 +138,47 @@ describe("valueSchemaOf", () => {
           size: { type: "string" },
         },
         required: ["note", "due", "size"],
+      },
+    });
+  });
+
+  it("types an optional bound type as the type it holds, and a bound field's name as text", () => {
+    const T = param("T");
+    const probe = component("Probe")
+      .generic(T)
+      .prop("note", bindable(optional(text)))
+      .prop("column", bindable(fieldOf(T)))
+      .describe("An optional text and a field's name.")
+      .build();
+    expect(valueSchemaOf(probe)?.binds).toEqual({ note: { type: "text" }, column: { type: "text" } });
+  });
+
+  it("types a bound list or array of a named record by no fields, whatever literal props name that record", () => {
+    const T = param("T");
+    const probe = component("Probe")
+      .generic(T)
+      .prop("page", bindable(list(record({ id: text }, "T"))))
+      .prop("rows", bindable(array(T)))
+      .prop("columns", literal(array(record({ field: fieldOf(T) }))))
+      .describe("A list of a record that happens to be named like the parameter.")
+      .build();
+    expect(valueSchemaOf(probe)?.binds?.page).toEqual({ container: "page", fields: [] });
+    expect(valueSchemaOf(probe)?.binds?.rows).toEqual({
+      container: "array",
+      fields: [{ name: "/columns/*/field", type: "text", nullable: true }],
+    });
+  });
+
+  it("types a bound record's integer and yes-or-no fields as they are", () => {
+    const probe = component("Probe")
+      .prop("value", bindable(record({ count: integer, done: boolean })))
+      .describe("An integer and a yes or no.")
+      .build();
+    expect(valueSchemaOf(probe)?.binds?.value).toEqual({
+      type: {
+        type: "object",
+        properties: { count: { type: "integer" }, done: { type: "boolean" } },
+        required: ["count", "done"],
       },
     });
   });

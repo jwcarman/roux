@@ -82,7 +82,7 @@ describe("Dialog", () => {
     expect(button("Correct times").className).not.toBe(button("Same").className);
   });
 
-  it("ends with its own Cancel, after its Form's submit", async () => {
+  it("puts its own Cancel in its Form's action row, before the submit", async () => {
     renderDialog();
     await open();
     const dialog = await screen.findByRole("dialog");
@@ -92,7 +92,9 @@ describe("Dialog", () => {
         .getAllByRole("button")
         .map((button) => button.textContent)
         .filter((text) => text === "Add customer" || text === "Cancel"),
-    ).toEqual(["Add customer", "Cancel"]);
+    ).toEqual(["Cancel", "Add customer"]);
+    const cancel = within(dialog).getByRole("button", { name: "Cancel" });
+    expect(cancel.parentElement).toContainElement(within(dialog).getByRole("button", { name: "Add customer" }));
     expect(within(dialog).getByRole("button", { name: "Cancel" })).toHaveAttribute("type", "button");
   });
 

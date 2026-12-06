@@ -1,4 +1,5 @@
-import { Heading, Stack, Text } from "@chakra-ui/react";
+import { Stack, Text } from "@chakra-ui/react";
+import { PageHeader } from "@jwcarman/roux-web/navigation";
 import { useShellTheme } from "@jwcarman/roux-web/theme";
 import { useSession } from "@jwcarman/roux-web/session";
 
@@ -12,9 +13,7 @@ export function Home() {
 
   return (
     <Stack gap="2">
-      <Heading as="h2" size="lg">
-        {profile ? `Welcome, ${profile.displayName}` : "Welcome"}
-      </Heading>
+      <PageHeader title={profile ? `Welcome, ${profile.displayName}` : "Welcome"} />
       <Text color="fg.muted">You're signed in to {appName}.</Text>
     </Stack>
   );

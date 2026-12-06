@@ -4,7 +4,7 @@ import { Box, Button, Flex, Grid, Stack, Text } from "@chakra-ui/react";
 import { format } from "date-fns";
 import { parseIsoDate } from "../dates/dates";
 import { CalendarItem, paletteOf, type CalendarItemOf } from "./CalendarItem";
-import { dayName, dayParts } from "./DayHeading";
+import { dayName, dayParts, Digits } from "./DayHeading";
 import { daysOf, rangeOf } from "./range";
 
 /** How many items a month cell shows before "+N more". */
@@ -104,13 +104,17 @@ function MonthCell({
       <Text
         textStyle="xs"
         fontWeight="semibold"
-        display="inline-block"
-        px="1.5"
+        display="inline-flex"
+        alignItems="center"
+        justifyContent="center"
+        minW="6"
+        h="6"
+        px="1"
         borderRadius="full"
         color={numberColor(isToday, outside)}
         bg={isToday ? "colorPalette.solid" : undefined}
       >
-        {dayParts(day).number}
+        <Digits>{dayParts(day).number}</Digits>
       </Text>
       {dots ? (
         items.length > 0 && (
