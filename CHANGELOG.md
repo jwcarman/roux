@@ -18,6 +18,8 @@ All notable changes to this project are documented in this file. The format foll
 - **A DataList sets its values flush right only when every item is money or a number** (a totals
   list); in a list that mixes amounts with other values, an amount stays beside its label.
 - **Today's day number in the calendar sits in a low pill**, centred on its digits.
+- **roux's test setup waits five seconds for what a test looks for** (`findBy...`, `waitFor`), not
+  Testing Library's one: a file's first page draws cold, which on a CI runner can take longer.
 - **A surface Dialog's Cancel sits in its Form's action row**, before the submit, on the right; the
   Dialog has no footer of its own.
 - **a2ui-chakra 0.5.0**: roux-web, the template and the examples take `@jwcarman/a2ui-chakra` and

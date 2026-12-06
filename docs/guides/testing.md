@@ -168,7 +168,9 @@ The app's setup file is one line, `src/testing/setup.ts`:
 import "@jwcarman/roux-web/testing/setup";
 ```
 
-and the test section of `vite.config.ts` lists it (import roux's setup from a file of the app's, not by
+(it also gives `findBy...` and `waitFor` five seconds instead of Testing Library's one: a file's first page
+draws cold, which on a busy CI runner can take longer than a second), and the test section of
+`vite.config.ts` lists it (import roux's setup from a file of the app's, not by
 its package name in `setupFiles`: so it shares the app's modules, and TypeScript sees jest-dom's
 matchers):
 

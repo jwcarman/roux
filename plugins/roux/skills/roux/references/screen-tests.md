@@ -27,7 +27,7 @@ Playwright suite. The Go tests are `tests.md`.
 ## Names (`@jwcarman/roux-web/testing`)
 
 - Setup: `src/testing/setup.ts` is `import "@jwcarman/roux-web/testing/setup";` (jest-dom, the fake
-  network, a fixed organization and day, the after-each checks).
+  network, a fixed organization and day, the after-each checks, a five-second `findBy...`/`waitFor`).
 - `server` (MSW, strict: an unanswered request fails the test), `listen()`, `settle(timeout)`,
   `checkAllAnswered()` (the setup runs these).
 - `renderWithProviders(ui, client?)`, `renderHookWithProviders(hook, client?, props?)`,

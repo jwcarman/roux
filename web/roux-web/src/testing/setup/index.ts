@@ -4,15 +4,20 @@
  * it shares the app's modules and brings jest-dom's matcher types. It adds jest-dom's matchers, starts the fake
  * network before the tests (a request no handler answers fails the test that sent it), sets the test
  * organization before each test, and after each waits for requests in flight, unmounts, drops the
- * test's handlers and checks every request was answered. It also gives jsdom what Chakra reaches for.
+ * test's handlers and checks every request was answered. It waits up to five seconds for what a test looks for, and
+ * gives jsdom what Chakra reaches for.
  */
 import "@testing-library/jest-dom/vitest";
-import { cleanup } from "@testing-library/react";
+import { cleanup, configure } from "@testing-library/react";
 import { afterAll, afterEach, beforeAll, beforeEach } from "vitest";
 import { setOrganization, testOrganization } from "../../organization/organization";
 import { checkAllAnswered, listen, server, settle, stop } from "../server";
 
 beforeAll(listen);
+
+// A file's first page draws cold (its modules load as it renders), which on a busy CI runner takes more than Testing
+// Library's one second; what a test waits for (findBy..., waitFor) gets five. A passing test waits only until it's there.
+configure({ asyncUtilTimeout: 5000 });
 
 // Every test starts in the same organization, on the same day; a test sets another with setOrganization.
 beforeEach(() => setOrganization(testOrganization()));
