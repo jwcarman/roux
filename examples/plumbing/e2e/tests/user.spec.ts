@@ -33,6 +33,7 @@ test("an invited user signs in by link, sees the directory, and cannot invite", 
   const dialog = await openDialog(page, "Invite user", "Invite a user");
   await dialog.getByLabel("Name").fill("Ada Lovelace");
   await dialog.getByLabel("Email").fill(user);
+  await dialog.getByLabel("Role").selectOption({ label: "Office" });
   await dialog.getByRole("button", { name: "Send invitation" }).click();
   await expect(
     page.getByRole("status").filter({ hasText: "Invitation sent" }),
@@ -55,8 +56,9 @@ test("an invited user signs in by link, sees the directory, and cannot invite", 
   const userContext = await browser.newContext();
   const userPage = await userContext.newPage();
   await openLink(userPage, link);
+  // The office starts on Users (app.json's start for the role).
   await expect(
-    userPage.getByRole("heading", { name: "Welcome, Ada Lovelace", level: 2 }),
+    userPage.getByRole("heading", { name: "Users", level: 2 }),
   ).toBeVisible();
 
   // A user sees the directory, with themselves in it, but no invite form.

@@ -29,6 +29,7 @@ test("an owner invites, deactivates and reactivates a user, with the history to 
   const dialog = await openDialog(page, "Invite user", "Invite a user");
   await dialog.getByLabel("Name").fill(name);
   await dialog.getByLabel("Email").fill(email);
+  await dialog.getByLabel("Role").selectOption({ label: "Office" });
   await dialog.getByRole("button", { name: "Send invitation" }).click();
   await expect(
     page.getByRole("status").filter({ hasText: "Invitation sent" }),
@@ -39,8 +40,9 @@ test("an owner invites, deactivates and reactivates a user, with the history to 
   const graceContext = await browser.newContext();
   const gracePage = await graceContext.newPage();
   await openLink(gracePage, await nextSignInLink(request, email, seen));
+  // The office starts on Users (app.json's start for the role).
   await expect(
-    gracePage.getByRole("heading", { name: `Welcome, ${name}`, level: 2 }),
+    gracePage.getByRole("heading", { name: "Users", level: 2 }),
   ).toBeVisible();
 
   // Her name in the directory leads to her page.
