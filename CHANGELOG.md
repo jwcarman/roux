@@ -6,6 +6,8 @@ All notable changes to this project are documented in this file. The format foll
 
 ## [Unreleased]
 
+## [0.18.0] - 2026-12-05
+
 ### Added
 
 - **`MultiSelect`** picks several of many for a list input: the chosen ones as chips, each with a
@@ -1309,7 +1311,8 @@ First release: the contracts every roux application shares, on both the Java and
 - Java 25 and Spring Boot 4.1.
 - React, Chakra UI and the TanStack libraries are peer dependencies of `@jwcarman/roux-web`.
 
-[Unreleased]: https://github.com/jwcarman/roux/compare/v0.17.0...HEAD
+[Unreleased]: https://github.com/jwcarman/roux/compare/v0.18.0...HEAD
+[0.18.0]: https://github.com/jwcarman/roux/releases/tag/v0.18.0
 [0.17.0]: https://github.com/jwcarman/roux/releases/tag/v0.17.0
 [0.16.0]: https://github.com/jwcarman/roux/releases/tag/v0.16.0
 [0.15.0]: https://github.com/jwcarman/roux/releases/tag/v0.15.0
