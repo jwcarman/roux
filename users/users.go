@@ -451,7 +451,7 @@ func (s Service) mayManage(ctx context.Context, tx pgx.Tx, id uuid.UUID) error {
 	if err != nil {
 		return err
 	}
-	if slices.ContainsFunc(roles, func(r authz.Role) bool { return r.Name == authz.RoleOwner }) {
+	if slices.ContainsFunc(roles, func(r authz.RoleRow) bool { return r.Name == authz.RoleOwner }) {
 		if !p.Has(UsersOwners) {
 			return problem.Forbidden()
 		}

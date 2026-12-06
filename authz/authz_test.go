@@ -32,10 +32,10 @@ func identity(t *testing.T, pool *pgxpool.Pool) uuid.UUID {
 	return id
 }
 
-func role(t *testing.T, pool *pgxpool.Pool, name string, perms ...string) authz.Role {
+func role(t *testing.T, pool *pgxpool.Pool, name string, perms ...string) authz.RoleRow {
 	t.Helper()
 	ctx := context.Background()
-	r := authz.Role{ID: uuid.New(), Name: name}
+	r := authz.RoleRow{ID: uuid.New(), Name: name}
 	if _, err := pool.Exec(ctx, `insert into roux_role (id, name) values ($1, $2)`, r.ID, name); err != nil {
 		t.Fatal(err)
 	}
@@ -76,7 +76,7 @@ func TestAccessIsTheRolesAndTheSortedUnionOfTheirPermissions(t *testing.T) {
 	}
 	a := role(t, pool, "a", "x.read", "z.use")
 	b := role(t, pool, "b", "x.read", "m.use")
-	for _, r := range []authz.Role{a, b} {
+	for _, r := range []authz.RoleRow{a, b} {
 		if err := authz.Assign(ctx, pool, id, r.ID); err != nil {
 			t.Fatal(err)
 		}

@@ -38,8 +38,8 @@ const (
 	Admin = "roux.admin"
 )
 
-// Role is a named set of permissions.
-type Role struct {
+// RoleRow is a role row (removed with the role tables).
+type RoleRow struct {
 	ID   uuid.UUID
 	Name string
 }
@@ -85,11 +85,11 @@ func (s Service) AccessOf(ctx context.Context, identityID uuid.UUID) (authn.Acce
 var _ authn.AccessFunc = Service{}.AccessOf
 
 // FindRole finds a role by name.
-func FindRole(ctx context.Context, db authn.DBTX, name string) (Role, bool, error) {
-	var r Role
+func FindRole(ctx context.Context, db authn.DBTX, name string) (RoleRow, bool, error) {
+	var r RoleRow
 	err := db.QueryRow(ctx, `select id, name from roux_role where name = $1`, name).Scan(&r.ID, &r.Name)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return Role{}, false, nil
+		return RoleRow{}, false, nil
 	}
 	return r, err == nil, err
 }
@@ -97,7 +97,7 @@ func FindRole(ctx context.Context, db authn.DBTX, name string) (Role, bool, erro
 // RolesOf returns the identity's roles, sorted by name.
 func RolesOf(ctx context.Context, db interface {
 	Query(ctx context.Context, sql string, args ...any) (pgx.Rows, error)
-}, identityID uuid.UUID) ([]Role, error) {
+}, identityID uuid.UUID) ([]RoleRow, error) {
 	rows, err := db.Query(ctx, `
 		select r.id, r.name from roux_identity_role ir
 		  join roux_role r on r.id = ir.role_id
@@ -105,8 +105,8 @@ func RolesOf(ctx context.Context, db interface {
 	if err != nil {
 		return nil, err
 	}
-	return pgx.CollectRows(rows, func(row pgx.CollectableRow) (Role, error) {
-		var r Role
+	return pgx.CollectRows(rows, func(row pgx.CollectableRow) (RoleRow, error) {
+		var r RoleRow
 		return r, row.Scan(&r.ID, &r.Name)
 	})
 }
