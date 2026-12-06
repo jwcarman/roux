@@ -143,7 +143,7 @@ asked for. Changing to the role they hold already does nothing and records nothi
 roux-web's `givableRoles(APP, me.permissions)` is the same list, for the pickers.
 
 `superadmin` is given by `POST /{id}/superadmin`, to someone who is already a user: invite them
-first, then make them one. It needs `users.superadmins` (no role grants it, so only a superadmin
+first, then make them one. It needs `users.superadmins` (no role may grant it, and `go tool roux check` refuses one that does, so only a superadmin
 holds it: whoever holds it can hand out everything) and a recent sign-in (within 10 minutes): a
 caller who signed in longer ago gets `401` and signs in again. It is recorded as
 `user.role_changed`, with the roles' names ("Team member" to "Owner").

@@ -26,6 +26,8 @@ All notable changes to this project are documented in this file. The format foll
   optional role.
 - **Breaking (tests):** `rouxtest.New` reads `app.json`; `rouxtest.Roles` and `rouxtest.CheckGrants`
   are gone. `users.ActiveMembersWith` and `users.MustBeActiveWith` take `k.Roles`.
+- **Breaking: `OIDC_SIGNUP_ROLE` is required** when a provider has a `signUp` rule, and startup
+  refuses one `app.json` does not declare or `superadmin`; a sign-up never takes a role by its place.
 - `go tool roux new surface` adds a list page's entry to `app.json`'s sidebar, and says to build the
   front end before generating, so the page is in `routeTree.gen.ts`.
 

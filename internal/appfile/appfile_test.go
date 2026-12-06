@@ -8,7 +8,7 @@ import (
 	"github.com/jwcarman/roux/authz"
 )
 
-var declared = []string{"customers.read", "jobs.read", "jobs.work", "theme.manage", "users.read"}
+var declared = []string{"customers.read", "jobs.read", "jobs.work", "theme.manage", "users.read", "users.superadmins"}
 
 var routes = []string{"/", "/dashboard", "/jobs", "/jobs/$jobId", "/today", "/users"}
 
@@ -122,6 +122,16 @@ func TestRefusals(t *testing.T) {
 			func(t *testing.T) string {
 				return edit(t, `"grants": ["users.read"]`, `"includes": ["plumber"], "grants": ["users.read"]`)
 			}},
+		{"superadmin-only permission granted", "superadmin-only", "roles[3].grants[1]", "users.superadmins",
+			func(t *testing.T) string {
+				return edit(t, `"grants": ["users.read"]`, `"grants": ["users.read", "users.superadmins"]`)
+			}},
+		{"no app name", "bad-app-name", "name", "1 to 60 characters",
+			func(t *testing.T) string { return edit(t, `"name": "Northside Plumbing",`, `"name": "  ",`) }},
+		{"app name too long", "bad-app-name", "name", "1 to 60 characters",
+			func(t *testing.T) string {
+				return edit(t, `"name": "Northside Plumbing",`, `"name": "`+strings.Repeat("N", 61)+`",`)
+			}},
 		{"empty role", "empty-role", "roles[3]", "grants",
 			func(t *testing.T) string { return edit(t, `"grants": ["users.read"], `, ``) }},
 		{"missing start", "missing-start", "roles[3].start", "start",
@@ -194,7 +204,7 @@ func TestResolveErrorListsEveryFinding(t *testing.T) {
 	if err == nil {
 		t.Fatal("Resolve accepted a bad app.json")
 	}
-	for _, want := range []string{"roles[2].grants[0]: ", "roles[2].includes[0]: "} {
+	for _, want := range []string{"roles[2].grants[0]: ", "roles[2].includes[0]: ", "app.gen.go is stale: run go tool roux generate"} {
 		if !strings.Contains(err.Error(), want) {
 			t.Errorf("error %q does not name %q", err, want)
 		}

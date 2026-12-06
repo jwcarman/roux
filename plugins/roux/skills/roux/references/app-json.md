@@ -18,6 +18,7 @@ code: `permissions.md`.
 
 - Every grant is in `app.json`: never SQL, never startup code. A permission no role grants is
   superadmin's alone (owner-only).
+- `users.superadmins` is in no role's `grants`: its holder can make themselves a superadmin (`go tool roux check` refuses it).
 - `superadmin` is roux's role: declare it with a `name` and a `start` only (no `grants`, no
   `includes`, included by none). It holds every permission the app declares. It is never given by an
   invitation.
@@ -43,7 +44,7 @@ code: `permissions.md`.
 - Go: `authz.SuperAdmin`; `Kit.Roles` (`authz.Roles`: `Holding`, `Find`, `Name`, `Permissions`,
   `All`). TypeScript: `navItemsFor`, `startFor`, `givableRoles`, `roleName` (`app-setup.md`).
 - Settings: `SUPERADMIN_EMAIL`, `SUPERADMIN_NAME` (the first superadmin, both or neither);
-  `APP_NAME` overrides `name`; `OIDC_SIGNUP_ROLE` (a role id; unset, the first after superadmin).
+  `APP_NAME` overrides `name`; `OIDC_SIGNUP_ROLE` (a role id, never superadmin; required when a provider has a `signUp` rule).
 
 ## Steps
 

@@ -142,7 +142,7 @@ Then `go tool roux generate` (it writes `app.gen.go` at the module root and
 **The settings.** `OWNER_EMAIL` and `OWNER_NAME` are `SUPERADMIN_EMAIL` and `SUPERADMIN_NAME`
 (`compose.yaml`, `scripts/dev.sh`, `e2e/run.sh`, and the e2e's `E2E_SUPERADMIN_*`).
 `INVITABLE_ROLES` is gone: the pickers offer every role but superadmin the inviter may give.
-`OIDC_SIGNUP_ROLE` is a role id; unset, the first role after superadmin.
+`OIDC_SIGNUP_ROLE` is a role id, never superadmin, and required when a provider has a `signUp` rule.
 
 **The template files.** From a fresh 0.19.0 app: `app.json`, `app.gen.go`, `cmd/server/main.go`,
 `cmd/server/modules.go`, `compose.yaml`, `Makefile`, `scripts/dev.sh`, `e2e/run.sh`,

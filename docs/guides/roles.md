@@ -133,7 +133,7 @@ app.json is right. Roles:
 Only superadmin holds: theme.manage, users.invite, users.manage, users.superadmins
 ```
 
-It refuses: an unknown key; a missing or misused `superadmin`; a duplicate or badly formed id; a
+It refuses: an unknown key; a `name` that is not 1 to 60 characters; a missing or misused `superadmin`; `users.superadmins` in any role's `grants` (whoever holds it can make themselves a superadmin); a duplicate or badly formed id; a
 grant naming a permission nobody declares; an `includes` naming an unknown role or making a cycle; a
 role granting nothing; a `start` the role cannot see; a sidebar `to` that is not a route (or is a
 record page), a duplicate label or `to`, an icon that is not Lucide's, a `permission` nobody

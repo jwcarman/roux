@@ -423,6 +423,9 @@ func TestSigningUpWithAProviderAccount(t *testing.T) {
 	if _, err := signUp("Eve", "superadmin"); err == nil {
 		t.Fatal("a sign-up made an owner")
 	}
+	if _, err := signUp("Eve", ""); err == nil {
+		t.Fatal("a sign-up with no role took one by its place in app.json")
+	}
 	var n int
 	if err := f.Pool.QueryRow(ctx, `select count(*) from roux_user where display_name = 'Eve'`).Scan(&n); err != nil {
 		t.Fatal(err)

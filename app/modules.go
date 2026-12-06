@@ -8,10 +8,12 @@ import (
 	"fmt"
 	"io/fs"
 	"log/slog"
+	"maps"
 	"net"
 	netmail "net/mail"
 	"net/url"
 	"os"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -535,7 +537,8 @@ func (o *OIDC) SignIn() authn.Method       { return o.Method }
 //	PUBLIC_URL           where browsers reach the app: each provider's callback is PUBLIC_URL/api/roux/auth/oidc/callback/{id}
 //	OIDC_SUCCESS_URL     where a sign-in lands (default /); OIDC_FAILURE_URL where failures and a pending
 //	                     sign-up land (default /signin); OIDC_LINK_URL where a requested link lands (default success)
-//	OIDC_SIGNUP_ROLE     the role a provider sign-up gets (default: the first role app.json declares after superadmin)
+//	OIDC_SIGNUP_ROLE     the app.json role id a provider sign-up gets; required when a provider has a "signUp"
+//	                     rule, so nobody gets a role by its place in app.json; never superadmin
 //
 // Sign-up is closed for any provider whose entry has no "signUp" rule.
 func OIDCFromEnv(email *EmailLink, members *Users) (*OIDC, error) {
@@ -551,7 +554,11 @@ func OIDCFromEnv(email *EmailLink, members *Users) (*OIDC, error) {
 	if err != nil {
 		return nil, err
 	}
-	role := os.Getenv("OIDC_SIGNUP_ROLE") // blank: users.Service.SignUp takes the first role
+	role := os.Getenv("OIDC_SIGNUP_ROLE")
+	if role == "" && slices.ContainsFunc(slices.Collect(maps.Values(rules)), func(r oidc.Rule) bool { return r.Open || r.Claim != "" }) {
+		return nil, fmt.Errorf("a provider in %s has a signUp rule: set OIDC_SIGNUP_ROLE to the app.json role id people who sign up get (never superadmin)", path)
+	}
+	members.signUpRole = role // checked against app.json when the users module mounts
 	m, err := oidc.New(oidc.Config{
 		Providers:  providers,
 		PublicURL:  publicURL(),
@@ -572,8 +579,9 @@ func OIDCFromEnv(email *EmailLink, members *Users) (*OIDC, error) {
 // Users is roux's own endpoints: the users directory, roles, the theme and the organization,
 // and the first owner.
 type Users struct {
-	email *EmailLink
-	svc   users.Service
+	email      *EmailLink
+	svc        users.Service
+	signUpRole string // OIDC_SIGNUP_ROLE, set by OIDCFromEnv
 }
 
 func (*Users) Name() string { return "users" }
@@ -606,6 +614,9 @@ func (u *Users) Mount(_ context.Context, k *Kit) error {
 	if u.email == nil {
 		return errors.New("the users module needs email sign-in: pass UsersFromEnv the module EmailLinkFromEnv made")
 	}
+	if err := signUpRoleGivable(u.signUpRole, k.Roles); err != nil {
+		return err
+	}
 	calendar, err := organization.NewCalendar(Getenv("ORG_TIME_ZONE", "UTC"), Getenv("ORG_LOCALE", "en-US"), time.Now)
 	if err != nil {
 		return err
@@ -633,6 +644,23 @@ func (u *Users) Mount(_ context.Context, k *Kit) error {
 	k.ShellTheme = themes.Shell
 	k.Organization = calendar.Context
 	return nil
+}
+
+// signUpRoleGivable refuses an OIDC_SIGNUP_ROLE app.json does not declare, and superadmin, at
+// startup rather than at the first sign-up. Blank is no sign-up role (OIDCFromEnv requires one
+// when a provider lets people sign up).
+func signUpRoleGivable(role string, roles authz.Roles) error {
+	if _, found := roles.Find(role); role == "" || (found && role != authz.SuperAdmin) {
+		return nil
+	}
+	var ids []string
+	for _, r := range roles.All() {
+		if r.ID != authz.SuperAdmin {
+			ids = append(ids, r.ID)
+		}
+	}
+	return fmt.Errorf("OIDC_SIGNUP_ROLE %q is not a role a sign-up may get: set it to one of %s (app.json's ids; never superadmin)",
+		role, strings.Join(ids, ", "))
 }
 
 // Start makes the first superadmin, when no one active is one. With none and no SUPERADMIN_EMAIL,

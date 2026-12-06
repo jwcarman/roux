@@ -313,13 +313,43 @@ func TestProviderSignInNeedsEmailAndUsers(t *testing.T) {
 func TestProviderSignIn(t *testing.T) {
 	providers(t, keycloak)
 	e := emailLink(t)
-	t.Setenv("INVITABLE_ROLES", "MEMBER, LEAD")
+	t.Setenv("OIDC_SIGNUP_ROLE", "user")
 	o, err := app.OIDCFromEnv(e, app.UsersFromEnv(e))
 	if err != nil || o == nil {
 		t.Fatalf("%v %v", o, err)
 	}
 	if o.Name() != "oidc" || len(o.Migrations()) != 1 || o.SignIn() == nil {
 		t.Fatalf("%s %d %v", o.Name(), len(o.Migrations()), o.SignIn())
+	}
+}
+
+func TestProviderSignUpNeedsARoleNamed(t *testing.T) {
+	providers(t, keycloak)
+	e := emailLink(t)
+	t.Setenv("OIDC_SIGNUP_ROLE", "")
+	_, err := app.OIDCFromEnv(e, app.UsersFromEnv(e))
+	wantError(t, err, "OIDC_SIGNUP_ROLE", "signUp")
+
+	// No provider lets anyone sign up: no role is needed.
+	providers(t, strings.Replace(keycloak, `, "signUp": {"open": true}`, "", 1))
+	if _, err := app.OIDCFromEnv(e, app.UsersFromEnv(e)); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestProviderSignUpRoleMustBeGivable(t *testing.T) {
+	providers(t, keycloak)
+	for _, role := range []string{"superadmin", "nobody"} {
+		t.Run(role, func(t *testing.T) {
+			e := emailLink(t)
+			t.Setenv("OIDC_SIGNUP_ROLE", role)
+			u := app.UsersFromEnv(e)
+			if _, err := app.OIDCFromEnv(e, u); err != nil {
+				t.Fatal(err)
+			}
+			err := u.Mount(context.Background(), kit())
+			wantError(t, err, "OIDC_SIGNUP_ROLE", `"`+role+`"`, "user")
+		})
 	}
 }
 
@@ -330,6 +360,7 @@ func TestProviderSignInRefusesWhatItCannotUse(t *testing.T) {
 	wantError(t, err, "missing.json")
 
 	providers(t, keycloak)
+	t.Setenv("OIDC_SIGNUP_ROLE", "user")
 	t.Setenv("PUBLIC_URL", "not a url")
 	_, err = app.OIDCFromEnv(e, app.UsersFromEnv(e))
 	wantError(t, err, "PublicURL")

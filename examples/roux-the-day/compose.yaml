@@ -49,7 +49,7 @@ services:
   # A local OpenID Connect provider for provider sign-in: `docker compose --profile oidc up -d`.
   # Realm "roux-app" (users alice/alice and bob/bob) at http://localhost:8180, admin console admin/admin.
   # Run the server with
-  #   KEYCLOAK_CLIENT_SECRET=roux-app-dev-secret OIDC_PROVIDERS_FILE=deploy/oidc-providers.dev.json go run ./cmd/server
+  #   KEYCLOAK_CLIENT_SECRET=roux-app-dev-secret OIDC_PROVIDERS_FILE=deploy/oidc-providers.dev.json OIDC_SIGNUP_ROLE=user go run ./cmd/server
   keycloak:
     profiles: ["oidc"]
     image: quay.io/keycloak/keycloak:26.0.8

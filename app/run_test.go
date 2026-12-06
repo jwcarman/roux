@@ -233,11 +233,10 @@ func TestRunRefusesInvalidLook(t *testing.T) {
 func TestRunNamesABadAppNameNotTheLook(t *testing.T) {
 	t.Setenv("ADDR", freeAddr(t))
 	t.Setenv("DATABASE_URL", "")
-	t.Setenv("APP_NAME", "")
-	nameless := app.AppJSON{File: []byte(strings.Replace(string(acme.File), `"Acme"`, `""`, 1)), Permissions: acme.Permissions}
-	err := app.Run(context.Background(), app.Config{Name: "acme", AppJSON: nameless, Modules: noModules})
+	t.Setenv("APP_NAME", strings.Repeat("A", 61)) // app.json's name is checked with the file; APP_NAME here
+	err := app.Run(context.Background(), app.Config{Name: "acme", AppJSON: acme, Modules: noModules})
 	if err == nil || !strings.Contains(err.Error(), "APP_NAME") || !strings.Contains(err.Error(), "1 to 60") || strings.Contains(err.Error(), "Config.Look") {
-		t.Fatalf("an empty app name: %v", err)
+		t.Fatalf("a long app name: %v", err)
 	}
 }
 

@@ -673,12 +673,9 @@ func (s Service) BootstrapSuperAdmin(ctx context.Context, email, name string) (c
 
 // SignUp makes the identity a user, in the transaction that creates it (provider sign-up):
 // the name the person saw at the provider, the role, and the record that they signed up.
-// A blank role is the first app.json declares after superadmin. The name is trimmed and
-// shortened to fit; a blank one becomes "New user".
+// The role is OIDC_SIGNUP_ROLE: one app.json declares, never superadmin, never blank. The name is
+// trimmed and shortened to fit; a blank one becomes "New user".
 func (s Service) SignUp(ctx context.Context, tx pgx.Tx, id uuid.UUID, name, role string) error {
-	if role == "" {
-		role = s.firstRole()
-	}
 	if err := s.givable(role); err != nil {
 		return fmt.Errorf("users: OIDC_SIGNUP_ROLE %q: %w", role, err)
 	}
@@ -699,15 +696,4 @@ func (s Service) SignUp(ctx context.Context, tx pgx.Tx, id uuid.UUID, name, role
 		return err
 	}
 	return activity.Append(ctx, tx, now, id, UserSignedUp{Name: name})
-}
-
-// firstRole is the first role app.json declares after superadmin: what a provider sign-up gets
-// unless OIDC_SIGNUP_ROLE says otherwise.
-func (s Service) firstRole() string {
-	for _, r := range s.Roles.All() {
-		if r.ID != authz.SuperAdmin {
-			return r.ID
-		}
-	}
-	return ""
 }

@@ -5,9 +5,14 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/jwcarman/roux/authz"
 )
+
+// superAdminOnly is the permission no role may be granted: whoever holds it can make themselves a
+// superadmin, so granting it to a role would hand that role every permission.
+const superAdminOnly = "users.superadmins"
 
 var (
 	roleID   = regexp.MustCompile(`^[a-z][a-z0-9-]*$`)
@@ -18,6 +23,9 @@ var (
 // contracts') and its routes (FileRoutesByTo). routes == nil skips the checks that need them.
 func Check(f File, permissions, routes []string) []Finding {
 	c := checker{f: f, permissions: permissions, routes: routes, byID: map[string]RoleDecl{}}
+	if n := utf8.RuneCountInString(strings.TrimSpace(f.Name)); n < 1 || n > 60 {
+		c.add("bad-app-name", "name", "the app's name must be 1 to 60 characters: name it what people see (\"Northside Plumbing\")")
+	}
 	c.roles()
 	c.nav()
 	c.starts()
@@ -64,6 +72,11 @@ func (c *checker) roles() {
 			c.add("empty-role", at, "%s holds nothing: give it grants, or includes naming roles it holds everything of", r.ID)
 		}
 		for j, p := range r.Grants {
+			if p == superAdminOnly {
+				c.add("superadmin-only", fmt.Sprintf("%s.grants[%d]", at, j),
+					"%s makes superadmins, who hold every permission, so only superadmin holds it: remove it from %s's grants", p, r.ID)
+				continue
+			}
 			if !slices.Contains(c.permissions, p) {
 				c.add("unknown-permission", fmt.Sprintf("%s.grants[%d]", at, j),
 					"%q is not a declared permission: grant one of %s", p, strings.Join(c.permissions, ", "))

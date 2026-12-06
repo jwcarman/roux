@@ -161,6 +161,7 @@ func Resolve(data []byte, permissions []string) (File, authz.Roles, error) {
 		for _, finding := range findings {
 			b.WriteString("\n  " + finding.String())
 		}
+		b.WriteString("\nIf go tool roux check passes, app.gen.go is stale: run go tool roux generate.")
 		return File{}, authz.Roles{}, errors.New(b.String())
 	}
 	return f, authz.NewRoles(Flatten(f, permissions)), nil

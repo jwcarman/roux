@@ -11,7 +11,8 @@
         "jobs.read",
         "jobs.work",
         "theme.manage",
-        "users.read"
+        "users.read",
+        "users.superadmins"
       ]
     },
     {
@@ -79,6 +80,12 @@
         "manager",
         "plumber",
         "user"
+      ]
+    },
+    {
+      "name": "users.superadmins",
+      "roles": [
+        "superadmin"
       ]
     }
   ],
