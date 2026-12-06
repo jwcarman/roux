@@ -150,7 +150,9 @@ func (h *Host) credentialCounts(ctx context.Context, db DBTX, identityID uuid.UU
 
 // meResponse is roux's GET /api/roux/auth/me answer, with roux's names and its nulls kept.
 type meResponse struct {
-	IdentityID        string           `json:"identityId"`
+	IdentityID string `json:"identityId"`
+	// Role is the id of the role held (app.json's), null with none: where the app opens for them.
+	Role              *string          `json:"role"`
 	Permissions       []string         `json:"permissions"`
 	SignInMethod      *string          `json:"signInMethod"`
 	RecentSignInUntil *string          `json:"recentSignInUntil"`
@@ -171,8 +173,13 @@ func (h *Host) me(w http.ResponseWriter, r *http.Request) error {
 	}
 	method := p.Method
 	until := p.SignedInAt.Add(h.recentSignIn).UTC().Format(time.RFC3339Nano)
+	var role *string
+	if len(p.Roles) > 0 {
+		role = &p.Roles[0]
+	}
 	return api.JSON(w, http.StatusOK, meResponse{
 		IdentityID:        p.IdentityID.String(),
+		Role:              role,
 		Permissions:       p.Permissions,
 		SignInMethod:      &method,
 		RecentSignInUntil: &until,

@@ -3,11 +3,10 @@
 // as any of them. It builds on authntest (whose Env it embeds: Pool, Mux, Host, Clock,
 // SignedIn, Browser), adding what every app needs and would otherwise write itself.
 //
-//	a := rouxtest.New(t, rouxtest.Roles("USER"), cqrs.Module{}, items.Module{})
-//	a.Role("USER", items.ItemsRead, items.ItemsWrite)
+//	a := rouxtest.New(t, cqrs.Module{}, items.Module{}) // the roles are the app's app.json's
 //	items.Register(a.Kit(), items.Service{Pool: a.Pool, Clock: a.Clock.Now})
 //	a.Serve()
-//	ada := a.Person("Ada Lovelace", "USER")
+//	ada := a.Person("Ada Lovelace", "user")
 //	a.SignedIn(ada).Post("/api/items", body).Want(t, 201, "Ada adds an item")
 package rouxtest
 
@@ -15,10 +14,11 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
-	"testing/fstest"
 	"time"
 
 	"github.com/google/uuid"
@@ -30,6 +30,8 @@ import (
 	"github.com/jwcarman/roux/authn/authntest"
 	"github.com/jwcarman/roux/authn/emaillink"
 	"github.com/jwcarman/roux/authz"
+	"github.com/jwcarman/roux/internal/appfile"
+	"github.com/jwcarman/roux/internal/contract"
 	"github.com/jwcarman/roux/links"
 	"github.com/jwcarman/roux/mail"
 	"github.com/jwcarman/roux/organization"
@@ -42,15 +44,20 @@ import (
 // App is an application's features under test. The clock starts at 2026-11-24 12:00 UTC.
 type App struct {
 	*authntest.Env
-	box    *outbox.Outbox
-	inbox  *outbox.Inbox
-	mailer *mail.Mailer
-	texter *sms.Texter
+	// roles is the roles people may hold: the app's app.json's, or Role's in roux's own tests.
+	roles   []authz.Role
+	appJSON bool
+	box     *outbox.Outbox
+	inbox   *outbox.Inbox
+	mailer  *mail.Mailer
+	texter  *sms.Texter
 }
 
 // New is a database of the test's own with roux's tables (identities, roles, sign-in by email, users,
 // the activity log, links, the outbox) and the migrations of the modules given, as an app lists them:
-// rouxtest.Roles for the app's roles, cqrs.Module{}, the feature's Module{}. It is a copy of a template
+// cqrs.Module{}, the feature's Module{}. The roles are the app's own: app.json beside the nearest
+// go.mod, with the permissions roux and the app's contract files declare. Where there is none (roux's
+// own tests) there is only superadmin, named Owner; add roles with Role. It is a copy of a template
 // migrated once per set of migrations (pgtest.Pool), so a test costs milliseconds, not a migration run. Add roles, register the
 // routes on Kit(), then call Serve. The outbox delivers to the inbox, as in development: Emails and Texts
 // read it.
@@ -83,7 +90,47 @@ func New(t *testing.T, modules ...app.Migrator) *App {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return &App{Env: env, box: box, inbox: inbox, mailer: mailer, texter: texter}
+	a := &App{Env: env, box: box, inbox: inbox, mailer: mailer, texter: texter}
+	dir, err := os.Getwd()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if a.roles, a.appJSON, err = appRoles(dir); err != nil {
+		t.Fatalf("rouxtest: %v", err)
+	}
+	env.Declare(a.roles...)
+	return a
+}
+
+// appRoles is the roles of the app whose module holds dir (app.json beside the nearest go.mod),
+// and true; or, with no app.json, superadmin alone, holding roux's permissions, and false.
+func appRoles(dir string) ([]authz.Role, bool, error) {
+	root, err := contract.ModuleRoot(dir)
+	if err != nil {
+		return nil, false, err
+	}
+	data, err := os.ReadFile(filepath.Join(root, "app.json"))
+	if errors.Is(err, os.ErrNotExist) {
+		return []authz.Role{{ID: authz.SuperAdmin, Name: "Owner", Permissions: slices.Sorted(slices.Values(app.RouxPermissions())), Start: "/"}}, false, nil
+	}
+	if err != nil {
+		return nil, false, err
+	}
+	set, err := contract.Load(root)
+	if err != nil {
+		return nil, false, fmt.Errorf("the contract files: %w", err)
+	}
+	permissions := app.RouxPermissions()
+	for _, f := range set.Features {
+		for _, p := range f.Permissions {
+			permissions = append(permissions, p.Name)
+		}
+	}
+	_, roles, err := appfile.Resolve(data, permissions)
+	if err != nil {
+		return nil, false, err
+	}
+	return roles.All(), true, nil
 }
 
 // Kit is what an application's modules mount their routes on (Kit.Handle and the rest). Its organization
@@ -94,7 +141,7 @@ func (a *App) Kit() *app.Kit {
 	if err != nil {
 		a.T.Fatal(err)
 	}
-	return &app.Kit{Mux: a.Mux, Host: a.Host, Pool: a.Pool, AppName: testAppName,
+	return &app.Kit{Mux: a.Mux, Host: a.Host, Pool: a.Pool, AppName: testAppName, Roles: authz.NewRoles(a.roles),
 		Organization: calendar.WithCurrency("USD").Context, Outbox: a.box, Mail: a.mailer, SMS: a.texter}
 }
 
@@ -235,22 +282,49 @@ func (a *App) TextIn(from, body string) {
 	}
 }
 
-// Role makes a role, if there is none of that name, and grants it the permissions. OWNER exists
-// already and holds every permission.
-func (a *App) Role(name string, permissions ...string) {
+// Role declares a role holding the permissions, for roux's own tests, which have no app.json;
+// superadmin holds them too. In an app, whose roles are its app.json's, it fails the test: use
+// one of those.
+func (a *App) Role(id string, permissions ...string) {
 	a.T.Helper()
-	ctx := context.Background()
-	if _, err := a.Pool.Exec(ctx, `insert into roux_role (id, name) values ($1, $2) on conflict (name) do nothing`, uuid.New(), name); err != nil {
-		a.T.Fatal(err)
+	if err := a.mayDeclare(); err != nil {
+		a.T.Fatalf("rouxtest: %v", err)
 	}
-	for _, p := range permissions {
-		if _, err := a.Pool.Exec(ctx, `
-			insert into roux_role_permission (role_id, permission)
-			select id, $2 from roux_role where name = $1
-			on conflict do nothing`, name, p); err != nil {
-			a.T.Fatal(err)
-		}
+	held := slices.Sorted(slices.Values(permissions))
+	role := authz.Role{ID: id, Name: id, Permissions: held, Start: "/"}
+	if i := slices.IndexFunc(a.roles, func(r authz.Role) bool { return r.ID == id }); i >= 0 {
+		a.roles[i] = role
+	} else {
+		a.roles = append(a.roles, role)
 	}
+	super := &a.roles[0]
+	super.Permissions = slices.Compact(slices.Sorted(slices.Values(append(slices.Clone(super.Permissions), held...))))
+	a.Declare(a.roles...)
+}
+
+// mayDeclare refuses Role in an app: its roles are its app.json's.
+func (a *App) mayDeclare() error {
+	if a.appJSON {
+		return fmt.Errorf("this app declares its roles in app.json: use one of %s", strings.Join(a.ids(), ", "))
+	}
+	return nil
+}
+
+// declared refuses a role that is not one of the roles.
+func (a *App) declared(role string) error {
+	if !slices.ContainsFunc(a.roles, func(r authz.Role) bool { return r.ID == role }) {
+		return fmt.Errorf("no role %q: use one of %s", role, strings.Join(a.ids(), ", "))
+	}
+	return nil
+}
+
+// ids is the declared role ids.
+func (a *App) ids() []string {
+	ids := make([]string, len(a.roles))
+	for i, r := range a.roles {
+		ids[i] = r.ID
+	}
+	return ids
 }
 
 // Person adds an active member of the team, named name, in the role, and returns their id. They
@@ -265,11 +339,10 @@ func (a *App) Person(name, role string) uuid.UUID {
 	if _, err := a.Pool.Exec(ctx, `insert into roux_user (id, version, display_name) values ($1, 0, $2)`, id, name); err != nil {
 		a.T.Fatal(err)
 	}
-	r, found, err := authz.FindRole(ctx, a.Pool, role)
-	if err != nil || !found {
-		a.T.Fatalf("rouxtest: no role %s (make it with Role): %v", role, err)
+	if err := a.declared(role); err != nil {
+		a.T.Fatalf("rouxtest: %v", err)
 	}
-	if err := authz.Assign(ctx, a.Pool, id, r.ID); err != nil {
+	if err := authz.Give(ctx, a.Pool, id, role); err != nil {
 		a.T.Fatal(err)
 	}
 	return id
@@ -297,24 +370,6 @@ func (a *App) Serve() *App {
 	a.Env.Serve()
 	return a
 }
-
-// Roles is the app's own roles as the migration its cmd/server runs makes them ("app-roles", after
-// roux's users), for New: a feature's migration that grants to a role (After "app-roles") then runs after
-// it, and both are in the template every test copies. Grant the roles permissions with Role.
-func Roles(names ...string) app.Migrator {
-	var sql strings.Builder
-	for _, name := range names {
-		fmt.Fprintf(&sql, "insert into roux_role (id, name) values (gen_random_uuid(), '%s') on conflict (name) do nothing;\n",
-			strings.ReplaceAll(name, "'", "''"))
-	}
-	return migrations{{Name: "app-roles", Dir: ".", After: []string{"roux-users"},
-		FS: fstest.MapFS{"001_roles.sql": {Data: []byte(sql.String())}}}}
-}
-
-// migrations is migrations of no module, given to New.
-type migrations []pgdb.Migration
-
-func (m migrations) Migrations() []pgdb.Migration { return m }
 
 // Migrate applies migrations known only once the kit exists (an app's modules, built from a.Kit()); a
 // feature's test passes its migrations to New, where the template holds them.

@@ -11,12 +11,11 @@ import (
 
 	"github.com/jwcarman/roux/activity"
 	"github.com/jwcarman/roux/authn/authntest"
-	"github.com/jwcarman/roux/authz"
 )
 
-// What OWNER holds in this environment: roux's identity permissions and users.*
+// What superadmin holds in this environment (testRoles): every permission declared
 // (the theme's migration is not part of it).
-const ownerPermissions = "roux.admin users.invite users.manage users.owners users.read"
+const ownerPermissions = "jobs.read jobs.work users.invite users.manage users.read users.superadmins"
 
 func permissionsOf(t *testing.T, b *authntest.Browser) string {
 	t.Helper()
@@ -47,7 +46,7 @@ func descriptions(t *testing.T, b *authntest.Browser, id uuid.UUID) []string {
 
 func TestRenamingSomeone(t *testing.T) {
 	f := setup(t)
-	ada := f.person("Ada Lovelace", "ada@example.test", "USER")
+	ada := f.person("Ada Lovelace", "ada@example.test", "user")
 	owner := f.SignedIn(f.owner)
 	path := "/api/roux/users/" + ada.String() + "/name"
 
@@ -65,28 +64,9 @@ func TestRenamingSomeone(t *testing.T) {
 	owner.Put("/api/roux/users/"+uuid.NewString()+"/name", map[string]any{"displayName": "X", "version": 0}).Want(t, 404, "unknown")
 }
 
-func TestChangingTheRoleOfSomeoneWithTwoLeavesOnlyTheOneGiven(t *testing.T) {
-	f := setup(t)
-	ada := f.person("Ada", "ada@example.test", "USER")
-	coach, found, err := authz.FindRole(context.Background(), f.Pool, "COACH")
-	if err != nil || !found {
-		t.Fatalf("COACH: %v %v", found, err)
-	}
-	if err := authz.Assign(context.Background(), f.Pool, ada, coach.ID); err != nil {
-		t.Fatal(err)
-	}
-	r := f.SignedIn(f.owner).Put("/api/roux/users/"+ada.String()+"/role", map[string]string{"role": "COACH"})
-	if r.StatusCode != 200 || f.count(`select count(*) from roux_identity_role where identity_id = $1`, ada) != 1 {
-		t.Fatalf("%d %s", r.StatusCode, r.Body)
-	}
-	if f.count(`select count(*) from roux_identity_role where identity_id = $1 and role_id = $2`, ada, coach.ID) != 1 {
-		t.Fatal("the role given is the one held")
-	}
-}
-
 func TestARenameNeedsTheVersionItIsMadeFrom(t *testing.T) {
 	f := setup(t)
-	ada := f.person("Ada Lovelace", "ada@example.test", "USER")
+	ada := f.person("Ada Lovelace", "ada@example.test", "user")
 	owner := f.SignedIn(f.owner)
 	r := owner.Put("/api/roux/users/"+ada.String()+"/name", map[string]any{"displayName": "Ada King"})
 	if got := errorsOf(t, r); r.StatusCode != 400 || got["version"] != "Must not be empty" {
@@ -104,7 +84,7 @@ func TestListingUsersByARoleThatDoesNotExistIsRefused(t *testing.T) {
 
 func TestOnlyOneOfTwoRenamesFromTheSameVersionWins(t *testing.T) {
 	f := setup(t)
-	ada := f.person("Ada", "ada@example.test", "USER")
+	ada := f.person("Ada", "ada@example.test", "user")
 	a, b := f.SignedIn(f.owner), f.SignedIn(f.manager("Hr", "hr@example.test"))
 	a.Get("/api/roux/users/me")
 	b.Get("/api/roux/users/me")
@@ -141,57 +121,60 @@ func TestOnlyOneOfTwoRenamesFromTheSameVersionWins(t *testing.T) {
 
 func TestChangingARole(t *testing.T) {
 	f := setup(t)
-	ada := f.person("Ada", "ada@example.test", "USER")
+	ada := f.person("Ada", "ada@example.test", "user")
 	owner := f.SignedIn(f.owner)
 	path := "/api/roux/users/" + ada.String() + "/role"
 
-	r := owner.Put(path, map[string]string{"role": "COACH"})
-	if d := r.JSON(t); r.StatusCode != 200 || d["role"] != "COACH" {
+	r := owner.Put(path, map[string]string{"role": "coach"})
+	if d := r.JSON(t); r.StatusCode != 200 || d["role"] != "coach" {
 		t.Fatalf("%d %s", r.StatusCode, r.Body)
 	}
-	if got := descriptions(t, owner, ada); len(got) != 1 || got[0] != "Role changed from USER to COACH" {
+	if got := descriptions(t, owner, ada); len(got) != 1 || got[0] != "Role changed from Team member to Coach" {
 		t.Fatalf("history: %v", got)
 	}
 	// Giving the role someone already has changes nothing and records nothing.
-	if r := owner.Put(path, map[string]string{"role": "COACH"}); r.StatusCode != 200 || len(descriptions(t, owner, ada)) != 1 {
+	if r := owner.Put(path, map[string]string{"role": "coach"}); r.StatusCode != 200 || len(descriptions(t, owner, ada)) != 1 {
 		t.Fatalf("same role: %d", r.StatusCode)
 	}
 	if f.count(`select count(*) from roux_identity_role where identity_id = $1`, ada) != 1 {
 		t.Fatal("a user holds exactly one role")
 	}
 
-	for _, role := range []string{"OWNER", "NOPE"} { // never invitable
-		if got := errorsOf(t, owner.Put(path, map[string]string{"role": role})); got["role"] != "That role cannot be given" {
+	for role, says := range map[string]string{ // superadmin only from Make Owner; NOPE is no role
+		"superadmin": "Owner is given only from a person's page",
+		"NOPE":       "No such role: choose one of user, coach, hr, lead, plumber, apprentice",
+	} {
+		if got := errorsOf(t, owner.Put(path, map[string]string{"role": role})); got["role"] != says {
 			t.Fatalf("%s: %v", role, got)
 		}
 	}
 	if got := errorsOf(t, owner.Put(path, map[string]string{})); got["role"] != "Must not be blank" {
 		t.Fatalf("blank: %v", got)
 	}
-	owner.Put("/api/roux/users/"+uuid.NewString()+"/role", map[string]string{"role": "COACH"}).Want(t, 404, "unknown")
+	owner.Put("/api/roux/users/"+uuid.NewString()+"/role", map[string]string{"role": "coach"}).Want(t, 404, "unknown")
 }
 
 func TestMakingAnOwnerNeedsAFreshSignIn(t *testing.T) {
 	f := setup(t)
-	ada := f.person("Ada", "ada@example.test", "USER")
+	ada := f.person("Ada", "ada@example.test", "user")
 	owner := f.SignedIn(f.owner)
-	path := "/api/roux/users/" + ada.String() + "/owner"
+	path := "/api/roux/users/" + ada.String() + "/superadmin"
 
 	f.Clock.Advance(11 * time.Minute) // still signed in (30 minutes idle), no longer recently
 	r := owner.Post(path, nil)
 	if body := r.JSON(t); r.StatusCode != 401 || body["type"] != "urn:roux:error:reauthentication-required" || body["detail"] != "Sign in again to continue" {
 		t.Fatalf("stale sign-in: %d %s", r.StatusCode, r.Body)
 	}
-	if detailAt(t, owner, ada)["role"] != "USER" {
+	if detailAt(t, owner, ada)["role"] != "user" {
 		t.Fatal("a refused request changed the role")
 	}
 
 	fresh := f.SignedIn(f.owner)
 	r = fresh.Post(path, nil)
-	if d := r.JSON(t); r.StatusCode != 200 || d["role"] != "OWNER" {
+	if d := r.JSON(t); r.StatusCode != 200 || d["role"] != "superadmin" {
 		t.Fatalf("fresh: %d %s", r.StatusCode, r.Body)
 	}
-	if got := descriptions(t, fresh, ada); len(got) != 1 || got[0] != "Role changed from USER to OWNER" {
+	if got := descriptions(t, fresh, ada); len(got) != 1 || got[0] != "Role changed from Team member to Owner" {
 		t.Fatalf("history: %v", got)
 	}
 	if got := permissionsOf(t, f.SignedIn(ada)); got != ownerPermissions {
@@ -206,7 +189,7 @@ func TestYouCannotDeactivateYourself(t *testing.T) {
 
 func TestDeactivatingAndReactivating(t *testing.T) {
 	f := setup(t)
-	ada := f.person("Ada", "ada@example.test", "USER")
+	ada := f.person("Ada", "ada@example.test", "user")
 	owner := f.SignedIn(f.owner)
 	adaBrowser := f.SignedIn(ada)
 	adaBrowser.Get("/api/roux/users/me").Want(t, 200, "Ada signs in")
@@ -243,7 +226,7 @@ func TestDeactivatingAndReactivating(t *testing.T) {
 
 func TestDeactivatingEndsEverySessionThereAndThen(t *testing.T) {
 	f := setup(t)
-	ada := f.person("Ada", "ada@example.test", "USER")
+	ada := f.person("Ada", "ada@example.test", "user")
 	owner := f.SignedIn(f.owner)
 	adaBrowser := f.SignedIn(ada)
 	path := "/api/roux/users/" + ada.String()
@@ -255,7 +238,7 @@ func TestDeactivatingEndsEverySessionThereAndThen(t *testing.T) {
 
 func TestSigningSomeoneOutEverywhere(t *testing.T) {
 	f := setup(t)
-	ada := f.person("Ada", "ada@example.test", "USER")
+	ada := f.person("Ada", "ada@example.test", "user")
 	phone, laptop := f.SignedIn(ada), f.SignedIn(ada)
 	owner := f.SignedIn(f.owner)
 
@@ -281,16 +264,16 @@ func TestTheLastAdministratorStays(t *testing.T) {
 	// Deactivating the only administrator, or taking their role away, is refused with roux's last-admin.
 	for name, r := range map[string]authntest.Reply{
 		"deactivate": hr.Post(path+"/deactivate", nil),
-		"demote":     hr.Put(path+"/role", map[string]string{"role": "USER"}),
+		"demote":     hr.Put(path+"/role", map[string]string{"role": "user"}),
 	} {
 		body := r.JSON(t)
 		if r.StatusCode != 409 || body["type"] != "urn:roux:error:last-admin" || body["code"] != "last-admin" ||
-			body["detail"] != "The team needs someone active who can manage people" {
+			body["detail"] != "The last Owner can't be removed" {
 			t.Errorf("%s: %d %s", name, r.StatusCode, r.Body)
 		}
 	}
 	d := detailAt(t, hr, f.owner)
-	if d["status"] != "ACTIVE" || d["role"] != "OWNER" {
+	if d["status"] != "ACTIVE" || d["role"] != "superadmin" {
 		t.Fatalf("the refused changes must leave no trace: %v", d)
 	}
 	if got := descriptions(t, hr, f.owner); len(got) != 0 {
@@ -299,7 +282,7 @@ func TestTheLastAdministratorStays(t *testing.T) {
 
 	// With a second administrator, the first can go.
 	second := f.person("Second Owner", "second@example.test", "")
-	f.SignedIn(f.owner).Post("/api/roux/users/"+second.String()+"/owner", nil).Want(t, 200, "second owner")
+	f.SignedIn(f.owner).Post("/api/roux/users/"+second.String()+"/superadmin", nil).Want(t, 200, "second owner")
 	hr.Post(path+"/deactivate", nil).Want(t, 200, "now deactivating the first is fine")
 }
 
@@ -332,7 +315,7 @@ func deactivateAtOnce(who map[*authntest.Browser]uuid.UUID) (ok, refused int) {
 func TestTwoAtOnceCannotRemoveEveryAdministrator(t *testing.T) {
 	f := setup(t)
 	second := f.person("Second Owner", "second@example.test", "")
-	f.SignedIn(f.owner).Post("/api/roux/users/"+second.String()+"/owner", nil).Want(t, 200, "making a second owner")
+	f.SignedIn(f.owner).Post("/api/roux/users/"+second.String()+"/superadmin", nil).Want(t, 200, "making a second owner")
 	hrOne := f.SignedIn(f.manager("Hr One", "hr1@example.test"))
 	hrTwo := f.SignedIn(f.manager("Hr Two", "hr2@example.test"))
 	hrOne.Get("/api/roux/users/me")
@@ -344,8 +327,7 @@ func TestTwoAtOnceCannotRemoveEveryAdministrator(t *testing.T) {
 			t.Fatalf("round %d: %d deactivated, %d refused: exactly one administrator may go", round, ok, refused)
 		}
 		if n := f.count(`select count(*) from roux_user_directory u join roux_identity_role ir on ir.identity_id = u.id
-		                   join roux_role_permission rp on rp.role_id = ir.role_id
-		                  where u.status = 'ACTIVE' and rp.permission = 'roux.admin'`); n != 1 {
+		                  where u.status = 'ACTIVE' and ir.role = 'superadmin'`); n != 1 {
 			t.Fatalf("round %d: %d active administrators", round, n)
 		}
 		// Put them both back for the next round.
@@ -357,7 +339,7 @@ func TestTwoAtOnceCannotRemoveEveryAdministrator(t *testing.T) {
 
 func TestAUsersHistory(t *testing.T) {
 	f := setup(t)
-	ada := f.person("Ada", "ada@example.test", "USER")
+	ada := f.person("Ada", "ada@example.test", "user")
 	owner := f.SignedIn(f.owner)
 	for i, name := range []string{"One", "Two", "Three", "Four"} {
 		f.Clock.Advance(time.Minute)
@@ -387,7 +369,7 @@ func (allowanceRecorded) Describe() string { return "Recorded $5.00 earned by Ad
 
 func TestAUsersHistoryHasOnlyRoux_sUserActivityNeverTheApps(t *testing.T) {
 	f := setup(t)
-	ada := f.person("Ada", "ada@example.test", "USER")
+	ada := f.person("Ada", "ada@example.test", "user")
 	ctx := context.Background()
 	// An app's rows about Ada, anchored to her or related to her: for the app's own feed, under its
 	// own permission. Whoever may read users must not read them here.
@@ -416,7 +398,7 @@ func TestMakingTheFirstOwner(t *testing.T) {
 
 	// With an active owner, starting again changes nothing, whatever the settings say.
 	for _, c := range []struct{ email, name string }{{ownerAddress, "Olive Owner"}, {"someone-else@example.test", "Someone Else"}} {
-		if created, err := f.svc.BootstrapOwner(ctx, c.email, c.name); err != nil || created {
+		if created, err := f.svc.BootstrapSuperAdmin(ctx, c.email, c.name); err != nil || created {
 			t.Fatalf("%v: created=%v err=%v", c, created, err)
 		}
 	}
@@ -432,7 +414,7 @@ func TestMakingTheFirstOwner(t *testing.T) {
 	}
 
 	// An owner's name must be a name.
-	if _, err := f.svc.BootstrapOwner(ctx, "x@example.test", "  "); err == nil {
+	if _, err := f.svc.BootstrapSuperAdmin(ctx, "x@example.test", "  "); err == nil {
 		t.Fatal("a blank name")
 	}
 }
@@ -444,9 +426,9 @@ func TestTheFirstOwnerWontTakeSomeonesAddress(t *testing.T) {
 	if _, err := f.Pool.Exec(ctx, `update roux_identity set status = 'DISABLED' where id = $1`, f.owner); err != nil {
 		t.Fatal(err)
 	}
-	f.person("Squatter", "squatter@example.test", "USER")
+	f.person("Squatter", "squatter@example.test", "user")
 
-	_, err := f.svc.BootstrapOwner(ctx, "squatter@example.test", "New Owner")
+	_, err := f.svc.BootstrapSuperAdmin(ctx, "squatter@example.test", "New Owner")
 	if err == nil || !strings.Contains(err.Error(), "belongs to another identity") {
 		t.Fatalf("err = %v", err)
 	}
@@ -454,7 +436,7 @@ func TestTheFirstOwnerWontTakeSomeonesAddress(t *testing.T) {
 		t.Fatal("a refused bootstrap left an identity behind")
 	}
 	// A free address works: the next start makes an owner again.
-	if created, err := f.svc.BootstrapOwner(ctx, "fresh@example.test", "Fresh Owner"); err != nil || !created {
+	if created, err := f.svc.BootstrapSuperAdmin(ctx, "fresh@example.test", "Fresh Owner"); err != nil || !created {
 		t.Fatalf("%v %v", created, err)
 	}
 }
@@ -475,7 +457,7 @@ func TestConcurrentStartsMakeOneOwner(t *testing.T) {
 		go func() {
 			defer wg.Done()
 			start.Wait()
-			c, err := f.svc.BootstrapOwner(ctx, ownerAddress, "Olive Owner")
+			c, err := f.svc.BootstrapSuperAdmin(ctx, ownerAddress, "Olive Owner")
 			if err != nil {
 				t.Errorf("start: %v", err)
 			}
@@ -500,13 +482,13 @@ func TestOnlySomeoneWhoMayManageOwnersChangesOne(t *testing.T) {
 	f := setup(t)
 	lead := f.SignedIn(f.lead("Lee Lead", "lee@example.test"))
 	path := "/api/roux/users/" + f.owner.String()
-	lead.Put(path+"/role", map[string]string{"role": "COACH"}).Want(t, 403, "a lead demoting an owner")
+	lead.Put(path+"/role", map[string]string{"role": "coach"}).Want(t, 403, "a lead demoting an owner")
 	lead.Post(path+"/deactivate", nil).Want(t, 403, "a lead deactivating an owner")
-	if d := detailAt(t, lead, f.owner); d["status"] != "ACTIVE" || d["role"] != "OWNER" {
+	if d := detailAt(t, lead, f.owner); d["status"] != "ACTIVE" || d["role"] != "superadmin" {
 		t.Fatalf("a refused change left a trace: %v", d)
 	}
 	// Someone who is not an owner is the lead's to manage.
-	ada := f.person("Ada", "ada@example.test", "COACH")
+	ada := f.person("Ada", "ada@example.test", "coach")
 	lead.Post("/api/roux/users/"+ada.String()+"/deactivate", nil).Want(t, 200, "a lead deactivating a coach")
 }
 
@@ -514,47 +496,42 @@ func TestChangingAnOwnerNeedsARecentSignIn(t *testing.T) {
 	f := setup(t)
 	second := f.person("Second Owner", "second@example.test", "")
 	owner := f.SignedIn(f.owner)
-	owner.Post("/api/roux/users/"+second.String()+"/owner", nil).Want(t, 200, "a second owner")
+	owner.Post("/api/roux/users/"+second.String()+"/superadmin", nil).Want(t, 200, "a second owner")
 	f.Clock.Advance(11 * time.Minute)
 	path := "/api/roux/users/" + second.String()
 	for name, r := range map[string]authntest.Reply{
-		"demote":     owner.Put(path+"/role", map[string]string{"role": "COACH"}),
+		"demote":     owner.Put(path+"/role", map[string]string{"role": "coach"}),
 		"deactivate": owner.Post(path+"/deactivate", nil),
 	} {
 		if r.StatusCode != 401 || r.JSON(t)["code"] != "reauthentication-required" {
 			t.Errorf("%s an owner from a stale sign-in: %d %s", name, r.StatusCode, r.Body)
 		}
 	}
-	f.SignedIn(f.owner).Put(path+"/role", map[string]string{"role": "COACH"}).Want(t, 200, "from a fresh sign-in")
+	f.SignedIn(f.owner).Put(path+"/role", map[string]string{"role": "coach"}).Want(t, 200, "from a fresh sign-in")
 }
 
 func TestNobodyGivesARoleThatHoldsMoreThanTheyDo(t *testing.T) {
 	f := setup(t)
-	// USER may read users, which COACH may not; a lead may read users too, so give USER one
-	// permission the lead lacks.
-	if _, err := f.Pool.Exec(context.Background(), `
-		insert into roux_role_permission (role_id, permission)
-		select id, 'items.secret' from roux_role where name = 'USER'`); err != nil {
-		t.Fatal(err)
-	}
+	// A plumber holds jobs.work, which a lead lacks; a user holds only what a lead holds too.
 	lead := f.SignedIn(f.lead("Lee Lead", "lee@example.test"))
-	ada := f.person("Ada", "ada@example.test", "COACH")
+	ada := f.person("Ada", "ada@example.test", "coach")
 	for name, r := range map[string]authntest.Reply{
-		"invite": lead.Post("/api/roux/users/invitations", map[string]string{"name": "Bob", "email": "bob@example.test", "role": "USER"}),
-		"change": lead.Put("/api/roux/users/"+ada.String()+"/role", map[string]string{"role": "USER"}),
+		"invite": lead.Post("/api/roux/users/invitations", map[string]string{"name": "Bob", "email": "bob@example.test", "role": "plumber"}),
+		"change": lead.Put("/api/roux/users/"+ada.String()+"/role", map[string]string{"role": "plumber"}),
 	} {
 		if r.StatusCode != 400 || !strings.Contains(string(r.Body), "You cannot give a role with permissions you do not hold") {
 			t.Errorf("%s to a role holding more: %d %s", name, r.StatusCode, r.Body)
 		}
 	}
-	lead.Post("/api/roux/users/invitations", map[string]string{"name": "Bob", "email": "bob@example.test", "role": "COACH"}).Want(t, 202, "a role within the lead's own")
+	lead.Post("/api/roux/users/invitations", map[string]string{"name": "Bob", "email": "bob@example.test", "role": "coach"}).Want(t, 202, "a role within the lead's own")
+	lead.Put("/api/roux/users/"+ada.String()+"/role", map[string]string{"role": "user"}).Want(t, 200, "a role holding only what the lead holds")
 }
 
 func TestEveryChangeToAnOwnerNeedsSomeoneWhoMayManageOwners(t *testing.T) {
 	f := setup(t)
 	second := f.person("Second Owner", "second@example.test", "")
 	owner := f.SignedIn(f.owner)
-	owner.Post("/api/roux/users/"+second.String()+"/owner", nil).Want(t, 200, "a second owner")
+	owner.Post("/api/roux/users/"+second.String()+"/superadmin", nil).Want(t, 200, "a second owner")
 	owner.Post("/api/roux/users/"+second.String()+"/deactivate", nil).Want(t, 200, "deactivating the second owner")
 	lead := f.SignedIn(f.lead("Lee Lead", "lee@example.test"))
 	first, other := "/api/roux/users/"+f.owner.String(), "/api/roux/users/"+second.String()
@@ -576,7 +553,7 @@ func TestNobodyManagesSomeoneWhoHoldsMoreThanTheyDo(t *testing.T) {
 	path := "/api/roux/users/" + hr.String()
 	for name, r := range map[string]authntest.Reply{
 		"deactivate": lead.Post(path+"/deactivate", nil),
-		"demote":     lead.Put(path+"/role", map[string]string{"role": "COACH"}),
+		"demote":     lead.Put(path+"/role", map[string]string{"role": "coach"}),
 		"sign out":   lead.Post(path+"/sign-out", nil),
 		"rename":     lead.Put(path+"/name", map[string]any{"displayName": "Mallory", "version": 0}),
 	} {

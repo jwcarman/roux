@@ -20,6 +20,7 @@ import (
 
 	"github.com/jwcarman/roux/api"
 	"github.com/jwcarman/roux/health"
+	"github.com/jwcarman/roux/internal/appfile"
 	"github.com/jwcarman/roux/pgdb"
 	"github.com/jwcarman/roux/spa"
 	"github.com/jwcarman/roux/telemetry"
@@ -31,9 +32,10 @@ import (
 type Config struct {
 	// Name is the service's name in traces and logs ("roux-the-day").
 	Name string
-	// DisplayName is the application's name on its pages and in its emails, unless APP_NAME says
-	// otherwise ("Roux The Day").
-	DisplayName string
+	// AppJSON is the app's app.json and the permissions it declares: appjson.AppJSON, from the
+	// app.gen.go that go tool roux generate writes at the module root. Its name is the application's
+	// name on its pages and in its emails, unless APP_NAME says otherwise.
+	AppJSON AppJSON
 	// Frontend is the front end built into the binary, if it was (the frontend package's Dist).
 	// Nil, or false, serves FRONTEND_DIR or else a stand-in page.
 	Frontend func() (fs.FS, bool)
@@ -44,6 +46,13 @@ type Config struct {
 	// Modules lists what the application is made of, given the kit (whose Pool is nil without a
 	// database).
 	Modules func(k *Kit) ([]Module, error)
+}
+
+// AppJSON is the app's app.json and every permission it may grant: roux's own and its contracts'.
+// go tool roux generate writes it, in app.gen.go at the module root (appjson.AppJSON).
+type AppJSON struct {
+	File        []byte
+	Permissions []string
 }
 
 // Main is an application's whole main: it runs the app until SIGINT or SIGTERM, and exits 1,
@@ -68,9 +77,16 @@ func Main(cfg Config) {
 // readiness, waits SHUTDOWN_DELAY so load balancers notice, stops taking requests, and lets the
 // modules finish their work in flight.
 func Run(ctx context.Context, cfg Config) error {
-	appName := Getenv("APP_NAME", cfg.DisplayName)
+	if len(cfg.AppJSON.File) == 0 {
+		return errors.New("app: app.Config.AppJSON is empty: run go tool roux generate, and pass appjson.AppJSON from app.gen.go")
+	}
+	file, roles, err := appfile.Resolve(cfg.AppJSON.File, cfg.AppJSON.Permissions)
+	if err != nil {
+		return err
+	}
+	appName := Getenv("APP_NAME", file.Name)
 	if n := utf8.RuneCountInString(appName); n < 1 || n > 60 {
-		return fmt.Errorf("app: the app name %q must be 1 to 60 characters; set APP_NAME or Config.DisplayName", appName)
+		return fmt.Errorf("app: the app name %q must be 1 to 60 characters; set name in app.json, or APP_NAME", appName)
 	}
 	if err := cfg.Look.Theme("App").Validate(); err != nil {
 		return fmt.Errorf("app: Config.Look: %w; use spa.Clean, spa.Friendly, spa.Bold, spa.Calm or spa.Classic, or a Look made of values the frontend knows", err)
@@ -103,7 +119,7 @@ func Run(ctx context.Context, cfg Config) error {
 	if err != nil {
 		return err
 	}
-	kit := &Kit{Mux: mux, Pool: pool, AppName: appName, SecureCookies: secure}
+	kit := &Kit{Mux: mux, Pool: pool, AppName: appName, SecureCookies: secure, Roles: roles}
 	kit.DefaultTheme = cfg.Look.Theme(appName)
 	mods, err := cfg.Modules(kit)
 	if err != nil {

@@ -49,15 +49,6 @@ func Getenv(key, fallback string) string {
 	return fallback
 }
 
-// list is a comma-separated variable's entries, each trimmed: "MEMBER, LEAD" is MEMBER and LEAD.
-func list(key, fallback string) []string {
-	entries := strings.Split(Getenv(key, fallback), ",")
-	for i, e := range entries {
-		entries[i] = strings.TrimSpace(e)
-	}
-	return entries
-}
-
 // boolean reads a true-or-false setting: unset is def, and anything but true or false is refused,
 // so a TRUE, a 1 or an off never quietly means the default.
 func boolean(key string, def bool) (bool, error) {
@@ -544,7 +535,7 @@ func (o *OIDC) SignIn() authn.Method       { return o.Method }
 //	PUBLIC_URL           where browsers reach the app: each provider's callback is PUBLIC_URL/api/roux/auth/oidc/callback/{id}
 //	OIDC_SUCCESS_URL     where a sign-in lands (default /); OIDC_FAILURE_URL where failures and a pending
 //	                     sign-up land (default /signin); OIDC_LINK_URL where a requested link lands (default success)
-//	OIDC_SIGNUP_ROLE     the role a provider sign-up gets (default: the first of INVITABLE_ROLES)
+//	OIDC_SIGNUP_ROLE     the role a provider sign-up gets (default: the first role app.json declares after superadmin)
 //
 // Sign-up is closed for any provider whose entry has no "signUp" rule.
 func OIDCFromEnv(email *EmailLink, members *Users) (*OIDC, error) {
@@ -554,16 +545,13 @@ func OIDCFromEnv(email *EmailLink, members *Users) (*OIDC, error) {
 		return nil, nil
 	}
 	if email == nil || members == nil {
-		return nil, errors.New("provider sign-in needs email sign-in (set CODE_SECRET): the first owner and every invitation come by email")
+		return nil, errors.New("provider sign-in needs email sign-in (set CODE_SECRET): the first superadmin and every invitation come by email")
 	}
 	providers, rules, err := oidc.LoadProviders(path)
 	if err != nil {
 		return nil, err
 	}
-	role := os.Getenv("OIDC_SIGNUP_ROLE")
-	if role == "" {
-		role = list("INVITABLE_ROLES", "USER")[0]
-	}
+	role := os.Getenv("OIDC_SIGNUP_ROLE") // blank: users.Service.SignUp takes the first role
 	m, err := oidc.New(oidc.Config{
 		Providers:  providers,
 		PublicURL:  publicURL(),
@@ -600,12 +588,11 @@ func (*Users) Migrations() []pgdb.Migration {
 // UsersFromEnv is the users module. It needs email sign-in: invitations and the first owner
 // come by email.
 //
-//	INVITABLE_ROLES  roles an invitation may give, comma separated (default USER)
 //	ORG_TIME_ZONE    the organization's IANA time zone (default UTC); ORG_LOCALE (default en-US)
 //	ORG_CURRENCY     the ISO 4217 currency the organization deals in, if any (USD)
 //	ORG_WEEK_START   the first day of the organization's week (Monday); default: where ORG_LOCALE's
 //	                 region starts it (Sunday for en-US, Monday for most others)
-//	OWNER_EMAIL      the first owner's address; OWNER_NAME their name (both, or neither)
+//	SUPERADMIN_EMAIL the first superadmin's address; SUPERADMIN_NAME their name (both, or neither)
 func UsersFromEnv(email *EmailLink) *Users { return &Users{email: email} }
 
 // SignUp makes a new identity a user, inside the transaction that creates it. It is what
@@ -618,10 +605,6 @@ func (u *Users) SignUp(ctx context.Context, tx pgx.Tx, id uuid.UUID, name, role 
 func (u *Users) Mount(_ context.Context, k *Kit) error {
 	if u.email == nil {
 		return errors.New("the users module needs email sign-in: pass UsersFromEnv the module EmailLinkFromEnv made")
-	}
-	invitable, err := authz.NewInvitable(list("INVITABLE_ROLES", "USER"))
-	if err != nil {
-		return err
 	}
 	calendar, err := organization.NewCalendar(Getenv("ORG_TIME_ZONE", "UTC"), Getenv("ORG_LOCALE", "en-US"), time.Now)
 	if err != nil {
@@ -642,9 +625,8 @@ func (u *Users) Mount(_ context.Context, k *Kit) error {
 		calendar = calendar.WithWeekStart(day)
 	}
 	themes := theme.Service{Pool: k.Pool, Defaults: k.DefaultTheme}
-	u.svc = users.Service{Pool: k.Pool, Host: k.Host, Email: u.email.Method, Invitable: invitable}
+	u.svc = users.Service{Pool: k.Pool, Host: k.Host, Email: u.email.Method, Roles: k.Roles}
 
-	authz.RegisterInvitable(k.Mux, k.Host, invitable)
 	organization.Register(k.Mux, k.Host, calendar.Context)
 	theme.Register(k.Mux, k.Host, themes)
 	users.Register(k.Mux, k.Host, u.svc)
@@ -653,27 +635,28 @@ func (u *Users) Mount(_ context.Context, k *Kit) error {
 	return nil
 }
 
-// Start makes the first owner, when there is none. With no one active who can manage the team
-// and no OWNER_EMAIL, it refuses: nobody could ever sign in to change that.
+// Start makes the first superadmin, when no one active is one. With none and no SUPERADMIN_EMAIL,
+// it refuses: nobody could ever sign in to change that.
 func (u *Users) Start(ctx context.Context, k *Kit) error {
-	owner, name := os.Getenv("OWNER_EMAIL"), os.Getenv("OWNER_NAME")
+	email, name := os.Getenv("SUPERADMIN_EMAIL"), os.Getenv("SUPERADMIN_NAME")
+	role := k.Roles.Name(authz.SuperAdmin)
 	switch {
-	case owner != "" && name == "", owner == "" && name != "":
-		return errors.New("OWNER_EMAIL and OWNER_NAME go together: set both, or neither")
-	case owner == "":
-		err := authz.EnsureAdmin(ctx, k.Pool)
-		if errors.Is(err, authz.ErrLastAdmin) {
-			return errors.New("nobody can sign in to manage this app: set OWNER_EMAIL and OWNER_NAME to make " +
-				"the first owner (make dev sets yours)")
+	case email != "" && name == "", email == "" && name != "":
+		return errors.New("SUPERADMIN_EMAIL and SUPERADMIN_NAME go together: set both, or neither")
+	case email == "":
+		err := authz.EnsureSuperAdmin(ctx, k.Pool)
+		if errors.Is(err, authz.ErrLastSuperAdmin) {
+			return fmt.Errorf("nobody can sign in to manage this app: set SUPERADMIN_EMAIL and SUPERADMIN_NAME to make "+
+				"the first %s (make dev sets yours)", role)
 		}
 		return err
 	default:
-		created, err := u.svc.BootstrapOwner(ctx, owner, name)
+		created, err := u.svc.BootstrapSuperAdmin(ctx, email, name)
 		if err != nil {
-			return fmt.Errorf("the first owner: %w", err)
+			return fmt.Errorf("the first %s: %w", role, err)
 		}
 		if created {
-			slog.Info("created the first owner")
+			slog.Info("created the first superadmin", "role", role)
 		}
 	}
 	return nil

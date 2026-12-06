@@ -20,7 +20,7 @@ type UserRenamed struct {
 func (UserRenamed) Type() string       { return "user.renamed" }
 func (a UserRenamed) Describe() string { return "Renamed from " + a.From + " to " + a.To }
 
-// UserRoleChanged: a user's role changed.
+// UserRoleChanged: a user's role changed. From and To are the roles' names as app.json had them then.
 type UserRoleChanged struct {
 	From string `json:"from"`
 	To   string `json:"to"`

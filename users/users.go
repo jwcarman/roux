@@ -1,15 +1,15 @@
 // Package users is roux's people: the directory, each person's page and history,
-// inviting, renaming, changing roles, making owners, deactivating and reactivating,
+// inviting, renaming, changing roles, making superadmins, deactivating and reactivating,
 // and signing someone out everywhere. Every change is recorded in the activity log
-// against the person, in the transaction that makes it. One role per user, chosen
-// from the invitable roles; the last person who can manage people stays.
+// against the person, in the transaction that makes it. One role per user, one app.json
+// declares; the last active superadmin stays.
 //
-// Permissions (the migration grants all four to OWNER):
+// Permissions (superadmin holds them all; app.json grants them to other roles):
 //
-//	users.read    list users, read one, with their history
-//	users.invite  invite someone, or send their invitation again
-//	users.manage  rename, change role, deactivate, reactivate, sign out everywhere
-//	users.owners  make an existing user an owner (with a recent sign-in)
+//	users.read         list users, read one, with their history
+//	users.invite       invite someone, or send their invitation again
+//	users.manage       rename, change role, deactivate, reactivate, sign out everywhere
+//	users.superadmins  make an existing user a superadmin (with a recent sign-in)
 package users
 
 import (
@@ -17,8 +17,6 @@ import (
 	"embed"
 	"errors"
 	"fmt"
-	"slices"
-	"sort"
 	"strings"
 	"time"
 
@@ -48,10 +46,10 @@ var Migration = pgdb.Migration{
 
 // The permissions the endpoints check.
 const (
-	UsersRead   = "users.read"
-	UsersInvite = "users.invite"
-	UsersManage = "users.manage"
-	UsersOwners = "users.owners"
+	UsersRead        = "users.read"
+	UsersInvite      = "users.invite"
+	UsersManage      = "users.manage"
+	UsersSuperAdmins = "users.superadmins"
 )
 
 // MaxNameLength is the longest display name, after trimming.
@@ -67,8 +65,8 @@ const (
 // checks that keep an administrator. It is held for the length of the transaction.
 const changeLock int64 = 0x726f7578_75736572
 
-// ownerLock serializes concurrent starts making the first owner.
-const ownerLock int64 = 0x726f7578_6f776e65
+// superAdminLock serializes concurrent starts making the first superadmin.
+const superAdminLock int64 = 0x726f7578_6f776e65
 
 // Me is the signed-in user as they see themselves.
 type Me struct {
@@ -143,8 +141,8 @@ type Service struct {
 	Host *authn.Host
 	// Email sends invitations and registers addresses.
 	Email *emaillink.Method
-	// Invitable is the roles an invitation, or a role change, may give.
-	Invitable authz.Invitable
+	// Roles is the app's roles, from app.json.
+	Roles authz.Roles
 	// Clock is the time source; default time.Now.
 	Clock func() time.Time
 }
@@ -243,9 +241,7 @@ func (s Service) List(ctx context.Context, req page.Request, f Filter) (page.Pag
 		status = StatusActive
 	}
 	if f.Role != "" {
-		if _, found, err := authz.FindRole(ctx, s.Pool, f.Role); err != nil {
-			return page.Page[Row]{}, err
-		} else if !found {
+		if _, found := s.Roles.Find(f.Role); !found {
 			return page.Page[Row]{}, problem.InvalidField("role", "No such role")
 		}
 	}
@@ -286,12 +282,12 @@ func (s Service) Activities(ctx context.Context, id uuid.UUID, req page.Request)
 // their address, their role and the record that they were invited commit together; the
 // email goes after. linkSent says whether it did: the invitation stands either way.
 func (s Service) Invite(ctx context.Context, name, email, role string) (linkSent bool, err error) {
-	if !s.Invitable.Contains(role) {
-		return false, problem.InvalidField("role", "That role cannot be given")
+	if err := s.givable(role); err != nil {
+		return false, err
 	}
 	now, actor := s.now(), actorOf(ctx)
 	err = s.inTx(ctx, func(tx pgx.Tx) error {
-		if err := mayGive(ctx, tx, role); err != nil {
+		if err := s.mayGive(ctx, role); err != nil {
 			return err
 		}
 		id, err := authn.CreateIdentity(ctx, tx, now)
@@ -304,14 +300,7 @@ func (s Service) Invite(ctx context.Context, name, email, role string) (linkSent
 			}
 			return err
 		}
-		r, found, err := authz.FindRole(ctx, tx, role)
-		if err != nil {
-			return err
-		}
-		if !found {
-			return fmt.Errorf("users: the invitable role %q does not exist: create it in a migration", role)
-		}
-		if err := authz.Assign(ctx, tx, id, r.ID); err != nil {
+		if err := authz.Give(ctx, tx, id, role); err != nil {
 			return err
 		}
 		if _, err := tx.Exec(ctx, `
@@ -397,79 +386,63 @@ func (s Service) Rename(ctx context.Context, id uuid.UUID, name string, version 
 	return s.Detail(ctx, id)
 }
 
-// giveOnly gives the user the role in place of every role they hold, keeping an
-// administrator: it fails with the last-admin problem if the change would leave none.
+// giveOnly gives the user the role in place of the one they hold, keeping a superadmin: it fails
+// with the last-superadmin problem if the change would leave none active.
 func (s Service) giveOnly(ctx context.Context, tx pgx.Tx, id uuid.UUID, role string) error {
-	current, err := authz.RolesOf(ctx, tx, id)
+	current, _, err := authz.RoleOf(ctx, tx, id)
 	if err != nil {
 		return err
 	}
-	if len(current) == 1 && current[0].Name == role {
+	if current == role {
 		return nil
 	}
-	chosen, found, err := authz.FindRole(ctx, tx, role)
-	if err != nil {
+	if err := authz.Give(ctx, tx, id, role); err != nil {
 		return err
 	}
-	if !found {
-		return fmt.Errorf("users: the role %q does not exist", role)
-	}
-	names := make([]string, 0, len(current))
-	held := false
-	for _, old := range current {
-		names = append(names, old.Name)
-		if old.ID == chosen.ID {
-			held = true
-			continue
-		}
-		if err := authz.Remove(ctx, tx, id, old.ID); err != nil {
-			return err
-		}
-	}
-	if !held {
-		if err := authz.Assign(ctx, tx, id, chosen.ID); err != nil {
-			return err
-		}
-	}
-	if err := s.requireAdmin(ctx, tx); err != nil {
+	if err := s.requireSuperAdmin(ctx, tx); err != nil {
 		return err
 	}
-	sort.Strings(names)
-	return activity.Append(ctx, tx, s.now(), id, UserRoleChanged{From: strings.Join(names, ", "), To: role})
+	return activity.Append(ctx, tx, s.now(), id, UserRoleChanged{From: s.Roles.Name(current), To: s.Roles.Name(role)})
 }
 
-// mayManage is the rule for one person acting on another: an owner only by someone who may
-// manage owners (users.owners), from a recent sign-in, as making an owner takes; anyone else only
-// by someone holding every permission they hold. So users.manage reaches the people beneath its
-// holder, never those above (403), whatever the app names its roles.
+// givable refuses a role an invitation or a role change may not give: one app.json does not
+// declare, and superadmin, which only MakeSuperAdmin gives.
+func (s Service) givable(role string) error {
+	if role == authz.SuperAdmin {
+		return problem.InvalidField("role", fmt.Sprintf("%s is given only from a person's page", s.Roles.Name(authz.SuperAdmin)))
+	}
+	if _, found := s.Roles.Find(role); !found {
+		var ids []string
+		for _, r := range s.Roles.All() {
+			if r.ID != authz.SuperAdmin {
+				ids = append(ids, r.ID)
+			}
+		}
+		return problem.InvalidField("role", "No such role: choose one of "+strings.Join(ids, ", "))
+	}
+	return nil
+}
+
+// mayManage is the rule for one person acting on another: a superadmin only by someone who may
+// manage superadmins (users.superadmins), from a recent sign-in, as making one takes; anyone else
+// only by someone holding every permission they hold. So users.manage reaches the people beneath
+// its holder, never those above (403), whatever the app names its roles.
 func (s Service) mayManage(ctx context.Context, tx pgx.Tx, id uuid.UUID) error {
 	p := authn.PrincipalFrom(ctx)
 	if p == nil {
 		return problem.Forbidden()
 	}
-	roles, err := authz.RolesOf(ctx, tx, id)
+	role, _, err := authz.RoleOf(ctx, tx, id)
 	if err != nil {
 		return err
 	}
-	if slices.ContainsFunc(roles, func(r authz.RoleRow) bool { return r.Name == authz.RoleOwner }) {
-		if !p.Has(UsersOwners) {
+	if role == authz.SuperAdmin {
+		if !p.Has(UsersSuperAdmins) {
 			return problem.Forbidden()
 		}
 		return s.Host.RequireRecentSignIn(ctx)
 	}
-	rows, err := tx.Query(ctx, `
-		select distinct rp.permission
-		  from roux_identity_role ir
-		  join roux_role_permission rp on rp.role_id = ir.role_id
-		 where ir.identity_id = $1`, id)
-	if err != nil {
-		return err
-	}
-	held, err := pgx.CollectRows(rows, pgx.RowTo[string])
-	if err != nil {
-		return err
-	}
-	for _, permission := range held {
+	for _, permission := range s.Roles.Permissions(role) {
 		if !p.Has(permission) {
 			return problem.Forbidden()
 		}
@@ -479,24 +452,12 @@ func (s Service) mayManage(ctx context.Context, tx pgx.Tx, id uuid.UUID) error {
 
 // mayGive refuses a role holding a permission the caller does not: whoever may invite or manage
 // people hands on at most what they have themselves.
-func mayGive(ctx context.Context, tx pgx.Tx, role string) error {
+func (s Service) mayGive(ctx context.Context, role string) error {
 	p := authn.PrincipalFrom(ctx)
 	if p == nil {
-		return nil // roux itself, such as the first owner at startup
+		return nil // roux itself, such as a provider sign-up
 	}
-	rows, err := tx.Query(ctx, `
-		select rp.permission
-		  from roux_role_permission rp
-		  join roux_role r on r.id = rp.role_id
-		 where r.name = $1`, role)
-	if err != nil {
-		return err
-	}
-	permissions, err := pgx.CollectRows(rows, pgx.RowTo[string])
-	if err != nil {
-		return err
-	}
-	for _, permission := range permissions {
+	for _, permission := range s.Roles.Permissions(role) {
 		if !p.Has(permission) {
 			return problem.InvalidField("role", "You cannot give a role with permissions you do not hold")
 		}
@@ -504,9 +465,9 @@ func mayGive(ctx context.Context, tx pgx.Tx, role string) error {
 	return nil
 }
 
-func (s Service) requireAdmin(ctx context.Context, tx pgx.Tx) error {
-	if err := authz.EnsureAdmin(ctx, tx); errors.Is(err, authz.ErrLastAdmin) {
-		return authz.LastAdminProblem()
+func (s Service) requireSuperAdmin(ctx context.Context, tx pgx.Tx) error {
+	if err := authz.EnsureSuperAdmin(ctx, tx); errors.Is(err, authz.ErrLastSuperAdmin) {
+		return authz.LastSuperAdminProblem(s.Roles.Name(authz.SuperAdmin))
 	} else {
 		return err
 	}
@@ -521,9 +482,9 @@ func (s Service) exists(ctx context.Context, tx pgx.Tx, id uuid.UUID) error {
 	return err
 }
 
-// ChangeRole gives a user a new role, in place of every role they hold. The role must
-// be one an invitation may give, and hold nothing the caller does not; changing an owner
-// takes users.owners and a recent sign-in.
+// ChangeRole gives a user a new role, in place of the one they hold. The role must be one
+// app.json declares, not superadmin, and hold nothing the caller does not; changing a superadmin
+// takes users.superadmins and a recent sign-in.
 func (s Service) ChangeRole(ctx context.Context, id uuid.UUID, role string) (Detail, error) {
 	err := s.inTx(ctx, func(tx pgx.Tx) error {
 		if err := lock(ctx, tx, changeLock); err != nil {
@@ -532,13 +493,13 @@ func (s Service) ChangeRole(ctx context.Context, id uuid.UUID, role string) (Det
 		if err := s.exists(ctx, tx, id); err != nil {
 			return err
 		}
-		if !s.Invitable.Contains(role) {
-			return problem.InvalidField("role", "That role cannot be given")
+		if err := s.givable(role); err != nil {
+			return err
 		}
 		if err := s.mayManage(ctx, tx, id); err != nil {
 			return err
 		}
-		if err := mayGive(ctx, tx, role); err != nil {
+		if err := s.mayGive(ctx, role); err != nil {
 			return err
 		}
 		return s.giveOnly(ctx, tx, id, role)
@@ -549,9 +510,9 @@ func (s Service) ChangeRole(ctx context.Context, id uuid.UUID, role string) (Det
 	return s.Detail(ctx, id)
 }
 
-// MakeOwner makes an existing user an owner, in place of their role. Invitations and
-// ChangeRole never give OWNER; the endpoint asks for users.owners and a recent sign-in.
-func (s Service) MakeOwner(ctx context.Context, id uuid.UUID) (Detail, error) {
+// MakeSuperAdmin makes an existing user a superadmin, in place of their role. Invitations and
+// ChangeRole never give superadmin; the endpoint asks for users.superadmins and a recent sign-in.
+func (s Service) MakeSuperAdmin(ctx context.Context, id uuid.UUID) (Detail, error) {
 	err := s.inTx(ctx, func(tx pgx.Tx) error {
 		if err := lock(ctx, tx, changeLock); err != nil {
 			return err
@@ -559,7 +520,7 @@ func (s Service) MakeOwner(ctx context.Context, id uuid.UUID) (Detail, error) {
 		if err := s.exists(ctx, tx, id); err != nil {
 			return err
 		}
-		return s.giveOnly(ctx, tx, id, authz.RoleOwner)
+		return s.giveOnly(ctx, tx, id, authz.SuperAdmin)
 	})
 	if err != nil {
 		return Detail{}, err
@@ -607,7 +568,7 @@ func (s Service) Deactivate(ctx context.Context, actor, id uuid.UUID) (Detail, e
 		if err := authn.EndSessions(ctx, tx, id, s.now()); err != nil {
 			return err
 		}
-		if err := s.requireAdmin(ctx, tx); err != nil {
+		if err := s.requireSuperAdmin(ctx, tx); err != nil {
 			return err
 		}
 		return activity.Append(ctx, tx, s.now(), id, UserDeactivated{})
@@ -666,49 +627,36 @@ func (s Service) FirstSignIn(ctx context.Context, id uuid.UUID, at time.Time) er
 	return err
 }
 
-// BootstrapOwner makes the first owner: while no active identity holds OWNER, it
-// creates one that signs in with email, named name. Once an active owner exists it
-// changes nothing; if none is active, the next start makes one again. An advisory lock
-// serializes concurrent starts. It fails if no owner exists and the address belongs to
-// another identity: it will not take an address from someone.
-func (s Service) BootstrapOwner(ctx context.Context, email, name string) (created bool, err error) {
+// BootstrapSuperAdmin makes the first superadmin: while no active identity holds superadmin, it
+// creates one that signs in with email, named name. Once an active one exists it changes nothing;
+// if none is active, the next start makes one again. An advisory lock serializes concurrent
+// starts. It fails if none exists and the address belongs to another identity: it will not take
+// an address from someone.
+func (s Service) BootstrapSuperAdmin(ctx context.Context, email, name string) (created bool, err error) {
 	name = strings.TrimSpace(name)
 	if name == "" || len(name) > MaxNameLength {
-		return false, fmt.Errorf("users: the owner's name must be 1 to %d characters", MaxNameLength)
+		return false, fmt.Errorf("users: the superadmin's name must be 1 to %d characters", MaxNameLength)
 	}
 	now := s.now()
 	err = s.inTx(ctx, func(tx pgx.Tx) error {
-		if err := lock(ctx, tx, ownerLock); err != nil {
+		if err := lock(ctx, tx, superAdminLock); err != nil {
 			return err
 		}
-		var exists bool
-		if err := tx.QueryRow(ctx, `
-			select exists (select 1 from roux_identity_role ir
-			                 join roux_role r on r.id = ir.role_id
-			                 join roux_identity i on i.id = ir.identity_id
-			                where r.name = $1 and i.status = $2)`, authz.RoleOwner, authn.StatusActive).Scan(&exists); err != nil {
-			return err
-		}
-		if exists {
+		if err := authz.EnsureSuperAdmin(ctx, tx); err == nil {
 			return nil
+		} else if !errors.Is(err, authz.ErrLastSuperAdmin) {
+			return err
 		}
 		id, err := authn.CreateIdentity(ctx, tx, now)
 		if err != nil {
 			return err
 		}
-		owner, found, err := authz.FindRole(ctx, tx, authz.RoleOwner)
-		if err != nil {
-			return err
-		}
-		if !found {
-			return errors.New("users: the OWNER role does not exist: the rbac migration has not run")
-		}
-		if err := authz.Assign(ctx, tx, id, owner.ID); err != nil {
+		if err := authz.Give(ctx, tx, id, authz.SuperAdmin); err != nil {
 			return err
 		}
 		if err := s.Email.RegisterIn(ctx, tx, id, email); err != nil {
 			if errors.Is(err, emaillink.ErrAddressTaken) {
-				return fmt.Errorf("users: no active OWNER exists and the owner's address belongs to another identity: set it to a free address")
+				return fmt.Errorf("users: no active superadmin exists and SUPERADMIN_EMAIL belongs to another identity: set it to a free address")
 			}
 			return err
 		}
@@ -725,10 +673,14 @@ func (s Service) BootstrapOwner(ctx context.Context, email, name string) (create
 
 // SignUp makes the identity a user, in the transaction that creates it (provider sign-up):
 // the name the person saw at the provider, the role, and the record that they signed up.
-// The name is trimmed and shortened to fit; a blank one becomes "New user".
+// A blank role is the first app.json declares after superadmin. The name is trimmed and
+// shortened to fit; a blank one becomes "New user".
 func (s Service) SignUp(ctx context.Context, tx pgx.Tx, id uuid.UUID, name, role string) error {
-	if !s.Invitable.Contains(role) {
-		return fmt.Errorf("users: sign-up role %q is not an invitable role", role)
+	if role == "" {
+		role = s.firstRole()
+	}
+	if err := s.givable(role); err != nil {
+		return fmt.Errorf("users: OIDC_SIGNUP_ROLE %q: %w", role, err)
 	}
 	name = strings.TrimSpace(name)
 	if r := []rune(name); len(r) > MaxNameLength {
@@ -737,14 +689,7 @@ func (s Service) SignUp(ctx context.Context, tx pgx.Tx, id uuid.UUID, name, role
 	if name == "" {
 		name = "New user"
 	}
-	r, found, err := authz.FindRole(ctx, tx, role)
-	if err != nil {
-		return err
-	}
-	if !found {
-		return fmt.Errorf("users: the sign-up role %q does not exist: create it in a migration", role)
-	}
-	if err := authz.Assign(ctx, tx, id, r.ID); err != nil {
+	if err := authz.Give(ctx, tx, id, role); err != nil {
 		return err
 	}
 	now := s.now()
@@ -754,4 +699,15 @@ func (s Service) SignUp(ctx context.Context, tx pgx.Tx, id uuid.UUID, name, role
 		return err
 	}
 	return activity.Append(ctx, tx, now, id, UserSignedUp{Name: name})
+}
+
+// firstRole is the first role app.json declares after superadmin: what a provider sign-up gets
+// unless OIDC_SIGNUP_ROLE says otherwise.
+func (s Service) firstRole() string {
+	for _, r := range s.Roles.All() {
+		if r.ID != authz.SuperAdmin {
+			return r.ID
+		}
+	}
+	return ""
 }

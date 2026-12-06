@@ -7,6 +7,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
+	"github.com/jwcarman/roux/authz"
 	"github.com/jwcarman/roux/page"
 	"github.com/jwcarman/roux/problem"
 )
@@ -18,11 +19,11 @@ const MustBeActiveMembers = "Must be active members of the team"
 // needs (MustBeActiveWith).
 const MustBeActiveMembersWith = "Must be active members who may do this work"
 
-// holds is the SQL condition that the member u holds the permission in the placeholder (`$2`) through a role.
+// holds is the SQL condition that the member u holds one of the role ids in the placeholder (`$2`):
+// the roles holding a permission (authz.Roles.Holding).
 func holds(placeholder string) string {
 	return `exists (select 1 from roux_identity_role ir
-		join roux_role_permission rp on rp.role_id = ir.role_id
-		where ir.identity_id = u.id and rp.permission = ` + placeholder + `)`
+		where ir.identity_id = u.id and ir.role = any(` + placeholder + `))`
 }
 
 // Member is someone a feature refers to (assigns work to, lists as attending): their name, and
@@ -44,11 +45,12 @@ func MustBeActive(ctx context.Context, db page.Querier, field string, ids []uuid
 
 // MustBeActiveWith refuses ids that are not active members holding permission through a role (unknown,
 // deactivated, or not someone who does this work) as a 400 on field: MustBeActive for work only some may do (a
-// job's plumber, who holds jobs.work). Run it in the transaction that stores them.
-func MustBeActiveWith(ctx context.Context, db page.Querier, field, permission string, ids []uuid.UUID) error {
+// job's plumber, who holds jobs.work). roles is the app's (app.Kit.Roles). Run it in the transaction that stores
+// them.
+func MustBeActiveWith(ctx context.Context, db page.Querier, roles authz.Roles, field, permission string, ids []uuid.UUID) error {
 	return mustBe(ctx, db, field, ids, MustBeActiveMembersWith, `
 		select count(*) from roux_user u join roux_identity i on i.id = u.id
-		 where u.id = any($1) and i.status = 'ACTIVE' and `+holds("$2"), permission)
+		 where u.id = any($1) and i.status = 'ACTIVE' and `+holds("$2"), holding(roles, permission))
 }
 
 // mustBe refuses ids unless count (given the distinct ids, then args) counts each of them.
@@ -100,15 +102,24 @@ func ActiveMembers(ctx context.Context, db page.Querier) ([]Member, error) {
 
 // ActiveMembersWith is every active member who holds permission through a role, by name (ignoring case) then id: the
 // people work only some may do can go to (a job's plumber picker: those who hold jobs.work). Store a chosen id only
-// after MustBeActiveWith, in the transaction that stores it.
-func ActiveMembersWith(ctx context.Context, db page.Querier, permission string) ([]Member, error) {
+// after MustBeActiveWith, in the transaction that stores it. roles is the app's (app.Kit.Roles).
+func ActiveMembersWith(ctx context.Context, db page.Querier, roles authz.Roles, permission string) ([]Member, error) {
 	rows, err := db.Query(ctx, `
 		select u.id, u.display_name, true as active
 		  from roux_user u join roux_identity i on i.id = u.id
 		 where i.status = 'ACTIVE' and `+holds("$1")+`
-		 order by lower(u.display_name), u.id`, permission)
+		 order by lower(u.display_name), u.id`, holding(roles, permission))
 	if err != nil {
 		return nil, err
 	}
 	return pgx.CollectRows(rows, pgx.RowToStructByName[Member])
+}
+
+// holding is the ids of the roles holding permission, never nil (any($n) of a nil array matches nothing, as it should).
+func holding(roles authz.Roles, permission string) []string {
+	ids := roles.Holding(permission)
+	if ids == nil {
+		return []string{}
+	}
+	return ids
 }

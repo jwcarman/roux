@@ -14,6 +14,7 @@ import (
 	"github.com/jwcarman/roux/api"
 	"github.com/jwcarman/roux/app"
 	"github.com/jwcarman/roux/authn"
+	"github.com/jwcarman/roux/authz"
 	"github.com/jwcarman/roux/pgdb"
 	"github.com/jwcarman/roux/pgtest"
 	"github.com/jwcarman/roux/spa"
@@ -61,7 +62,14 @@ func (m method) Contribute(o *authn.SignInOptions) {
 }
 func (method) Mount(*authn.Host) error { return nil }
 
-func kit() *app.Kit { return &app.Kit{Mux: api.NewMux(), AppName: "Acme"} }
+func kit() *app.Kit { return &app.Kit{Mux: api.NewMux(), AppName: "Acme", Roles: kitRoles} }
+
+// kitRoles is the roles of the apps these tests assemble: superadmin, holding roux's permissions and
+// notes.write, and user.
+var kitRoles = authz.NewRoles([]authz.Role{
+	{ID: authz.SuperAdmin, Name: "Owner", Permissions: append(app.RouxPermissions(), "notes.write"), Start: "/"},
+	{ID: "user", Name: "Team member", Permissions: []string{"users.read"}, Start: "/"},
+})
 
 func TestPhasesRunInOrder(t *testing.T) {
 	var log []string
@@ -155,7 +163,7 @@ func TestMigrationsAndSignInMethodsAreCollectedFromEveryModule(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, table := range []string{"t_first", "t_second", "roux_identity", "roux_role"} { // and roux's own
+	for _, table := range []string{"t_first", "t_second", "roux_identity", "roux_identity_role"} { // and roux's own
 		var found bool
 		if err := pool.QueryRow(context.Background(), `select to_regclass($1) is not null`, table).Scan(&found); err != nil || !found {
 			t.Errorf("table %s: %v %v", table, found, err)

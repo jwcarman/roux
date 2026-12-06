@@ -49,9 +49,9 @@ type Env struct {
 	Clock  *Clock
 	Server *httptest.Server
 
-	// roles is the permissions of each role Identity made: held in memory, as app.json's are.
+	// roles is the roles Declare and Identity made: held in memory, as app.json's are.
 	rolesMu sync.Mutex
-	roles   map[string][]string
+	roles   map[string]authz.Role
 }
 
 // NewClock returns a clock at a fixed moment (2026-11-24 12:00 UTC), for a test that
@@ -78,7 +78,7 @@ func NewWithConfig(t *testing.T, clk *Clock, tune func(*authn.Config), methods [
 	t.Helper()
 	pool := pgtest.Pool(t, append([]pgdb.Migration{authn.Migration, authz.Migration}, migrations...)...)
 	mux := api.NewMux()
-	e := &Env{T: t, Pool: pool, Mux: mux, Clock: clk, roles: map[string][]string{}}
+	e := &Env{T: t, Pool: pool, Mux: mux, Clock: clk, roles: map[string]authz.Role{}}
 	cfg := authn.Config{Pool: pool, Clock: clk.Now, Access: e.access}
 	if tune != nil {
 		tune(&cfg)
@@ -91,12 +91,22 @@ func NewWithConfig(t *testing.T, clk *Clock, tune func(*authn.Config), methods [
 	return e
 }
 
-// access is authz.Service.AccessOf over the roles Identity made.
+// Declare makes roles known to the Env's sign-in, as an app's app.json declares them (replacing one
+// with the same id): who holds one holds its Permissions.
+func (e *Env) Declare(roles ...authz.Role) {
+	e.rolesMu.Lock()
+	defer e.rolesMu.Unlock()
+	for _, r := range roles {
+		e.roles[r.ID] = r
+	}
+}
+
+// access is authz.Service.AccessOf over the roles Declare and Identity made.
 func (e *Env) access(ctx context.Context, identityID uuid.UUID) (authn.Access, error) {
 	e.rolesMu.Lock()
-	var roles []authz.Role
-	for id, perms := range e.roles {
-		roles = append(roles, authz.Role{ID: id, Name: id, Permissions: perms})
+	roles := make([]authz.Role, 0, len(e.roles))
+	for _, r := range e.roles {
+		roles = append(roles, r)
 	}
 	e.rolesMu.Unlock()
 	return authz.Service{Pool: e.Pool, Roles: authz.NewRoles(roles)}.AccessOf(ctx, identityID)
@@ -121,7 +131,7 @@ func (e *Env) Identity(permissions ...string) uuid.UUID {
 	if len(permissions) > 0 {
 		role := "test-" + uuid.NewString()
 		e.rolesMu.Lock()
-		e.roles[role] = slices.Sorted(slices.Values(permissions))
+		e.roles[role] = authz.Role{ID: role, Name: role, Permissions: slices.Sorted(slices.Values(permissions))}
 		e.rolesMu.Unlock()
 		if err := authz.Give(ctx, e.Pool, id, role); err != nil {
 			e.T.Fatal(err)

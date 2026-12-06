@@ -106,7 +106,7 @@ func me(r *http.Request) uuid.UUID { return authn.PrincipalFrom(r.Context()).Ide
 //	POST /api/roux/users/{id}/invitation    send their invitation again             users.invite
 //	PUT  /api/roux/users/{id}/name          rename                                  users.manage
 //	PUT  /api/roux/users/{id}/role          change their role                       users.manage
-//	POST /api/roux/users/{id}/owner         make an owner (recent sign-in)          users.owners
+//	POST /api/roux/users/{id}/superadmin    make a superadmin (recent sign-in)      users.superadmins
 //	POST /api/roux/users/{id}/deactivate    deactivate                              users.manage
 //	POST /api/roux/users/{id}/reactivate    reactivate                              users.manage
 //	POST /api/roux/users/{id}/sign-out      end all their sessions                  users.manage
@@ -248,7 +248,7 @@ func Register(mux *api.Mux, host *authn.Host, svc Service) {
 		}
 		return api.JSON(w, http.StatusOK, d)
 	}))
-	mux.HandleRoux("POST "+BasePath+"/{id}/owner", host.Guard(UsersOwners, func(w http.ResponseWriter, r *http.Request) error {
+	mux.HandleRoux("POST "+BasePath+"/{id}/superadmin", host.Guard(UsersSuperAdmins, func(w http.ResponseWriter, r *http.Request) error {
 		id, err := userID(r)
 		if err != nil {
 			return err
@@ -256,7 +256,7 @@ func Register(mux *api.Mux, host *authn.Host, svc Service) {
 		if err := host.RequireRecentSignIn(r.Context()); err != nil {
 			return err
 		}
-		d, err := svc.MakeOwner(r.Context(), id)
+		d, err := svc.MakeSuperAdmin(r.Context(), id)
 		if err != nil {
 			return err
 		}

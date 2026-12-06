@@ -66,9 +66,15 @@ func TestPermissionsFollowRolesOnTheNextRequest(t *testing.T) {
 	if got := perms(); len(got) != 0 {
 		t.Fatalf("a new identity holds nothing: %v", got)
 	}
+	if me := b.get("/api/roux/auth/me").json(t); me["role"] != nil {
+		t.Fatalf("no role is null: %v", me["role"])
+	}
 	e.grant("reader", e.ownerID)
 	if got := perms(); len(got) != 1 || got[0] != "secrets.read" {
 		t.Fatalf("reader: %v", got)
+	}
+	if me := b.get("/api/roux/auth/me").json(t); me["role"] != "reader" {
+		t.Fatalf("role: %v", me["role"])
 	}
 	e.grant("other", e.ownerID) // replaces reader
 

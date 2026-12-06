@@ -20,13 +20,13 @@ package app
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"slices"
 	"strings"
 	"time"
 
-	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"go.opentelemetry.io/otel/metric"
 
@@ -103,6 +103,9 @@ type Kit struct {
 	// SMS sends the app's own texts (sms.Text's Send). The SMS module sets it before any other module
 	// mounts; nil without one.
 	SMS *sms.Texter
+	// Roles is the app's roles, from app.json: what a held role means. Run sets it before any module
+	// mounts; a feature asking who may do some work passes it to users.ActiveMembersWith.
+	Roles authz.Roles
 
 	// MeterProvider counts roux.operations (HandleOperation); nil is OpenTelemetry's global
 	// provider, which telemetry.Setup sets.
@@ -136,32 +139,54 @@ func (k *Kit) guard(pattern, permission string) {
 	k.routes = append(k.routes, guardedRoute{pattern, permission})
 }
 
-// checkRoutes refuses a route whose permission no role holds. OWNER holds every permission the
-// app declares (rouxtest.CheckGrants), so such a permission is misspelled or never granted.
-func (k *Kit) checkRoutes(ctx context.Context) error {
-	if k.Pool == nil || len(k.routes) == 0 {
-		return nil
-	}
-	rows, err := k.Pool.Query(ctx, `select distinct permission from roux_role_permission`)
-	if err != nil {
-		return err
-	}
-	held, err := pgx.CollectRows(rows, pgx.RowTo[string])
-	if err != nil {
-		return err
-	}
+// checkRoutes refuses a route whose permission app.json cannot grant: superadmin holds every
+// permission the app declares, so such a permission is misspelled or never declared.
+func (k *Kit) checkRoutes() error {
+	declared := k.Roles.Permissions(authz.SuperAdmin)
 	var bad []string
 	for _, r := range k.routes {
-		if !slices.Contains(held, r.permission) {
+		if !slices.Contains(declared, r.permission) {
 			bad = append(bad, fmt.Sprintf("%s needs %q", r.pattern, r.permission))
 		}
 	}
 	if len(bad) > 0 {
-		return fmt.Errorf("app: no role holds the permission of %s: check the spelling against the "+
-			"feature's permission constants, and grant it to OWNER in the migration that adds it",
+		return fmt.Errorf("app: no role can hold the permission of %s: check the spelling against the "+
+			"feature's permission constants, declare it in the feature's contract file, and run go tool roux generate",
 			strings.Join(bad, "; "))
 	}
 	return nil
+}
+
+// checkHolders refuses to start while someone holds a role app.json no longer declares: they would
+// hold nothing. The fix is two deploys: move them while the role is declared, then remove it.
+func (k *Kit) checkHolders(ctx context.Context) error {
+	if k.Pool == nil {
+		return nil
+	}
+	holders, err := authz.HoldersOfUndeclared(ctx, k.Pool, k.Roles)
+	if err != nil || len(holders) == 0 {
+		return err
+	}
+	byRole := map[string][]string{}
+	var roles []string
+	for _, h := range holders {
+		name := h.IdentityID.String()
+		var display string
+		if err := k.Pool.QueryRow(ctx, `select display_name from roux_user where id = $1`, h.IdentityID).Scan(&display); err == nil {
+			name = display
+		}
+		if byRole[h.Role] == nil {
+			roles = append(roles, h.Role)
+		}
+		byRole[h.Role] = append(byRole[h.Role], name)
+	}
+	var msgs []string
+	for _, role := range roles {
+		slices.Sort(byRole[role])
+		msgs = append(msgs, fmt.Sprintf("app.json no longer declares the role %q, which %s hold: declare it again, "+
+			"move them to another role on the users page, then remove it", role, strings.Join(byRole[role], ", ")))
+	}
+	return errors.New("app: " + strings.Join(msgs, "; "))
 }
 
 // HandleSignedIn registers a route for anyone signed in, whatever they may do (their own
@@ -203,7 +228,7 @@ func Assemble(ctx context.Context, k *Kit, modules ...Module) error {
 		return err
 	}
 	host, err := authn.Register(k.Mux, authn.Config{
-		Pool: k.Pool, Access: authz.Service{Pool: k.Pool}.AccessOf, SecureCookies: k.SecureCookies,
+		Pool: k.Pool, Access: authz.Service{Pool: k.Pool, Roles: k.Roles}.AccessOf, SecureCookies: k.SecureCookies,
 	}, methods...)
 	if err != nil {
 		return err
@@ -213,7 +238,10 @@ func Assemble(ctx context.Context, k *Kit, modules ...Module) error {
 	if err := mountAll(ctx, k, mods); err != nil {
 		return err
 	}
-	if err := k.checkRoutes(ctx); err != nil {
+	if err := k.checkRoutes(); err != nil {
+		return err
+	}
+	if err := k.checkHolders(ctx); err != nil {
 		return err
 	}
 	// Mux.Handle mounts a route as it is; one an app meant to guard is open to anybody.

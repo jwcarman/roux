@@ -73,7 +73,7 @@ func TestAssemblyWarnsOfARouteNoGuardWraps(t *testing.T) {
 	old := slog.Default()
 	slog.SetDefault(slog.New(slog.NewTextHandler(&buf, nil)))
 	t.Cleanup(func() { slog.SetDefault(old) })
-	k := &app.Kit{Mux: api.NewMux(), AppName: "Acme"}
+	k := kit()
 	err := app.Assemble(context.Background(), k, &mounts{fn: func(k *app.Kit) {
 		k.Mux.Handle("POST /api/open", func(http.ResponseWriter, *http.Request) error { return nil })
 		k.Handle("POST /api/notes", "notes.write", func(http.ResponseWriter, *http.Request) error { return nil })

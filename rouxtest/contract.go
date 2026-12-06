@@ -17,3 +17,10 @@ func Generated(t T, root string) {
 		t.Errorf("rouxtest: %s", msg)
 	}
 }
+
+// T is what the checks need of a test: *testing.T is one.
+type T interface {
+	Helper()
+	Errorf(format string, args ...any)
+	Fatalf(format string, args ...any)
+}

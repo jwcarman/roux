@@ -64,9 +64,9 @@ func TestRunServesTheAppUntilItsContextEnds(t *testing.T) {
 	done := make(chan error, 1)
 	go func() {
 		done <- app.Run(ctx, app.Config{
-			Name:        "acme",
-			DisplayName: "Acme",
-			Frontend:    func() (fs.FS, bool) { return nil, false },
+			Name:     "acme",
+			AppJSON:  acme,
+			Frontend: func() (fs.FS, bool) { return nil, false },
 			Modules: func(k *app.Kit) ([]app.Module, error) {
 				return []app.Module{&mounts{fn: func(k *app.Kit) {
 					k.HandlePublic("GET /api/hello", func(w http.ResponseWriter, _ *http.Request) error {
@@ -100,7 +100,7 @@ func TestRunStopsAtAModuleThatFails(t *testing.T) {
 	t.Setenv("ADDR", freeAddr(t))
 	t.Setenv("DATABASE_URL", "")
 	err := app.Run(context.Background(), app.Config{
-		Name: "acme", DisplayName: "Acme",
+		Name: "acme", AppJSON: acme,
 		Modules: func(*app.Kit) ([]app.Module, error) { return nil, io.ErrUnexpectedEOF },
 	})
 	if err == nil || !strings.Contains(err.Error(), io.ErrUnexpectedEOF.Error()) {
@@ -138,7 +138,7 @@ func TestRunWithADatabaseReportsItInReadiness(t *testing.T) {
 	t.Setenv("LOG_FORMAT", "text")
 	t.Setenv("SHUTDOWN_DELAY", "1ms")
 
-	addr := runApp(t, app.Config{Name: "acme", DisplayName: "Acme", Modules: noModules})
+	addr := runApp(t, app.Config{Name: "acme", AppJSON: acme, Modules: noModules})
 
 	if code, body := get(t, addr, "/api/roux/readyz"); code != 200 || !strings.Contains(body, "database") {
 		t.Fatalf("readyz %d %s", code, body)
@@ -157,14 +157,14 @@ func TestRunServesTheFrontEndFromDiskOrFromTheBinary(t *testing.T) {
 
 	t.Run("FRONTEND_DIR wins", func(t *testing.T) {
 		t.Setenv("FRONTEND_DIR", dir)
-		addr := runApp(t, app.Config{Name: "acme", DisplayName: "Acme", Frontend: built, Modules: noModules})
+		addr := runApp(t, app.Config{Name: "acme", AppJSON: acme, Frontend: built, Modules: noModules})
 		if code, body := get(t, addr, "/"); code != 200 || !strings.Contains(body, "from disk") {
 			t.Fatalf("%d %.120s", code, body)
 		}
 	})
 	t.Run("else the built-in one", func(t *testing.T) {
 		t.Setenv("FRONTEND_DIR", "")
-		addr := runApp(t, app.Config{Name: "acme", DisplayName: "Acme", Frontend: built, Modules: noModules})
+		addr := runApp(t, app.Config{Name: "acme", AppJSON: acme, Frontend: built, Modules: noModules})
 		if code, body := get(t, addr, "/"); code != 200 || !strings.Contains(body, "built in") {
 			t.Fatalf("%d %.120s", code, body)
 		}
@@ -173,7 +173,7 @@ func TestRunServesTheFrontEndFromDiskOrFromTheBinary(t *testing.T) {
 
 func TestRunRefusesSettingsItCannotUse(t *testing.T) {
 	t.Setenv("ADDR", freeAddr(t))
-	cfg := app.Config{Name: "acme", DisplayName: "Acme", Modules: noModules}
+	cfg := app.Config{Name: "acme", AppJSON: acme, Modules: noModules}
 
 	t.Setenv("DATABASE_URL", "not a url")
 	if err := app.Run(context.Background(), cfg); err == nil || !strings.Contains(err.Error(), "pgdb") {
@@ -207,7 +207,7 @@ func TestDefaultThemeIsConfigLook(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan error, 1)
 	go func() {
-		done <- app.Run(ctx, app.Config{Name: "acme", DisplayName: "Acme", Look: spa.Friendly, Modules: noModules})
+		done <- app.Run(ctx, app.Config{Name: "acme", AppJSON: acme, Look: spa.Friendly, Modules: noModules})
 	}()
 	_, body := get(t, addr, "/")
 	for _, part := range []string{`"palette":"teal"`, `"shape":"round"`, `"depth":"raised"`, `"appName":"Acme"`} {
@@ -224,7 +224,7 @@ func TestDefaultThemeIsConfigLook(t *testing.T) {
 func TestRunRefusesInvalidLook(t *testing.T) {
 	t.Setenv("ADDR", freeAddr(t))
 	t.Setenv("DATABASE_URL", "")
-	err := app.Run(context.Background(), app.Config{Name: "acme", DisplayName: "Acme", Look: spa.Look{Palette: "mauve"}, Modules: noModules})
+	err := app.Run(context.Background(), app.Config{Name: "acme", AppJSON: acme, Look: spa.Look{Palette: "mauve"}, Modules: noModules})
 	if err == nil || !strings.Contains(err.Error(), "Config.Look") || !strings.Contains(err.Error(), "palette") {
 		t.Fatalf("an invalid look: %v", err)
 	}
@@ -234,8 +234,34 @@ func TestRunNamesABadAppNameNotTheLook(t *testing.T) {
 	t.Setenv("ADDR", freeAddr(t))
 	t.Setenv("DATABASE_URL", "")
 	t.Setenv("APP_NAME", "")
-	err := app.Run(context.Background(), app.Config{Name: "acme", Modules: noModules})
+	nameless := app.AppJSON{File: []byte(strings.Replace(string(acme.File), `"Acme"`, `""`, 1)), Permissions: acme.Permissions}
+	err := app.Run(context.Background(), app.Config{Name: "acme", AppJSON: nameless, Modules: noModules})
 	if err == nil || !strings.Contains(err.Error(), "APP_NAME") || !strings.Contains(err.Error(), "1 to 60") || strings.Contains(err.Error(), "Config.Look") {
 		t.Fatalf("an empty app name: %v", err)
+	}
+}
+
+// acme is an app.json for an app called Acme: superadmin alone.
+var acme = app.AppJSON{
+	File: []byte(`{"name": "Acme",
+	  "roles": [{"id": "superadmin", "name": "Owner", "start": "/"}],
+	  "nav": [{"label": "Home", "to": "/", "icon": "house", "description": "A welcome page."}]}`),
+	Permissions: app.RouxPermissions(),
+}
+
+func TestRunRefusesAnEmptyAppJSON(t *testing.T) {
+	t.Setenv("ADDR", freeAddr(t))
+	err := app.Run(context.Background(), app.Config{Name: "acme", Modules: noModules})
+	if err == nil || !strings.Contains(err.Error(), "app.Config.AppJSON is empty: run go tool roux generate") {
+		t.Fatalf("err %v", err)
+	}
+}
+
+func TestRunRefusesABadAppJSONNamingTheFinding(t *testing.T) {
+	t.Setenv("ADDR", freeAddr(t))
+	bad := app.AppJSON{File: []byte(`{"name": "Acme", "roles": [], "nav": []}`)}
+	err := app.Run(context.Background(), app.Config{Name: "acme", AppJSON: bad, Modules: noModules})
+	if err == nil || !strings.Contains(err.Error(), `there is no "superadmin" role`) {
+		t.Fatalf("err %v", err)
 	}
 }

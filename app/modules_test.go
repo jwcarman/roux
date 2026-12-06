@@ -14,6 +14,8 @@ import (
 
 	"github.com/jwcarman/roux/api"
 	"github.com/jwcarman/roux/app"
+	"github.com/jwcarman/roux/authn"
+	"github.com/jwcarman/roux/authz"
 	"github.com/jwcarman/roux/pgtest"
 	"github.com/jwcarman/roux/spa"
 )
@@ -355,8 +357,8 @@ func TestTheUsersModuleSetsUpTheOrganizationAndTheFirstOwner(t *testing.T) {
 	t.Setenv("ORG_LOCALE", "en-GB")
 	t.Setenv("ORG_CURRENCY", "EUR")
 	t.Setenv("ORG_WEEK_START", "sunday")
-	t.Setenv("OWNER_EMAIL", "owner@example.test")
-	t.Setenv("OWNER_NAME", "Olive Owner")
+	t.Setenv("SUPERADMIN_EMAIL", "owner@example.test")
+	t.Setenv("SUPERADMIN_NAME", "Olive Owner")
 	k, err := assembled(t)
 	if err != nil {
 		t.Fatal(err)
@@ -374,23 +376,23 @@ func TestTheUsersModuleSetsUpTheOrganizationAndTheFirstOwner(t *testing.T) {
 }
 
 func TestTheUsersModuleRefusesToStartWithNobodyToManageIt(t *testing.T) {
-	t.Setenv("OWNER_EMAIL", "")
-	t.Setenv("OWNER_NAME", "")
+	t.Setenv("SUPERADMIN_EMAIL", "")
+	t.Setenv("SUPERADMIN_NAME", "")
 	_, err := assembled(t)
-	wantError(t, err, "OWNER_EMAIL", "OWNER_NAME")
+	wantError(t, err, "SUPERADMIN_EMAIL", "SUPERADMIN_NAME")
 }
 
 func TestTheUsersModuleKeepsTheOwnerItHasWithoutOwnerSettings(t *testing.T) {
-	t.Setenv("OWNER_EMAIL", "owner@example.test")
-	t.Setenv("OWNER_NAME", "Olive Owner")
+	t.Setenv("SUPERADMIN_EMAIL", "owner@example.test")
+	t.Setenv("SUPERADMIN_NAME", "Olive Owner")
 	k, err := assembled(t)
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Setenv("OWNER_EMAIL", "")
-	t.Setenv("OWNER_NAME", "")
+	t.Setenv("SUPERADMIN_EMAIL", "")
+	t.Setenv("SUPERADMIN_NAME", "")
 	e := emailLink(t)
-	restarted := &app.Kit{Mux: api.NewMux(), AppName: "Acme", Pool: k.Pool}
+	restarted := &app.Kit{Mux: api.NewMux(), AppName: "Acme", Pool: k.Pool, Roles: kitRoles}
 	if err := assemble(t, restarted, e, app.UsersFromEnv(e)); err != nil {
 		t.Fatalf("a restart once the owner exists: %v", err)
 	}
@@ -403,13 +405,10 @@ func TestTheUsersModuleNeedsEmailSignIn(t *testing.T) {
 
 func TestTheUsersModuleRefusesWhatItCannotUse(t *testing.T) {
 	for _, c := range []struct{ name, key, value, words string }{
-		{"app_users_blank_role", "INVITABLE_ROLES", " , ", "blank"},
-		// trimmed, so a space does not slip OWNER past the check
-		{"app_users_owner_role", "INVITABLE_ROLES", "MEMBER, OWNER", "OWNER"},
 		{"app_users_bad_zone", "ORG_TIME_ZONE", "Mars/Olympus", "Mars/Olympus"},
 		{"app_users_bad_currency", "ORG_CURRENCY", "XYZ", "ORG_CURRENCY"},
 		{"app_users_bad_week_start", "ORG_WEEK_START", "Mon", "ORG_WEEK_START"},
-		{"app_users_lone_owner", "OWNER_EMAIL", "owner@example.test", "OWNER_NAME"},
+		{"app_users_lone_owner", "SUPERADMIN_EMAIL", "owner@example.test", "SUPERADMIN_NAME"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			t.Setenv(c.key, c.value)
@@ -434,19 +433,19 @@ func (m routeModule) Mount(_ context.Context, k *app.Kit) error {
 }
 
 func TestARoutesPermissionMustBeOneSomeRoleHolds(t *testing.T) {
-	t.Setenv("OWNER_EMAIL", "owner@example.test")
-	t.Setenv("OWNER_NAME", "Olive Owner")
+	t.Setenv("SUPERADMIN_EMAIL", "owner@example.test")
+	t.Setenv("SUPERADMIN_NAME", "Olive Owner")
 	e := emailLink(t)
 	k := kit()
 	k.Pool = pgtest.Pool(t)
 	err := assemble(t, k, e, app.UsersFromEnv(e), routeModule{"users.raed"})
-	wantError(t, err, `GET /api/notes needs "users.raed"`, "grant it to OWNER")
+	wantError(t, err, `GET /api/notes needs "users.raed"`, "declare it in the feature's contract file")
 
 	e = emailLink(t)
 	k = kit()
 	k.Pool = pgtest.Pool(t)
 	if err := assemble(t, k, e, app.UsersFromEnv(e), routeModule{"users.read"}); err != nil {
-		t.Fatalf("a permission OWNER holds: %v", err)
+		t.Fatalf("a permission superadmin holds: %v", err)
 	}
 }
 
@@ -496,8 +495,8 @@ func TestTheDevelopmentCodeSecretIsRefusedForADeployment(t *testing.T) {
 }
 
 func TestTheOwnersChoicesKeepWhileTheRestFollowTheLook(t *testing.T) {
-	t.Setenv("OWNER_EMAIL", "owner@example.test")
-	t.Setenv("OWNER_NAME", "Olive Owner")
+	t.Setenv("SUPERADMIN_EMAIL", "owner@example.test")
+	t.Setenv("SUPERADMIN_NAME", "Olive Owner")
 	e := emailLink(t)
 	k := kit()
 	k.DefaultTheme = spa.Friendly.Theme("Acme")
@@ -539,4 +538,38 @@ func TestPublicURLIsWhereBrowsersReachTheAppWithNoTrailingSlash(t *testing.T) {
 	if got := app.PublicURL(); got != "https://plumbing.example" {
 		t.Fatalf("got %q", got)
 	}
+}
+
+// Someone holding a role app.json no longer declares stops startup, named, active or not: they would
+// hold nothing, and reactivating them would leave them with nothing.
+func TestStartRefusesPeopleHoldingAnUndeclaredRole(t *testing.T) {
+	t.Setenv("SUPERADMIN_EMAIL", "owner@example.test")
+	t.Setenv("SUPERADMIN_NAME", "Olive Owner")
+	k, err := assembled(t)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx := context.Background()
+	for _, name := range []string{"Ada Lovelace", "Bo Diaz"} {
+		id, err := authn.CreateIdentity(ctx, k.Pool, time.Now())
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := k.Pool.Exec(ctx, `insert into roux_user (id, version, display_name) values ($1, 0, $2)`, id, name); err != nil {
+			t.Fatal(err)
+		}
+		if err := authz.Give(ctx, k.Pool, id, "manager"); err != nil {
+			t.Fatal(err)
+		}
+		if name == "Bo Diaz" {
+			if _, err := k.Pool.Exec(ctx, `update roux_identity set status = 'DEACTIVATED' where id = $1`, id); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	e := emailLink(t)
+	restarted := &app.Kit{Mux: api.NewMux(), AppName: "Acme", Pool: k.Pool, Roles: kitRoles}
+	err = assemble(t, restarted, e, app.UsersFromEnv(e))
+	wantError(t, err, `app.json no longer declares the role "manager", which Ada Lovelace, Bo Diaz hold`,
+		"move them to another role on the users page, then remove it")
 }

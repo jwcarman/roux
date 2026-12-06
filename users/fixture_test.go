@@ -71,8 +71,19 @@ func (o *mailbox) opened(t *testing.T, pool *pgxpool.Pool) {
 	t.Cleanup(func() { _ = o.box.Stop(context.Background()) })
 }
 
-// fx is users over a fresh schema, with an owner, a USER role (users.read) and a COACH
-// role (nothing), and invitations that go to an outbox.
+// testRoles is the roles of the app under test, as its app.json would declare them, flattened.
+var testRoles = authz.NewRoles([]authz.Role{
+	{ID: authz.SuperAdmin, Name: "Owner", Permissions: []string{"jobs.read", "jobs.work", users.UsersInvite, users.UsersManage, users.UsersRead, users.UsersSuperAdmins}, Start: "/"},
+	{ID: "user", Name: "Team member", Permissions: []string{users.UsersRead}, Start: "/"},
+	{ID: "coach", Name: "Coach", Permissions: []string{}, Start: "/"},
+	{ID: "hr", Name: "HR", Permissions: []string{users.UsersInvite, users.UsersManage, users.UsersRead, users.UsersSuperAdmins}, Start: "/"},
+	{ID: "lead", Name: "Team lead", Permissions: []string{users.UsersInvite, users.UsersManage, users.UsersRead}, Start: "/"},
+	{ID: "plumber", Name: "Plumber", Permissions: []string{"jobs.work"}, Start: "/"},
+	{ID: "apprentice", Name: "Apprentice", Permissions: []string{"jobs.read", "jobs.work"}, Start: "/"},
+})
+
+// fx is users over a fresh schema, with an owner (superadmin), the testRoles, and invitations that
+// go to an outbox.
 type fx struct {
 	*authntest.Env
 	svc   users.Service
@@ -94,28 +105,14 @@ func setup(t *testing.T) *fx {
 	}
 	env := authntest.NewWith(t, clk, []authn.Method{email}, activity.Migration, emaillink.Migration, users.Migration, outbox.Migration)
 	out.opened(t, env.Pool)
-	invitable, err := authz.NewInvitable([]string{"USER", "COACH"})
-	if err != nil {
-		t.Fatal(err)
-	}
-	svc := users.Service{Pool: env.Pool, Host: env.Host, Email: email, Invitable: invitable, Clock: clk.Now}
+	env.Declare(testRoles.All()...)
+	svc := users.Service{Pool: env.Pool, Host: env.Host, Email: email, Roles: testRoles, Clock: clk.Now}
 	users.Register(env.Mux, env.Host, svc)
 	env.Serve()
 
 	ctx := context.Background()
-	for name, perms := range map[string][]string{"USER": {users.UsersRead}, "COACH": nil} {
-		id := uuid.New()
-		if _, err := env.Pool.Exec(ctx, `insert into roux_role (id, name) values ($1, $2)`, id, name); err != nil {
-			t.Fatal(err)
-		}
-		for _, p := range perms {
-			if _, err := env.Pool.Exec(ctx, `insert into roux_role_permission (role_id, permission) values ($1, $2)`, id, p); err != nil {
-				t.Fatal(err)
-			}
-		}
-	}
 	f := &fx{Env: env, svc: svc, out: out, email: email}
-	if created, err := svc.BootstrapOwner(ctx, ownerAddress, "Olive Owner"); err != nil || !created {
+	if created, err := svc.BootstrapSuperAdmin(ctx, ownerAddress, "Olive Owner"); err != nil || !created {
 		t.Fatalf("owner: %v %v", created, err)
 	}
 	f.owner = f.idOf(ownerAddress)
@@ -144,11 +141,10 @@ func (f *fx) person(name, address, role string) uuid.UUID {
 		f.T.Fatal(err)
 	}
 	if role != "" {
-		r, found, err := authz.FindRole(ctx, f.Pool, role)
-		if err != nil || !found {
-			f.T.Fatalf("role %s: %v %v", role, found, err)
+		if _, found := testRoles.Find(role); !found {
+			f.T.Fatalf("role %s is not one of testRoles", role)
 		}
-		if err := authz.Assign(ctx, f.Pool, id, r.ID); err != nil {
+		if err := authz.Give(ctx, f.Pool, id, role); err != nil {
 			f.T.Fatal(err)
 		}
 	}
@@ -158,41 +154,17 @@ func (f *fx) person(name, address, role string) uuid.UUID {
 	return id
 }
 
-// manager makes a person who may manage users but is not an administrator.
+// manager makes a person who may manage users and superadmins, but is not one.
 func (f *fx) manager(name, address string) uuid.UUID {
 	f.T.Helper()
-	return f.withRole(name, address, "HR", users.UsersRead, users.UsersManage, users.UsersInvite, users.UsersOwners)
+	return f.person(name, address, "hr")
 }
 
-// lead is someone whose role may invite and manage people, but not owners: what an app grants a
-// team lead.
+// lead is someone whose role may invite and manage people, but not superadmins: what an app grants
+// a team lead.
 func (f *fx) lead(name, address string) uuid.UUID {
 	f.T.Helper()
-	return f.withRole(name, address, "LEAD", users.UsersRead, users.UsersManage, users.UsersInvite)
-}
-
-// withRole makes a person holding a role of their own with the permissions.
-func (f *fx) withRole(name, address, role string, permissions ...string) uuid.UUID {
-	f.T.Helper()
-	id := f.person(name, address, "")
-	ctx := context.Background()
-	r := uuid.New()
-	if _, err := f.Pool.Exec(ctx, `insert into roux_role (id, name) values ($1, $2) on conflict do nothing`, r, role); err != nil {
-		f.T.Fatal(err)
-	}
-	var roleID uuid.UUID
-	if err := f.Pool.QueryRow(ctx, `select id from roux_role where name = $1`, role).Scan(&roleID); err != nil {
-		f.T.Fatal(err)
-	}
-	for _, p := range permissions {
-		if _, err := f.Pool.Exec(ctx, `insert into roux_role_permission (role_id, permission) values ($1, $2) on conflict do nothing`, roleID, p); err != nil {
-			f.T.Fatal(err)
-		}
-	}
-	if err := authz.Assign(ctx, f.Pool, id, roleID); err != nil {
-		f.T.Fatal(err)
-	}
-	return id
+	return f.person(name, address, "lead")
 }
 
 func (f *fx) count(sql string, args ...any) int {

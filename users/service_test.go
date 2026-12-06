@@ -32,7 +32,7 @@ func TestResendingToSomeoneWithNoAddressSaysSo(t *testing.T) {
 		if id, err = authn.CreateIdentity(ctx, tx, f.Clock.Now()); err != nil {
 			return err
 		}
-		return f.svc.SignUp(ctx, tx, id, "Ada Lovelace", "USER") // a provider sign-up: no address
+		return f.svc.SignUp(ctx, tx, id, "Ada Lovelace", "user") // a provider sign-up: no address
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -53,9 +53,9 @@ func TestRenamingYourselfWhenYouAreGoneIsNotFound(t *testing.T) {
 
 func TestManagingSomeoneTakesASignedInCaller(t *testing.T) {
 	f := setup(t)
-	ada := f.person("Ada", "ada@example.test", "USER")
+	ada := f.person("Ada", "ada@example.test", "user")
 
-	_, err := f.svc.ChangeRole(context.Background(), ada, "COACH")
+	_, err := f.svc.ChangeRole(context.Background(), ada, "coach")
 
 	wantProblem(t, err, http.StatusForbidden, problem.Forbidden().Detail)
 }
@@ -64,14 +64,13 @@ func TestMakingAnOwnerOfAnOwnerChangesNothing(t *testing.T) {
 	f := setup(t)
 	ctx := context.Background()
 
-	d, err := f.svc.MakeOwner(ctx, f.owner)
+	d, err := f.svc.MakeSuperAdmin(ctx, f.owner)
 
-	if err != nil || d.Role == nil || *d.Role != authz.RoleOwner {
+	if err != nil || d.Role == nil || *d.Role != authz.SuperAdmin {
 		t.Fatalf("%+v %v", d, err)
 	}
-	roles, err := authz.RolesOf(ctx, f.Pool, f.owner)
-	if err != nil || len(roles) != 1 {
-		t.Fatalf("%v %v", roles, err)
+	if role, held, err := authz.RoleOf(ctx, f.Pool, f.owner); err != nil || !held || role != authz.SuperAdmin {
+		t.Fatalf("%v %v %v", role, held, err)
 	}
 	if n := f.count(`select count(*) from roux_activity where type = 'user.role_changed'`); n != 0 {
 		t.Fatalf("%d role changes recorded", n)

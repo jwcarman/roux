@@ -116,11 +116,11 @@ func TestTheUserListMatchesTheDatabase(t *testing.T) {
 func TestTheDirectory(t *testing.T) {
 	f := setup(t)
 	ctx := context.Background()
-	f.person("Ada Lovelace", "ada@example.test", "USER")
-	f.person("Grace Hopper", "grace@example.test", "USER")
-	f.person("Alan Turing", "alan@example.test", "COACH")
-	zed := f.person("Zed Gone", "zed@example.test", "USER")
-	f.person("Fifty% Off", "fifty@example.test", "USER")
+	f.person("Ada Lovelace", "ada@example.test", "user")
+	f.person("Grace Hopper", "grace@example.test", "user")
+	f.person("Alan Turing", "alan@example.test", "coach")
+	zed := f.person("Zed Gone", "zed@example.test", "user")
+	f.person("Fifty% Off", "fifty@example.test", "user")
 	if _, err := f.Pool.Exec(ctx, `update roux_identity set status = 'DISABLED' where id = $1`, zed); err != nil {
 		t.Fatal(err)
 	}
@@ -138,7 +138,7 @@ func TestTheDirectory(t *testing.T) {
 	eq(names(""), "Ada Lovelace", "Alan Turing", "Fifty% Off", "Grace Hopper", "Olive Owner")
 	eq(names("?sortDirection=DESC"), "Olive Owner", "Grace Hopper", "Fifty% Off", "Alan Turing", "Ada Lovelace")
 	eq(names("?sortBy=EMAIL"), "Ada Lovelace", "Alan Turing", "Fifty% Off", "Grace Hopper", "Olive Owner")
-	eq(names("?sortBy=ROLE")[:2], "Alan Turing", "Olive Owner") // COACH, OWNER, then the USERs
+	eq(names("?sortBy=ROLE")[:2], "Alan Turing", "Olive Owner") // coach, superadmin, then the users (by id)
 	if names("?sortBy=JOINED&sortDirection=DESC") == nil {
 		t.Fatal("sort by joined")
 	}
@@ -151,9 +151,9 @@ func TestTheDirectory(t *testing.T) {
 	eq(names("?search=%25"), "Fifty% Off")               // % is literal
 	eq(names("?search=_"))                               // so is _
 	eq(names("?search=example"), "Ada Lovelace", "Alan Turing", "Fifty% Off", "Grace Hopper", "Olive Owner")
-	eq(names("?role=COACH"), "Alan Turing")
+	eq(names("?role=coach"), "Alan Turing")
 	eq(names("?status=DEACTIVATED"), "Zed Gone")
-	eq(names("?status=ACTIVE&role=USER&search=g"), "Grace Hopper")
+	eq(names("?status=ACTIVE&role=user&search=g"), "Grace Hopper")
 
 	// Paging, in jpa-utils' envelope.
 	p := decodePage(t, b.Get("/api/roux/users?pageSize=2&pageIndex=1"))
@@ -165,7 +165,7 @@ func TestTheDirectory(t *testing.T) {
 
 	// A row is exactly roux's.
 	row := decodePage(t, b.Get("/api/roux/users?search=ada")).Data[0]
-	if len(row) != 5 || row["email"] != "ada@example.test" || row["role"] != "USER" || row["status"] != "ACTIVE" || row["id"] == nil {
+	if len(row) != 5 || row["email"] != "ada@example.test" || row["role"] != "user" || row["status"] != "ACTIVE" || row["id"] == nil {
 		t.Fatalf("row: %v", row)
 	}
 
@@ -189,11 +189,11 @@ func TestTheDirectory(t *testing.T) {
 
 func TestOneUser(t *testing.T) {
 	f := setup(t)
-	ada := f.person("Ada Lovelace", "ada@example.test", "USER")
+	ada := f.person("Ada Lovelace", "ada@example.test", "user")
 	b := f.SignedIn(f.owner)
 
 	d := b.Get("/api/roux/users/" + ada.String()).JSON(t)
-	if len(d) != 8 || d["displayName"] != "Ada Lovelace" || d["email"] != "ada@example.test" || d["role"] != "USER" ||
+	if len(d) != 8 || d["displayName"] != "Ada Lovelace" || d["email"] != "ada@example.test" || d["role"] != "user" ||
 		d["status"] != "ACTIVE" || d["invited"] != true || d["version"] != float64(0) || d["joinedAt"] == nil {
 		t.Fatalf("detail: %v", d)
 	}
@@ -207,7 +207,7 @@ func TestOneUser(t *testing.T) {
 
 func TestEveryEndpointChecksItsPermission(t *testing.T) {
 	f := setup(t)
-	ada := f.person("Ada Lovelace", "ada@example.test", "USER").String()
+	ada := f.person("Ada Lovelace", "ada@example.test", "user").String()
 	read := f.SignedIn(f.Identity(users.UsersRead))
 	none := f.SignedIn(f.Identity())
 	anon := f.Browser()
@@ -222,11 +222,11 @@ func TestEveryEndpointChecksItsPermission(t *testing.T) {
 		{"GET", "/api/roux/users", nil, users.UsersRead},
 		{"GET", id, nil, users.UsersRead},
 		{"GET", id + "/activities", nil, users.UsersRead},
-		{"POST", "/api/roux/users/invitations", map[string]string{"name": "X", "email": "x@example.test", "role": "USER"}, users.UsersInvite},
+		{"POST", "/api/roux/users/invitations", map[string]string{"name": "X", "email": "x@example.test", "role": "user"}, users.UsersInvite},
 		{"POST", id + "/invitation", nil, users.UsersInvite},
 		{"PUT", id + "/name", map[string]any{"displayName": "X", "version": 0}, users.UsersManage},
-		{"PUT", id + "/role", map[string]string{"role": "COACH"}, users.UsersManage},
-		{"POST", id + "/owner", nil, users.UsersOwners},
+		{"PUT", id + "/role", map[string]string{"role": "coach"}, users.UsersManage},
+		{"POST", id + "/superadmin", nil, users.UsersSuperAdmins},
 		{"POST", id + "/deactivate", nil, users.UsersManage},
 		{"POST", id + "/reactivate", nil, users.UsersManage},
 		{"POST", id + "/sign-out", nil, users.UsersManage},
@@ -254,7 +254,7 @@ func TestInvitingSomeone(t *testing.T) {
 	f := setup(t)
 	owner := f.SignedIn(f.owner)
 
-	r := owner.Post("/api/roux/users/invitations", map[string]string{"name": "  Ada Lovelace ", "email": "  ADA@Example.test ", "role": "USER"})
+	r := owner.Post("/api/roux/users/invitations", map[string]string{"name": "  Ada Lovelace ", "email": "  ADA@Example.test ", "role": "user"})
 	if r.StatusCode != 202 || strings.TrimSpace(string(r.Body)) != `{"linkSent":true}` {
 		t.Fatalf("invite: %d %s", r.StatusCode, r.Body)
 	}
@@ -267,7 +267,7 @@ func TestInvitingSomeone(t *testing.T) {
 	// She is in the directory, invited, with the role and a normalized address.
 	ada := f.idOf("ada@example.test")
 	d := owner.Get("/api/roux/users/" + ada.String()).JSON(t)
-	if d["displayName"] != "Ada Lovelace" || d["role"] != "USER" || d["invited"] != true || d["status"] != "ACTIVE" {
+	if d["displayName"] != "Ada Lovelace" || d["role"] != "user" || d["invited"] != true || d["status"] != "ACTIVE" {
 		t.Fatalf("detail: %v", d)
 	}
 	hist := decodePage(t, owner.Get("/api/roux/users/"+ada.String()+"/activities"))
@@ -290,24 +290,27 @@ func TestInvitingSomeone(t *testing.T) {
 	}
 	// A USER may see the team but not invite.
 	adaBrowser.Get("/api/roux/users").Want(t, 200, "USER lists")
-	adaBrowser.Post("/api/roux/users/invitations", map[string]string{"name": "X", "email": "x@example.test", "role": "USER"}).Want(t, 403, "USER invites")
+	adaBrowser.Post("/api/roux/users/invitations", map[string]string{"name": "X", "email": "x@example.test", "role": "user"}).Want(t, 403, "USER invites")
 }
 
 func TestInvitationsThatAreRefused(t *testing.T) {
 	f := setup(t)
 	owner := f.SignedIn(f.owner)
-	f.person("Taken", "taken@example.test", "USER")
+	f.person("Taken", "taken@example.test", "user")
 	people, identities := f.count(`select count(*) from roux_user`), f.count(`select count(*) from roux_identity`)
 
 	// An address that belongs to someone.
-	got := errorsOf(t, owner.Post("/api/roux/users/invitations", map[string]string{"name": "Dup", "email": "TAKEN@example.test", "role": "USER"}))
+	got := errorsOf(t, owner.Post("/api/roux/users/invitations", map[string]string{"name": "Dup", "email": "TAKEN@example.test", "role": "user"}))
 	if got["email"] != "That address already belongs to a user" || len(got) != 1 {
 		t.Fatalf("taken: %v", got)
 	}
-	// A role an invitation may not give: OWNER never, and nothing unknown.
-	for _, role := range []string{"OWNER", "NOPE"} {
+	// A role an invitation may not give: superadmin never, and nothing undeclared.
+	for role, says := range map[string]string{
+		"superadmin": "Owner is given only from a person's page",
+		"NOPE":       "No such role: choose one of user, coach, hr, lead, plumber, apprentice",
+	} {
 		got := errorsOf(t, owner.Post("/api/roux/users/invitations", map[string]string{"name": "X", "email": "x@example.test", "role": role}))
-		if got["role"] != "That role cannot be given" {
+		if got["role"] != says {
 			t.Fatalf("role %s: %v", role, got)
 		}
 	}
@@ -316,7 +319,7 @@ func TestInvitationsThatAreRefused(t *testing.T) {
 	if got["name"] != "Must not be blank" || got["email"] != "Must not be blank" || got["role"] != "Must not be blank" {
 		t.Fatalf("empty: %v", got)
 	}
-	got = errorsOf(t, owner.Post("/api/roux/users/invitations", map[string]string{"name": strings.Repeat("x", 81), "email": "nope", "role": "USER"}))
+	got = errorsOf(t, owner.Post("/api/roux/users/invitations", map[string]string{"name": strings.Repeat("x", 81), "email": "nope", "role": "user"}))
 	if got["name"] != "Must be between 0 and 80 characters" || got["email"] != "Must be a valid email address" {
 		t.Fatalf("bad: %v", got)
 	}
@@ -331,7 +334,7 @@ func TestInvitationsThatAreRefused(t *testing.T) {
 func TestAnInvitationStandsWhenTheEmailFails(t *testing.T) {
 	f := setup(t)
 	f.out.failing(true)
-	r := f.SignedIn(f.owner).Post("/api/roux/users/invitations", map[string]string{"name": "Ada", "email": "ada@example.test", "role": "USER"})
+	r := f.SignedIn(f.owner).Post("/api/roux/users/invitations", map[string]string{"name": "Ada", "email": "ada@example.test", "role": "user"})
 	if r.StatusCode != 202 || strings.TrimSpace(string(r.Body)) != `{"linkSent":true}` {
 		t.Fatalf("%d %s: the email was queued", r.StatusCode, r.Body)
 	}
@@ -349,7 +352,7 @@ func TestAnInvitationStandsWhenTheEmailFails(t *testing.T) {
 func TestResendingAnInvitation(t *testing.T) {
 	f := setup(t)
 	owner := f.SignedIn(f.owner)
-	owner.Post("/api/roux/users/invitations", map[string]string{"name": "Ada", "email": "ada@example.test", "role": "USER"})
+	owner.Post("/api/roux/users/invitations", map[string]string{"name": "Ada", "email": "ada@example.test", "role": "user"})
 	f.email.Wait()
 	ada := f.idOf("ada@example.test")
 	path := "/api/roux/users/" + ada.String() + "/invitation"
@@ -395,12 +398,12 @@ func TestSigningUpWithAProviderAccount(t *testing.T) {
 		return id, tx.Commit(ctx)
 	}
 
-	id, err := signUp("  Ada Lovelace ", "COACH")
+	id, err := signUp("  Ada Lovelace ", "coach")
 	if err != nil {
 		t.Fatal(err)
 	}
 	d, err := f.svc.Detail(ctx, id)
-	if err != nil || d.DisplayName != "Ada Lovelace" || d.Role == nil || *d.Role != "COACH" || d.Email != nil || d.Status != "ACTIVE" {
+	if err != nil || d.DisplayName != "Ada Lovelace" || d.Role == nil || *d.Role != "coach" || d.Email != nil || d.Status != "ACTIVE" {
 		t.Fatalf("%+v %v", d, err)
 	}
 	history, err := f.svc.Activities(ctx, id, page.Request{Size: 10})
@@ -409,15 +412,15 @@ func TestSigningUpWithAProviderAccount(t *testing.T) {
 	}
 
 	// A long name is shortened; a blank one is replaced; the role must be invitable.
-	id, _ = signUp(strings.Repeat("x", 200), "USER")
+	id, _ = signUp(strings.Repeat("x", 200), "user")
 	if d, _ := f.svc.Detail(ctx, id); len([]rune(d.DisplayName)) != users.MaxNameLength {
 		t.Fatalf("%d characters", len([]rune(d.DisplayName)))
 	}
-	id, _ = signUp("   ", "USER")
+	id, _ = signUp("   ", "user")
 	if d, _ := f.svc.Detail(ctx, id); d.DisplayName != "New user" {
 		t.Fatalf("%q", d.DisplayName)
 	}
-	if _, err := signUp("Eve", "OWNER"); err == nil {
+	if _, err := signUp("Eve", "superadmin"); err == nil {
 		t.Fatal("a sign-up made an owner")
 	}
 	var n int

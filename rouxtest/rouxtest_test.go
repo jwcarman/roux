@@ -3,6 +3,7 @@ package rouxtest_test
 import (
 	"context"
 	"net/http"
+	"slices"
 	"testing"
 	"testing/fstest"
 	"time"
@@ -20,16 +21,16 @@ var notes = pgdb.Migration{Name: "notes", Dir: ".", FS: fstest.MapFS{
 
 func TestATeamSignsInWithItsRolesPermissions(t *testing.T) {
 	a := rouxtest.New(t, module{notes})
-	a.Role("COACH", "notes.read", "notes.write")
-	a.Role("PLAYER", "notes.read")
+	a.Role("coach", "notes.read", "notes.write")
+	a.Role("player", "notes.read")
 	k := a.Kit()
 	k.Handle("POST /api/notes", "notes.write", func(w http.ResponseWriter, r *http.Request) error {
 		return api.JSON(w, http.StatusCreated, map[string]string{"by": authn.PrincipalFrom(r.Context()).IdentityID.String()})
 	})
 	a.Serve()
 
-	coach := a.Person("Carla Coach", "COACH")
-	player := a.Person("Pat Player", "PLAYER")
+	coach := a.Person("Carla Coach", "coach")
+	player := a.Person("Pat Player", "player")
 	a.SignedIn(coach).Post("/api/notes", nil).Want(t, 201, "a coach writes notes")
 	a.SignedIn(player).Post("/api/notes", nil).Want(t, 403, "a player only reads them")
 
@@ -45,9 +46,13 @@ func TestATeamSignsInWithItsRolesPermissions(t *testing.T) {
 func TestAnOwnerHoldsEveryPermissionAndAPersonCanLeave(t *testing.T) {
 	a := rouxtest.New(t)
 	a.Serve()
-	owner := a.Person("Olive Owner", authz.RoleOwner)
+	a.Role("player", "notes.read")
+	owner := a.Person("Olive Owner", authz.SuperAdmin)
 	b := a.SignedIn(owner)
-	b.Get("/api/roux/auth/me").Want(t, 200, "the owner is signed in")
+	me := b.Get("/api/roux/auth/me").Want(t, 200, "the owner is signed in").JSON(t)
+	if perms, _ := me["permissions"].([]any); !slices.Contains(perms, any("notes.read")) || !slices.Contains(perms, any("users.manage")) {
+		t.Fatalf("superadmin holds %v", perms)
+	}
 	a.Deactivate(owner)
 	b.Get("/api/roux/auth/me").Want(t, 401, "a deactivated person is signed out")
 }
@@ -58,20 +63,6 @@ func TestTheClockMovesToAMoment(t *testing.T) {
 	a.At(moment)
 	if !a.Clock.Now().Equal(moment) {
 		t.Fatalf("now %v, want %v", a.Clock.Now(), moment)
-	}
-}
-
-// A feature's migration runs after the app's roles (After "app-roles"), as in the app: Roles makes them in
-// the template, so the grant lands.
-func TestAMigrationRunsAfterTheRolesItGrantsTo(t *testing.T) {
-	a := rouxtest.New(t, module{{Name: "grants", Dir: ".", After: []string{"app-roles"}, FS: fstest.MapFS{
-		"001_grants.sql": {Data: []byte(`insert into roux_role_permission (role_id, permission) select id, 'notes.read' from roux_role where name = 'USER';`)},
-	}}}, rouxtest.Roles("USER", "O'Brien's crew"))
-	a.Serve()
-	a.Person("Ob", "O'Brien's crew")
-	r := a.SignedIn(a.Person("Pat", "USER")).Get("/api/roux/auth/me").Want(t, 200, "me").JSON(t)
-	if perms, _ := r["permissions"].([]any); len(perms) != 1 || perms[0] != "notes.read" {
-		t.Fatalf("permissions %v", r["permissions"])
 	}
 }
 

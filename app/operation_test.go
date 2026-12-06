@@ -58,21 +58,12 @@ func operations(t *testing.T) *counted {
 	return c
 }
 
-// role makes a role holding the permissions, and an identity holding it.
+// role declares a role holding the permissions, and makes an identity holding it.
 func (c *counted) role(t *testing.T, name string, permissions ...string) uuid.UUID {
 	t.Helper()
-	ctx := context.Background()
+	c.env.Declare(authz.Role{ID: name, Name: name, Permissions: permissions})
 	id := c.env.Identity()
-	roleID := uuid.New()
-	if _, err := c.env.Pool.Exec(ctx, `insert into roux_role (id, name) values ($1, $2)`, roleID, name); err != nil {
-		t.Fatal(err)
-	}
-	for _, p := range permissions {
-		if _, err := c.env.Pool.Exec(ctx, `insert into roux_role_permission (role_id, permission) values ($1, $2)`, roleID, p); err != nil {
-			t.Fatal(err)
-		}
-	}
-	if err := authz.Assign(ctx, c.env.Pool, id, roleID); err != nil {
+	if err := authz.Give(context.Background(), c.env.Pool, id, name); err != nil {
 		t.Fatal(err)
 	}
 	return id
@@ -120,10 +111,10 @@ func written(attrs []attribute.KeyValue) string {
 
 func TestAnOperationThatAnswersIsCountedDoneWithTheCallersRoles(t *testing.T) {
 	c := operations(t)
-	reader := c.env.SignedIn(c.role(t, "READER", "notes.read"))
+	reader := c.env.SignedIn(c.role(t, "reader", "notes.read"))
 	reader.Get("/api/queries/notes").Want(t, http.StatusOK, "a reader")
 	reader.Get("/api/queries/notes").Want(t, http.StatusOK, "a reader, again")
-	want := "roux.kind=query roux.name=notes roux.outcome=done roux.page=unknown roux.role=READER"
+	want := "roux.kind=query roux.name=notes roux.outcome=done roux.page=unknown roux.role=reader"
 	if got := c.counts(t); got[want] != 2 || len(got) != 1 {
 		t.Errorf("roux.operations = %v, want 2 under %q", got, want)
 	}
@@ -134,17 +125,9 @@ func TestAnOperationThatAnswersIsCountedDoneWithTheCallersRoles(t *testing.T) {
 
 func TestARefusalIsCountedWithItsFieldsAndNeverItsMessages(t *testing.T) {
 	c := operations(t)
-	id := c.role(t, "CLERK", "notes.write")
-	ctx := context.Background()
-	other := uuid.New()
-	if _, err := c.env.Pool.Exec(ctx, `insert into roux_role (id, name) values ($1, 'ADMIN')`, other); err != nil {
-		t.Fatal(err)
-	}
-	if err := authz.Assign(ctx, c.env.Pool, id, other); err != nil {
-		t.Fatal(err)
-	}
+	id := c.role(t, "clerk", "notes.write")
 	c.env.SignedIn(id).Post("/api/commands/addNote", nil).Want(t, http.StatusBadRequest, "a bad note")
-	want := "roux.kind=command roux.name=addNote roux.outcome=refused roux.page=unknown roux.refusal.fields=day,title roux.role=ADMIN,CLERK"
+	want := "roux.kind=command roux.name=addNote roux.outcome=refused roux.page=unknown roux.refusal.fields=day,title roux.role=clerk"
 	if got := c.counts(t); got[want] != 1 {
 		t.Errorf("roux.operations = %v, want 1 under %q", got, want)
 	}
@@ -160,10 +143,10 @@ func TestARefusalIsCountedWithItsFieldsAndNeverItsMessages(t *testing.T) {
 func TestADenialIsCountedWithWhoWasDenied(t *testing.T) {
 	c := operations(t)
 	c.env.Browser().Get("/api/queries/notes").Want(t, http.StatusUnauthorized, "anonymous")
-	c.env.SignedIn(c.role(t, "CLERK", "notes.write")).Get("/api/queries/notes").Want(t, http.StatusForbidden, "a clerk")
+	c.env.SignedIn(c.role(t, "clerk", "notes.write")).Get("/api/queries/notes").Want(t, http.StatusForbidden, "a clerk")
 	c.env.SignedIn(c.env.Identity()).Get("/api/queries/notes").Want(t, http.StatusForbidden, "nobody in particular")
 	got := c.counts(t)
-	for _, role := range []string{"anonymous", "CLERK", "none"} {
+	for _, role := range []string{"anonymous", "clerk", "none"} {
 		if want := "roux.kind=query roux.name=notes roux.outcome=denied roux.page=unknown roux.role=" + role; got[want] != 1 {
 			t.Errorf("roux.operations = %v, want 1 under %q", got, want)
 		}
@@ -172,9 +155,9 @@ func TestADenialIsCountedWithWhoWasDenied(t *testing.T) {
 
 func TestAnOperationThatBreaksIsCountedFailed(t *testing.T) {
 	c := operations(t)
-	c.env.SignedIn(c.role(t, "CLERK", "notes.write")).Post("/api/commands/breakNote", nil).
+	c.env.SignedIn(c.role(t, "clerk", "notes.write")).Post("/api/commands/breakNote", nil).
 		Want(t, http.StatusInternalServerError, "a broken command")
-	want := "roux.kind=command roux.name=breakNote roux.outcome=failed roux.page=unknown roux.role=CLERK"
+	want := "roux.kind=command roux.name=breakNote roux.outcome=failed roux.page=unknown roux.role=clerk"
 	if got := c.counts(t); got[want] != 1 {
 		t.Errorf("roux.operations = %v, want 1 under %q", got, want)
 	}
@@ -193,7 +176,7 @@ func TestAnOperationMustNameAPermission(t *testing.T) {
 
 func TestAnOperationIsCountedUnderThePageItCameFromWhenThatIsARoutePattern(t *testing.T) {
 	c := operations(t)
-	reader := c.env.SignedIn(c.role(t, "READER", "notes.read"))
+	reader := c.env.SignedIn(c.role(t, "reader", "notes.read"))
 	// As roux-web sends it: the route pattern, percent-encoded, beside whatever else is in the baggage.
 	reader.DoWith("GET", "/api/queries/notes", map[string]string{"baggage": "tenant=acme,roux.page=%2Fnotes%2F%24noteId"}).
 		Want(t, http.StatusOK, "from a note's page")
@@ -206,8 +189,8 @@ func TestAnOperationIsCountedUnderThePageItCameFromWhenThatIsARoutePattern(t *te
 		reader.DoWith("GET", "/api/queries/notes", map[string]string{"baggage": junk}).Want(t, http.StatusOK, junk)
 	}
 	got := c.counts(t)
-	from := "roux.kind=query roux.name=notes roux.outcome=done roux.page=/notes/$noteId roux.role=READER"
-	unknown := "roux.kind=query roux.name=notes roux.outcome=done roux.page=unknown roux.role=READER"
+	from := "roux.kind=query roux.name=notes roux.outcome=done roux.page=/notes/$noteId roux.role=reader"
+	unknown := "roux.kind=query roux.name=notes roux.outcome=done roux.page=unknown roux.role=reader"
 	if got[from] != 1 || got[unknown] != 4 || len(got) != 2 {
 		t.Errorf("roux.operations = %v, want 1 under %q and 4 under %q", got, from, unknown)
 	}
