@@ -70,12 +70,35 @@ first.
 - `Heading` is gone: each surface starts with one `PageHeader` (`title`, `back` `{to, label}` on a
   record's page, `actions` the ids of its Buttons and Dialogs); delete the header `Row` and
   `Heading`. React fields in page forms (`InputField`, `SelectField`...) keep their names.
+- Other surface changes (each in the `*.surface.json`):
+  - `Form`: `"submit"` (id of its solid Button), that Button in `actions`, the fields in one
+    `"child"` (a `Column`), not a `children` list. A Form with no Button (search, filter) is
+    deleted; its fields stand alone. A Dialog's Form lists only its submit (the Dialog adds Cancel).
+  - `Card`: one `child` (a `Column` for several), not `children`. `actions` now sit in the footer;
+    `"actionsPlacement": "header"` keeps the title row.
+  - `Text` `muted: true` → `"size": "sm"`.
+  - `tone` values: `danger` → `error` everywhere (Stat, Card, series, and DataTable, DataList,
+    CardList `tones` maps); a `tones` `accent` → `info`; a Stat's `accent` → no `tone`. A Stat's
+    `"tone": "danger"` (red only when non-zero) → `"tone": [{ "if": { "@path": "/counts/anyOverdue" },
+    "then": "error" }]`, the lookup answering the yes-or-no `anyOverdue` beside the count.
+  - Stat `format` `number` → `integer` or `decimal`.
+  - `Button` `when` → `visible`; `Dialog` `when` → `visible`. A DataTable row action keeps `when`
+    (a row field's name).
+  - `BarChart`: `rows` → `data`; series `{label, field, tone?}` → `{key, label, tone?}`; `xFormat`
+    gone: a month is the text `YYYY-MM` (`"2026-09"`, drawn `Sep 26`; a first-of-month date draws
+    `Sep 1`), so the lookup answers months as `text`; `format` `number` → `integer` or `decimal`;
+    a series `accent` → no `tone`; the chart's own `title` replaces a Card that only titled it.
+  - `MoneyInput` draft starts `null`, not `""` (`local({ ..., cost: null })`); `"min": 0` for a
+    price. A draft copied from a record holds the record's `{minorUnits, currency}`.
+  - `TextField` `type: "tel"` sends E.164 (`+16145550142`) whatever was typed: a test or server
+    comparing the typed string fails; expect the E.164 form.
 - `useWidePage()` is gone (every page is `6xl` wide): delete each call.
 - Template files: `frontend/package.json` asks for `@jwcarman/a2ui-chakra` and
   `@jwcarman/a2ui-chakra-charts` `^0.5.0` (was `^0.4.0`); `frontend/src/shell/Home.tsx` uses
   `PageHeader`; `frontend/src/users/UserDetailView.tsx` takes `back` for its `PageHeader` and
   `UserDetail.tsx` passes `{ to: "/users", label: "All users" }` instead of its own link. Bring them
-  over, then `npm install`.
+  over, then `npm install`. `frontend/vite.config.ts` adds `testTimeout: 15_000` under `setupFiles`
+  (longer than the five seconds roux's setup gives `findBy`/`waitFor`).
 
 ## 0.15.0 to 0.16.0
 

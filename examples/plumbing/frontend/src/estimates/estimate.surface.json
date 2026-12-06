@@ -239,7 +239,7 @@
       "component": "Dialog",
       "label": "Add service",
       "title": "Add a service from the price book",
-      "when": {
+      "visible": {
         "@path": "/estimate/canEdit"
       },
       "children": ["serviceForm"]
@@ -301,7 +301,7 @@
       "component": "Dialog",
       "label": "Custom line",
       "title": "Add a custom line",
-      "when": {
+      "visible": {
         "@path": "/estimate/canEdit"
       },
       "children": ["customForm"]

@@ -1,15 +1,18 @@
 # Forms
 
-**An app's forms are drawn on its surfaces**, not written in React: a `Form` holding `InputField`s
-and `SelectField`s bound to a draft, and a button whose event runs a command. The rules are the
+**An app's forms are drawn on its surfaces**, not written in React: a `Form` holding `TextField`s
+and `Select`s bound to a draft, and a button whose event runs a command. The rules are the
 command's input in the contract ([Queries and commands](cqrs.md#limits)): the server checks them,
 and each field takes the rule of the input it is sent as, in the same words
 ([Surfaces](surfaces.md#forms)). A feature writes no form code and no rule twice.
 
 This guide is the React form layer underneath: `@jwcarman/roux-web/form`, TanStack Form with Chakra
-fields, validated by Zod. The catalog's `Form`, `InputField` and `SelectField` are built on it, and
-so are roux's built-in pages (sign-in, users, appearance). It is what a person reads when
-[adding a primitive](adding-a-primitive.md) that is a field, or changing one of roux's own pages.
+fields, validated by Zod. A surface's fields are a2ui-chakra's (`TextField`, `Select`,
+`CheckboxGroup`, `NumberInput`, `Checkbox`, `MoneyInput`, `DateTimeInput`), not these; they share
+this layer's rules and messages (`fieldRules`), and nothing more. The React fields in this guide
+(`InputField`, `SelectField`, `MoneyField`...) are for roux's built-in pages (sign-in, users,
+appearance), and for a page of your own that a surface can't draw. It is what a person reads when
+[adding a primitive](adding-a-primitive.md) or changing one of roux's own pages.
 
 A form in this layer is four pieces, each written once:
 
@@ -228,9 +231,11 @@ export const open = z.boolean();
 looked up by the schema object a field's name leads to in the form's schema. `maxItems` is a list's
 `.max(n)`, the most a `MultiSelectField` lets be chosen. `kind` is what the rule
 reads (`text`, `date`, `time`, `choice`, `number`, `list`, `boolean`, `moment`, `money`); every helper
-sets it. A surface's `InputField` or `SelectField`, which holds text, fills only a text, date, time or
-choice input; its `MultiSelectField` only a list, `NumberField` only a number, `CheckboxField`
-only a yes or no, `MoneyField` only money and `DateTimeField` only a moment. Fields read it; an app only adds to
+sets it. A surface's field takes the rule of the input it is sent as, and fills only the kinds it
+holds: a `TextField` or `Select` a text or choice input (a date, a time or a moment is a
+`DateTimeInput`, and the surface refuses a `TextField` for one); a `CheckboxGroup` only a list, a
+`NumberInput` only a number, a `Checkbox` only a yes or no, a `MoneyInput` only money and a
+`DateTimeInput` only the moment, date or time its `type` names. Fields read it; an app only adds to
 it as above.
 
 ## A form in a dialog

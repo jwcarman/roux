@@ -24,7 +24,7 @@
       "label": "Schedule",
       "title": "Schedule the job",
       "adds": false,
-      "when": {
+      "visible": {
         "@path": "/job/canSchedule"
       },
       "children": ["scheduleForm"]
@@ -167,7 +167,7 @@
       "title": "Correct the times on site",
       "adds": false,
       "variant": "outline",
-      "when": {
+      "visible": {
         "@path": "/job/canCorrect"
       },
       "children": ["correctForm"]

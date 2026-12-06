@@ -58,7 +58,7 @@ to_money(i.cost_minor_units, i.cost_currency) as cost,
 
 pgx reads that column into the generated row's `money.Money` (or `*money.Money`). The service writes
 the two columns from the input, `cost.MinorUnits` and `cost.Currency` (both `nil` when there is no
-cost). On a surface a `MoneyField` fills it ([Surfaces](surfaces.md)).
+cost). On a surface a `MoneyInput` fills it ([Surfaces](surfaces.md#forms)): its value is a `{ minorUnits, currency }`, or `null` while the box is empty, and the draft starts it `null`.
 
 ## The value: `money.Money`
 

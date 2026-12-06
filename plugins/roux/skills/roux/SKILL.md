@@ -72,7 +72,7 @@ in `go.mod` and `@jwcarman/roux-web` in `frontend/package.json`; if older, tell 
 | The task | Read |
 | --- | --- |
 | **A page: starting a list or record page (`go tool roux new surface`), the nav entry, `bind`, tables, dialogs, row actions, editing a record, a field added to a page** | `references/surfaces.md` (~2,400 tokens) — start here |
-| A component the generated page doesn't have: its props (Card, Stat, CardList, BarChart, Calendar, FilterChips, DataList), a table column's formats, a dashboard | `references/components.md` (~1,200 tokens) |
+| A component the generated page doesn't have: its props (Card, Stat, CardList, BarChart, Calendar, FilterChips, DataList), a table column's formats, a dashboard | `references/components.md` (~1,600 tokens) |
 | A form field beyond the generated ones, its rule and message, two fields in order | `references/forms.md` (~1,400 tokens) |
 | Route tests beyond the generated one, MSW answers, problems, Playwright | `references/screen-tests.md` (~1,500 tokens) |
 | Toasts, confirmations, a button that runs a mutation, error pages | `references/feedback.md` (~1,300 tokens) |
@@ -89,7 +89,7 @@ in `go.mod` and `@jwcarman/roux-web` in `frontend/package.json`; if older, tell 
 | The task | Read |
 | --- | --- |
 | A new app, modules, environment settings, `main.tsx`, the session and guards, navigation, theme, sign-in | `references/app-setup.md` (~3,300 tokens) |
-| Upgrading the app to a new roux release | `references/upgrading.md` (~3,700 tokens) |
+| Upgrading the app to a new roux release | `references/upgrading.md` (~5,000 tokens) |
 | Adding a primitive to roux's catalog, roux-web's React layer | `references/a2ui-catalog.md` (~3,000 tokens) |
 
 ## Before you finish

@@ -63,7 +63,7 @@ database, the wire and the browser. An app has one currency, `ORG_CURRENCY`.
    - `e2e/run.sh`, in the server's settings, after `OWNER_NAME="$OWNER_NAME"`: `ORG_CURRENCY=USD`
 4. Service: write `in.Price.MinorUnits, in.Price.Currency` (for an optional one, `nil` for both when it
    is `nil`); the view's `price` column scans into the row's `money.Money`.
-5. Surface: a `MoneyField` sent as the input, its draft `""` (`forms.md`). A React form: `money()` in
+5. Surface: a `MoneyInput` sent as the input, its draft `null`, `"min": 0` for a price (`forms.md`). A React form: `money()` in
    its schema, `moneyInputOf(record.price)` for its default, `f.MoneyField`.
 6. Table column: `format: "money"` (`components.md`); elsewhere `formatMoney(price)`.
 

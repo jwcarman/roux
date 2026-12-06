@@ -20,7 +20,7 @@ them.
 ## Rules
 
 - Never write an A2UI component schema by hand: define the component with `component(...)` and translate with
-  `toA2ui`. roux's own components are `PRIMITIVES`, already translated as `rouxCatalog`.
+  `toA2ui`. roux's own seven are `PRIMITIVES`, already translated as `rouxCatalog`.
 - Zod 3 only reaches the generated schemas (`zod3`); a definition is plain TypeScript.
 - Every component has `.describe(...)`: the drawing agent reads it.
 - Every list a component binds is a page: `list(T)` is `{data, pagination}`.
@@ -32,32 +32,42 @@ them.
   pass it to `createComponentImplementation`), `.componentApis` (in order), `.catalog()` (a new web_core `Catalog`
   with v1.0's checks), `.document` (the A2UI catalog JSON; typing under `metadata.extensions.roux`),
   `.promptEntries` (a `PromptEntry` each: `name`, `description`, `schema`).
-- `CATALOG_ID` (`https://jwcarman.github.io/roux/a2ui/catalog-v1.json`), `CATALOG_VERSION` (`0.15.0`), `PRIMITIVES`: Column,
-  Row, PageHeader, Text, Card, Dialog, Stat, Button, DataTable, CardList, DataList, BarChart, Form, TextField, Select, CheckboxGroup, NumberInput, Checkbox, MoneyInput,
-  DateTimeInput, FilterChips, Calendar. A field takes `label`, `value` (`{"@path": ...}`), `description`,
-  `placeholder`; `options` (Select, CheckboxGroup); a TextField's `type` (`multiline` for a long text); a
-  DateTimeInput's `type` (`date`, `time`, `datetime`). Row and Column take
-  `gap`, `justify` (start, center, end, spaceBetween, spaceAround, spaceEvenly, stretch), `align` (start, center,
-  end, stretch); their children take `weight`. A Row's children share its width unless `justify` is set: then each
-  takes its own width (a weighted child still grows). A Form has one solid Button, its submit: a click or Enter in a
-  field checks every field and runs the action only if all pass. Others are outline or ghost (own action, never on
-  Enter); a second solid one shows an error. A Dialog (`label`, `title`, `children`) is a button (a plus icon before its label) opening its
-  children over the page; it closes when a command its Buttons send succeeds, and adds a Cancel beside its Form's
-  solid Button; `adds: false` drops the plus (a Dialog that changes the record, not adds one), `variant`
-  solid/outline/ghost as a Button's. A DataTable column's `format`:
-  `text`, `number`, `money` (both end-aligned), `date`, `time`, `moment` (an instant in the organization's zone), `badge`, `list`, `boolean` (`Yes`/`No`), `delivery` (a contract `delivery`: Delivered, Sent, Sending, Not delivered, toned); its `actions` are row buttons
-  (`{label, event, context: {key: field}, when?: booleanField}`; each field sent as its column types it, `version` a number, others text); a click on a row opens its first `link` column's
-  route, so link the record's page on its first column. A DataList (`record` bound to one record, `items: [{label,
-  field, format?, emptyText?, hideWhenEmpty?, tones?, detail?}]`) shows a detail page's fields, a dash for a missing one;
-  `hideWhenEmpty: true` leaves an item out until it has a value (an "Accepted by" not yet accepted);
-  `detail` (a text field) puts it behind an icon button after the value, opening a popover (why a delivery failed).
-  Its `money` and `number` values sit flush right, so a Totals DataList reads like a receipt. A Button's or
-  Dialog's `when` (bound to a yes-or-no value, `{"@path": "/estimate/canSend"}`) shows it only while true. A Card's
-  `actions` (ids: an add Dialog) sit at the right of its title. A BarChart (`rows` bound to a list, not a page; `x`
-  a field, `xFormat` text/month/date; `format` number or money, required; `series: [{label, field, tone?}]`, tone
-  accent/neutral/info/success/warning/danger; `stacked?`; `emptyText?`) draws money by month and the like;
-  a `date` x is labelled short on the axis (`Nov 29`). A CardList (`rows`, `title`, `lines: [{field, format?}]`,
-  `badge`, `link: {to, params}`) is a phone's list; with `link` each card opens its record.
+- `CATALOG_ID` (`https://jwcarman.github.io/roux/a2ui/catalog-v1.json`), `CATALOG_VERSION` (`0.15.0`),
+  `PRIMITIVES`: roux's own seven, PageHeader, FilterChips, CardList, DataList, Dialog, DataTable,
+  Calendar. The rest of the catalog is a2ui-chakra's (and a2ui-chakra-charts' BarChart): Column, Row,
+  Card, Text, TextField, Select, CheckboxGroup, NumberInput, Checkbox, MoneyInput, DateTimeInput, Form,
+  Button, Stat, BarChart. `rouxCatalog.apis`, `.componentApis`, `.catalog()` and `.promptEntries` hold
+  roux's seven; `.document` (and `.definition`, a2ui-chakra's) the whole catalog. Props by component:
+  `components.md` and `forms.md`; every component takes `visible` and a child its `weight`.
+  Column and Row take `gap` (sm, md, lg), `justify` (start, center, end, spaceBetween, spaceAround,
+  spaceEvenly, stretch), `align` (start, center, end, stretch). A Row's children share its width
+  unless `justify` is set: then each takes its own width (a weighted child still grows).
+  A Form names its submit Button by `submit`, lists it in `actions` and holds its fields in one
+  `child`: a click or Enter in a one-line field checks every field and runs the action only if all
+  pass. A Dialog (`label`, `title`, `children`, `visible`) is a button (a plus icon before its label)
+  opening its children over the page; it closes when a command its Buttons send succeeds, and adds a
+  Cancel to its Form's action row before the submit; `adds: false` drops the plus (a Dialog that
+  changes the record, not adds one), `variant` solid/outline/ghost as a Button's. A DataTable
+  column's `format`: `text`, `number`, `money` (both end-aligned), `phone` (E.164), `date`, `time`,
+  `moment` (an instant in the organization's zone), `badge`, `list`, `boolean` (`Yes`/`No`),
+  `delivery` (a contract `delivery`: Delivered, Sent, Sending, Not delivered, toned); its `actions`
+  are row buttons (`{label, event, context: {key: field}, when?: booleanField}`; each field sent as
+  its column types it, `version` a number, others text); a click on a row opens its first `link`
+  column's route, so link the record's page on its first column. A DataList (`record` bound to one
+  record, `items: [{label, field, format?, emptyText?, hideWhenEmpty?, tones?, detail?}]`) shows a
+  detail page's fields, a dash for a missing one; `hideWhenEmpty: true` leaves an item out until it
+  has a value (an "Accepted by" not yet accepted); `detail` (a text field) puts it behind an icon
+  button after the value, opening a popover (why a delivery failed). Its `money` and `number` values
+  sit flush right, so a Totals DataList reads like a receipt. `visible` (bound to a yes-or-no value,
+  `{"@path": "/estimate/canSend"}`) on a Button or Dialog shows it only while true. A Card's `actions`
+  (ids: an add Dialog) sit in its footer, or in its title row with `actionsPlacement: "header"`.
+  `tone` is `neutral`, `info`, `success`, `warning` or `error` (no `danger`, no `accent`), or a list
+  of `{if?, then}` rules, first match wins. A BarChart (`data` bound to a list, not a page; `x` a
+  field; `format` integer, decimal, currency, percent, compact or money; `series: [{key, label,
+  tone?}]`, at most 4; `title?`, `description?`, `emptyText?`, `stacked?`, `orientation?`) draws
+  money by month and the like; a month is the text `YYYY-MM`. A CardList (`rows`, `title`,
+  `lines: [{field, format?}]`, `badge`, `link: {to, params}`) is a phone's list; with `link` each
+  card opens its record.
 - `component(name)` → `.generic(T)`, `.prop(name, prop)`, `.childProp(name, prop)`, `.rule(text)`,
   `.describe(text)`, `.build()` → `ComponentDef`. `PropsOf<typeof def>` is the renderer's props type.
 - Types: `text`, `email`, `url`, `phone`, `date`, `time`, `number`, `integer`, `money`, `id`, `boolean`,

@@ -34,7 +34,7 @@ const Dialog = component("Dialog")
   .prop("label", bindable(text))
   .prop("title", bindable(text))
   .prop("children", children())
-  .prop("when", optional(bindable(boolean)))
+  .prop("visible", optional(bindable(boolean)))
   .prop("adds", optional(literal(boolean)))
   .prop("variant", optional(literal(oneOf(["solid", "outline", "ghost"]))))
   .describe(
@@ -42,7 +42,7 @@ const Dialog = component("Dialog")
       'record ("New customer", holding the add Form). It closes when a command one of its Buttons sends ' +
       "succeeds; Cancel, Escape and its close button close it without sending. The Dialog adds the Cancel at its " +
       "foot: give its Form no Cancel of its own, only its submit Button in the Form's actions. Put it in " +
-      "the page's PageHeader actions. when, bound to a yes-or-no value, shows it only while that is " +
+      "the page's PageHeader actions. visible, bound to a yes-or-no value, shows it only while that is " +
       'true ({"@path": "/estimate/canEdit"}). A Dialog that acts on the record instead of adding one ("Schedule", ' +
       '"Correct times") is adds: false, which drops the plus; variant is a Button\'s (solid, outline, ghost).',
   )
@@ -159,7 +159,7 @@ const CardList = component("CardList")
       "rows binds to an array in the data model; title is the field shown as each card's heading; " +
       "lines are further fields shown under it, formatted as a DataTable column's format says (text, number, money, " +
       "date, time, moment); badge shows one field as a status word, with tones mapping value to neutral, info, " +
-      'success, warning or danger. link makes each card a link to an app route ({"to": "/jobs/$id", "params": ' +
+      'success, warning or error. link makes each card a link to an app route ({"to": "/jobs/$id", "params": ' +
       '{"id": "id"}}): a tap anywhere on it opens the record\'s page.',
   )
   .build();

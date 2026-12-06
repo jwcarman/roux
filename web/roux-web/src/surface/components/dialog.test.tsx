@@ -118,8 +118,9 @@ describe("Dialog", () => {
     expect(screen.queryByRole("button", { name: "Cancel" })).toBeNull();
   });
 
-  it("shows its button only while its when is true", () => {
-    const allowedBy = (path: string) => withDialog.map((c) => (c.id === "add" ? { ...c, when: { "@path": path } } : c));
+  it("shows its button only while its visible is true", () => {
+    const allowedBy = (path: string) =>
+      withDialog.map((c) => (c.id === "add" ? { ...c, visible: { "@path": path } } : c));
     renderSurface(allowedBy("/no"), { no: false, draft: { name: "" } });
     expect(screen.queryByRole("button", { name: "New customer" })).toBeNull();
     cleanup();

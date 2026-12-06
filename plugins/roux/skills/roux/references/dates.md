@@ -45,8 +45,8 @@ module's `organization.Calendar`.
 Columns and wire: a date is a `date` column, a `time.Time` at midnight UTC, answered `"2026-11-17"`
 (`d.Format(time.DateOnly)`); a time of day is a `time` column, `pgtype.Time`, answered `"18:30"`, a
 wall-clock time in the organization's zone; a moment is `timestamptz` and `time.Time`, an ISO string,
-read back in UTC (`pgdb.Connect`: `...Z` on every machine), typed in a `DateTimeField` (the organization's
-zone; its path holds the ISO instant).
+read back in UTC (`pgdb.Connect`: `...Z` on every machine), typed in a `DateTimeInput` (a React form's: `DateTimeField`) in the organization's
+zone; its path holds the ISO instant.
 A `date` column scans straight into a contract's date (a string): `pgdb.Connect` reads it as
 `"2026-11-17"`, in a lookup or a list's view alike. A time of day is `to_char(at_time, 'HH24:MI')`
 (`lists.md`).

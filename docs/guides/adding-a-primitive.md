@@ -27,7 +27,7 @@ done.
 ```ts
 const Badge = component("Badge")
   .prop("text", bindable(text))
-  .prop("tone", optional(literal(oneOf(["neutral", "info", "success", "warning", "danger"]))))
+  .prop("tone", optional(literal(oneOf(["neutral", "info", "success", "warning", "error"]))))
   .describe("A short status word on its own, coloured by tone: a record's state beside its title.")
   .build();
 ```

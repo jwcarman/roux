@@ -115,6 +115,31 @@ describe("/items/$itemId", () => {
     expect(await screen.findByText("Item saved")).toBeInTheDocument();
   });
 
+  it("saves again from the version its last save made", async () => {
+    let current: Detail = ITEM;
+    server.use(
+      http.get("/api/queries/item", () => HttpResponse.json(current)),
+      http.post("/api/commands/updateItem", async ({ request }) => {
+        const body = (await request.json()) as Record<string, unknown>;
+        saved.push(body);
+        current = { ...current, ...body, version: current.version + 1 };
+        return HttpResponse.json({ result: current, events: ["itemsChanged"] });
+      }),
+    );
+    const { user } = await open();
+    const title = screen.getByLabelText(/^Title/);
+    await user.type(title, "!");
+    await user.click(screen.getByRole("button", { name: "Save item" }));
+    await waitFor(() => expect(saved).toHaveLength(1));
+    await screen.findByRole("heading", { name: "Draft the agenda!" });
+
+    await user.type(title, "?");
+    await user.click(screen.getByRole("button", { name: "Save item" }));
+
+    await waitFor(() => expect(saved).toHaveLength(2));
+    expect(saved[1]).toMatchObject({ title: "Draft the agenda!?", version: 5 });
+  });
+
   it("says so when someone else changed the item first", async () => {
     server.use(http.post("/api/commands/updateItem", () => stale()));
     const { user } = await open();

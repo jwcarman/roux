@@ -50,7 +50,7 @@
       "component": "Dialog",
       "label": "Record payment",
       "title": "Record a payment",
-      "when": {
+      "visible": {
         "@path": "/invoice/canPay"
       },
       "children": ["paymentForm"]
@@ -338,7 +338,7 @@
       "component": "Dialog",
       "label": "Add service",
       "title": "Add a service from the price book",
-      "when": {
+      "visible": {
         "@path": "/invoice/canEdit"
       },
       "children": ["serviceForm"]
@@ -400,7 +400,7 @@
       "component": "Dialog",
       "label": "Custom line",
       "title": "Add a custom line",
-      "when": {
+      "visible": {
         "@path": "/invoice/canEdit"
       },
       "children": ["customForm"]

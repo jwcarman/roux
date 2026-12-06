@@ -20,36 +20,54 @@ record's edit form: `surfaces.md`.
 
 ## Names
 
+A `Form` names its submit Button by `submit` (the Button's id), holds that Button in `actions` and
+all its fields in one `child` (a `Column` or `Row`):
+
 ```json
+{ "id": "addForm", "component": "Form", "child": "addFields", "submit": "add", "actions": ["add"] },
+{ "id": "addFields", "component": "Column", "children": ["draftTitle", "draftDay"] },
 {
   "id": "draftDay",
-  "component": "InputField",
+  "component": "DateTimeInput",
   "label": "Day",
   "type": "date",
-  "helperText": "The day it is due",
+  "description": "The day it is due",
   "value": { "@path": "/draft/day" }
+},
+{
+  "id": "add",
+  "component": "Button",
+  "label": "Add item",
+  "variant": "solid",
+  "action": { "event": { "name": "addItem", "context": { "day": { "@path": "/draft/day" } } } }
 }
 ```
 
-- `InputField`: `type` `text` (default), `email`, `tel`, `date` (`yyyy-mm-dd` in the draft), `time`
-  (`HH:mm`). `SelectField`: `options` `[{ value, label }]` (values spelled as the contract's
-  `choice`), `placeholder`. `MultiSelectField` (pick several: a search box, a chip per choice) fills
-  a list input (`{ "type": "id[]", "max": 50 }`): `value` a path holding a list (`local` starts it
-  `[]`), `options` `[{ value, label }]` literal or bound to a lookup (`{ "@path": "/assignable/people" }`),
-  `placeholder`. `NumberField` fills an `integer` or `number` input (`local` starts it `null`; empty is
-  sent as `null`); `CheckboxField` fills a `boolean` input (`local` starts it `false`); `MoneyField` fills a
-  `money` input (`local` starts it `""`; typed as the organization's locale writes amounts, `1,234.50` or
-  `1.234,50`; sent as `{ minorUnits, currency }`); `DateTimeField` fills a `moment` input (`local` starts it
-  `""`; holds the ISO instant, typed in the organization's time zone). All: `label`,
-  `value`, `helperText`.
-- Every field is inside a `Form`, and the Form's solid Button's `context` sends its path. `<Surface>`
-  refuses, naming the fix: `required`, `@checks` or `serverError` on a field; a field its submit
-  doesn't send; two fields on one path; a context entry the command doesn't take; a required input
-  neither the context nor the binding's `build` gives; a submit bound to a page instead of a command;
-  an `InputField` or `SelectField` sent as a list, a number or a yes or no (`draw a MultiSelectField`,
-  `a NumberField`, `a CheckboxField`, `a MoneyField`, `a DateTimeField for it`); a `MultiSelectField`,
-  `NumberField`, `CheckboxField`, `MoneyField` or `DateTimeField` sent as anything but its own kind.
-- A Form with no solid Button (a filter) has no submit: its fields have no rules.
+Every field takes `label`, `value` (a path) and `description` (the helper text under it; there is no
+`helperText`). Pick the field by the input's kind; `local` starts its draft member as shown:
+
+| Input in the contract | Field | Draft starts | Notes |
+| --- | --- | --- | --- |
+| `text`, `email`, `phone`, `url`... | `TextField` | `""` | `type`: `text` (default), `email`, `password`, `multiline`, `tel` (sent as E.164: `+16145550142`), `url`; `placeholder` |
+| `{ "choice": [...] }` | `Select` | `""` | `options` `[{ value, label }]` (values spelled as the contract's `choice`), literal or bound to a lookup; `placeholder` |
+| a list (`id[]`) | `CheckboxGroup` | `[]` | `options` as `Select`'s, literal or bound (`{ "@path": "/assignable/people" }`); `variant` `list` (default) or `chips`. A box per option, no search: not for hundreds |
+| `integer`, `number` | `NumberInput` | `null` (empty is sent as `null`) | `min`, `max`, `step`, `format` |
+| `boolean` | `Checkbox` | `false` | |
+| `money` | `MoneyInput` | `null` | holds `{ minorUnits, currency }` or `null`, sent as it is; `min` (minor units: `0` refuses a negative one), `max`; typed as the organization's locale writes amounts, in its currency |
+| `date`, `time`, `moment` | `DateTimeInput` | `""` | `type` `date` (default, `yyyy-mm-dd`), `time` (`HH:mm`) or `datetime` (a UTC instant, typed in the organization's time zone); `min`, `max` |
+
+- `<Surface>` refuses, naming the fix, when the surface mounts:
+  - `required` or `serverError` on a field (`TextField "draftTitle": "required" is gone: ...`);
+  - a Form whose `submit` names no Button inside it (put the Button in the Form's `actions`);
+  - a submit bound to a page instead of a command;
+  - a field whose value is not a path, a field its submit doesn't send, two fields on one path;
+  - a context entry the command doesn't take; a required input neither the context nor the
+    binding's `build` gives;
+  - a field that can't fill the input it is sent as (`draw a CheckboxGroup for it`, `a NumberInput`,
+    `a Checkbox`, `a MoneyInput`, `DateTimeInput with "type": "date"` (`"time"`, `"datetime"`));
+    a `CheckboxGroup`, `NumberInput`, `Checkbox`, `MoneyInput` or `DateTimeInput` sent as anything
+    but its own kind.
+- A filter or search field takes no `Form`: a field outside a Form has no submit and no rules.
 
 ### The messages on both sides
 
@@ -91,6 +109,8 @@ success (extend the route test `roux new surface` wrote, `screen-tests.md`).
 - A violation's `Field` that differs from the input's JSON member (`Name` for `name`): the message
   is a toast instead of showing under the field.
 - A draft member the event's `context` doesn't send: `<Surface>` refuses the field.
-- A `SelectField` option spelled differently from the contract's `choice`: every save is a `400`.
-- A checkbox per person for a list input: use `MultiSelectField`; a page loads its options once
-  (`f.MultiSelectField label="Assigned to" options={people}`).
+- A `Select` option spelled differently from the contract's `choice`: every save is a `400`.
+- A list input drawn as anything but a `CheckboxGroup` is refused; on a surface there is no
+  searchable multi-select yet (a page form has `f.MultiSelectField`, `a2ui-catalog.md`).
+- A `Form` with no `submit`, or whose submit Button is outside its `actions`: refused. A Form that
+  submits nothing (a filter) is not a Form: draw its fields alone.

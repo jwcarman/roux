@@ -20,7 +20,7 @@
       "label": "Accept",
       "title": "Accept this estimate",
       "adds": false,
-      "when": {
+      "visible": {
         "@path": "/estimate/canDecide"
       },
       "children": ["acceptForm"]
@@ -73,7 +73,7 @@
       "title": "Decline this estimate",
       "adds": false,
       "variant": "outline",
-      "when": {
+      "visible": {
         "@path": "/estimate/canDecide"
       },
       "children": ["declineForm"]

@@ -124,7 +124,7 @@ addCustomer*. A record page's surface is still drawn by the command, never kept.
     { "id": "root", "component": "Column", "children": ["header", "counts", "table", "addCard"] },
     { "id": "header", "component": "PageHeader", "title": "Items" },
     { "id": "counts", "component": "Row", "children": ["openCard"] },
-    { "id": "openCard", "component": "Card", "children": ["openStat"] },
+    { "id": "openCard", "component": "Card", "child": "openStat" },
     { "id": "openStat", "component": "Stat", "label": "Open", "value": { "@path": "/counts/open" } },
     {
       "id": "table",
@@ -138,7 +138,7 @@ addCustomer*. A record page's surface is still drawn by the command, never kept.
         { "header": "Title", "field": "title", "link": { "to": "/items/$itemId", "params": { "itemId": "id" } } }
       ]
     },
-    { "id": "addCard", "component": "Card", "title": "Add item", "children": ["addForm"] },
+    { "id": "addCard", "component": "Card", "title": "Add item", "child": "addForm" },
     { "id": "addForm", "component": "Form", "child": "draftTitle", "submit": "add", "actions": ["add"] },
     {
       "id": "draftTitle",
@@ -150,6 +150,7 @@ addCustomer*. A record page's surface is still drawn by the command, never kept.
       "id": "add",
       "component": "Button",
       "label": "Add item",
+      "variant": "solid",
       "action": { "event": { "name": "addItem", "context": { "title": { "@path": "/draft/title" } } } }
     }
   ]
@@ -186,14 +187,17 @@ whose query doesn't read its `from` and `to`, or that offers a switch (two views
 The catalog's components and their props are listed in [The A2UI catalog](a2ui-catalog.md). A
 misspelled prop passes A2UI's validation and draws nothing, so copy props from there.
 
-Three props shape how a screen looks: a `Stat`'s `tone` (`accent` or `danger`) colors its number unless
-it is zero or empty; a DataTable column's `emptyText` is what a cell shows, muted, when its value is
-missing (`null`, `""` or an empty list); and a Button or a Checkbox in a Row takes its own width
+Three props shape how a screen looks: a `tone` (`neutral`, `info`, `success`, `warning` or `error`) colors a
+component, and a rule list makes it follow the data (a `Stat`'s `"tone": [{ "if": { "@path":
+"/counts/anyOverdue" }, "then": "error" }, { "then": "neutral" }]`: the first rule whose `if` is true wins, and a
+last rule without `if` is the otherwise); a DataTable column's `emptyText` is what a cell shows, muted, when its
+value is missing (`null`, `""` or an empty list); and a Button or a Checkbox in a Row takes its own width
 and lines up with the bottom of the fields beside it.
 
 ## Forms
 
-A `Form`'s solid Button is its submit, and its event's `context` names the command's inputs: each
+A `Form` names its submit Button (`"submit": "add"`), which sits in the Form's `actions`, with the fields in
+the Form's one `child`; the Button's event's `context` names the command's inputs: each
 entry sends a path (`"title": { "@path": "/draft/title" }`). A field bound to that path takes that
 input's rule from the contract (`commandSchemas`, [Queries and commands](cqrs.md#limits)), so the
 surface writes no rule and no message:
@@ -238,9 +242,8 @@ and a `Checkbox` a yes-or-no one (`"done": "boolean?"`). Roux The Day's Add row 
 { "id": "draftDone", "component": "Checkbox", "label": "Done", "value": { "@path": "/draft/done" } }
 ```
 
-The binding starts them `draft: local({ ..., estimate: null, done: false })`. An empty number is
-absent from the data model (A2UI drops a `null`), and an optional number left empty is sent as
-`null`. A reset after the save empties the number and unticks the box, without a message.
+The binding starts them `draft: local({ ..., estimate: null, done: false })`. A `NumberInput` the person
+empties holds `null`, and an optional number left empty is sent as `null`. A reset after the save empties the number and unticks the box, without a message.
 
 A `MoneyInput` fills an amount of money (`"cost": "money?"`) and a `DateTimeInput` a moment
 (`"finishedAt": "moment?"`). Roux The Day's Add form has both, on its second line:
@@ -250,15 +253,19 @@ A `MoneyInput` fills an amount of money (`"cost": "money?"`) and a `DateTimeInpu
 { "id": "draftFinishedAt", "component": "DateTimeInput", "label": "Finished at", "type": "datetime", "value": { "@path": "/draft/finishedAt" } }
 ```
 
-The binding starts both `""`: `draft: local({ ..., cost: "", finishedAt: "" })`. The MoneyInput's path holds
-the text typed, in the organization's locale (`1,234.50`; `1.234,50` in de-DE), and the submit sends
-`{ "minorUnits": 123450, "currency": "USD" }` in the organization's currency ([Money](money.md)). The
+The binding starts them `draft: local({ ..., cost: null, finishedAt: "" })`. The MoneyInput's amount is typed
+in the organization's locale (`1,234.50`; `1.234,50` in de-DE) and its path holds
+`{ "minorUnits": 123450, "currency": "USD" }` in the organization's currency (`null` while the box is empty or
+holds no amount), which the submit sends as it is ([Money](money.md)); `"min": 0` refuses a negative amount as
+the person types. The
 DateTimeInput's path holds the instant (`2026-11-25T14:30:00.000Z`), typed and shown in the organization's
 time zone. Left empty, an optional one is sent as `null`.
 
-A Form with no solid Button (a filter) has no submit, and its fields no rules. `<Surface>` checks
+A filter or search row is not a Form: its fields have no submit and no rules. `<Surface>` checks
 every Form against its command when it starts, and refuses, naming the fix:
 
+- `Form "addForm": its submit "save" names no Button inside it; set "submit" to the id of the Button that saves
+  it, and put that Button in the Form's actions`;
 - `TextField "draftTitle": "required" is gone: a field's rules come from its command's input in
   the contract` (the same for `serverError`, and for every other field);
 - `Form "addForm": its submit "addItem" is not bound to a command; bind it with command(...)` (a
@@ -436,8 +443,8 @@ There is no other way to title a page: the catalog has no `Heading`.
 A list's page adds a record in a `Dialog`: a button in the page's `PageHeader` actions,
 that opens the add Form over the page. It closes once a command one of its Buttons sends succeeds
 (after the `onSuccess` steps' reset and toast; a `navigate` leaves the page anyway), and stays open
-showing a refusal under its field. The Dialog ends the Form with Cancel and then its solid Button,
-at the bottom right; write no Cancel Button yourself. The binding is the Form's, as on any page:
+showing a refusal under its field. The Dialog puts a Cancel in the Form's action row, before the submit
+Button, on the right; write no Cancel Button yourself, and list only the submit in the Form's `actions`. The binding is the Form's, as on any page:
 
 ```json
 { "id": "header", "component": "PageHeader", "title": "Customers", "actions": ["adding"] },
@@ -493,7 +500,7 @@ export const customerBinding = bind<CustomerSurfaceData, CustomerSurfaceEvents>(
 ```
 
 The Form sits in a Dialog with `"adds": false` (an Edit button beside the Card's title, in its
-`actions`), its fields bound under the draft (`/contactDraft/name`), and its solid Button sends the
+`actions`), its fields bound under the draft (`/contactDraft/name`), and its submit Button sends the
 record's `version` beside them:
 
 ```json
@@ -504,9 +511,9 @@ record's `version` beside them:
 - The draft is copied when the record first comes, again each time a Dialog whose fields edit it
   opens (an edit cancelled before is gone), and on `{ reset: d.contactDraft }`, from the record as
   the command left it. A refetch in between leaves what is typed alone.
-- Each field holds the record's value as its input does: a missing text as `""`, an amount as its
-  text (`"189.00"`), a time without its seconds (`"14:30"`), a yes-or-no as `true` or `false`. The
-  rest of the record, its `version` among it, is copied as it is.
+- The draft holds the record as the lookup answers it, field for field: an amount is its
+  `{ minorUnits, currency }` (or `null`), a time `"14:30"`, a yes-or-no `true` or `false`; the
+  `version` is copied with the rest.
 - `version` is the one path a context may send that no component shows: `npm run surfaces` types it
   a `number` on the draft. The command's input takes it, and the service refuses a stale one with
   `problem.StaleVersion()` (`409`, [CQRS](cqrs.md)). The refusal is toasted and the Dialog stays

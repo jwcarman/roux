@@ -29,7 +29,7 @@
       "title": "Tell the customer you're on the way",
       "adds": false,
       "variant": "outline",
-      "when": {
+      "visible": {
         "@path": "/job/canSayOnMyWay"
       },
       "children": ["onMyWayForm"]
@@ -104,7 +104,7 @@
       "title": "When did you get here?",
       "adds": false,
       "variant": "outline",
-      "when": {
+      "visible": {
         "@path": "/job/canArrive"
       },
       "children": ["arrivedForm"]
@@ -166,7 +166,7 @@
       "title": "When did you finish?",
       "adds": false,
       "variant": "outline",
-      "when": {
+      "visible": {
         "@path": "/job/canFinish"
       },
       "children": ["doneForm"]

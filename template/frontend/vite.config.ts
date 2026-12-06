@@ -77,6 +77,9 @@ export default defineConfig({
     environment: "node",
     include: ["src/**/*.test.{ts,tsx}"],
     setupFiles: ["src/testing/setup.ts"],
+    // Longer than the five seconds roux's setup gives findBy and waitFor, so a lookup that fails says what it
+    // looked for and shows the page, instead of the test timing out.
+    testTimeout: 15_000,
     server: { deps: { inline: ["@jwcarman/roux-web"] } },
     // Every line, branch, function and statement covered, or the build fails. Generated files and
     // test helpers are not the app's code.

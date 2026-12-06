@@ -39,31 +39,52 @@ const prompt = rouxCatalog.promptEntries;        // each component's description
 - `rouxCatalog.promptEntries` — a `PromptEntry` per component (`name`, `description`, `schema`): what a drawing
   agent reads about each one.
 
-`PRIMITIVES` is the list of definitions behind it: Column, Row, PageHeader, Text, Card, Dialog, Stat, Button, DataTable,
-CardList, DataList, BarChart, Form, TextField, Select, CheckboxGroup, NumberInput, Checkbox, MoneyInput, DateTimeInput, FilterChips and Calendar. Row and Column lay out like flexbox: `gap`, `justify` (start, center,
+`PRIMITIVES` is the list of definitions roux writes itself, seven: PageHeader, FilterChips, CardList, DataList, Dialog,
+DataTable and Calendar, the ones that know roux's server and router. The rest of the catalog is a2ui-chakra's
+(and a2ui-chakra-charts' `BarChart`): Column, Row, Card, Text, Stat, Button, Form, TextField, Select, CheckboxGroup,
+NumberInput, Checkbox, MoneyInput, DateTimeInput and BarChart. `rouxCatalog.apis`, `.componentApis`, `.catalog()` and
+`.promptEntries` hold roux's seven; `rouxCatalog.document` is the whole catalog's JSON, and `rouxCatalog.definition` the
+a2ui-chakra definition it and the renderer are made from. Every component takes `visible` (below), and a child of a Row
+or Column takes `weight`. Row and Column lay out like flexbox: `gap` (`sm`, `md`, `lg`), `justify` (start, center,
 end, spaceBetween, spaceAround, spaceEvenly, stretch), `align` (start, center, end, stretch), and a child's
 `weight` (its share of the spare space). A Row's children share its width equally; once the Row sets `justify`,
 each takes its own width and `justify` places them, while a weighted child still grows.
-A Button in a Row always takes its own width and lines up with the bottom of the inputs beside it (not of
-the space each field keeps under its input for a message), so an "Add" button sits level with its input whatever the
-Row's `justify` or the fields' weights, and while a field shows an error. A Checkbox in a Row does the same: it
-takes its own width and its box sits level with the inputs beside it. A Row inside a Row takes only the width its
-children need. A DataTable alone in a Card fills it edge to
-edge. A Card's `actions` are components (a Dialog, a Button) at the right of its title, so a card of a record's
-child rows carries its own add button. A slot whose only child shows nothing (a Button hidden by `when`) takes no
-space. A Form submits as roux's other forms do (`form.Form`): its one solid Button is its submit, and a click on it
-or Enter in a field checks every field, shows each failing check, and runs the Button's action only if all pass. So an
-add bar works from the keyboard. An outline or ghost Button (a Cancel) runs its
-own action on its click and never on Enter. A second solid Button in a Form shows an error in its place: make it
-outline or ghost.
+A Button in a Row takes its own width and lines up with the bottom of the inputs beside it, and a Checkbox does the
+same. A `Card` holds one `child` (a `Column` when it has several things), a `title`, a `description` and `tone`, and
+its `actions` (Buttons, or a Dialog) sit in its footer, or in its title row with `"actionsPlacement": "header"`, which
+suits a card whose actions are always in reach, as a record's Edit. A DataTable alone in a Card fills it edge to edge.
+A `Text` takes `text` (Markdown works), a `size` (`sm` for fine print, `md`, `lg`) and a `tone`; it has no `muted`.
 
-`Stat` takes a `tone`, `accent` (the palette's text color) or `danger` (red), that colors the number when it is not
-zero; a zero, a money amount of zero minor units and a missing value stay plain, so a "Late" count is red only when
-something is late. A DataTable column takes `emptyText`, what the cell shows, muted, when its value is `null`, `""`
-or an empty list, in any format:
+A `Form` holds the fields of something the person submits: one `child` (a `Column` or `Row` of the fields), its
+`actions` (the Buttons), and `submit`, the id of the Button in its `actions` that saves it. A click on that Button, or
+Enter in a one-line field, checks every field, shows each failing check, and runs the Button's action only if all
+pass, so an add bar works from the keyboard. Make the submit `"variant": "solid"` (a Button is outline unless it says
+so). A Form with nothing to submit (a search or filter row) is not a Form: draw its fields and Buttons without one.
 
 ```json
-{ "id": "late", "component": "Stat", "label": "Late", "value": { "@path": "/counts/late" }, "tone": "danger" }
+{ "id": "addForm", "component": "Form", "child": "addFields", "submit": "add", "actions": ["add"] }
+```
+
+Every component takes `visible`: `false` leaves it, and everything inside it, off the screen, and bound to a yes-or-no
+value it shows the component only while that is true. A hidden input keeps its value. A slot whose only child shows
+nothing (a Button hidden by `visible`) takes no space.
+
+A `tone` is `neutral` (the default), `info`, `success`, `warning` or `error`: there is no `danger` and no `accent`. A
+component's own `tone`, and a Stat's `trend`, may instead be a list of rules, `{ "if", "then" }`, where the first
+rule whose `if` is true gives the value and a last rule without `if` is the otherwise. A column's or an item's `tones`
+is not a rule list but a lookup by the value itself (`{ "Done": "success" }`).
+
+`Stat` shows one headline figure: a `label`, a `value` (a number with a `format`, or a short text), and optionally a
+`description` under it and a `change` with its `trend` (`up`, `down`, `flat`): "vs 1,110 last year". Its `format` is
+`integer`, `decimal`, `currency` (a plain number in the app's currency), `percent` (a fraction: 0.25 is 25%), `compact`
+or `money` (an amount, `{ minorUnits, currency }`). A Stat in good standing takes no `tone`; one that should warn follows
+the data with a rule list, so a "Late" count is red only when something is late. Have the lookup answer a yes-or-no
+beside the count (`anyLate`) for the rule to read. A DataTable column takes
+`emptyText`, what the cell shows, muted, when its value is `null`, `""` or an empty list, in any format:
+
+```json
+{ "id": "late", "component": "Stat", "label": "Late", "value": { "@path": "/counts/late" },
+  "tone": [{ "if": { "@path": "/counts/anyLate" }, "then": "error" }, { "then": "neutral" }] }
 ```
 
 ```json
@@ -90,12 +111,12 @@ A column's `link` makes its cells links to an app route, `{ "to": "/customers/$c
 route too: put the record's own page on the first linked column. The linked cell stays a real link, for the keyboard
 and a screen reader.
 
-A Button's or a Dialog's `when`, bound to a yes-or-no value, shows it only while that is true: what the record on
-the page allows now, as a row action's `when` does for a row. The server's record says it (`canSend`, `canDecide`),
-so the page never offers what the server would refuse; a hidden Button takes no room in its Row:
+A Button's or a Dialog's `visible`, bound to a yes-or-no value, shows it only while that is true: what the record on
+the page allows now, as a row action's `when` (above) does for a row. The server's record says it (`canSend`,
+`canDecide`), so the page never offers what the server would refuse; a hidden Button takes no room in its Row:
 
 ```json
-{ "id": "send", "component": "Button", "label": "Send", "when": { "@path": "/estimate/canSend" },
+{ "id": "send", "component": "Button", "label": "Send", "visible": { "@path": "/estimate/canSend" },
   "action": { "event": { "name": "sendEstimate", "context": { "id": { "@path": "/estimate/id" } } } } }
 ```
 
@@ -104,10 +125,10 @@ so the page never offers what the server would refuse; a hidden Button takes no 
 DataTable column's `format`, `tones` and `emptyText`. A missing value shows `emptyText`, or a muted dash without one,
 and a yes or no shows `Yes` or `No` (`format: "boolean"`, a customer's "Send texts"); an item with `hideWhenEmpty: true` is left out, label and all, until its field has a value (an estimate's "Accepted
 by" before anyone has accepted it). An item's `detail` names a text field that explains its value: a
-button after the value (an alert icon when the value's tone is danger or warning, an info icon otherwise)
+button after the value (an alert icon when the value's tone is error or warning, an info icon otherwise)
 opens it in a popover headed by the item's label and value, a line per line (why a delivery failed). It
 shows only while the field has a value. `format: "delivery"` shows `roux_delivery.state` (a contract
-`delivery`) as Delivered, Sent, Sending or Not delivered, in success, neutral or danger. The labels share one column, as wide as the longest, so the values line up; `money` and `number` values sit flush
+`delivery`) as Delivered, Sent, Sending or Not delivered, in success, neutral or error. The labels share one column, as wide as the longest, so the values line up; `money` and `number` values sit flush
 right in even-width digits, so a Totals card reads like a receipt:
 
 ```json
@@ -116,27 +137,31 @@ right in even-width digits, so a Totals card reads like a receipt:
 ```
 
 `BarChart` draws a few numbers per label as bars, from a lookup's list of rows (an array, not a page): money by
-month, estimates won against lost. `x` names the field each bar group is labelled by, and `xFormat` `month` writes a
-first-of-month date as its month (`Nov 2026`), `date` as a date, its axis label short (`Nov 29`, a week's first day)
-and the full date in the hover and the screen reader's table. Each of its `series` is one bar per row, its `field` a
-number (`format` `number`) or money (`format` `money`); `tone` colors it: `accent` (the organization's color, the
-first series' by default), or a badge's `neutral`, `info`, `success`, `warning`, `danger`. `stacked` piles a row's
-series into one bar. The value axis steps in round amounts from zero ($500, $1K), a hover shows a group's exact
-amounts, and a table only a screen reader reads holds every number. Rows with nothing give `emptyText`. Put it in a
-Card titled with what it shows. The picture loads on first use, so an app that shows no chart never downloads
-Recharts; `@chakra-ui/charts` and `recharts` are roux-web's peer dependencies:
+month, estimates won against lost. `data` is the rows and `x` names the field each bar group is labelled by. A month
+is the text `YYYY-MM` (`2026-09`), which the chart labels `Sep 26`; a full date (`2026-09-01`) would label `Sep 1`, so
+a lookup that answers months answers them as `YYYY-MM` text, a row for every month in range (zero when empty), as a
+chart never skips one. Each of its `series` is one bar per row: `key` the row's number field, `label` its name in the
+legend, and an optional `tone` (`neutral`, `info`, `success`, `warning`, `error`) that colours it by what it means; a
+series with no `tone` takes the next chart colour. `format` is `integer`, `decimal`, `currency`, `percent`,
+`compact` or `money` (every value an amount in one currency, `{ minorUnits, currency }`). `stacked` piles a row's
+series into one bar, and `orientation` is `vertical` (columns, the default) or `horizontal` (best for long names).
+The chart has its own `title` and `description` and shows `emptyText` when it has no rows, so it needs no Card of its
+own, and a Chart/Table toggle makes every number readable. The picture loads on first use, so an app that shows no
+chart never downloads Recharts; `@chakra-ui/charts` and `recharts` are roux-web's peer dependencies:
 
 ```json
-{ "id": "decided", "component": "BarChart", "rows": { "@path": "/summary/months" }, "x": "month", "xFormat": "month",
-  "format": "money", "series": [{ "label": "Won", "field": "won", "tone": "success" },
-                                { "label": "Lost", "field": "lost", "tone": "danger" }] }
+{ "id": "decided", "component": "BarChart", "data": { "@path": "/summary/months" }, "x": "month",
+  "title": "Estimates decided", "format": "money",
+  "series": [{ "key": "won", "label": "Won", "tone": "success" },
+             { "key": "lost", "label": "Lost", "tone": "error" }] }
 ```
 
 `Dialog` is a button (`label`, after a plus icon) that opens a dialog (`title`) over the page holding its `children`: a list page's add
-Form. In a Row it takes its own width, as a Button does. It closes when a command one of its Buttons sends succeeds;
+Form. It closes when a command one of its Buttons sends succeeds;
 a refusal keeps it open, showing the problem under its field, and Cancel, Escape and its close button close it
-without sending. Its Form's solid Button sits at the bottom right with Cancel to its left, as dialogs place them; the
-Dialog adds that Cancel, so the Form has none of its own:
+without sending. The Dialog adds a Cancel to its Form's action row, before the submit Button, so the Form lists only its
+submit in `actions`. `visible`, bound to a yes-or-no value, shows the Dialog only while that is true (a record's
+`canEdit`):
 
 ```json
 { "id": "adding", "component": "Dialog", "label": "New customer", "title": "Add a customer", "children": ["addForm"] }
@@ -159,13 +184,13 @@ link to the record's page, the whole card a tap target:
 
 `TextField` is a text input: `label`, `value` bound to a path holding the text, and optional `description` (a line
 under the input), `placeholder` and `type` (`text`, `email`, `password`, `multiline` for a longer text, `tel`
-or `url`). `Select` picks one of `options`, a list of `{value, label}` (and an optional `description`), literal or
-bound to a lookup's answer. Both belong in a `Form`, sent as a text or a choice input, whose rule they take
+or `url`; a `tel` field writes an E.164 number, `+16145550142`, whatever was typed). `Select` picks one of `options`, a list of `{value, label}` (and an optional `description`), literal or
+bound to a lookup's answer (a `Select` suits more than about six). Both belong in a `Form`, sent as a text or a choice input, whose rule they take
 ([Surfaces](surfaces.md#forms)).
 
 `CheckboxGroup` picks several: a checkbox for each of `options`. `label` names it, `value` is bound to a path
 holding the chosen values (a list of text), `options` is a list of `{value, label}`, literal or bound to a lookup's
-answer, and `description` is optional. It belongs in a `Form`, sent as a list input (`id[]` in the contract), whose
+answer, and `description` is optional; its `variant` is `list` (the default, a box per option in a column) or `chips`. It belongs in a `Form`, sent as a list input (`id[]` in the contract), whose
 rule it takes:
 
 ```json
@@ -178,18 +203,20 @@ rule it takes:
 }
 ```
 
-`NumberInput` is a number input: `label`, `value` bound to a path holding a number (or nothing while empty:
-`number | null` in the generated types), and an optional `description`. `Checkbox` is a checkbox: `label`,
-`value` bound to a path holding `true` or `false`, and an optional `description`. Both belong in a `Form`, sent as
-a number input (`integer` or `number`) or a yes-or-no one (`boolean`), whose rule they take.
+`NumberInput` is a number input: `label`, `value` bound to a path holding a number (or `null` while the box is empty:
+`number | null` in the generated types), and an optional `description`, `min`, `max`, `step` and `format`. `Checkbox`
+is a checkbox: `label`, `value` bound to a path holding `true` or `false`, and an optional `description`. Both belong
+in a `Form`, sent as a number input (`integer` or `number`) or a yes-or-no one (`boolean`), whose rule they take.
 
-`MoneyInput` is an amount in the organization's currency: `label`, `value` bound to a path holding the text typed
-(`""` while empty), and an optional `description`. The currency's symbol is a panel joined to the input, on the side
-the organization's locale writes it (`$` before in en-US, `€` after in de-DE), and the amount is typed as that locale
-writes it (`1,234.50`, `1.234,50`). `DateTimeInput` is a date, a time or both, by its `type` (`date`, `time` or
-`datetime`; none means date), typed and shown in the organization's time zone: `label`, `value` bound to a path
-holding the date, the time or the instant (ISO, `2026-11-30T14:30:00.000Z`, or `""` while empty), and an optional
-`description`. Both belong in a `Form`, sent as a `money`, a `date`, a `time` or a `moment` input, whose rule they take.
+`MoneyInput` is an amount of money: `label`, `value` bound to a path holding `{ minorUnits, currency }`, or `null` while
+the box is empty, and an optional `description`, `min` and `max` (in minor units: `"min": 0` refuses a negative amount,
+which an amount that is a price or a cost wants) and `currency`. The provider gives it the organization's currency and
+locale: the currency's symbol is a panel joined to the input, on the side the locale writes it (`$` before in en-US, `€`
+after in de-DE), and the amount is typed as that locale writes it (`1,234.50`, `1.234,50`). A draft starts it `null`.
+`DateTimeInput` is a date, a time or both, by its `type` (`date`, `time` or `datetime`; none means date), typed and shown
+in the organization's time zone: `label`, `value` bound to a path holding the date (`2026-11-30`), the time (`14:30`) or
+the instant (ISO, `2026-11-30T14:30:00.000Z`), or `""` while empty, and an optional `description`, `min` and `max`.
+Both belong in a `Form`, sent as a `money`, a `date`, a `time` or a `moment` input, whose rule they take.
 
 `FilterChips` is one filter as a row of chips, one chosen at a time: `label` names the group and shows above the chips, like a field's label, `value` is bound to a
 data-model path, and `options` is a literal list of `{value, label}`. Choosing a chip writes its `value` to the

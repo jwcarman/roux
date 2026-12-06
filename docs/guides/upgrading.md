@@ -112,6 +112,40 @@ rename the component, then run `npm run surfaces` to write the `.surface.gen.ts`
   `Heading` it replaces. The hand-written React fields (`InputField`, `SelectField`...) a page form
   draws keep their names.
 
+**Surfaces, the other changes.** Each is something `npm run surfaces` or the surface's route test refuses
+or shows, and each is made in the `*.surface.json`:
+
+- A `Form` names its submit and holds its fields in one `child`. Give it `"submit"` (the id of its
+  solid Button), list that Button in its `actions`, and put the fields in one `Column` (or `Row`) named
+  by `"child"`, in place of a `children` list that held them and the Button. A Form with no Button (a
+  search or filter row) is not a Form any more: delete it and put its fields where it was. A submit
+  Button is `"variant": "solid"` written out; a Dialog's Form lists only that Button, as the Dialog adds
+  the Cancel.
+- A `Card` holds one `child`, not `children`: with several things, make them a `Column` and name it.
+  Its `actions` sit in its footer; for the title row, as they did, add `"actionsPlacement": "header"`.
+- `Text`'s `muted` is `"size": "sm"`; there is no muted colour.
+- A `tone` is `neutral`, `info`, `success`, `warning` or `error`: `danger` is `error` everywhere (a
+  Stat's, a Card's, a series', and the values of a DataTable column's, a DataList item's or a
+  CardList badge's `tones`), and a `tones` entry of `accent` is `info`. A Stat's `accent` is no `tone`: leave
+  it out. A Stat's `"tone": "danger"` lit up only for a non-zero value; now `"tone": "error"` is always
+  red, so make it follow the data: have the lookup answer a yes-or-no beside the count
+  (`anyOverdue`) and write `"tone": [{ "if": { "@path": "/counts/anyOverdue" }, "then": "error" }]`.
+- A Stat's `format` is `integer` or `decimal` where it was `number`.
+- A Button's or a Dialog's `when` is `visible`. A DataTable row action keeps `when`: it names a field
+  of the row, not a bound value.
+- A `BarChart` takes `data` (was `rows`), and each series `{ key, label, tone? }` (was `{ label,
+  field, tone }`). `xFormat` is gone: a month is the text `YYYY-MM` (`"2026-09"`, drawn `Sep 26`),
+  where a first-of-month date is now drawn `Sep 1`, so the lookup answers its months as text in
+  the contract (`text`, not `date`), and its Go test says so. Its `format` is `integer` or `decimal`
+  where it was `number`, a series' `tone` `accent` is left out, and it takes a `title` of its own,
+  so the Card that only held its title can go.
+- A `MoneyInput`'s draft starts `null`, not `""`: `local({ ..., cost: null })`. Its value is
+  `{ minorUnits, currency }` or `null`; a draft copied from a record holds the record's amount. A
+  price that can't be negative takes `"min": 0`.
+- A `tel` `TextField` writes the phone as E.164 (`+16145550142`) whatever was typed, so a command
+  receives that, not the typed text. A test that types `614-555-0142` and expects it sent, and a
+  server comparison with the typed string, now see `+16145550142`.
+
 **The pages.** `useWidePage()` is gone: every page is one column, `6xl` wide. Delete each call.
 
 **The template files.** `frontend/package.json` asks for `@jwcarman/a2ui-chakra` and
@@ -120,6 +154,9 @@ rename the component, then run `npm run surfaces` to write the `.surface.gen.ts`
 `frontend/src/users/UserDetailView.tsx` takes a `back` prop it passes to its `PageHeader`, and
 `frontend/src/users/UserDetail.tsx` passes `{ to: "/users", label: "All users" }` in place of its own
 back link: copy both if the app never edited them.
+`frontend/vite.config.ts` gives a test `testTimeout: 15_000` (roux's setup now waits five seconds for
+`findBy...` and `waitFor`; a test's own limit must be longer, so a failed lookup says what it looked for):
+add the line under `setupFiles`.
 
 ## 0.15.0 to 0.16.0
 

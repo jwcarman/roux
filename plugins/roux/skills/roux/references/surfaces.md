@@ -68,7 +68,7 @@ import { LuHouse, LuPalette, LuTag, LuUsers } from "react-icons/lu"; // LuTag ad
 
 After the server (`feature.md`, "Add a field to an existing feature"):
 
-1. The field in the Form (`forms.md` for its kind) and its member in the solid Button's `context`;
+1. The field in the Form (`forms.md` for its kind) and its member in the submit Button's `context`;
    the column in the table.
 2. `npm run surfaces`.
 3. The route test: the body it expects; every MSW answer that builds the row gets the field.
@@ -84,8 +84,11 @@ After the server (`feature.md`, "Add a field to an existing feature"):
   restarts the surface every render.
 - Give each source its own top-level path: the query's page (`/labels`), its args (`/labelsArgs`), a
   form's draft (`/draft`). Start every bound path with `/`; list children by id.
-- Put no rules on fields: send each field's path in the Form's solid Button's `context`; the field
+- Put no rules on fields: send each field's path in the Form's submit Button's `context` (the Form's `submit` names it; it sits in the Form's `actions`, its fields in one `child`); the field
   then takes that input's rule from the contract (`forms.md`).
+- A Card holds one `child` (a `Column` for several), and a Form one `child` of its fields, its
+  submit Button named by `submit` and listed in `actions`. A Form that submits nothing (a search or
+  filter row) is no Form: draw its fields alone.
 - Navigate in the binding: `navigate("/route")` for an event that only moves; `onSuccess` ending
   `{ navigate: "/route" }` after a command.
 - Never page, sort or filter in the browser: the query does (`lists.md`).
@@ -109,7 +112,7 @@ After the server (`feature.md`, "Add a field to an existing feature"):
 - On a record page: the record in a `DataList` in a Card; child records in a DataTable in another
   Card, whose `actions` hold the Dialog that adds one. A Dialog that changes the page's record takes
   `"adds": false`. One solid action per page; the others `"variant": "outline"`.
-- Bind a record's command Buttons' `when` to the record's `can...` field: never a disabled button the
+- Bind a record's command Buttons' (and Dialogs') `visible` to the record's `can...` field: never a disabled button the
   person must guess about.
 - Put a row's commands in the DataTable's `actions` (`{label, event, context: {key: field}, when?}`),
   bound with `command(...)`; `when` is a yes-or-no row field. Send `version` from the row

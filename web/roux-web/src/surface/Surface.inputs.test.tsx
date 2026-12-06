@@ -92,6 +92,8 @@ describe("a2ui-chakra's inputs in a surface", () => {
   afterEach(() => act(() => toaster.remove()));
 
   it("sendsAnAmountTypedIntoAMoneyInputAsMoneyInTheOrganizationsCurrency", async () => {
+    // Not USD, so the amount's currency is shown to be the organization's.
+    setOrganization(testOrganization({ currency: "EUR" }));
     const sent = answerAdd();
     renderWithProviders(
       <Surface surface={contactSurface(false)} binding={binding({ email: "a@b.co", phone: "614-555-0142" })} />,
@@ -99,7 +101,7 @@ describe("a2ui-chakra's inputs in a surface", () => {
     await userEvent.type(await screen.findByLabelText("Deposit", { exact: false }), "150");
     await userEvent.click(screen.getByRole("button", { name: "Save" }));
     await waitFor(() => expect(sent).toHaveLength(1));
-    expect(sent[0].deposit).toEqual({ minorUnits: 15000, currency: "USD" });
+    expect(sent[0].deposit).toEqual({ minorUnits: 15000, currency: "EUR" });
   });
 
   it("drawsASurfaceWithoutMoneyForAnOrganizationWithNoCurrency", async () => {

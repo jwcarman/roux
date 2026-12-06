@@ -45,7 +45,6 @@ const DialogC = defineComponent(DialogApi, ({ props, buildChild }) => {
       }),
     [successes, componentsModel, id],
   );
-  if (props.when === false) return null;
   return (
     <Dialog.Root
       size="lg"
