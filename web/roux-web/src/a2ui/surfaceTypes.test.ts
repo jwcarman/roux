@@ -1770,6 +1770,13 @@ describe("a surface's data from its contract", () => {
     expect(out).toContain('    item: { query: "item" };\n    itemId: { param: "itemId" };\n');
   });
 
+  it("says a query takes no args when its contract takes none", () => {
+    const s = heading({ counts: { query: "counts", args: { x: "/counts" } } }, "/counts/open");
+    expect(problemsOf(s).map(({ message }) => message)).toContainEqual(
+      expect.stringContaining('passes the arg "x", which the counts query does not take: it takes none.'),
+    );
+  });
+
   it("refuses an arg the query's contract does not take, naming those it does", () => {
     const s = heading(
       { itemId: { param: "itemId" }, item: { query: "item", args: { item: "/itemId" } } },

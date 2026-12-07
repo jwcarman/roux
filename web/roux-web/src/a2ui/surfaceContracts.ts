@@ -5,6 +5,7 @@ import type { JsonSchema } from "@jwcarman/a2ui-surface-schema";
 import {
   argsOfSource,
   boundPaths,
+  PAGE_ARGS,
   queryOf,
   sourceOf,
   type BoundPath,
@@ -15,7 +16,7 @@ import type { SurfaceProblem } from "./surfaceProblem";
 import type { SurfaceJson } from "./surfaceTypes";
 
 /** The args every paged query takes beside its own: roux's page. */
-export const PAGE_ARGS = ["pageIndex", "pageSize", "search", "sortBy", "sortDirection"];
+export { PAGE_ARGS };
 
 /** What a key of data holds from the contracts: its schema, what to call it, and whether its types are checked. */
 type Contracted = { schema: JsonSchema; what: string; typed: boolean; listed?: string };

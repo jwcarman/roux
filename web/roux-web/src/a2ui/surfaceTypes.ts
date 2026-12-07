@@ -429,11 +429,11 @@ export function deriveOwn(
  * or a command's context read it: the binding fills every one with `param()`.
  */
 function typeParams(surface: SurfaceJson, data: JsonSchema): void {
-  const properties = (data.properties ?? {}) as Record<string, JsonSchema>;
+  // a2ui-surface-schema's data is always an object of properties, an empty one for a surface that binds nothing.
+  const properties = data.properties as Record<string, JsonSchema>;
   for (const [key, source] of sourcesOf(surface)) {
     if (source !== undefined && "param" in source) properties[key] = { type: "string" };
   }
-  data.properties = properties;
 }
 
 /** Each event's context sent, a context key read from a path roux typed taking that type, and each row action's. */

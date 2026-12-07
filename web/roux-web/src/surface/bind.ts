@@ -50,15 +50,6 @@ function ref<V>(path: string): Ref<V> {
 const isRef = (value: unknown): value is Ref<unknown> => refs.has(value as object);
 const pathOf = (r: Ref<unknown>): string => r[PATH];
 
-// ---- The page's route params ----
-
-const PARAM = Symbol("param");
-/** A route param of the page (`$estimateId` in `/estimates/$estimateId`), read by name; made by `param`. */
-export type RouteParam = { readonly [PARAM]: string };
-// Every param() made, as refs are: a value is a param only if param() made it.
-const params = new WeakSet<object>();
-const isParam = (value: unknown): value is RouteParam => params.has(value as object);
-
 // ---- Sources: a query, or a value the surface keeps itself ----
 
 declare const ANSWER: unique symbol;
@@ -71,10 +62,7 @@ type Answer<Q, N extends keyof Q> = Q[N] extends { kind: "query"; row: infer R }
 
 /** An arg's value: written, or read from a path. A word from a set (a string union) may be read from any text path. */
 // never (an arg of NoArgs, Record<string, never>) takes nothing: without the first guard it would take a text path.
-// A text arg (an id, a word from a set) may also be read from the page's route param.
-type ArgValue<V> = [V] extends [never]
-  ? never
-  : V | Ref<V> | ([NonNullable<V>] extends [string] ? Ref<string> | RouteParam : never);
+type ArgValue<V> = [V] extends [never] ? never : V | Ref<V> | ([NonNullable<V>] extends [string] ? Ref<string> : never);
 type PageArgs = {
   pageIndex?: ArgValue<number>;
   pageSize?: ArgValue<number>;
@@ -101,6 +89,8 @@ export type QuerySource<R, N extends string = string> = {
 export type LocalSource<V> = { value: V };
 /** A path kept in the URL's search parameter `url` (`P`), starting at `value` when the URL has none. */
 export type UrlSource<V, P extends string = string> = { url: P; value: V };
+/** A path holding the page's route param `param` (`P`, `$estimateId` in `/estimates/$estimateId`): read only. */
+export type ParamSource<P extends string = string> = { param: P };
 declare const RECORD: unique symbol;
 /** A path the surface keeps as a copy of the record `draft` (a query's answer, an `R`), for a Form that edits it. */
 export type DraftSource<R> = { draft: QuerySource<unknown>; readonly [RECORD]?: R };
@@ -141,7 +131,7 @@ export type NavigateStep<R = unknown> =
 /** An event bound to a command; `X` is what the event carries, which the command's input is built from. */
 export type CommandBinding<X> = {
   command: string;
-  build: (context: X, route: Readonly<Record<string, string>>) => unknown;
+  build: (context: X) => unknown;
   confirm?: ConfirmOptions;
   onSuccess?: Steps<never>;
 };
@@ -164,7 +154,7 @@ export type Tools<D, Q, C> = {
   /** A path the surface keeps itself, starting at `initial`. */
   local: <V>(initial: V) => LocalSource<V>;
   /**
-   * A path the surface keeps as a copy of the record `record` answers (`query("customer", { id: param("customerId") })`,
+   * A path the surface keeps as a copy of the record `record` answers (`query("customer", { id: d.customerId })`,
    * fetched once however many paths read it), for a Form that edits it: copied when the record first comes, again each
    * time a Dialog whose Form edits it opens, and by a `reset` step, each field as its field holds it (an amount as its
    * text, a missing text as ""). Its other fields, the record's `version` among them, are copied as they are, for the
@@ -178,21 +168,22 @@ export type Tools<D, Q, C> = {
    */
   url: <V extends string, P extends string>(param: P, initial: V) => UrlSource<V, P>;
   /**
-   * The page's route param `name` (`estimateId` on `/estimates/$estimateId`), as a query's arg: the query refetches
-   * when the route's param changes. A surface whose route has no such param refuses to start, naming it.
+   * The path the surface's data declares as the page's route param `name` (`"customerId": {"param": "customerId"}`
+   * on `/customers/$customerId`), filled from the route and read only: a query's args read it (`{ id: d.customerId }`)
+   * and refetch when the route's param changes; an event's context sends it. A route without it is refused, naming it.
    */
-  param: (name: string) => RouteParam;
+  param: <P extends string>(name: P) => ParamSource<P>;
   /**
    * Runs the command `name` with the input `build` makes from what the event carries, each entry first read by its
-   * input's rule (text trimmed, an optional blank as null), and from the page's route params, by name (a detail
-   * page's `route.customerId` on `/customers/$customerId`; one the route lacks throws, naming it). The server's message for an input shows under the field
+   * input's rule (text trimmed, an optional blank as null). A route param reaches it in the event's context
+   * (`"customerId": {"@path": "/customerId"}`). The server's message for an input shows under the field
    * that sends it, or in a toast when none does; `onSuccess` runs after the queries the command affects are refetched.
    * `confirm` asks first, in the app's one confirmation dialog (`useConfirm`'s): the command is sent only when the
    * person confirms (`{ title: "Delete this item?", message: "…", confirmLabel: "Delete", destructive: true }`).
    */
   command: <N extends keyof C & string, X>(
     name: N,
-    build: (context: ReadBy<X, InputOf<C, N>>, route: Readonly<Record<string, string>>) => InputOf<C, N>,
+    build: (context: ReadBy<X, InputOf<C, N>>) => InputOf<C, N>,
     then?: { confirm?: ConfirmOptions; onSuccess?: Steps<ResultOf<C, N>> },
   ) => CommandBinding<X>;
   /** Goes to the page `to`, a route of the app. */
@@ -216,10 +207,12 @@ type SourceFor<S, K, V> = K extends keyof S
     ? QuerySource<V, N>
     : S[K] extends { url: infer P extends string }
       ? UrlSource<V & string, P>
-      : S[K] extends { draft: string }
-        ? DraftOf<V>
-        : LocalSource<V>
-  : QuerySource<V> | LocalSource<V> | UrlSource<V & string> | DraftOf<V>;
+      : S[K] extends { param: infer P extends string }
+        ? ParamSource<P>
+        : S[K] extends { draft: string }
+          ? DraftOf<V>
+          : LocalSource<V>
+  : QuerySource<V> | LocalSource<V> | UrlSource<V & string> | DraftOf<V> | ParamSource;
 
 /** A surface's binding: each top-level path from its source, a command, navigate or none() for every event. */
 export type BindingSpec<S extends SurfaceTypes> = {
@@ -233,8 +226,8 @@ declare const BINDING: unique symbol;
 /** A surface bound to the app's queries and commands, for `<Surface>`; made by `bind`. */
 export type Binding = { readonly [BINDING]: true };
 
-/** An arg read from a path, written, or read from the page's route param. */
-export type Arg = { path: string } | { value: unknown } | { param: string };
+/** An arg read from a path, or written. */
+export type Arg = { path: string } | { value: unknown };
 export type Port = { path: string; query: string; args: Record<string, Arg> };
 export type Effect =
   | { reset: string }
@@ -243,17 +236,20 @@ export type Effect =
   | { navigate: string; params?: (result: unknown) => Record<string, string> };
 export type CommandWiring = {
   command: string;
-  build: (context: Record<string, unknown>, route: Readonly<Record<string, string>>) => unknown;
+  build: (context: Record<string, unknown>) => unknown;
   confirm?: ConfirmOptions;
   onSuccess: Effect[];
 };
 export type EventWiring = CommandWiring | { navigate: string };
 /** A top-level path kept in the URL's search parameter `param`; `initial` is its value when the URL has none. */
 export type UrlPath = { path: string; param: string; initial: string };
+/** A top-level path holding the page's route param `param`. */
+export type ParamPath = { path: string; param: string };
 export type Wiring = {
   contract: ContractEvents;
   ports: Port[];
   urls: UrlPath[];
+  params: ParamPath[];
   /** Top-level paths (`path`) each kept as a copy of the record its query answers. */
   drafts: Port[];
   initial: Record<string, unknown>;
@@ -275,11 +271,10 @@ function effectOf(step: Step | NavigateWiring): Effect {
 
 function argOf(value: unknown): Arg {
   if (isRef(value)) return { path: pathOf(value) };
-  if (isParam(value)) return { param: value[PARAM] };
   return { value };
 }
 
-/** The query a path is filled from, its args read from paths, written, or read from the route. */
+/** The query a path is filled from, its args read from paths or written. */
 function portOf(path: string, source: QuerySource<unknown>): Port {
   const args = Object.entries(source.args).map(([arg, value]) => [arg, argOf(value)]);
   return { path, query: source.query, args: Object.fromEntries(args) as Record<string, Arg> };
@@ -295,25 +290,23 @@ function bindWith<S extends SurfaceTypes, Q, C>(
     local: (value) => ({ value }),
     draft: (record) => ({ draft: record }),
     url: (param, value) => ({ url: param, value }),
-    param: (name) => {
-      const made: RouteParam = { [PARAM]: name };
-      params.add(made);
-      return made;
-    },
+    param: (name) => ({ param: name }),
     // build reads the context after run has read each entry by its rule (ReadBy); stored, it takes what run gives.
     command: (name, build, then) => ({
       command: name,
-      build: build as (context: unknown, route: Readonly<Record<string, string>>) => unknown,
+      build: build as (context: unknown) => unknown,
       ...then,
     }),
     navigate: (to) => ({ navigate: to }),
     none: () => ({}),
   };
   const { data, events } = spec(tools);
-  const wiring: Wiring = { contract, ports: [], urls: [], drafts: [], initial: {}, events: {} };
-  type Source = QuerySource<unknown> | LocalSource<unknown> | UrlSource<string> | DraftSource<unknown>;
+  const wiring: Wiring = { contract, ports: [], urls: [], params: [], drafts: [], initial: {}, events: {} };
+  type Source = QuerySource<unknown> | LocalSource<unknown> | UrlSource<string> | DraftSource<unknown> | ParamSource;
   for (const [name, source] of Object.entries<Source>(data)) {
-    if ("draft" in source) {
+    if ("param" in source) {
+      wiring.params.push({ path: `/${name}`, param: source.param });
+    } else if ("draft" in source) {
       wiring.drafts.push(portOf(`/${name}`, source.draft));
     } else if ("url" in source) {
       wiring.initial[name] = source.value;

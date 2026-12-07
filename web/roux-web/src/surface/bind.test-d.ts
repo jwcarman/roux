@@ -191,16 +191,23 @@ export const attempts = [
       // @ts-expect-error /members/$memberId needs a memberId
       events: { addItem: t.navigate("/members/$memberId") },
     })),
-  // A text arg reads the route's param; a number arg cannot.
+  // A route param fills a key of data, which args read: it is no arg's value itself.
   () =>
     bind<ItemsSurface>((t) => ({
       data: {
         counts: t.query("counts"),
-        // @ts-expect-error pageIndex is a number; a route param is text
-        items: t.query("items", { status: t.param("memberId"), pageIndex: t.param("page") }),
+        // @ts-expect-error a route param is a source of data, not an arg's value
+        items: t.query("items", { status: t.param("memberId") }),
         ...locals(t),
       },
       events: { addItem: t.none() },
+    })),
+  // A command's build takes what the event carries, and nothing from the route.
+  () =>
+    bind<ItemsSurface>((t) => ({
+      data: { counts: t.query("counts"), items: t.query("items"), ...locals(t) },
+      // @ts-expect-error build takes only the context
+      events: { addItem: t.command("addItem", (_item: object, route: Record<string, string>) => ({ title: route.x })) },
     })),
   // A command's success goes to a route with a param filled from its result, typed as the command answers.
   () =>
@@ -282,21 +289,37 @@ expectTypeOf(
   bind<WeekSurface>(({ url }) => ({ data: { week: url("week", "") }, events: {} })),
 ).toEqualTypeOf<Binding>();
 type EditSurface = {
-  data: { edit: { title: string } };
+  data: { itemId: string; edit: { title: string } };
   events: Record<string, never>;
-  sources: { edit: { draft: "item" } };
+  sources: { itemId: { param: "itemId" }; edit: { draft: "item" } };
 };
 expectTypeOf(
-  bind<EditSurface>(({ query, draft, param }) => ({
-    data: { edit: draft(query("item", { id: param("itemId") })) },
+  bind<EditSurface>(({ d, query, draft, param }) => ({
+    data: { itemId: param("itemId"), edit: draft(query("item", { id: d.itemId })) },
     events: {},
   })),
 ).toEqualTypeOf<Binding>();
 export const keptAttempts = [
   // @ts-expect-error the data block keeps week in the URL's week, not day
   () => bind<WeekSurface>(({ url }) => ({ data: { week: url("day", "") }, events: {} })),
-  // @ts-expect-error edit is a draft of a record, not a value kept on the page
-  () => bind<EditSurface>(({ local }) => ({ data: { edit: local({ title: "" }) }, events: {} })),
+  () =>
+    bind<EditSurface>(({ local, param }) => ({
+      // @ts-expect-error edit is a draft of a record, not a value kept on the page
+      data: { itemId: param("itemId"), edit: local({ title: "" }) },
+      events: {},
+    })),
+  () =>
+    bind<EditSurface>(({ d, local, query, draft }) => ({
+      // @ts-expect-error itemId is the route's $itemId, filled by param()
+      data: { itemId: local(""), edit: draft(query("item", { id: d.itemId })) },
+      events: {},
+    })),
+  () =>
+    bind<EditSurface>(({ d, query, draft, param }) => ({
+      // @ts-expect-error the data block reads $itemId, not $id
+      data: { itemId: param("id"), edit: draft(query("item", { id: d.itemId })) },
+      events: {},
+    })),
 ];
 
 // The paths are the surface's: draft has a title, and no notes.

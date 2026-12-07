@@ -94,6 +94,31 @@ function itemBinding(onSuccess: "reset" | "none" = "none"): Binding {
   }));
 }
 
+describe("a draft's args", () => {
+  it("are its record's query's, as the data block declares them", () => {
+    const declared: SurfaceJson = {
+      ...onThePage,
+      data: {
+        itemId: { param: "itemId" },
+        item: { query: "item", args: { id: "/itemId" } },
+        itemDraft: { draft: "item" },
+      },
+    };
+    const binding = bind<Shaped<ItemData & { itemId: string }, ItemEvents>>(({ d, query, draft, param, none }) => ({
+      data: {
+        itemId: param("itemId"),
+        item: query("item", { id: d.itemId }),
+        itemDraft: draft(query("item", { id: "i1" })),
+      },
+      events: { editItem: none() },
+    }));
+    expect(() => renderWithProviders(<Surface surface={declared} binding={binding} />)).toThrow(
+      "The item query's arg \"id\" is a written value, but the surface's data declares /itemId for it: pass " +
+        'id: d.itemId in the binding\'s query("item", ...).',
+    );
+  });
+});
+
 const milk: Item = {
   id: "i1",
   title: "Milk",

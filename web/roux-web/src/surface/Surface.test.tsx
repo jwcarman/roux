@@ -1089,11 +1089,17 @@ describe("Surface", () => {
   });
 
   describe("route params", () => {
-    // The items query's status read from the page's $memberId: "open" at /members/open.
-    const byParam = bind<Shaped<ItemsData, ItemsEvents>>(({ d, query, local, none, param }) => ({
+    // The items surface on a member's page: the items query's status read from the page's $memberId.
+    const memberItems: SurfaceJson = {
+      ...items,
+      data: { memberId: { param: "memberId" }, items: { query: "items", args: { status: "/memberId" } } },
+    };
+    type MemberData = ItemsData & { memberId: string };
+    const byParam = bind<Shaped<MemberData, ItemsEvents>>(({ d, query, local, none, param }) => ({
       data: {
+        memberId: param("memberId"),
         counts: query("counts"),
-        items: query("items", { ...paged(d), pageSize: 2, status: param("memberId") }),
+        items: query("items", { ...paged(d), pageSize: 2, status: d.memberId }),
         itemsArgs: local({ search: "", status: "open", pageIndex: 0, sortBy: "", sortDirection: "" }),
         draft: local(emptyDraft),
         errors: local(noErrors),
@@ -1103,89 +1109,112 @@ describe("Surface", () => {
 
     it("aQueryArgReadsTheRoutesParam", async () => {
       const asked = answerQueries();
-      renderInRouter(<Surface surface={items} binding={byParam} />, "/members/open");
+      renderInRouter(<Surface surface={memberItems} binding={byParam} />, "/members/open");
       expect(await screen.findByText("Apples")).toBeInTheDocument();
       expect(asked.at(-1)?.get("status")).toBe("open");
     });
 
     it("aNewParamRefetches", async () => {
       const asked = answerQueries();
-      const { router } = renderInRouter(<Surface surface={items} binding={byParam} />, "/members/open");
+      const { router } = renderInRouter(<Surface surface={memberItems} binding={byParam} />, "/members/open");
       await screen.findByText("Apples");
       await act(() => router.navigate({ to: "/members/$memberId", params: { memberId: "done" } }));
       await waitFor(() => expect(asked.at(-1)?.get("status")).toBe("done"));
     });
 
-    function buildingFromRoute(param: string) {
-      return bind<Shaped<ItemsData, ItemsEvents>>(({ d, query, local, command, none }) => ({
-        data: {
-          counts: query("counts"),
-          items: query("items", { ...paged(d), pageSize: 2 }),
-          itemsArgs: local({ search: "", status: "open", pageIndex: 0, sortBy: "", sortDirection: "" }),
-          draft: local({ ...emptyDraft, title: "Milk", day: "2026-11-27" }),
-          errors: local(noErrors),
-        },
-        events: {
-          addItem: command("addItem", (item, route) => ({ ...item, title: route[param] })),
-          saveSupplier: none(),
-        },
-      }));
-    }
-
-    function renderAt(binding: Binding) {
-      return renderInRouter(
-        <>
-          <Surface surface={items} binding={binding} />
-          <Toaster />
-        </>,
-        "/members/open",
-      );
-    }
-
-    it("aCommandsBuildReadsTheRoutesParam", async () => {
-      answerQueries();
-      const sent: unknown[] = [];
-      server.use(
-        http.post("/api/commands/addItem", async ({ request }) => {
-          sent.push(await request.json());
-          return HttpResponse.json({ result: { id: "i1" }, events: [] });
-        }),
-      );
-      renderAt(buildingFromRoute("memberId"));
-      await screen.findByText("Apples");
-
-      await userEvent.click(screen.getByRole("button", { name: "Add item" }));
-
-      await waitFor(() => expect(sent).toEqual([expect.objectContaining({ title: "open" })]));
-    });
-
-    it("aBuildReadingAParamThePageLacksSaysSoAndSendsNothing", async () => {
-      answerQueries();
-      let sent = false;
-      server.use(
-        http.post("/api/commands/addItem", () => {
-          sent = true;
-          return HttpResponse.json({ result: {}, events: [] });
-        }),
-      );
-      renderAt(buildingFromRoute("jobId"));
-      await screen.findByText("Apples");
-
-      await userEvent.click(screen.getByRole("button", { name: "Add item" }));
-
-      expect(
-        await screen.findByText(
-          `"addItem": its build threw: Error: it reads the route's $jobId, but this page's route has none: render ` +
-            `the surface on a route whose path has $jobId (as /things/$jobId), or send the value in the event's context.`,
+    it("aFieldBoundToTheParamCannotChangeIt", async () => {
+      const asked = answerQueries();
+      const editable: SurfaceJson = {
+        ...memberItems,
+        components: memberItems.components.map((component) =>
+          component.id === "search" ? { ...component, value: at("/memberId") } : component,
         ),
-      ).toBeInTheDocument();
-      expect(sent).toBe(false);
+      };
+      renderInRouter(<Surface surface={editable} binding={byParam} />, "/members/open");
+      await screen.findByText("Apples");
+      await userEvent.type(screen.getByLabelText("Search"), "x");
+      await waitFor(() => expect(screen.getByLabelText("Search")).toHaveValue("open"));
+      expect(asked.every((params) => params.get("status") === "open")).toBe(true);
     });
 
     it("aParamThePageLacksSaysSoNamingTheFix", () => {
-      expect(() => renderWithProviders(<Surface surface={items} binding={byParam} />)).toThrow(
-        "The items query reads the route's $memberId, but this page's route has none: render the surface on a " +
-          "route whose path has $memberId (as /things/$memberId), or read the arg from a path instead.",
+      expect(() => renderWithProviders(<Surface surface={memberItems} binding={byParam} />)).toThrow(
+        "The surface reads the route's $memberId, but this page's route has none: render the surface on a route " +
+          "whose path has $memberId (as /things/$memberId), or drop the param from its data.",
+      );
+    });
+
+    it("aBindingArgNotReadingTheDeclaredPathIsRefused", () => {
+      const other = bind<Shaped<MemberData, ItemsEvents>>(({ d, query, local, none, param }) => ({
+        data: {
+          memberId: param("memberId"),
+          counts: query("counts"),
+          items: query("items", { ...paged(d), status: d.itemsArgs.status }),
+          itemsArgs: local({ search: "", status: "open", pageIndex: 0, sortBy: "", sortDirection: "" }),
+          draft: local(emptyDraft),
+          errors: local(noErrors),
+        },
+        events: { addItem: none(), saveSupplier: none() },
+      }));
+      expect(() => renderWithProviders(<Surface surface={memberItems} binding={other} />)).toThrow(
+        "The items query's arg \"status\" reads /itemsArgs/status, but the surface's data declares /memberId for it: " +
+          'pass status: d.memberId in the binding\'s query("items", ...).',
+      );
+    });
+
+    it("aDeclaredArgTheBindingLeavesOutOrWritesIsRefused", () => {
+      const binding = (status?: "open") =>
+        bind<Shaped<MemberData, ItemsEvents>>(({ d, query, local, none, param }) => ({
+          data: {
+            memberId: param("memberId"),
+            counts: query("counts"),
+            items: query("items", { ...paged(d), ...(status === undefined ? {} : { status }) }),
+            itemsArgs: local({ search: "", status: "open", pageIndex: 0, sortBy: "", sortDirection: "" }),
+            draft: local(emptyDraft),
+            errors: local(noErrors),
+          },
+          events: { addItem: none(), saveSupplier: none() },
+        }));
+      expect(() => renderWithProviders(<Surface surface={memberItems} binding={binding()} />)).toThrow(
+        "The items query's arg \"status\" is not passed, but the surface's data declares /memberId for it",
+      );
+      expect(() => renderWithProviders(<Surface surface={memberItems} binding={binding("open")} />)).toThrow(
+        "The items query's arg \"status\" is a written value, but the surface's data declares /memberId for it",
+      );
+    });
+
+    it("leavesUncheckedAPathTheDataBlockNamesAsNoQuery", () => {
+      answerQueries();
+      const kept: SurfaceJson = { ...items, data: { items: { local: true } } };
+      const binding = bind<Shaped<ItemsData, ItemsEvents>>(({ d, query, local, none }) => ({
+        data: {
+          counts: query("counts"),
+          items: query("items", { ...paged(d), status: "open" }),
+          itemsArgs: local({ search: "", status: "open", pageIndex: 0, sortBy: "", sortDirection: "" }),
+          draft: local(emptyDraft),
+          errors: local(noErrors),
+        },
+        events: { addItem: none(), saveSupplier: none() },
+      }));
+      expect(() => renderWithProviders(<Surface surface={kept} binding={binding} />)).not.toThrow();
+    });
+
+    it("aBindingArgTheSurfaceDoesNotDeclareIsRefused", () => {
+      const undeclared: SurfaceJson = { ...items, data: { items: { query: "items" } } };
+      const binding = bind<Shaped<ItemsData, ItemsEvents>>(({ d, query, local, none }) => ({
+        data: {
+          counts: query("counts"),
+          items: query("items", { ...paged(d), status: "open" }),
+          itemsArgs: local({ search: "", status: "open", pageIndex: 0, sortBy: "", sortDirection: "" }),
+          draft: local(emptyDraft),
+          errors: local(noErrors),
+        },
+        events: { addItem: none(), saveSupplier: none() },
+      }));
+      expect(() => renderWithProviders(<Surface surface={undeclared} binding={binding} />)).toThrow(
+        'The binding passes the arg "status" to the items query under "items", which the surface\'s data doesn\'t ' +
+          'declare: declare it there ("items": {"query": "items", "args": {"status": "/<path>"}}), or drop it from ' +
+          "the binding.",
       );
     });
   });

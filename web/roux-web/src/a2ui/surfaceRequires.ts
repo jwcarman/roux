@@ -216,8 +216,12 @@ function argTypes(path: string, sources: ReadonlyMap<string, DataSource>, keys: 
   const parts = path.split("/").filter(Boolean);
   const source = sources.get(parts[0]);
   if (source !== undefined && "param" in source) return ["text"];
-  let schema: JsonSchema | undefined = keys[parts[0]];
-  for (const part of parts.slice(1)) schema = (schema?.properties as Record<string, JsonSchema> | undefined)?.[part];
+  const schema = parts
+    .slice(1)
+    .reduce<JsonSchema | undefined>(
+      (at, part) => (at?.properties as Record<string, JsonSchema> | undefined)?.[part],
+      keys[parts[0]],
+    );
   return schema === undefined ? [] : typesOf(schema);
 }
 type ReadKey = (key: string, source: DataSource, read: RequiredField[], reading: Reading) => void;

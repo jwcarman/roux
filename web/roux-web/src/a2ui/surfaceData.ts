@@ -35,6 +35,9 @@ export type ContractSchemas = {
 /** A path a component binds, with the prop that binds it. */
 export type BoundPath = { component: string; prop: string; path: string };
 
+/** The args every paged query takes, which a table binds: roux's, never declared in a query's `args`. */
+export const PAGE_ARGS = ["pageIndex", "pageSize", "search", "sortBy", "sortDirection"];
+
 const isObject = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null;
 
 /** Paths a formatString's text reads: `${/customers/pagination/totalElementCount}`. */

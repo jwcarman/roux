@@ -20,6 +20,7 @@ import { useConfirm } from "../feedback/ConfirmProvider";
 import { ErrorMessage } from "../feedback/ErrorMessage";
 import { notify } from "../feedback/notify";
 import { fetchRange } from "./allPages";
+import { argsOfSource, PAGE_ARGS, sourceOf } from "../a2ui/surfaceData";
 import { wiringOf, type Arg, type Binding, type CommandWiring, type Port, type UrlPath, type Wiring } from "./bind";
 import { surfaceComponents } from "./components";
 import { copyOf, draftPlans, draftsOfDialogs } from "./drafts";
@@ -43,18 +44,19 @@ function fromSearch(search: Search, param: string): string | undefined {
 }
 
 /** The first values: the binding's, with each url path's from the URL where it has one. */
-function initialOf(wiring: Wiring, search: Search): Record<string, unknown> {
+function initialOf(wiring: Wiring, search: Search, params: Params): Record<string, unknown> {
   const initial = { ...wiring.initial };
   for (const url of wiring.urls) initial[url.path.slice(1)] = fromSearch(search, url.param) ?? url.initial;
+  for (const param of wiring.params) initial[param.path.slice(1)] = params[param.param];
   return initial;
 }
 
-function start(surface: SurfaceJson, wiring: Wiring, search: Search) {
+function start(surface: SurfaceJson, wiring: Wiring, search: Search, params: Params) {
   const processor = new MessageProcessor([surfaceComponents]);
   processor.processMessages([
     { version: "1.0", createSurface: { surfaceId: surface.id, catalogId: CATALOG_ID } },
     { version: "1.0", updateComponents: { surfaceId: surface.id, components: surface.components } },
-    { version: "1.0", updateDataModel: { surfaceId: surface.id, value: initialOf(wiring, search) } },
+    { version: "1.0", updateDataModel: { surfaceId: surface.id, value: initialOf(wiring, search, params) } },
   ]);
   // createSurface above made it: processMessages throws rather than leave it out.
   const surfaces = processor.model.surfacesMap;
@@ -181,45 +183,58 @@ const pathOf = (value: unknown): string | undefined => (value as { "@path"?: str
 type Params = Record<string, string | undefined>;
 const NO_PARAMS: Params = {};
 
-const argOf = (arg: Arg, read: (path: string) => unknown, params: Params): unknown => {
-  if (isPath(arg)) return read(arg.path);
-  return "param" in arg ? params[arg.param] : arg.value;
-};
-const argsOf = (port: Port, read: (path: string) => unknown, params: Params) =>
-  Object.fromEntries(Object.entries(port.args).map(([name, arg]) => [name, argOf(arg, read, params)]));
+const argOf = (arg: Arg, read: (path: string) => unknown): unknown => (isPath(arg) ? read(arg.path) : arg.value);
+const argsOf = (port: Port, read: (path: string) => unknown) =>
+  Object.fromEntries(Object.entries(port.args).map(([name, arg]) => [name, argOf(arg, read)]));
 
-/** Throws, naming the fix, when a query reads a route param the page's route doesn't have: it would ask for nothing. */
+/** Throws, naming the fix, when the surface reads a route param the page's route doesn't have. */
 function checkParams(wiring: Wiring, params: Params): void {
-  for (const port of wiring.ports) {
-    for (const arg of Object.values(port.args)) {
-      if ("param" in arg && params[arg.param] === undefined) {
-        throw new Error(
-          `The ${port.query} query reads the route's $${arg.param}, but this page's route has none: render the surface ` +
-            `on a route whose path has $${arg.param} (as /things/$${arg.param}), or read the arg from a path instead.`,
-        );
-      }
+  for (const { param } of wiring.params) {
+    if (params[param] === undefined) {
+      throw new Error(
+        `The surface reads the route's $${param}, but this page's route has none: render the surface on a route ` +
+          `whose path has $${param} (as /things/$${param}), or drop the param from its data.`,
+      );
     }
   }
 }
-/** The page's route params as a command's build reads them: one the route lacks throws, naming the fix. */
-function routeOf(params: Params): Readonly<Record<string, string>> {
-  return new Proxy(
-    {},
-    {
-      get: (_target, name) => {
-        // A symbol is no param's name: its String() names no param either, so it throws too.
-        const param = String(name);
-        const value = params[param];
-        if (value === undefined) {
-          throw new Error(
-            `it reads the route's $${param}, but this page's route has none: render the surface on a route whose ` +
-              `path has $${param} (as /things/$${param}), or send the value in the event's context.`,
-          );
-        }
-        return value;
-      },
-    },
-  );
+
+/** `d.draft.phone` for `/draft/phone`: a path as a binding writes it. */
+const refOf = (path: string): string => `d${path.replaceAll("/", ".")}`;
+
+/**
+ * Throws, naming the fix, when a binding's query args are not what the surface's data declares: each declared arg
+ * must read its declared path, and every other arg must be a page's (a table's paging, search). A key the data block
+ * names as no query is not checked here (checkData refuses a bound one).
+ */
+function checkArgs(surface: SurfaceJson, wiring: Wiring): void {
+  const data: Record<string, unknown> = surface.data;
+  for (const port of [...wiring.ports, ...wiring.drafts]) {
+    const key = port.path.slice(1);
+    const own = sourceOf(data[key]);
+    // A draft's args are its record's query's, under the key the draft copies.
+    const named = own !== undefined && "draft" in own ? own.draft : key;
+    const source = sourceOf(data[named]);
+    if (source === undefined || !("query" in source)) continue;
+    const declared = argsOfSource(source);
+    for (const [arg, path] of Object.entries(declared)) {
+      const given = port.args[arg] as Arg | undefined;
+      if (given !== undefined && isPath(given) && given.path === path) continue;
+      const read = given === undefined ? "is not passed" : isPath(given) ? `reads ${given.path}` : "is a written value";
+      throw new Error(
+        `The ${port.query} query's arg "${arg}" ${read}, but the surface's data declares ${path} for it: pass ` +
+          `${arg}: ${refOf(path)} in the binding's query("${port.query}", ...).`,
+      );
+    }
+    for (const arg of Object.keys(port.args)) {
+      if (arg in declared || PAGE_ARGS.includes(arg)) continue;
+      throw new Error(
+        `The binding passes the arg "${arg}" to the ${port.query} query under "${named}", which the surface's data ` +
+          `doesn't declare: declare it there ("${named}": {"query": "${port.query}", "args": {"${arg}": "/<path>"}}), ` +
+          `or drop it from the binding.`,
+      );
+    }
+  }
 }
 
 const argPaths = (port: Port): string[] =>
@@ -283,27 +298,29 @@ function Live({
   params: routeParams,
 }: Readonly<{ surface: SurfaceJson; binding: Binding; params: Params }>) {
   const wiring = wiringOf(binding);
-  // Each render: a route that changes to one without the param is refused as a first render is.
-  checkParams(wiring, routeParams);
   const client = useQueryClient();
   const navigate = useNavigate();
   const confirm = useConfirm();
   // Read once, when the surface starts: a surface outside a router (a test of its own) keeps nothing in the URL.
   const router = useRouter({ warn: false }) as ReturnType<typeof useRouter> | undefined;
   const [startSearch] = useState<Search>(() => (router?.state.location.search ?? {}) as Search);
+  const [startParams] = useState(routeParams);
   const live = useMemo(() => {
+    checkArgs(surface, wiring);
     checkPaging(surface, wiring);
     checkCalendars(surface, wiring);
     checkForms(surface, wiring);
     const drafts = draftPlans(wiring);
     return {
-      ...start(surface, wiring, startSearch),
+      ...start(surface, wiring, startSearch, startParams),
       rules: formRulesOf(surface, wiring),
       submits: fieldsOfSubmits(surface),
       drafts,
       dialogDrafts: draftsOfDialogs(surface, drafts),
     };
-  }, [surface, wiring, startSearch]);
+  }, [surface, wiring, startSearch, startParams]);
+  // Each render: a route that changes to one without the param is refused as a first render is.
+  checkParams(wiring, routeParams);
   const { model, read, write, first, rules, submits, drafts } = live;
   // Each draft's record, as its query last answered it.
   const [records] = useState(() => new Map<string, unknown>());
@@ -318,6 +335,28 @@ function Live({
     opened: (dialogId: string) =>
       live.dialogDrafts.get(dialogId)?.forEach((draft) => copy(draft, records.get(draft.path))),
   }));
+
+  // A route param's path holds the route's value: a new route's is written, and anything else written there (a
+  // field bound to it) is put back, so a query or a command never reads another.
+  const params = useRef(routeParams);
+  params.current = routeParams;
+  const paramValues = wiring.params.map(({ param }) => routeParams[param]).join("\u0000");
+  useEffect(() => {
+    for (const { path, param } of wiring.params) {
+      if (live.read(path) !== params.current[param]) live.write(path, params.current[param]);
+    }
+  }, [live, wiring, paramValues]);
+  useEffect(() => {
+    const subscriptions = wiring.params.map(({ path, param }) =>
+      // Written back after the change settles: a write inside the model's own notification is not seen.
+      live.model.dataModel.subscribe(path, () => {
+        queueMicrotask(() => {
+          if (live.read(path) !== params.current[param]) live.write(path, params.current[param]);
+        });
+      }),
+    );
+    return () => subscriptions.forEach((subscription) => subscription.unsubscribe());
+  }, [live, wiring]);
 
   // A query's args are read from the paths they name, and it refetches when one changes. When any of them other than
   // the page changes, the page goes back to 0: page 3 of the old filter is not a page of the new one.
@@ -339,7 +378,7 @@ function Live({
   // Every query the surface asks: its paths', and its drafts' records. A path and a draft of the same record ask once:
   // each path reads the one answer for its query and args.
   const queried = [...wiring.ports, ...wiring.drafts];
-  const asked = queried.map((port) => ({ port, params: argsOf(port, read, routeParams) }));
+  const asked = queried.map((port) => ({ port, params: argsOf(port, read) }));
   const keyOf = ({ port, params }: (typeof asked)[number]) => JSON.stringify([port.query, params]);
   const distinct = [...new Map(asked.map((ask) => [keyOf(ask), ask])).values()];
   const answers = useQueries({
@@ -381,7 +420,7 @@ function Live({
   /** The query's latest answer for the path it fills, from the query cache. */
   const answerOf = (path: string): unknown => {
     const port = queried.find((p) => p.path === path) as Port;
-    return client.getQueryData(["queries", port.query, argsOf(port, read, routeParams)]);
+    return client.getQueryData(["queries", port.query, argsOf(port, read)]);
   };
 
   async function run(action: ActionPayload, event: CommandWiring) {
@@ -406,7 +445,7 @@ function Live({
     // A build that throws is the binding's mistake, not the server's refusal: it says so, naming the event.
     let input: unknown;
     try {
-      input = event.build(context, routeOf(routeParams));
+      input = event.build(context);
     } catch (error) {
       notify.error(`"${action.name}": its build threw: ${String(error)}`);
       return;

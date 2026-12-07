@@ -30,6 +30,7 @@ const wiring: Wiring = {
   contract,
   ports: [],
   urls: [],
+  params: [],
   drafts: [{ path: "/jobDraft", query: "job", args: {} }],
   initial: {},
   events: {},

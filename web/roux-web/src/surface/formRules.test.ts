@@ -12,6 +12,7 @@ const wiringWith = (events: Wiring["events"]): Wiring => ({
   contract,
   ports: [],
   urls: [],
+  params: [],
   drafts: [],
   initial: {},
   events,

@@ -413,6 +413,18 @@ describe("roux-surface-types", () => {
       expect(runSurfaceTypes(["--json"], run.io)).toBe(0);
     });
 
+    it("checksTheRoutesOfASurfaceWithNoData", () => {
+      const run = setup({
+        [CLIENT]: JSON.stringify({ id: "client", components: [{ id: "root", component: "Text", text: "Hi" }] }),
+        [ROUTE]: route("/_signedIn/clients/$clientId"),
+      });
+      expect(runSurfaceTypes(["--requires"], run.io)).toBe(1);
+      expect(findings(run.out)).toEqual([
+        expect.objectContaining({ code: "noData" }),
+        expect.objectContaining({ code: "paramNotDeclared" }),
+      ]);
+    });
+
     it("listsEachSurfacesParamsAndTheRoutesThatRenderIt", () => {
       const run = setup({ [CLIENT]: client({ clientId: { param: "clientId" } }) });
       expect(runSurfaceTypes(["--requires"], run.io)).toBe(0);

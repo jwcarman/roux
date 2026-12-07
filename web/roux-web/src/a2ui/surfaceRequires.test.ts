@@ -351,7 +351,10 @@ describe("what a surface requires of the contracts", () => {
       {
         customerId: { param: "customerId" },
         customer: { query: "customer", args: { id: "/customerId" } },
-        matches: { query: "matches", args: { phone: "/draft/phone" } },
+        matches: {
+          query: "matches",
+          args: { phone: "/draft/phone", zip: "/draft/zip/code", area: "/draft/phone/area" },
+        },
         draft: { local: true },
       },
       { id: "title", component: "Text", text: at("/customer/name") },
@@ -361,7 +364,16 @@ describe("what a surface requires of the contracts", () => {
     const { requires } = requiresOf(surface, CATALOG);
     expect(requires.filter(({ kind }) => kind === "args")).toEqual([
       { kind: "args", name: "customer", files: [], fields: [{ path: "id", types: ["text"] }] },
-      { kind: "args", name: "matches", files: [], fields: [{ path: "phone", types: ["text"] }] },
+      {
+        kind: "args",
+        name: "matches",
+        files: [],
+        fields: [
+          { path: "area", types: [] },
+          { path: "phone", types: ["text"] },
+          { path: "zip", types: [] },
+        ],
+      },
     ]);
     expect(requires.find(({ name }) => name === "customer")).not.toHaveProperty("untakenParams");
     expect(requires.find(({ kind, name }) => kind === "lookup" && name === "matches")).toMatchObject({
