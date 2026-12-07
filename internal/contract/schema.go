@@ -38,8 +38,8 @@ type schemaFile struct {
 }
 
 // SchemaFile is the app's frontend/src/contract.gen.json: the JSON Schema of every query's and
-// lookup's args and answer (a page of rows for a query, the record for a lookup) and of every
-// command's input, typed as contract.gen.ts types them. roux-surface-types reads it to check a
+// lookup's args and answer (a page of rows for a query, the record for a lookup), each query's sorts
+// and whether it searches, and every command's input, typed as contract.gen.ts types them. roux-surface-types reads it to check a
 // surface's data against the contracts.
 func SchemaFile(s Set) ([]byte, error) {
 	f := schemaFile{types: map[string][]Field{}}
@@ -56,7 +56,7 @@ func SchemaFile(s Set) ([]byte, error) {
 				pkg, name = "", q.Row
 			}
 			row := f.ref(TypeRef{Kind: Named, Package: pkg, Name: name})
-			queries[q.Name] = schema{"kind": "query", "args": f.object(withToken(q.Link, q.Args), tsArgs),
+			queries[q.Name] = schema{"kind": "query", "sorts": q.Sorts, "search": q.Search, "args": f.object(withToken(q.Link, q.Args), tsArgs),
 				"answer": schema{"type": "object", "properties": schema{"data": schema{"type": "array", "items": row},
 					"pagination": paginationSchema}, "required": []string{"data", "pagination"}}}
 		}

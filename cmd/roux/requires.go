@@ -24,12 +24,16 @@ type requiredField struct {
 // requirement is what the surfaces require of one query, lookup, query's args or command; roux
 // requires adds what the contracts declare for it and which of its fields they lack.
 type requirement struct {
-	Kind     string                `json:"kind"`
-	Name     string                `json:"name"`
-	Files    []string              `json:"files"`
-	Fields   []requiredField       `json:"fields"`
+	Kind   string          `json:"kind"`
+	Name   string          `json:"name"`
+	Files  []string        `json:"files"`
+	Fields []requiredField `json:"fields"`
+	// Sorts are a query's: each sort its tables' columns name.
+	Sorts    []string              `json:"sorts,omitempty"`
 	Declared *contract.Declaration `json:"declared"`
 	Missing  []string              `json:"missing"`
+	// MissingSorts are the sorts the declared query lacks.
+	MissingSorts []string `json:"missingSorts,omitempty"`
 }
 
 // surfaceRequires is the front end's roux-surface-types --requires report.
@@ -145,6 +149,7 @@ func readRequires(dir string, require SurfaceRequirer) (requiresReport, error) {
 			}
 		}
 		r.Missing = contract.Missing(set, r.Kind, r.Name, paths)
+		r.MissingSorts = contract.MissingSorts(set, r.Name, r.Sorts)
 		if r.Missing == nil {
 			r.Missing = []string{}
 		}
@@ -189,13 +194,29 @@ func writeRequires(w io.Writer, report requiresReport) {
 // toDo is one requirement's line: what its contract lacks, or that it supplies it all.
 func toDo(r requirement) string {
 	if r.Declared == nil {
-		return "(not declared): " + fieldsIn(r.Fields, nil)
+		return "(not declared): " + withSorts(fieldsIn(r.Fields, nil), r.Sorts)
 	}
 	where := "(" + r.Declared.File + "): "
-	if len(r.Missing) == 0 {
+	if len(r.Missing) == 0 && len(r.MissingSorts) == 0 {
 		return where + "supplied"
 	}
-	return where + "add " + fieldsIn(r.Fields, r.Missing)
+	fields := ""
+	if len(r.Missing) > 0 {
+		fields = fieldsIn(r.Fields, r.Missing)
+	}
+	return where + "add " + withSorts(fields, r.MissingSorts)
+}
+
+// withSorts is fields, then the sorts when there are any.
+func withSorts(fields string, sorts []string) string {
+	if len(sorts) == 0 {
+		return fields
+	}
+	words := "sorts " + strings.Join(sorts, ", ")
+	if fields == "" {
+		return words
+	}
+	return fields + "; " + words
 }
 
 // fieldsIn is each field (only those in only, when it is not nil) with its kinds.

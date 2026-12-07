@@ -6,6 +6,13 @@ All notable changes to this project are documented in this file. The format foll
 
 ## [Unreleased]
 
+### Fixed
+
+- A table column sorting by what its query doesn't sort by, and a search box on a query that doesn't search, did
+  nothing and nothing said so. `go tool roux check` now refuses them (`unknownSort`, `noSearch`), naming the query's
+  sorts and the fix, and `go tool roux requires` lists a query's `sorts` (`--json`: `sorts`, `missingSorts`).
+  `contract.gen.json` gives each query's `sorts` and `search`.
+
 ## [0.20.0] - 2026-12-06
 
 ### Added

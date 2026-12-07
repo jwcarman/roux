@@ -107,7 +107,7 @@ contract must supply. One flow:
   (`{"customerId": "id"}` adds `customerId`).
 - `optional`: every surface reading the field gets along without it (a Select option's
   `description`); the contract may leave it out. Every other field is required.
-- Not listed: a column's `sort`. Each one is one of the query's `sorts`.
+- A query's `sorts`: each sort a table's columns name (`; sorts NAME, STATUS`).
 - One query read as a page and as a record: `readTwoWays`. Read it one way, or name another query.
 
 The example: a customers list with search, a status filter, an add form and a row action, drawn
@@ -196,7 +196,7 @@ before its contract:
 <!-- output: . go tool roux requires -->
 ```text
 surfaces are right. The contracts must supply:
-  query customers (not declared): data/*/id (text), data/*/name (text), data/*/phone (text), data/*/status (text)
+  query customers (not declared): data/*/id (text), data/*/name (text), data/*/phone (text), data/*/status (text); sorts NAME, STATUS
   query labels (internal/labels/labels.contract.json): supplied
   lookup customerChoices (not declared): regions/*/description (text) optional, regions/*/inactive (boolean) optional, regions/*/label (text), regions/*/value (text)
   lookup label (internal/labels/labels.contract.json): supplied

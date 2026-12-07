@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 )
@@ -171,4 +172,25 @@ func holds(held map[string]bool, path string) bool {
 		}
 	}
 	return false
+}
+
+// MissingSorts is each of sorts the query name lacks, sorted; nil when it has them all or no
+// contract declares it as a query.
+func MissingSorts(s Set, name string, sorts []string) []string {
+	for _, f := range s.Features {
+		for _, q := range f.Queries {
+			if q.Name != name {
+				continue
+			}
+			var missing []string
+			for _, sort := range sorts {
+				if !slices.Contains(q.Sorts, sort) {
+					missing = append(missing, sort)
+				}
+			}
+			slices.Sort(missing)
+			return missing
+		}
+	}
+	return nil
 }

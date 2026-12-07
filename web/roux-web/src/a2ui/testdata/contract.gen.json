@@ -357,7 +357,9 @@
         },
         "type": "object"
       },
-      "kind": "query"
+      "kind": "query",
+      "search": true,
+      "sorts": ["DAY", "TITLE", "ASSIGNEE"]
     },
     "counts": {
       "answer": {

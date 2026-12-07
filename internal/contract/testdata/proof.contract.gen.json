@@ -381,7 +381,11 @@
         ],
         "type": "object"
       },
-      "kind": "query"
+      "kind": "query",
+      "search": false,
+      "sorts": [
+        "NAME"
+      ]
     },
     "thing": {
       "answer": {
@@ -590,7 +594,9 @@
         ],
         "type": "object"
       },
-      "kind": "query"
+      "kind": "query",
+      "search": false,
+      "sorts": null
     },
     "things": {
       "answer": {
@@ -744,7 +750,11 @@
         },
         "type": "object"
       },
-      "kind": "query"
+      "kind": "query",
+      "search": true,
+      "sorts": [
+        "NAME"
+      ]
     }
   },
   "version": 1

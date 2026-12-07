@@ -22,7 +22,13 @@ const CONTRACTS: ContractSchemas = {
         detail: {},
       }),
     },
-    jobs: { kind: "query", args: object({ status: { type: "string" } }), answer: object({ data: { type: "array" } }) },
+    jobs: {
+      kind: "query",
+      sorts: ["TITLE", "CREW"],
+      search: false,
+      args: object({ status: { type: "string" } }),
+      answer: object({ data: { type: "array" } }),
+    },
   },
   commands: { addJob: { input: object({ zebra: { type: "string" }, apple: { type: "string" } }) } },
 };
@@ -80,6 +86,75 @@ describe("a surface's data against its contracts", () => {
     ]);
     expect(reading("crew", object({ name: { type: "string" } }))[0]).toContain("which holds a list at /job/crew");
     expect(reading("detail", object({ name: { type: "string" } }))).toEqual([]);
+  });
+
+  /** The problems of a jobs list drawn with these components, its data read as nothing else. */
+  const listing = (contracts: ContractSchemas, ...components: SurfaceJson["components"]) =>
+    checkContracts(
+      { id: "jobs", data: { jobs: { query: "jobs" }, jobsArgs: { argsOf: "jobs" } }, components },
+      object({}),
+      contracts,
+    );
+  const table = (...sorts: string[]) => ({
+    id: "table",
+    component: "DataTable",
+    rows: { "@path": "/jobs" },
+    columns: [{ header: "Notes", field: "notes" }, ...sorts.map((sort) => ({ header: sort, field: "title", sort }))],
+  });
+
+  it("refuses a column's sort the table's query lacks, naming its sorts", () => {
+    expect(listing(CONTRACTS, table("TITLE"))).toEqual([]);
+    expect(listing(CONTRACTS, table("TITLE", "DUE"))).toEqual([
+      {
+        code: "unknownSort",
+        component: "table",
+        prop: "columns",
+        message:
+          'jobs\'s column "DUE" sorts by "DUE", which is not one of the jobs query\'s sorts (TITLE, CREW): add it to the ' +
+          'query\'s "sorts" in its contract (then go tool roux generate), or sort by one of them.',
+      },
+    ]);
+    const unsorted = {
+      ...CONTRACTS,
+      queries: { ...CONTRACTS.queries, jobs: { ...CONTRACTS.queries.jobs, sorts: undefined } },
+    };
+    expect(listing(unsorted, table("TITLE")).map(({ message }) => message)).toEqual([
+      expect.stringContaining("which is not one of the jobs query's sorts (): add it to the query's \"sorts\""),
+    ]);
+    expect(listing(CONTRACTS, { id: "cards", component: "CardList", rows: { "@path": "/jobs" } })).toEqual([]);
+    const lookup = { ...table("TITLE"), rows: { "@path": "/job" } };
+    expect(
+      checkContracts({ id: "jobs", data: { job: { query: "job" } }, components: [lookup] }, object({}), CONTRACTS),
+    ).toEqual([]);
+    expect(
+      checkContracts(
+        { id: "jobs", data: { nope: { local: true } }, components: [{ ...lookup, rows: { "@path": "/nope" } }] },
+        object({}),
+        CONTRACTS,
+      ),
+    ).toEqual([]);
+  });
+
+  it("refuses a search box on a query that doesn't search", () => {
+    const search = { id: "find", component: "TextField", label: "Find", value: { "@path": "/jobsArgs/search" } };
+    expect(listing(CONTRACTS, search)).toEqual([
+      {
+        code: "noSearch",
+        component: "find",
+        prop: "value",
+        path: "/jobsArgs/search",
+        message:
+          'jobs binds /jobsArgs/search, but the jobs query doesn\'t search: add "search": true to it in its contract ' +
+          "(then go tool roux generate), or drop the search.",
+      },
+    ]);
+    const status = { id: "status", component: "TextField", label: "Status", value: { "@path": "/jobsArgs/status" } };
+    expect(listing(CONTRACTS, status)).toEqual([]);
+    const searching = {
+      ...CONTRACTS,
+      queries: { ...CONTRACTS.queries, jobs: { ...CONTRACTS.queries.jobs, search: true } },
+    };
+    expect(listing(searching, search)).toEqual([]);
   });
 
   it("names the component that binds the path, and its prop when it binds the path itself", () => {

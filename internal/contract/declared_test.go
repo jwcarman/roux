@@ -146,3 +146,21 @@ func TestMissingIsEachPathTheDeclarationDoesNotHold(t *testing.T) {
 		}
 	}
 }
+
+func TestMissingSortsIsEachSortTheQueryLacks(t *testing.T) {
+	_, set := loadCustomers(t)
+	cases := []struct {
+		name         string
+		sorts, wants []string
+	}{
+		{"customers", []string{"NAME"}, nil},
+		{"customers", []string{"STATUS", "NAME", "CITY"}, []string{"CITY", "STATUS"}},
+		{"customer", []string{"NAME"}, nil},
+		{"nope", []string{"NAME"}, nil},
+	}
+	for _, c := range cases {
+		if got := contract.MissingSorts(set, c.name, c.sorts); !reflect.DeepEqual(got, c.wants) {
+			t.Errorf("%s %v: missing %v, want %v", c.name, c.sorts, got, c.wants)
+		}
+	}
+}

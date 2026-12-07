@@ -24,6 +24,8 @@ export type Requirement = {
   name: string;
   files: string[];
   fields: RequiredField[];
+  /** A query's: each sort its tables' columns name, sorted; absent when none does. */
+  sorts?: string[];
 };
 
 const NO_CONTRACTS: ContractSchemas = { version: 1, queries: {}, commands: {} };
@@ -109,10 +111,15 @@ export function mergeRequirements(requirements: readonly Requirement[]): Require
   for (const requirement of requirements) {
     const id = `${requirement.kind} ${requirement.name}`;
     const earlier = byName.get(id);
+    const sorts = [...new Set([...(earlier?.sorts ?? []), ...(requirement.sorts ?? [])])].sort((a, b) =>
+      a.localeCompare(b),
+    );
     byName.set(id, {
-      ...requirement,
+      kind: requirement.kind,
+      name: requirement.name,
       files: [...new Set([...(earlier?.files ?? []), ...requirement.files])].sort((a, b) => a.localeCompare(b)),
       fields: mergeFields([...(earlier?.fields ?? []), ...requirement.fields]),
+      ...(sorts.length > 0 ? { sorts } : {}),
     });
   }
   return [...byName.values()].sort((a, b) => KIND_ORDER[a.kind] - KIND_ORDER[b.kind] || a.name.localeCompare(b.name));
@@ -139,8 +146,8 @@ export function requiresOf(
     return "data" in read || "pagination" in read;
   };
   const requires: Requirement[] = [];
-  const add = (kind: Requirement["kind"], name: string, fields: RequiredField[]) =>
-    requires.push({ kind, name, files: [], fields });
+  const add = (kind: Requirement["kind"], name: string, fields: RequiredField[], sorts: string[] = []) =>
+    requires.push({ kind, name, files: [], fields, sorts });
   for (const [key, source] of sources) {
     // A key no component reads requires nothing.
     if (keys[key] === undefined) continue;
@@ -152,6 +159,7 @@ export function requiresOf(
         page ? "query" : "lookup",
         source.query,
         page ? read.filter(({ path }) => topOf(path) !== "pagination") : read,
+        page ? sortsOf(surface, key) : [],
       );
     }
     if ("argsOf" in source) {
@@ -187,6 +195,13 @@ export function requiresOf(
     );
   }
   return { problems, requires: mergeRequirements(requires) };
+}
+
+/** Each sort the columns of the tables whose rows bind `/key` name (a CardList or Calendar binding them has none). */
+function sortsOf(surface: SurfaceJson, key: string): string[] {
+  return surface.components
+    .filter((component) => (component.rows as { "@path"?: unknown } | undefined)?.["@path"] === `/${key}`)
+    .flatMap((component) => ((component.columns ?? []) as { sort?: string }[]).flatMap(({ sort }) => sort ?? []));
 }
 
 type Sent = { command: string; keys: string[] };

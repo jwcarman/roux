@@ -119,7 +119,63 @@ export function checkContracts(surface: SurfaceJson, data: JsonSchema, contracts
     compare(schema, contracted.schema, `/${key}`, { where, contracted, problems });
   }
   const bound = boundPaths(surface.components);
-  return problems.map((problem) => ({ ...problem, ...binderOf(problem.path as string, bound) }));
+  return [
+    ...problems.map((problem) => ({ ...problem, ...binderOf(problem.path as string, bound) })),
+    ...sortProblems(surface, sources, contracts),
+    ...searchProblems(surface, sources, contracts, bound),
+  ];
+}
+
+type Column = { header?: string; sort?: string };
+
+/** Each table column sorting by what its query's contract doesn't sort by. */
+function sortProblems(surface: SurfaceJson, sources: Sources, contracts: ContractSchemas): SurfaceProblem[] {
+  const problems: SurfaceProblem[] = [];
+  for (const component of surface.components) {
+    const rows = (component.rows as { "@path"?: unknown } | undefined)?.["@path"];
+    const query = typeof rows === "string" ? queryAt(rows.slice(1), sources, contracts) : undefined;
+    if (query?.kind !== "query") continue;
+    const sorts = query.sorts ?? [];
+    for (const { header, sort } of (component.columns ?? []) as Column[]) {
+      if (sort === undefined || sorts.includes(sort)) continue;
+      problems.push({
+        code: "unknownSort",
+        component: component.id,
+        prop: "columns",
+        message:
+          `${surface.id}'s column "${header}" sorts by "${sort}", which is not one of the ${query.name} query's sorts ` +
+          `(${sorts.join(", ")}): add it to the query's "sorts" in its contract (then go tool roux generate), or sort ` +
+          `by one of them.`,
+      });
+    }
+  }
+  return problems;
+}
+
+/** Each path binding a query's search when its contract doesn't search. */
+function searchProblems(
+  surface: SurfaceJson,
+  sources: Sources,
+  contracts: ContractSchemas,
+  bound: readonly BoundPath[],
+): SurfaceProblem[] {
+  return bound.flatMap(({ component, prop, path }) => {
+    const [, key, arg] = path.split("/");
+    const source = sources.get(key);
+    const query = source !== undefined && "argsOf" in source ? queryAt(source.argsOf, sources, contracts) : undefined;
+    if (arg !== "search" || query?.kind !== "query" || query.search === true) return [];
+    return [
+      {
+        code: "noSearch",
+        component,
+        prop,
+        path,
+        message:
+          `${surface.id} binds ${path}, but the ${query.name} query doesn't search: add "search": true to it in its ` +
+          `contract (then go tool roux generate), or drop the search.`,
+      },
+    ];
+  });
 }
 
 /** The component that binds a path or the innermost path around it, and its prop when it binds the path itself. */

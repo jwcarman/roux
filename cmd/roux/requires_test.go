@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/jwcarman/roux/internal/appfile"
+	"github.com/jwcarman/roux/internal/contract"
 )
 
 // labelsRequire is a front end whose surfaces are right and require a page of labels, a command
@@ -20,13 +21,16 @@ func labelsRequire(string) (surfaceRequires, error) {
 			{Path: "data/*/color", Types: []string{"text", "number"}},
 			{Path: "data/*/hint", Types: []string{"text"}, Optional: true},
 			{Path: "data/*/name", Types: []string{"text"}},
-		}},
+		}, Sorts: []string{"COLOUR", "NAME"}},
 		{Kind: "command", Name: "addLabel", Files: []string{"frontend/src/labels/labels.surface.json"}, Fields: []requiredField{
 			{Path: "name", Types: []string{"text"}},
 		}},
 		{Kind: "command", Name: "removeLabel", Files: []string{"frontend/src/labels/label.surface.json"}, Fields: []requiredField{
 			{Path: "id", Types: []string{}},
 		}},
+		{Kind: "query", Name: "stars", Files: []string{"frontend/src/stars/stars.surface.json"}, Fields: []requiredField{
+			{Path: "data/*/count", Types: []string{"number"}},
+		}, Sorts: []string{"COUNT"}},
 	}}, nil
 }
 
@@ -41,9 +45,10 @@ func required(t *testing.T, root string, requirer SurfaceRequirer, args ...strin
 func TestRequiresPrintsWhatTheContractsMustSupply(t *testing.T) {
 	code, out := required(t, labelsModule(t), labelsRequire)
 	want := "surfaces are right. The contracts must supply:\n" +
-		"  query labels (internal/labels/labels.contract.json): add data/*/color (text or number)\n" +
+		"  query labels (internal/labels/labels.contract.json): add data/*/color (text or number); sorts COLOUR\n" +
 		"  command addLabel (internal/labels/labels.contract.json): supplied\n" +
-		"  command removeLabel (not declared): id (any)\n"
+		"  command removeLabel (not declared): id (any)\n" +
+		"  query stars (not declared): data/*/count (number); sorts COUNT\n"
 	if code != 0 || out != want {
 		t.Errorf("exit %d:\n%s\nwant:\n%s", code, out, want)
 	}
@@ -62,7 +67,9 @@ func TestRequiresJSONAddsDeclarationsMissingAndApp(t *testing.T) {
 				Declaration json.RawMessage            `json:"declaration"`
 				Types       map[string]json.RawMessage `json:"types"`
 			} `json:"declared"`
-			Missing []string `json:"missing"`
+			Missing      []string `json:"missing"`
+			Sorts        []string `json:"sorts"`
+			MissingSorts []string `json:"missingSorts"`
 		} `json:"requires"`
 		App struct {
 			Roles []struct {
@@ -79,18 +86,22 @@ func TestRequiresJSONAddsDeclarationsMissingAndApp(t *testing.T) {
 	if err := json.Unmarshal([]byte(out), &report); err != nil || code != 0 {
 		t.Fatalf("exit %d, %v:\n%s", code, err, out)
 	}
-	if report.Version != 1 || report.Findings == nil || len(report.Findings) != 0 || len(report.Requires) != 3 {
+	if report.Version != 1 || report.Findings == nil || len(report.Findings) != 0 || len(report.Requires) != 4 {
 		t.Fatalf("report = %+v", report)
 	}
 	labels, add, remove := report.Requires[0], report.Requires[1], report.Requires[2]
 	if labels.Declared == nil || labels.Declared.File != "internal/labels/labels.contract.json" ||
 		!strings.Contains(compacted(t, labels.Declared.Declaration), `"row":"LabelRow"`) ||
 		compacted(t, labels.Declared.Types["LabelRow"]) != `{"id":"id","name":"text","version":"integer"}` ||
-		!reflect.DeepEqual(labels.Missing, []string{"data/*/color"}) {
+		!reflect.DeepEqual(labels.Missing, []string{"data/*/color"}) ||
+		!reflect.DeepEqual(labels.Sorts, []string{"COLOUR", "NAME"}) || !reflect.DeepEqual(labels.MissingSorts, []string{"COLOUR"}) {
 		t.Errorf("labels = %+v", labels)
 	}
 	if add.Declared == nil || add.Missing == nil || len(add.Missing) != 0 {
 		t.Errorf("addLabel = %+v", add)
+	}
+	if add.Sorts != nil || add.MissingSorts != nil {
+		t.Errorf("a command has no sorts: %+v", add)
 	}
 	if remove.Declared != nil || remove.Missing == nil || len(remove.Missing) != 0 {
 		t.Errorf("removeLabel = %+v", remove)
@@ -162,4 +173,12 @@ func compacted(t *testing.T, text json.RawMessage) string {
 		t.Fatal(err)
 	}
 	return out.String()
+}
+
+func TestToDoNamesOnlyTheSortsWhenEveryFieldIsSupplied(t *testing.T) {
+	r := requirement{Kind: "query", Name: "labels", Fields: []requiredField{{Path: "data/*/name", Types: []string{"text"}}},
+		Sorts: []string{"NAME"}, Declared: &contract.Declaration{File: "labels.contract.json"}, Missing: []string{}, MissingSorts: []string{"NAME"}}
+	if got := toDo(r); got != "(labels.contract.json): add sorts NAME" {
+		t.Errorf("toDo = %q", got)
+	}
 }

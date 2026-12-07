@@ -208,6 +208,32 @@ describe("what a surface requires of the contracts", () => {
     ]);
   });
 
+  it("a table's sortable columns require each of their sorts of the query", () => {
+    const surface = surfaceOf(
+      { customers: { query: "customers" }, customersArgs: { argsOf: "customers" } },
+      table({
+        columns: [
+          { header: "Status", field: "status", sort: "STATUS" },
+          { header: "Name", field: "name", sort: "NAME" },
+          { header: "Again", field: "name", sort: "NAME" },
+          { header: "Phone", field: "phone" },
+        ],
+      }),
+      { id: "cards", component: "CardList", rows: at("/customers"), title: "name", lines: [] },
+    );
+    expect(requiresOf(surface, CATALOG).requires[0]).toEqual({
+      kind: "query",
+      name: "customers",
+      files: [],
+      fields: [
+        { path: "data/*/name", types: ["text"] },
+        { path: "data/*/phone", types: ["text"] },
+        { path: "data/*/status", types: ["text"] },
+      ],
+      sorts: ["NAME", "STATUS"],
+    });
+  });
+
   it("a search box requires the query to search: search is one of its args", () => {
     const surface = surfaceOf(
       { customers: { query: "customers" }, customersArgs: { argsOf: "customers" } },
@@ -358,6 +384,17 @@ describe("requirements merged", () => {
         required("command", "addCustomer", "b", []),
       ].map((requirement, index) => (index === 0 ? { ...requirement, files: ["a", "b"] } : requirement)),
     );
+  });
+
+  it("joins one query's sorts from every surface, each once, in order", () => {
+    expect(
+      mergeRequirements([
+        { ...required("query", "jobs", "b", []), sorts: ["TITLE", "DUE"] },
+        required("query", "jobs", "c", []),
+        { ...required("query", "jobs", "a", []), sorts: ["DUE", "CREW"] },
+      ]),
+    ).toEqual([{ kind: "query", name: "jobs", files: ["a", "b", "c"], fields: [], sorts: ["CREW", "DUE", "TITLE"] }]);
+    expect(mergeRequirements([required("query", "jobs", "a", [])])[0]).not.toHaveProperty("sorts");
   });
 
   it("reads money a table shows as money, not as its fields", () => {

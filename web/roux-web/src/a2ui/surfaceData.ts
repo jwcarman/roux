@@ -16,7 +16,11 @@ export type DataSource =
 /** The app's contracts as contract.gen.json holds them. */
 export type ContractSchemas = {
   version: 1;
-  queries: Record<string, { kind: "query" | "lookup"; args: JsonSchema; answer: JsonSchema }>;
+  /** A query's `sorts` and `search` are its contract's; a lookup has neither. */
+  queries: Record<
+    string,
+    { kind: "query" | "lookup"; args: JsonSchema; answer: JsonSchema; sorts?: string[]; search?: boolean }
+  >;
   commands: Record<string, { input: JsonSchema }>;
 };
 

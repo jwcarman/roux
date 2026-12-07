@@ -964,7 +964,11 @@
         ],
         "type": "object"
       },
-      "kind": "query"
+      "kind": "query",
+      "search": false,
+      "sorts": [
+        "POSITION"
+      ]
     },
     "customerInvoice": {
       "answer": {
@@ -1234,7 +1238,11 @@
         ],
         "type": "object"
       },
-      "kind": "query"
+      "kind": "query",
+      "search": false,
+      "sorts": [
+        "POSITION"
+      ]
     },
     "customerPayments": {
       "answer": {
@@ -1330,7 +1338,11 @@
         ],
         "type": "object"
       },
-      "kind": "query"
+      "kind": "query",
+      "search": false,
+      "sorts": [
+        "PAID_ON"
+      ]
     },
     "customers": {
       "answer": {
@@ -1429,7 +1441,11 @@
         "properties": {},
         "type": "object"
       },
-      "kind": "query"
+      "kind": "query",
+      "search": true,
+      "sorts": [
+        "NAME"
+      ]
     },
     "estimate": {
       "answer": {
@@ -1745,7 +1761,11 @@
         ],
         "type": "object"
       },
-      "kind": "query"
+      "kind": "query",
+      "search": false,
+      "sorts": [
+        "POSITION"
+      ]
     },
     "estimateSummary": {
       "answer": {
@@ -1998,7 +2018,13 @@
         },
         "type": "object"
       },
-      "kind": "query"
+      "kind": "query",
+      "search": true,
+      "sorts": [
+        "NUMBER",
+        "CUSTOMER",
+        "TOTAL"
+      ]
     },
     "invoice": {
       "answer": {
@@ -2366,7 +2392,11 @@
         ],
         "type": "object"
       },
-      "kind": "query"
+      "kind": "query",
+      "search": false,
+      "sorts": [
+        "POSITION"
+      ]
     },
     "invoiceSummary": {
       "answer": {
@@ -2653,7 +2683,14 @@
         },
         "type": "object"
       },
-      "kind": "query"
+      "kind": "query",
+      "search": true,
+      "sorts": [
+        "NUMBER",
+        "CUSTOMER",
+        "DUE",
+        "BALANCE"
+      ]
     },
     "job": {
       "answer": {
@@ -3051,7 +3088,12 @@
         },
         "type": "object"
       },
-      "kind": "query"
+      "kind": "query",
+      "search": true,
+      "sorts": [
+        "NUMBER",
+        "DAY"
+      ]
     },
     "myJob": {
       "answer": {
@@ -3239,7 +3281,11 @@
         "properties": {},
         "type": "object"
       },
-      "kind": "query"
+      "kind": "query",
+      "search": false,
+      "sorts": [
+        "TIME"
+      ]
     },
     "payments": {
       "answer": {
@@ -3335,7 +3381,11 @@
         ],
         "type": "object"
       },
-      "kind": "query"
+      "kind": "query",
+      "search": false,
+      "sorts": [
+        "PAID_ON"
+      ]
     },
     "plumbers": {
       "answer": {
@@ -3520,7 +3570,12 @@
         },
         "type": "object"
       },
-      "kind": "query"
+      "kind": "query",
+      "search": true,
+      "sorts": [
+        "NAME",
+        "PRICE"
+      ]
     },
     "properties": {
       "answer": {
@@ -3605,7 +3660,11 @@
         ],
         "type": "object"
       },
-      "kind": "query"
+      "kind": "query",
+      "search": false,
+      "sorts": [
+        "ADDRESS"
+      ]
     },
     "propertyChoices": {
       "answer": {
@@ -3727,7 +3786,11 @@
         "properties": {},
         "type": "object"
       },
-      "kind": "query"
+      "kind": "query",
+      "search": false,
+      "sorts": [
+        "DONE"
+      ]
     }
   },
   "version": 1

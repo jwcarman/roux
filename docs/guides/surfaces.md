@@ -401,7 +401,7 @@ lookup fills, and a Close action on each row, before any contract:
 
 ```
 surfaces are right. The contracts must supply:
-  query customers (not declared): data/*/id (text), data/*/name (text), data/*/phone (text), data/*/status (text)
+  query customers (not declared): data/*/id (text), data/*/name (text), data/*/phone (text), data/*/status (text); sorts NAME, STATUS
   lookup customerChoices (not declared): regions/*/description (text) optional, regions/*/inactive (boolean) optional, regions/*/label (text), regions/*/value (text)
   args customers (not declared): search (text), status (text)
   command addCustomer (not declared): name (text), phone (text), regionId (text)
@@ -417,16 +417,16 @@ surfaces are right. The contracts must supply:
   form's fields or from the row (`"context": {"customerId": "id"}` adds `customerId`).
 - **optional**: every surface reading the field gets along without it (a Select option's
   `description`), so the contract may leave it out. Every other field is required.
-- A column's `sort` is not listed: each is one of the query's `sorts`.
+- **sorts**: a query's, each sort its tables' columns name; the contract's `sorts` must hold them.
 - A query read as a page on one surface and as a record on another is a finding, `readTwoWays`: read
   it one way, or name another query.
 
-Once a name is declared, its line names the contract file and the fields it lacks (`add
-data/*/email (text)`), or says `supplied`. `--json` (version 1) gives each requirement's `kind`,
-`name`, `files` and `fields` (`path`, `types`, `optional`), with `declared` (the contract file, the
-entry and each type it names, as written) and `missing`, and `app`: app.json's roles with their grants
-and every permission with its contract file, so the architect names permissions that exist. The
-skill's surfaces card carries the whole example, surface and contract, built by CI.
+Once a name is declared, its line names the contract file and what it lacks (`add data/*/email
+(text); sorts STATUS`), or says `supplied`. `--json` (version 1) gives each requirement's `kind`,
+`name`, `files`, `fields` (`path`, `types`, `optional`) and a query's `sorts`; with `declared` (the
+contract file, the entry and each type it names, as written), `missing` and `missingSorts`; and
+`app`: app.json's roles with their grants and every permission with its contract file, so the
+architect names permissions that exist. The skill's surfaces card carries the whole example, surface and contract, built by CI.
 
 ### Checking every surface: `go tool roux check`
 
