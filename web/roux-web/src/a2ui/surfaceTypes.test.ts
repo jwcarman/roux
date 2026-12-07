@@ -1724,6 +1724,12 @@ describe("a surface's data from its contract", () => {
     expect(codes(heading({ items: { query: "items" }, edit: { draft: "items" } }, "/edit/x"))).toEqual([
       "draftOfNotRecord",
     ]);
+    expect(codes(heading({ state: { local: true }, edit: { draft: "state" } }, "/edit/x"))).toEqual([
+      "draftOfNotQuery",
+    ]);
+    expect(problemsOf(heading({ edit: { draft: "nothere" } }, "/edit/x"))[0].message).toContain(
+      'copies "nothere", which is not a {"query": ...} key of data: name the key of the lookup the draft edits.',
+    );
     const noData = { id: "one", components: [{ id: "t", component: "Heading", text: at("/a") }] };
     expect(() =>
       surfaceTypesOf(

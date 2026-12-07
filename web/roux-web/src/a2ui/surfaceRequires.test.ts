@@ -73,7 +73,15 @@ describe("what a surface requires of the contracts", () => {
             { path: "data/*/name", types: ["text"] },
           ],
         },
-        { kind: "args", name: "customers", files: [], fields: [{ path: "status", types: ["text"] }] },
+        {
+          kind: "args",
+          name: "customers",
+          files: [],
+          fields: [
+            { path: "search", types: ["text"] },
+            { path: "status", types: ["text"] },
+          ],
+        },
         {
           kind: "command",
           name: "addCustomer",
@@ -200,6 +208,20 @@ describe("what a surface requires of the contracts", () => {
     ]);
   });
 
+  it("a search box requires the query to search: search is one of its args", () => {
+    const surface = surfaceOf(
+      { customers: { query: "customers" }, customersArgs: { argsOf: "customers" } },
+      field("search", "/customersArgs/search"),
+      table({ columns: [{ header: "Name", field: "name" }] }),
+    );
+    expect(requiresOf(surface, CATALOG).requires.find(({ kind }) => kind === "args")).toEqual({
+      kind: "args",
+      name: "customers",
+      files: [],
+      fields: [{ path: "search", types: ["text"] }],
+    });
+  });
+
   it("a table's paging alone requires no args: they are roux's", () => {
     const surface = surfaceOf(
       { customers: { query: "customers" }, customersArgs: { argsOf: "customers" } },
@@ -245,6 +267,16 @@ describe("what a surface requires of the contracts", () => {
     const { problems, requires } = requiresOf(surface, CATALOG);
     expect(problems.map(({ code }) => code)).toEqual(["undeclaredProp"]);
     expect(requires).toEqual([]);
+  });
+
+  it("a draft of a key that is not a query is the surface's problem, and requires nothing", () => {
+    const copying = (data: Record<string, DataSource>) =>
+      requiresOf(surfaceOf(data, field("name", "/edit/name")), CATALOG);
+    expect(copying({ filters: { local: true }, edit: { draft: "filters" } })).toMatchObject({
+      problems: [{ code: "draftOfNotQuery" }],
+      requires: [],
+    });
+    expect(copying({ edit: { draft: "nothere" } })).toMatchObject({ problems: [{ code: "draftOfNotQuery" }] });
   });
 
   it("refuses a surface id that is not letters and digits", () => {

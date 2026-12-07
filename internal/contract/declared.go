@@ -25,6 +25,8 @@ type endpoint struct {
 	refs    []TypeRef
 	// fields are what it holds: a query's page (its rows under data), a lookup's result, args, input.
 	fields func() []Field
+	// search is whether its args hold search: a query's that searches.
+	search bool
 }
 
 // find is the endpoint a requirement of kind names: a query, lookup or query's args is a query
@@ -48,7 +50,7 @@ func find(s Set, kind, name string) *endpoint {
 				if kind != "args" {
 					fields = func() []Field { return []Field{{Name: "data", Type: TypeRef{Kind: Named, Name: q.Row, List: true}}} }
 				}
-				return &endpoint{feature: f, section: "queries", refs: refs, fields: fields}
+				return &endpoint{feature: f, section: "queries", refs: refs, fields: fields, search: kind == "args" && q.Search}
 			}
 		}
 		for _, l := range f.Lookups {
@@ -137,6 +139,9 @@ func Missing(s Set, kind, name string, paths []string) []string {
 	for _, f := range e.fields() {
 		walk(f.Name, f.Type)
 	}
+	if e.search {
+		held["search"] = false
+	}
 	var missing []string
 	for _, p := range paths {
 		if !holds(held, p) {
@@ -154,13 +159,14 @@ func join(path, key string) string {
 	return path + "/" + key
 }
 
-// holds is whether held has the path, or a path above it that holds all under it.
+// holds is whether held has the path, or a path above it that holds all under it ("" is the root:
+// a lookup answering roux's own type holds every path).
 func holds(held map[string]bool, path string) bool {
 	if _, ok := held[path]; ok {
 		return true
 	}
 	for p, all := range held {
-		if all && strings.HasPrefix(path, p+"/") {
+		if all && (p == "" || strings.HasPrefix(path, p+"/")) {
 			return true
 		}
 	}

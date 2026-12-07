@@ -163,6 +163,16 @@ function referenceProblems(
       },
     ];
   }
+  if ("draft" in source && !isQueryKey(sources, source.draft)) {
+    return [
+      {
+        code: "draftOfNotQuery",
+        message:
+          `${where} copies "${source.draft}", which is not a {"query": ...} key of data: ` +
+          `name the key of the lookup the draft edits.`,
+      },
+    ];
+  }
   if ("draft" in source && !isLookupKey(sources, source.draft, contracts)) {
     return [
       {

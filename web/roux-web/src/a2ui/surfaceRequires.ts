@@ -157,8 +157,9 @@ export function requiresOf(
     if ("argsOf" in source) {
       const query = (sources.get(source.argsOf) as { query: string }).query;
       const page = isPage(source.argsOf);
-      // A paged query's page args are roux's; args with none of the query's own require nothing.
-      const own = page ? read.filter(({ path }) => !PAGE_ARGS.includes(topOf(path))) : read;
+      // A paged query's page args are roux's, but search only a query that searches takes; args with none of the
+      // query's own require nothing.
+      const own = page ? read.filter(({ path }) => topOf(path) === "search" || !PAGE_ARGS.includes(topOf(path))) : read;
       if (own.length > 0) add("args", query, own);
     }
     if ("draft" in source) {

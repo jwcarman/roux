@@ -27,7 +27,8 @@ All notable changes to this project are documented in this file. The format foll
   lookup, query's args and command they read or send, with each field's path, kinds and whether it is `optional`,
   merged across surfaces; and what the contracts already declare for it and which fields they lack. `--json`
   (version 1) adds each declaration as written and app.json's roles and permissions. A query read as a page on one
-  surface and as one record on another is a finding, `readTwoWays`. `roux-surface-types --requires` is the front
+  surface and as one record on another is a finding, `readTwoWays`; a draft copying a key that is not a
+  `{"query"}` key is `draftOfNotQuery` (in `roux check` too). `roux-surface-types --requires` is the front
   end's half.
 - `roux-surface-types --json` checks every surface without writing or comparing generated files, and prints every
   problem as data: `{"version": 1, "findings": [{"file", "code", "component", "prop", "path", "message"}]}`. A

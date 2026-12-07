@@ -21,11 +21,13 @@ const customers = `{
   },
   "queries": {
     "customers": { "permission": "customers.read", "args": { "status": "text?" }, "row": "CustomerRow",
-      "sorts": ["NAME"], "defaultSort": "NAME" }
+      "sorts": ["NAME"], "defaultSort": "NAME", "search": true },
+    "visits": { "permission": "customers.read", "row": "Visit", "sorts": ["ON"], "defaultSort": "ON" }
   },
   "lookups": {
     "customer": { "permission": "customers.read", "args": { "id": "id" }, "result": "Customer" },
-    "names": { "permission": "customers.read", "result": "text[]" }
+    "names": { "permission": "customers.read", "result": "text[]" },
+    "owner": { "permission": "customers.read", "result": "users.Member" }
   },
   "commands": {
     "addCustomer": { "permission": "customers.write", "input": { "name": "text", "phone": "phone" }, "result": "Added" }
@@ -59,9 +61,9 @@ func TestDeclaredIsTheEntryAndEachTypeItNamesAsWritten(t *testing.T) {
 		types             []string
 	}{
 		{"query", "customers", `{ "permission": "customers.read", "args": { "status": "text?" }, "row": "CustomerRow",
-      "sorts": ["NAME"], "defaultSort": "NAME" }`, []string{"Address", "CustomerRow", "Visit"}},
+      "sorts": ["NAME"], "defaultSort": "NAME", "search": true }`, []string{"Address", "CustomerRow", "Visit"}},
 		{"args", "customers", `{ "permission": "customers.read", "args": { "status": "text?" }, "row": "CustomerRow",
-      "sorts": ["NAME"], "defaultSort": "NAME" }`, []string{"Address", "CustomerRow", "Visit"}},
+      "sorts": ["NAME"], "defaultSort": "NAME", "search": true }`, []string{"Address", "CustomerRow", "Visit"}},
 		{"lookup", "customer", `{ "permission": "customers.read", "args": { "id": "id" }, "result": "Customer" }`, []string{"Customer"}},
 		{"command", "addCustomer", `{ "permission": "customers.write", "input": { "name": "text", "phone": "phone" }, "result": "Added" }`, []string{"Added"}},
 	}
@@ -134,6 +136,9 @@ func TestMissingIsEachPathTheDeclarationDoesNotHold(t *testing.T) {
 		{"query", "customer", []string{"data/*/name"}, []string{"data/*/name"}},
 		{"lookup", "names", []string{"*", "first"}, []string{"first"}},
 		{"command", "nope", []string{"name"}, nil},
+		{"args", "customers", []string{"search"}, nil},
+		{"args", "visits", []string{"search"}, []string{"search"}},
+		{"lookup", "owner", []string{"id", "name"}, nil},
 	}
 	for _, c := range cases {
 		if got := contract.Missing(set, c.kind, c.name, c.paths); !reflect.DeepEqual(got, c.wants) {

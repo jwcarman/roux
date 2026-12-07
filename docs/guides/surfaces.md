@@ -403,15 +403,16 @@ lookup fills, and a Close action on each row, before any contract:
 surfaces are right. The contracts must supply:
   query customers (not declared): data/*/id (text), data/*/name (text), data/*/phone (text), data/*/status (text)
   lookup customerChoices (not declared): regions/*/description (text) optional, regions/*/inactive (boolean) optional, regions/*/label (text), regions/*/value (text)
-  args customers (not declared): status (text)
+  args customers (not declared): search (text), status (text)
   command addCustomer (not declared): name (text), phone (text), regionId (text)
   command closeCustomer (not declared): customerId (text)
 ```
 
-- **query**: a `{"query"}` key read as a page, under `data`; its pagination and its page args
-  (`pageIndex`, `pageSize`, `search`, `sortBy`, `sortDirection`) are roux's and not listed.
+- **query**: a `{"query"}` key read as a page, under `data`; its pagination and its paging args
+  (`pageIndex`, `pageSize`, `sortBy`, `sortDirection`) are roux's and not listed.
 - **lookup**: a `{"query"}` key read as one record, or copied by a `{"draft"}`.
-- **args**: the query's own args, those its `{"argsOf"}` key's paths read.
+- **args**: the query's args its `{"argsOf"}` key's paths read. `search` is one: a search box needs
+  the query's `"search": true`.
 - **command**: each event. Its fields are its input: what the event's `context` carries, from a
   form's fields or from the row (`"context": {"customerId": "id"}` adds `customerId`).
 - **optional**: every surface reading the field gets along without it (a Select option's

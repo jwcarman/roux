@@ -101,8 +101,8 @@ contract must supply. One flow:
    `go tool roux new surface` keeps the drawn surface.
 
 - Kinds: `query` is a `{"query"}` key read as a page (under `data`); `lookup` one read as a record
-  or copied by a draft; `args` the query's own args (roux's page args are not listed); `command`
-  each event's name.
+  or copied by a draft; `args` the query's args, `search` among them (it needs the query's
+  `"search": true`; roux's paging args are not listed); `command` each event's name.
 - A command's fields are its input: what its event's `context` carries, a form's fields or a row's
   (`{"customerId": "id"}` adds `customerId`).
 - `optional`: every surface reading the field gets along without it (a Select option's
@@ -200,7 +200,8 @@ surfaces are right. The contracts must supply:
   query labels (internal/labels/labels.contract.json): supplied
   lookup customerChoices (not declared): regions/*/description (text) optional, regions/*/inactive (boolean) optional, regions/*/label (text), regions/*/value (text)
   lookup label (internal/labels/labels.contract.json): supplied
-  args customers (not declared): status (text)
+  args customers (not declared): search (text), status (text)
+  args labels (internal/labels/labels.contract.json): supplied
   command addCustomer (not declared): name (text), phone (text), regionId (text)
   command addLabel (internal/labels/labels.contract.json): supplied
   command closeCustomer (not declared): customerId (text)
