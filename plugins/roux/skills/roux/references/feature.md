@@ -62,6 +62,8 @@ select l.id, l.name, l.colour, l.version,
 What the feature serves, as data: its permissions, the types its endpoints answer, its queries and
 its commands. `go tool roux generate` (`make generate`) writes the Go and TypeScript from it; the
 Go that implements it is checked by the compiler.
+A page drawn before its contract: write the contract from `go tool roux requires` (`surfaces.md`,
+"Design first").
 
 <!-- file: internal/labels/labels.contract.json -->
 ```json

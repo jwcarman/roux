@@ -9,6 +9,7 @@ that source and mapping each event to a command or a page; `<Surface>` renders i
 
 - Steps — `go tool roux new surface`, the nav entry
 - Adding a field to an existing page — after the server's field
+- Design first — the surface before the contract: `go tool roux requires`
 - Rules — tables, dialogs, row actions, editing a record, errors
 - Names — `bind`, data, events, `onSuccess`, the bin
 - Check — how to know it is done
@@ -83,6 +84,199 @@ After the server (`feature.md`, "Add a field to an existing feature"):
    the column in the table.
 2. `npm run surfaces`.
 3. The route test: the body it expects; every MSW answer that builds the row gets the field.
+
+## Design first
+
+When the page is drawn before its contract exists (a designer's surface), the surface says what the
+contract must supply. One flow:
+
+1. Draw the surface, every top-level path named in `data`. Run `go tool roux requires` until it
+   exits 0: exit 1 lists the surface's own problems (the ones `go tool roux check` prints), never
+   the contracts'.
+2. Write the contract from its list, plus what the business needs that no page shows. `--json` gives
+   the same, plus each name's declaration as written (`declared`), the fields it lacks (`missing`),
+   and app.json's roles and every permission with its file (`app`).
+3. `go tool roux generate`, then `go tool roux check` until clean. A contract finding: back to 2. A
+   surface finding: back to 1. Then the server (`feature.md`) and the page's binding and route:
+   `go tool roux new surface` keeps the drawn surface.
+
+- Kinds: `query` is a `{"query"}` key read as a page (under `data`); `lookup` one read as a record
+  or copied by a draft; `args` the query's own args (roux's page args are not listed); `command`
+  each event's name.
+- A command's fields are its input: what its event's `context` carries, a form's fields or a row's
+  (`{"customerId": "id"}` adds `customerId`).
+- `optional`: every surface reading the field gets along without it (a Select option's
+  `description`); the contract may leave it out. Every other field is required.
+- Not listed: a column's `sort`. Each one is one of the query's `sorts`.
+- One query read as a page and as a record: `readTwoWays`. Read it one way, or name another query.
+
+The example: a customers list with search, a status filter, an add form and a row action, drawn
+before its contract:
+
+<!-- file: frontend/src/customers/customers.surface.json -->
+```json
+{
+  "id": "customers",
+  "data": {
+    "customers": { "query": "customers" },
+    "customersArgs": { "argsOf": "customers" },
+    "choices": { "query": "customerChoices" },
+    "draft": { "sends": "addCustomer" }
+  },
+  "components": [
+    { "id": "root", "component": "Column", "children": ["header", "filters", "table"] },
+    { "id": "header", "component": "PageHeader", "title": "Customers", "actions": ["adding"] },
+    {
+      "id": "adding",
+      "component": "Dialog",
+      "label": "New customer",
+      "title": "Add a customer",
+      "children": ["addForm"]
+    },
+    { "id": "addForm", "component": "Form", "child": "draftFields", "submit": "add", "actions": ["add"] },
+    { "id": "draftFields", "component": "Column", "children": ["draftName", "draftPhone", "draftRegion"] },
+    { "id": "draftName", "component": "TextField", "label": "Name", "value": { "@path": "/draft/name" } },
+    { "id": "draftPhone", "component": "TextField", "label": "Phone", "value": { "@path": "/draft/phone" } },
+    {
+      "id": "draftRegion",
+      "component": "Select",
+      "label": "Region",
+      "placeholder": "Choose a region",
+      "value": { "@path": "/draft/regionId" },
+      "options": { "@path": "/choices/regions" }
+    },
+    {
+      "id": "add",
+      "component": "Button",
+      "label": "Add",
+      "variant": "solid",
+      "action": {
+        "event": {
+          "name": "addCustomer",
+          "context": {
+            "name": { "@path": "/draft/name" },
+            "phone": { "@path": "/draft/phone" },
+            "regionId": { "@path": "/draft/regionId" }
+          }
+        }
+      }
+    },
+    { "id": "filters", "component": "Row", "children": ["search", "status"] },
+    { "id": "search", "component": "TextField", "label": "Search", "value": { "@path": "/customersArgs/search" } },
+    {
+      "id": "status",
+      "component": "Select",
+      "label": "Status",
+      "placeholder": "Any status",
+      "value": { "@path": "/customersArgs/status" },
+      "options": [
+        { "value": "active", "label": "Active" },
+        { "value": "closed", "label": "Closed" }
+      ]
+    },
+    {
+      "id": "table",
+      "component": "DataTable",
+      "rows": { "@path": "/customers" },
+      "pageIndex": { "@path": "/customersArgs/pageIndex" },
+      "sortBy": { "@path": "/customersArgs/sortBy" },
+      "sortDirection": { "@path": "/customersArgs/sortDirection" },
+      "emptyText": "No customers yet",
+      "columns": [
+        { "header": "Name", "field": "name", "sort": "NAME" },
+        { "header": "Phone", "field": "phone" },
+        { "header": "Status", "field": "status", "sort": "STATUS" }
+      ],
+      "actions": [{ "label": "Close", "event": "closeCustomer", "context": { "customerId": "id" } }]
+    }
+  ]
+}
+```
+
+<!-- output: . go tool roux requires -->
+```text
+surfaces are right. The contracts must supply:
+  query customers (not declared): data/*/id (text), data/*/name (text), data/*/phone (text), data/*/status (text)
+  query labels (internal/labels/labels.contract.json): supplied
+  lookup customerChoices (not declared): regions/*/description (text) optional, regions/*/inactive (boolean) optional, regions/*/label (text), regions/*/value (text)
+  lookup label (internal/labels/labels.contract.json): supplied
+  args customers (not declared): status (text)
+  command addCustomer (not declared): name (text), phone (text), regionId (text)
+  command addLabel (internal/labels/labels.contract.json): supplied
+  command closeCustomer (not declared): customerId (text)
+  command editLabel (internal/labels/labels.contract.json): supplied
+```
+
+The contract written from it: the row type holds what the table shows, `status` is the query's arg,
+the Select's options come from a lookup, and each event is a command:
+
+<!-- file: internal/customers/customers.contract.json -->
+```json
+{
+  "permissions": {
+    "customers.read": "See the customers",
+    "customers.manage": "Add and close customers"
+  },
+  "types": {
+    "CustomerRow": { "id": "id", "name": "text", "phone": "text", "status": "text" },
+    "RegionOption": { "value": "id", "label": "text" },
+    "CustomerChoices": { "regions": "RegionOption[]" },
+    "CustomerAdded": { "id": "id" },
+    "CustomerClosed": { "id": "id" }
+  },
+  "queries": {
+    "customers": {
+      "permission": "customers.read",
+      "dependsOn": ["customersChanged"],
+      "args": { "status": { "choice": ["active", "closed"], "optional": true } },
+      "row": "CustomerRow",
+      "sorts": ["NAME", "STATUS"],
+      "defaultSort": "NAME",
+      "search": true,
+      "pageSize": 25
+    }
+  },
+  "lookups": {
+    "customerChoices": { "permission": "customers.manage", "result": "CustomerChoices" }
+  },
+  "commands": {
+    "addCustomer": {
+      "permission": "customers.manage",
+      "emits": ["customersChanged"],
+      "input": { "name": { "type": "text", "max": 80 }, "phone": "phone", "regionId": "id" },
+      "result": "CustomerAdded"
+    },
+    "closeCustomer": {
+      "permission": "customers.manage",
+      "emits": ["customersChanged"],
+      "input": { "customerId": "id" },
+      "result": "CustomerClosed"
+    }
+  }
+}
+```
+
+<!-- file: internal/customers/customers.go -->
+```go
+// Package customers is the business's customers: who they are and how to reach them.
+package customers
+
+// Validate has no rules beyond the contract's.
+func (a AddCustomer) Validate() (AddCustomer, error) { return a, nil }
+
+// Validate has no rules beyond the contract's.
+func (c CloseCustomer) Validate() (CloseCustomer, error) { return c, nil }
+```
+
+<!-- run: . -->
+```bash
+go tool roux generate && go tool roux check
+```
+
+<!-- run: frontend -->
+```bash
+npm run surfaces
+```
 
 ## Rules
 

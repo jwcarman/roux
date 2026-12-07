@@ -382,6 +382,51 @@ The command's logic is `runSurfaceTypes(args, io)`, with its file access passed 
 `@jwcarman/roux-web/a2ui`. `Money` and `Pagination` are exported from `@jwcarman/roux-web/surface`
 for the generated files.
 
+### What a drawn surface requires: `go tool roux requires`
+
+A surface drawn before its contract exists says what the contract must supply. The flow:
+
+1. The designer draws the surfaces, each naming its paths in `data`, and runs
+   `go tool roux requires` until it exits 0. Exit 1 lists the surfaces' own problems (the ones
+   `go tool roux check` prints for a surface), never a missing query or command: those are the
+   contract's.
+2. The architect writes or extends the contracts from its list, plus what the business needs that no
+   page shows.
+3. `go tool roux generate`, then `go tool roux check` until clean. A contract finding goes back to
+   step 2, a surface finding to step 1. Then the server and the page's binding and route
+   (`roux new surface` keeps the drawn surface).
+
+For a customers list with search, a status filter, an add form with a Region select whose options a
+lookup fills, and a Close action on each row, before any contract:
+
+```
+surfaces are right. The contracts must supply:
+  query customers (not declared): data/*/id (text), data/*/name (text), data/*/phone (text), data/*/status (text)
+  lookup customerChoices (not declared): regions/*/description (text) optional, regions/*/inactive (boolean) optional, regions/*/label (text), regions/*/value (text)
+  args customers (not declared): status (text)
+  command addCustomer (not declared): name (text), phone (text), regionId (text)
+  command closeCustomer (not declared): customerId (text)
+```
+
+- **query**: a `{"query"}` key read as a page, under `data`; its pagination and its page args
+  (`pageIndex`, `pageSize`, `search`, `sortBy`, `sortDirection`) are roux's and not listed.
+- **lookup**: a `{"query"}` key read as one record, or copied by a `{"draft"}`.
+- **args**: the query's own args, those its `{"argsOf"}` key's paths read.
+- **command**: each event. Its fields are its input: what the event's `context` carries, from a
+  form's fields or from the row (`"context": {"customerId": "id"}` adds `customerId`).
+- **optional**: every surface reading the field gets along without it (a Select option's
+  `description`), so the contract may leave it out. Every other field is required.
+- A column's `sort` is not listed: each is one of the query's `sorts`.
+- A query read as a page on one surface and as a record on another is a finding, `readTwoWays`: read
+  it one way, or name another query.
+
+Once a name is declared, its line names the contract file and the fields it lacks (`add
+data/*/email (text)`), or says `supplied`. `--json` (version 1) gives each requirement's `kind`,
+`name`, `files` and `fields` (`path`, `types`, `optional`), with `declared` (the contract file, the
+entry and each type it names, as written) and `missing`, and `app`: app.json's roles with their grants
+and every permission with its contract file, so the architect names permissions that exist. The
+skill's surfaces card carries the whole example, surface and contract, built by CI.
+
 ### Checking every surface: `go tool roux check`
 
 `go tool roux check` checks every surface under `frontend/src` (by running the front end's

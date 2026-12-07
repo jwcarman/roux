@@ -79,6 +79,10 @@ select l.id, l.name, l.colour, l.version,
 
 ## The contract
 
+When the screens were drawn first, write the contract from what they require:
+`go tool roux requires` lists each query, lookup, query's args and command the surfaces need, with
+their fields ([What a drawn surface requires](surfaces.md#what-a-drawn-surface-requires-go-tool-roux-requires)).
+
 ```json
 {
   "permissions": {

@@ -22,6 +22,13 @@ All notable changes to this project are documented in this file. The format foll
   another type, a query or command no contract declares, a prop the catalog refuses, a rule list it can't read. It
   runs the front end's `roux-surface-types --json` and folds its findings into its own report. Stale generated files
   are one finding naming `go tool roux generate`; a front end without roux-web installed, or with one too old to report, is one naming `npm ci`.
+- `go tool roux requires [--json]`: a surface drawn before its contract says what the contract must supply. It
+  checks every surface on its own terms (exit 1 with only the surfaces' own problems), then lists each query,
+  lookup, query's args and command they read or send, with each field's path, kinds and whether it is `optional`,
+  merged across surfaces; and what the contracts already declare for it and which fields they lack. `--json`
+  (version 1) adds each declaration as written and app.json's roles and permissions. A query read as a page on one
+  surface and as one record on another is a finding, `readTwoWays`. `roux-surface-types --requires` is the front
+  end's half.
 - `roux-surface-types --json` checks every surface without writing or comparing generated files, and prints every
   problem as data: `{"version": 1, "findings": [{"file", "code", "component", "prop", "path", "message"}]}`. A
   surface reports all its problems at once.

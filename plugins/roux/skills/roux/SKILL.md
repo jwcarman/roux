@@ -72,7 +72,7 @@ in `go.mod` and `@jwcarman/roux-web` in `frontend/package.json`; if older, tell 
 
 | The task | Read |
 | --- | --- |
-| **A page: starting a list or record page (`go tool roux new surface`), the sidebar entry, `bind`, tables, dialogs, row actions, editing a record, a field added to a page** | `references/surfaces.md` (~3,800 tokens) — start here |
+| **A page: starting a list or record page (`go tool roux new surface`), the sidebar entry, `bind`, tables, dialogs, row actions, editing a record, a field added to a page, a page drawn before its contract (`go tool roux requires`)** | `references/surfaces.md` (~5,700 tokens) — start here |
 | A component the generated page doesn't have: its props (Card, Stat, CardList, BarChart, Calendar, FilterChips, DataList), a table column's formats, a dashboard | `references/components.md` (~1,600 tokens) |
 | A form field beyond the generated ones, its rule and message, two fields in order | `references/forms.md` (~1,800 tokens) |
 | Route tests beyond the generated one, MSW answers, problems, Playwright | `references/screen-tests.md` (~1,500 tokens) |
