@@ -4,6 +4,7 @@ import {
   array,
   bindable,
   component,
+  conditional,
   date,
   map,
   money,
@@ -1354,6 +1355,62 @@ describe("a rule list", () => {
     const notText = "t's emptyText rule 1's then is not text: write text, a path to text, or a formatString call.";
     expect(() => listed([{ then: 5 }])).toThrow(notText);
     expect(() => listed([{ then: searched }])).toThrow(notText);
+  });
+
+  it("anIfThatIsNotAYesOrNoIsRefused", () => {
+    expect(() => listed([{ if: "/rowsArgs/search", then: "x" }, { then: "y" }])).toThrow(
+      't\'s emptyText rule 1\'s if is not a yes-or-no: write true, false, {"@path": "/..."} or a call such as {"@call": "required", ...}.',
+    );
+  });
+
+  it("anIfThatIsAnObjectButNotAPathOrCallIsRefused", () => {
+    const said = "t's emptyText rule 1's if is not a yes-or-no";
+    expect(() => listed([{ if: {}, then: "x" }, { then: "y" }])).toThrow(said);
+    expect(() => listed([{ if: null, then: "x" }, { then: "y" }])).toThrow(said);
+  });
+
+  it("aLiteralYesOrNoIfIsAllowed", () => {
+    expect(() => listed([{ if: false, then: "x" }, { then: "y" }])).not.toThrow();
+  });
+
+  it("anEmptyRuleListIsRefused", () => {
+    expect(() => listed([])).toThrow(
+      't\'s emptyText has no rules: write the value, or rules ending in {"then"} alone.',
+    );
+  });
+
+  it("aNonTextRuleListNeedsNoOtherwise", () => {
+    const Goal = component("Goal")
+      .prop("goal", literal(conditional(number)))
+      .describe("g")
+      .build();
+    const goal = { id: "g", component: "Goal", goal: [{ if: at("/x/met"), then: 3 }] };
+    expect(() => surfaceTypes(surface(column("root", ["g"]), goal), [...DRAWN, Goal])).not.toThrow();
+  });
+
+  it("aThenThatIsNullOrACallOfNoNameIsNotText", () => {
+    const notText = "t's emptyText rule 1's then is not text";
+    expect(() => listed([{ then: null }])).toThrow(notText);
+    expect(() => listed([{ then: { "@call": ["formatString"], args: { value: "x" } } }])).toThrow(notText);
+  });
+
+  it("onlyAPathAnIfBindsGetsTheRequiredHint", () => {
+    const unknown: SurfaceComponent = { id: "u", component: "Nope" };
+    const rules = [{ if: searched, then: "x" }, { then: "y" }];
+    let said = "";
+    try {
+      typesOf(
+        surface(column("root", ["t", "u"]), unknown, {
+          ...table("t", [{ header: "Name", field: "name" }]),
+          emptyText: rules,
+        }),
+        ROUX,
+      );
+    } catch (error) {
+      said = String(error);
+    }
+    expect(said).toContain("unknownComponent");
+    expect(said).not.toContain('An "if" is true or false');
   });
 
   it("aRuleThatIsNotAnObjectIsRefused", () => {

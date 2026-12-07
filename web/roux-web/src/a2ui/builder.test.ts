@@ -9,6 +9,7 @@ import {
   type ChildPropsOf,
   children,
   component,
+  conditional,
   date,
   email,
   event,
@@ -163,6 +164,7 @@ describe("component", () => {
       literal(array(U)),
       literal(optional(U)),
       literal(record({ inner: U })),
+      literal(conditional(U)),
     ];
     for (const prop of cases) {
       expect(() => component("Grid").prop("p", prop).describe("x").build()).toThrow(

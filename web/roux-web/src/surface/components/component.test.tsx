@@ -3,7 +3,7 @@
 // inside a surface.
 import { render } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
-import { buildChildren, formatValue, useComponentId, useSurfaceModel } from "./component";
+import { buildChildren, chosenText, formatValue, useComponentId, useSurfaceModel } from "./component";
 
 function Id() {
   return <span>{useComponentId()}</span>;
@@ -62,5 +62,18 @@ describe("formatValue", () => {
 
   it("showsAPhoneNumberAsPeopleWriteIt", () => {
     expect(formatValue("+16145550142", "phone")).toBe("(614) 555-0142");
+  });
+});
+
+describe("chosenText", () => {
+  it("is the text, or the winning rule's text", () => {
+    expect(chosenText("None yet")).toBe("None yet");
+    expect(chosenText([{ if: false, then: "a" }, { then: "b" }])).toBe("b");
+  });
+
+  it("is undefined for anything that is not text, so the component's default shows", () => {
+    expect(chosenText(7)).toBeUndefined();
+    expect(chosenText([{ then: 7 }])).toBeUndefined();
+    expect(chosenText(undefined)).toBeUndefined();
   });
 });

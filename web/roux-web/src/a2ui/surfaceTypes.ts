@@ -194,8 +194,9 @@ function refuse(surface: SurfaceJson, problems: readonly Problem[]): never {
  * The fix for a path an `if` binds that is also text: web_core reads text as never true, so "has text" is `required`.
  * Empty for any other problem.
  */
-function hintFor(problem: Problem, ifs: Set<string>): string {
-  if (problem.code !== "conflictingTypes" || problem.path === undefined || !ifs.has(problem.path)) return "";
+function hintFor(problem: Problem, ifs: ReadonlySet<string | undefined>): string {
+  // Only a path's problem (one path used as two types) names a path; any other has none, and gets no hint.
+  if (!ifs.has(problem.path)) return "";
   return (
     `\nAn "if" is true or false, and text never is: for "has text", write ` +
     `{"@call": "required", "args": {"value": {"@path": "${problem.path}"}}}.`
@@ -238,12 +239,21 @@ function ruleListOf(schema: JsonSchema | undefined): { text: boolean } | undefin
   const options = (schema?.anyOf ?? []) as JsonSchema[];
   for (const option of options) {
     const rule = (option.items as JsonSchema | undefined)?.properties as Record<string, JsonSchema> | undefined;
-    if (rule?.if !== undefined && rule.then !== undefined) {
+    if (rule?.if !== undefined) {
       const ref = rule.then.$ref;
       return { text: typeof ref === "string" && ref.endsWith("/DynamicString") };
     }
   }
   return undefined;
+}
+
+/** True when a rule's `if` is one of A2UI's yes-or-no values: written, a path, or a call. */
+function isCondition(condition: unknown): boolean {
+  return (
+    typeof condition === "boolean" ||
+    pathOf(condition) !== undefined ||
+    (isObject(condition) && typeof condition["@call"] === "string")
+  );
 }
 
 /** True when a text rule's `then` is text: written, a path, or a call of a function that returns a string. */
@@ -266,6 +276,9 @@ function checkRules(surface: SurfaceJson, catalog: CatalogDocument): void {
       const list = ruleListOf(properties[name]);
       if (list === undefined || !Array.isArray(value)) continue;
       const where = `${component.id}'s ${name}`;
+      if (value.length === 0) {
+        throw new Error(`${where} has no rules: write the value, or rules ending in {"then"} alone.`);
+      }
       value.forEach((rule: unknown, index) => {
         const said = `${where} rule ${index + 1}`;
         if (!isObject(rule)) {
@@ -274,6 +287,11 @@ function checkRules(surface: SurfaceJson, catalog: CatalogDocument): void {
         const extra = Object.keys(rule).find((key) => !RULE_KEYS.has(key));
         if (extra !== undefined) {
           throw new Error(`${said} has "${extra}": a rule is {"if", "then"}, and the last is {"then"} alone.`);
+        }
+        if (rule.if !== undefined && !isCondition(rule.if)) {
+          throw new Error(
+            `${said}'s if is not a yes-or-no: write true, false, {"@path": "/..."} or a call such as {"@call": "required", ...}.`,
+          );
         }
         const last = index === value.length - 1;
         if (!last && rule.if === undefined) {
@@ -294,8 +312,8 @@ function checkRules(surface: SurfaceJson, catalog: CatalogDocument): void {
 }
 
 /** Every path a rule list's `if` binds directly: one that is text is never true, and wants `required`. */
-function bareIfPaths(surface: SurfaceJson): Set<string> {
-  const paths = new Set<string>();
+function bareIfPaths(surface: SurfaceJson): Set<string | undefined> {
+  const paths = new Set<string | undefined>();
   for (const component of surface.components) {
     for (const value of Object.values(component)) {
       if (!Array.isArray(value)) continue;
