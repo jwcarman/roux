@@ -193,7 +193,7 @@ function schemaProblems(surface: SurfaceJson, problems: readonly Problem[]): Sur
   const ifs = bareIfPaths(surface);
   return problems.map((problem) => ({
     code: problem.code,
-    ...(problem.path === undefined ? {} : { path: problem.path }),
+    path: problem.path,
     message: `${problem.code}: ${problem.message}${hintFor(problem, ifs)}`,
   }));
 }
@@ -367,13 +367,22 @@ function bareIfPaths(surface: SurfaceJson): Set<string | undefined> {
   return paths;
 }
 
-/** The TypeScript an app's binding of the surface must satisfy: its data, by top-level path, and its events' contexts. */
-export function surfaceTypes(surface: SurfaceJson, catalog: CatalogDocument, contracts: ContractSchemas): string {
+/**
+ * The TypeScript an app's binding of the surface must satisfy: its data, by top-level path, and its events' contexts.
+ * Refuses once with every problem, beginning with those the caller `found` (the catalog's prop checks).
+ */
+export function surfaceTypes(
+  surface: SurfaceJson,
+  catalog: CatalogDocument,
+  contracts: ContractSchemas,
+  found: readonly SurfaceProblem[] = [],
+): string {
   if (!/^[A-Za-z][A-Za-z0-9]*$/.test(surface.id)) {
     const message = `Surface id "${surface.id}" must be letters and digits, starting with a letter.`;
     throw new SurfaceRefusal(surface.id, [{ code: "surfaceId", message }]);
   }
   const problems = [
+    ...found,
     ...checkData(surface, contracts),
     ...checkRequired(surface, catalog),
     ...checkRules(surface, catalog),
@@ -416,7 +425,7 @@ function typeUnresolved(
       problems.push({
         code: "untypedPath",
         path,
-        ...(by === undefined ? {} : { component: by }),
+        component: by,
         message:
           `${surface.id}: ${path} has no type: nothing on the surface shows or edits it` +
           (by === undefined ? "" : ` (bound by ${by})`) +

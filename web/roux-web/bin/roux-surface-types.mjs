@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-// Writes each surface's types: `roux-surface-types [--check] [file.surface.json...]`, every one under src/ when no
-// file is named. All the logic is runSurfaceTypes in the built package; this file only gives it the real file
+// Writes each surface's types: `roux-surface-types [--check | --json] [file.surface.json...]`, every one under src/
+// when no file is named; `--json` writes nothing and prints every problem as data, for `go tool roux check`. All the logic is runSurfaceTypes in the built package; this file only gives it the real file
 // system and the exit code.
 import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";

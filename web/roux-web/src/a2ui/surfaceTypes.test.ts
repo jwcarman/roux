@@ -55,6 +55,16 @@ const surfaceTypes = (s: Drawn, defs: readonly ComponentDef[]): string =>
   typesOf(s, toA2ui(defs, { catalogId: "test", version: "0" }).document as unknown as CatalogDocument);
 
 const at = (path: string) => ({ "@path": path });
+/** The codes of the problems a refused surface reports, in order; none when it is not refused. */
+const codesOf = (draw: () => unknown): string[] => {
+  try {
+    draw();
+  } catch (error) {
+    if (error instanceof SurfaceRefusal) return error.problems.map((problem) => problem.code);
+    throw error;
+  }
+  return [];
+};
 const column = (id: string, children: string[]): SurfaceComponent => ({ id, component: "Column", children });
 const table = (id: string, columns: unknown[], rows = "/rows"): SurfaceComponent => ({
   id,
@@ -148,6 +158,9 @@ describe("surfaceTypes", () => {
     expect(() =>
       types(column("root", ["t", "u"]), action({ id: "id" }), { ...action({ lineId: "id" }), id: "u" }),
     ).toThrow("removeLine is sent with different contexts in different places; give each its own event name.");
+    expect(
+      codesOf(() => types(column("root", ["t", "u"]), action({ id: "id" }), { ...action({ lineId: "id" }), id: "u" })),
+    ).toEqual(["eventContexts"]);
   });
 
   it("aCardsActionsAreItsChildrenNotRowActions", () => {
@@ -552,6 +565,7 @@ describe("surfaceTypes", () => {
       expect(() => surfaceTypes({ id, components: [] }, DRAWN)).toThrow(
         `Surface id "${id}" must be letters and digits, starting with a letter.`,
       );
+      expect(codesOf(() => surfaceTypes({ id, components: [] }, DRAWN))).toEqual(["surfaceId"]);
     }
   });
 
@@ -1100,6 +1114,16 @@ describe("surfaceTypes", () => {
     it("even when it is the surface's first component", () => {
       expect(() => types(sendsNowhere("only"))).toThrow(refusal("only"));
     });
+
+    it("as an untypedPath problem, with its component and path", () => {
+      let problems: SurfaceRefusal["problems"] = [];
+      try {
+        types(sendsNowhere("only"));
+      } catch (error) {
+        problems = (error as SurfaceRefusal).problems;
+      }
+      expect(problems).toEqual([expect.objectContaining({ code: "untypedPath", component: "only", path: "/nowhere" })]);
+    });
   });
 
   it("anEventNamedNoTextSendsNothing", () => {
@@ -1418,6 +1442,18 @@ describe("a rule list", () => {
 
   it("aLiteralYesOrNoIfIsAllowed", () => {
     expect(() => listed([{ if: false, then: "x" }, { then: "y" }])).not.toThrow();
+  });
+
+  it("namesEachRuleProblemWithItsCode", () => {
+    expect(codesOf(() => listed([]))).toEqual(["noRules"]);
+    expect(codesOf(() => listed(["No match", { then: "y" }]))).toEqual(["notARule"]);
+    expect(codesOf(() => listed([{ when: searched, then: "x" }, { then: "y" }]))).toEqual(["ruleKey"]);
+    expect(codesOf(() => listed([{ if: "/rowsArgs/search", then: "x" }, { then: "y" }]))).toEqual(["ruleIf"]);
+    expect(codesOf(() => listed([{ then: "x" }, { if: searched, then: "y" }]))).toEqual([
+      "earlyOtherwise",
+      "noOtherwise",
+    ]);
+    expect(codesOf(() => listed([{ then: 5 }]))).toEqual(["ruleThen"]);
   });
 
   it("anEmptyRuleListIsRefused", () => {

@@ -77,6 +77,33 @@ describe("a surface's data", () => {
     ]);
   });
 
+  it("reads a template's list, but not the relative paths its child reads from each record", () => {
+    const list: SurfaceComponent = {
+      id: "list",
+      component: "Column",
+      children: { componentId: "row", path: "/people" },
+    };
+    const row: SurfaceComponent = { id: "row", component: "Text", text: at("name") };
+    const other: SurfaceComponent = { id: "other", component: "Column", children: { componentId: "row", path: 5 } };
+    const odd: SurfaceComponent = { id: "odd", component: "Column", children: { componentId: 5, path: "/odd" } };
+    expect(boundPaths([list, row, other, odd])).toEqual([{ component: "list", prop: "children", path: "/people" }]);
+  });
+
+  it("reads no path in text outside a formatString, nor in a call that is not one", () => {
+    const plain: SurfaceComponent = { id: "plain", component: "Text", text: "${/total} customers" };
+    const other: SurfaceComponent = {
+      id: "other",
+      component: "Text",
+      text: { "@call": "upper", args: { value: "${/total}" } },
+    };
+    expect(boundPaths([plain, other])).toEqual([]);
+  });
+
+  it("refuses binding the root, which names no key", () => {
+    const root: SurfaceComponent = { id: "root", component: "Text", text: at("/") };
+    expect(checkData(surface({}, root), CONTRACTS).map((problem) => problem.path)).toEqual(["/"]);
+  });
+
   it("refuses a source that is not one of the six, naming them", () => {
     expect(messages(surface({ customers: { lookup: "customer" } }, table))).toEqual([
       'customers\'s data "customers" is not a source: write one of {"query": "<name>"}, {"argsOf": "<key>"}, ' +
@@ -85,6 +112,14 @@ describe("a surface's data", () => {
     expect(messages(surface({ customers: { query: "customers", local: true } }, table))).toHaveLength(1);
     expect(messages(surface({ customers: { local: "yes" } }, table))).toHaveLength(1);
     expect(messages(surface({ customers: "customers" }, table))).toHaveLength(1);
+    expect(messages(surface({ customers: null }, table))).toHaveLength(1);
+    for (const kind of ["query", "argsOf", "sends", "draft", "url"]) {
+      for (const value of ["", 5, true]) {
+        expect(checkData(surface({ customers: { [kind]: value } }, table), CONTRACTS)).toEqual([
+          expect.objectContaining({ code: "dataKind" }),
+        ]);
+      }
+    }
   });
 
   it("refuses a query or a command no contract declares", () => {
@@ -92,6 +127,11 @@ describe("a surface's data", () => {
       'customers\'s data "customers" reads the query "clients", which no contract declares: ' +
         "name one a feature's contract file declares (customer, customers), then run go tool roux generate.",
     ]);
+    expect(
+      checkData(surface({ customers: { query: "customers" }, draft: { sends: "addClient" } }, table), CONTRACTS).map(
+        (problem) => problem.code,
+      ),
+    ).toEqual(["unknownCommand"]);
     expect(messages(surface({ customers: { query: "customers" }, draft: { sends: "addClient" } }, table))).toEqual([
       'customers\'s data "draft" is sent by the command "addClient", which no contract declares: ' +
         "name one a feature's contract file declares (addCustomer), then run go tool roux generate.",
@@ -108,6 +148,7 @@ describe("a surface's data", () => {
         'a draft copies a {"query": ...} key whose query is a lookup.',
     ]);
     expect(messages(surface({ customer: { query: "customer" }, draft: { draft: "customer" } }))).toEqual([]);
+    expect(messages(surface({ customer: { local: true }, draft: { draft: "customer" } }))).toHaveLength(1);
   });
 
   it("allows a key nothing binds, and every kind of source", () => {

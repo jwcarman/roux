@@ -42,7 +42,7 @@ describe("roux-surface-types", () => {
   it("reportsATemplateWhoseChildIsMissing", () => {
     const template = {
       id: "items",
-      data: {},
+      data: { people: { local: true } },
       components: [{ id: "root", component: "Column", children: { componentId: "row", path: "/people" } }],
     };
     const run = setup({ [JSON_FILE]: JSON.stringify(template) });
@@ -65,7 +65,8 @@ describe("roux-surface-types", () => {
     const run = setup({ [JSON_FILE]: JSON.stringify(surface) });
     expect(runSurfaceTypes([JSON_FILE], run.io)).toBe(1);
     expect(run.err).toEqual([
-      `${JSON_FILE}: search (TextField) is not what the catalog allows: type: Invalid enum value. ` +
+      `${JSON_FILE}: items is not a surface roux can type:\n` +
+        `search (TextField) is not what the catalog allows: type: Invalid enum value. ` +
         `Expected 'text' | 'email' | 'password' | 'multiline' | 'tel' | 'url', received 'search'`,
     ]);
     expect(run.written).toEqual({});
@@ -116,7 +117,7 @@ describe("roux-surface-types", () => {
       "list (DataTable) is not what the catalog allows: columns.0.format: Invalid enum value.",
     );
     expect(run.err[0]).toContain(
-      '; emptyText: the value itself, or a list of {"if", "then"} rules whose last is {"then"} alone',
+      '\nlist (DataTable) is not what the catalog allows: emptyText: the value itself, or a list of {"if", "then"} rules whose last is {"then"} alone',
     );
   });
 
@@ -228,5 +229,113 @@ describe("roux-surface-types", () => {
       "src/**/*.surface.json: matched no file. Drop the pattern: with no files, roux-surface-types finds every " +
         "surface under src/ itself (roux-surface-types --check).",
     ]);
+  });
+
+  describe("--json", () => {
+    const OTHER = "src/x/x.surface.json";
+    const LOST = JSON.stringify({
+      id: "x",
+      data: {},
+      components: [{ id: "note", component: "Text", text: { "@path": "/note" } }],
+    });
+    const report = (out: string[]) => JSON.parse(out.join("\n")) as unknown;
+
+    it("reportsEveryProblemOfEverySurfaceAsData", () => {
+      const run = setup({ [JSON_FILE]: SURFACE, [OTHER]: LOST });
+      expect(runSurfaceTypes(["--json"], run.io)).toBe(1);
+      expect(report(run.out)).toEqual({
+        version: 1,
+        findings: [
+          {
+            file: OTHER,
+            code: "unnamedPath",
+            component: "note",
+            prop: "text",
+            path: "/note",
+            message:
+              'x\'s note binds /note, which data does not name: add it to "data" ' +
+              '({"query": ...}, {"argsOf": ...} or {"sends": ...}), or bind a path it names.',
+          },
+        ],
+      });
+      expect(run.err).toEqual([]);
+      expect(run.written).toEqual({});
+    });
+
+    it("aSurfaceWithoutItsGeneratedFileIsNotAFinding", () => {
+      const run = setup({ [JSON_FILE]: SURFACE });
+      expect(runSurfaceTypes(["--json"], run.io)).toBe(0);
+      expect(report(run.out)).toEqual({ version: 1, findings: [] });
+      expect(run.written).toEqual({});
+    });
+
+    it("aPropTheCatalogRefusesIsAFindingNamingItsComponentAndProp", () => {
+      const surface = {
+        id: "items",
+        data: { q: { local: true } },
+        components: [
+          { id: "search", component: "TextField", label: "Search", type: "search", value: { "@path": "/q" } },
+        ],
+      };
+      const run = setup({ [JSON_FILE]: JSON.stringify(surface) });
+      expect(runSurfaceTypes(["--json", "--check"], run.io)).toBe(1);
+      expect(report(run.out)).toMatchObject({
+        findings: [{ file: JSON_FILE, code: "propNotAllowed", component: "search", prop: "type" }],
+      });
+    });
+
+    it("aPropTheCatalogRefusesComesWithEveryOtherProblem", () => {
+      const surface = {
+        id: "items",
+        data: {},
+        components: [
+          { id: "search", component: "TextField", label: "Search", type: "search", value: { "@path": "/q" } },
+        ],
+      };
+      const run = setup({ [JSON_FILE]: JSON.stringify(surface) });
+      expect(runSurfaceTypes(["--json"], run.io)).toBe(1);
+      expect((report(run.out) as { findings: { code: string }[] }).findings.map((finding) => finding.code)).toEqual([
+        "propNotAllowed",
+        "unnamedPath",
+      ]);
+    });
+
+    it("aFileThatIsNotJsonIsAFinding", () => {
+      const run = setup({ [JSON_FILE]: "{" });
+      expect(runSurfaceTypes(["--json"], run.io)).toBe(1);
+      expect(report(run.out)).toMatchObject({ findings: [{ file: JSON_FILE, code: "notJson" }] });
+    });
+
+    it("anotherFailureIsAFindingNamingTheFile", () => {
+      const run = setup({ "a.json": SURFACE });
+      expect(runSurfaceTypes(["--json", "a.json"], run.io)).toBe(1);
+      expect(report(run.out)).toEqual({
+        version: 1,
+        findings: [{ file: "a.json", code: "notASurface", message: "not a surface file; name it <id>.surface.json." }],
+      });
+    });
+
+    it("anAppWithoutItsContractsFileIsOneFinding", () => {
+      const run = setup({ [JSON_FILE]: SURFACE, [CONTRACTS_FILE]: undefined });
+      expect(runSurfaceTypes(["--json"], run.io)).toBe(1);
+      expect(report(run.out)).toEqual({
+        version: 1,
+        findings: [
+          {
+            file: CONTRACTS_FILE,
+            code: "noContracts",
+            message:
+              "src/contract.gen.json is missing: run go tool roux generate (make generate), which writes it from the contracts.",
+          },
+        ],
+      });
+      expect(run.err).toEqual([]);
+    });
+
+    it("anAppWithNoSurfacesYetHasNoFindingsAndNeedsNoContracts", () => {
+      const run = setup({ "src/main.tsx": "", [CONTRACTS_FILE]: undefined });
+      expect(runSurfaceTypes(["--json"], run.io)).toBe(0);
+      expect(report(run.out)).toEqual({ version: 1, findings: [] });
+    });
   });
 });

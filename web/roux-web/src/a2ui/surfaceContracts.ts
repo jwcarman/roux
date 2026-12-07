@@ -2,7 +2,7 @@
 // contracts fill exists there, with a type the surface can read. A query's answer is checked field by field and types
 // the key; args, a form and a draft are checked by name only (their values are the page's, typed by the surface).
 import type { JsonSchema } from "@jwcarman/a2ui-surface-schema";
-import { sourceOf, type ContractSchemas, type DataSource } from "./surfaceData";
+import { queryOf, sourceOf, type ContractSchemas, type DataSource } from "./surfaceData";
 import type { SurfaceProblem } from "./surfaceProblem";
 import type { SurfaceJson } from "./surfaceTypes";
 
@@ -13,43 +13,30 @@ const PAGE_ARGS = ["pageIndex", "pageSize", "search", "sortBy", "sortDirection"]
 type Contracted = { schema: JsonSchema; what: string; typed: boolean; listed?: string };
 
 const namesOnly = (names: readonly string[]): JsonSchema => ({
-  type: "object",
   properties: Object.fromEntries(names.map((name) => [name, {}])),
 });
 const fieldsOf = (schema: JsonSchema): string[] =>
   Object.keys(schema.properties as Record<string, JsonSchema>).sort((a, b) => a.localeCompare(b));
 
-/** The sources of a surface's data that are well formed, by key. */
-export function sourcesOf(surface: SurfaceJson): Map<string, DataSource> {
-  const sources = new Map<string, DataSource>();
-  for (const [key, value] of Object.entries(surface.data ?? {})) {
-    const source = sourceOf(value);
-    if (source !== undefined) sources.set(key, source);
-  }
-  return sources;
+/** The sources of a surface's data by key; undefined for an entry that is not a source (checkData refuses it). */
+export function sourcesOf(surface: SurfaceJson): Map<string, DataSource | undefined> {
+  return new Map(Object.entries(surface.data ?? {}).map(([key, value]) => [key, sourceOf(value)]));
 }
 
-/** What the contracts say a key holds, or undefined for page state and for a source naming what no contract has. */
-export function contractedOf(
-  key: string,
-  sources: ReadonlyMap<string, DataSource>,
-  contracts: ContractSchemas,
-): Contracted | undefined {
-  const source = sources.get(key);
-  if (source === undefined) return undefined;
-  const queryAt = (other: string) => {
-    const named = sources.get(other);
-    return named !== undefined && "query" in named
-      ? { name: named.query, ...contracts.queries[named.query] }
-      : undefined;
-  };
-  if ("query" in source) {
-    const query = contracts.queries[source.query];
-    return query && { schema: query.answer, what: `the ${source.query} query's answer`, typed: true };
-  }
-  if ("argsOf" in source) {
-    const query = queryAt(source.argsOf);
-    if (query?.args === undefined) return undefined;
+type Sources = ReadonlyMap<string, DataSource | undefined>;
+type NamedQuery = ContractSchemas["queries"][string] & { name: string };
+
+/** What each kind of source holds from the contracts, given the name it holds; page state (local, url) holds none. */
+const CONTRACTED: Partial<
+  Record<string, (name: string, sources: Sources, contracts: ContractSchemas) => Contracted | undefined>
+> = {
+  query: (name, _sources, contracts) => {
+    const query = contracts.queries[name];
+    return query && { schema: query.answer, what: `the ${name} query's answer`, typed: true };
+  },
+  argsOf: (key, sources, contracts) => {
+    const query = queryAt(key, sources, contracts);
+    if (query === undefined) return undefined;
     const own = fieldsOf(query.args);
     const page = query.kind === "query" ? PAGE_ARGS : [];
     return {
@@ -58,23 +45,32 @@ export function contractedOf(
       typed: false,
       listed: own.join(", ") + (page.length > 0 ? `, and a page's ${page.join(", ")}` : ""),
     };
-  }
-  if ("sends" in source) {
-    const command = contracts.commands[source.sends];
-    return (
-      command && {
-        schema: namesOnly(fieldsOf(command.input)),
-        what: `the ${source.sends} command's input`,
-        typed: false,
-      }
-    );
-  }
-  if ("draft" in source) {
-    const query = queryAt(source.draft);
+  },
+  sends: (name, _sources, contracts) => {
+    const command = contracts.commands[name];
+    return command && { schema: namesOnly(fieldsOf(command.input)), what: `the ${name} command's input`, typed: false };
+  },
+  draft: (key, sources, contracts) => {
+    const query = queryAt(key, sources, contracts);
     if (query?.kind !== "lookup") return undefined;
     return { schema: namesOnly(fieldsOf(query.answer)), what: `the ${query.name} lookup's record`, typed: false };
-  }
-  return undefined;
+  },
+};
+
+/** The contract of the query under another key of data, with its name; undefined when that key reads none. */
+function queryAt(key: string, sources: Sources, contracts: ContractSchemas): NamedQuery | undefined {
+  const named = new Map<string | undefined, NamedQuery>(
+    Object.entries(contracts.queries).map(([name, query]) => [name, { ...query, name }]),
+  );
+  return named.get(queryOf(sources, key));
+}
+
+/** What the contracts say a key holds, or undefined for page state and for a source naming what no contract has. */
+export function contractedOf(key: string, sources: Sources, contracts: ContractSchemas): Contracted | undefined {
+  const source = sources.get(key);
+  if (source === undefined) return undefined;
+  const [kind, name] = Object.entries(source)[0] as [string, string];
+  return CONTRACTED[kind]?.(name, sources, contracts);
 }
 
 /** A schema without null: a nullable type is its type, an anyOf with null its other option. */
@@ -146,7 +142,6 @@ function compare(read: JsonSchema, heldMaybeNull: JsonSchema, at: string, c: Com
     compare(read.items as JsonSchema, held.items as JsonSchema, `${at}/*`, c);
     return;
   }
-  if (!c.contracted.typed) return;
   const surfaceKind = kindOf(read);
   const contractKind = kindOf(held);
   if (surfaceKind === undefined || contractKind === undefined || readable(surfaceKind, contractKind)) return;
@@ -172,11 +167,10 @@ export function typeFromContracts(surface: SurfaceJson, data: JsonSchema, contra
 /** The generated `sources` member: each bound key's source, as its data names it, in the data's order. */
 export function sourcesType(surface: SurfaceJson, data: JsonSchema): string {
   const sources = sourcesOf(surface);
-  const lines = Object.keys(data.properties as Record<string, JsonSchema>).flatMap((key) => {
-    const source = sources.get(key);
-    if (source === undefined) return [];
-    const [kind, value] = Object.entries(source)[0] as [string, unknown];
-    return [`    ${key}: { ${kind}: ${JSON.stringify(value)} };`];
+  const lines = Object.keys(data.properties as Record<string, JsonSchema>).map((key) => {
+    // checkData refused every bound key the data block does not name as a source, so each has one.
+    const [kind, value] = Object.entries(sources.get(key) as DataSource)[0] as [string, unknown];
+    return `    ${key}: { ${kind}: ${JSON.stringify(value)} };`;
   });
   return lines.length === 0 ? "  sources: Record<string, never>;" : ["  sources: {", ...lines, "  };"].join("\n");
 }

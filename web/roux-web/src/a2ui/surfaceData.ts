@@ -29,23 +29,24 @@ const isObject = (value: unknown): value is Record<string, unknown> => typeof va
 const TEMPLATE_PATH = /\$\{(\/[^}]*)\}/g;
 
 /**
- * Every path the components bind, in order: `{"@path"}` values anywhere in a prop (an event's context, a rule's `if`)
- * and the paths in a formatString's text.
+ * Every path from the data's root the components bind, in order: `{"@path"}` values anywhere in a prop (an event's
+ * context, a rule's `if`), a template's list (`{"componentId", "path"}`) and the paths in a formatString's text. A
+ * relative path (a template's child reading `name`) reads the template's record, not the data: it is not one.
  */
 export function boundPaths(components: readonly SurfaceComponent[]): BoundPath[] {
   const found: BoundPath[] = [];
   for (const { id, ...props } of components) {
     for (const [prop, value] of Object.entries(props)) {
-      // The component's kind is a word, never a path.
-      if (prop === "component") continue;
+      const add = (path: string) => {
+        if (path.startsWith("/")) found.push({ component: id, prop, path });
+      };
+      // Text is read for paths only inside a formatString; a list's items are visited as its values.
       const visit = (inner: unknown, template: boolean): void => {
         if (typeof inner === "string") {
-          if (template)
-            for (const match of inner.matchAll(TEMPLATE_PATH)) found.push({ component: id, prop, path: match[1] });
-        } else if (Array.isArray(inner)) {
-          inner.forEach((item) => visit(item, template));
+          if (template) for (const match of inner.matchAll(TEMPLATE_PATH)) add(match[1]);
         } else if (isObject(inner)) {
-          if (typeof inner["@path"] === "string") found.push({ component: id, prop, path: inner["@path"] });
+          if (typeof inner["@path"] === "string") add(inner["@path"]);
+          else if (typeof inner.componentId === "string" && typeof inner.path === "string") add(inner.path);
           else for (const nested of Object.values(inner)) visit(nested, template || inner["@call"] === "formatString");
         }
       };
@@ -58,13 +59,14 @@ export function boundPaths(components: readonly SurfaceComponent[]): BoundPath[]
 /** The first segment of a path: the top-level key it reads. */
 export const topOf = (path: string): string => path.split("/").find(Boolean) ?? "";
 
+const named = (value: unknown) => typeof value === "string" && value !== "";
 const KINDS: Record<string, (value: unknown) => boolean> = {
-  query: (value) => typeof value === "string" && value !== "",
-  argsOf: (value) => typeof value === "string" && value !== "",
-  sends: (value) => typeof value === "string" && value !== "",
-  draft: (value) => typeof value === "string" && value !== "",
+  query: named,
+  argsOf: named,
+  sends: named,
+  draft: named,
   local: (value) => value === true,
-  url: (value) => typeof value === "string" && value !== "",
+  url: named,
 };
 
 /** A data entry as a source, or undefined when it is not exactly one of the six. */
@@ -163,7 +165,7 @@ export function checkData(surface: SurfaceJson, contracts: ContractSchemas): Sur
 }
 
 /** The query a key of data reads, or undefined when it is not a `query` key. */
-export function queryOf(sources: ReadonlyMap<string, DataSource>, key: string): string | undefined {
+export function queryOf(sources: ReadonlyMap<string, DataSource | undefined>, key: string): string | undefined {
   const source = sources.get(key);
   return source !== undefined && "query" in source ? source.query : undefined;
 }
@@ -172,6 +174,10 @@ const isQueryKey = (sources: ReadonlyMap<string, DataSource>, key: string): bool
   queryOf(sources, key) !== undefined;
 
 function isLookupKey(sources: ReadonlyMap<string, DataSource>, key: string, contracts: ContractSchemas): boolean {
-  const query = queryOf(sources, key);
-  return query !== undefined && contracts.queries[query]?.kind === "lookup";
+  const lookups = new Set<string | undefined>(
+    Object.entries(contracts.queries)
+      .filter(([, query]) => query.kind === "lookup")
+      .map(([name]) => name),
+  );
+  return lookups.has(queryOf(sources, key));
 }
