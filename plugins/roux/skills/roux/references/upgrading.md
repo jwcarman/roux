@@ -8,6 +8,7 @@ first.
 
 - Rules — one release at a time
 - Steps — packages, template, check
+- 0.21.1 to 0.22.0
 - 0.21.0 to 0.21.1
 - 0.20.0 to 0.21.0
 - 0.19.0 to 0.20.0
@@ -52,6 +53,18 @@ first.
 3. The release's section below.
 4. Run the skill's `scripts/check.sh` until `check: ok`; then `make dev` starts and answers at
    <http://localhost:5173>.
+
+## 0.21.1 to 0.22.0
+
+- Packages: `go get github.com/jwcarman/roux@v0.22.0 && go mod tidy`; in `frontend/`
+  `npm install @jwcarman/roux-web@0.22.0`.
+- Each surface on a `$param` route: add `"<p>": {"param": "<p>"}` to `data`, `"args": {"<arg>": "/<p>"}`
+  to each query key whose binding passed `param("<p>")`, and `"<field>": {"@path": "/<p>"}` to the
+  context of each event whose `build` read `route.<p>`.
+- Its binding: `<p>: param("<p>")` in `data`, each `param("<p>")` arg as `d.<p>`, each `build` without
+  `route` (`(x, route) => ({ ...x, id: route.xId })` → `(x) => x`).
+- A kept list surface's lookup args: declare them in its data (`"args": {"phone": "/draft/phone"}`).
+- Then `npm run surfaces` and the gates; `paramNotDeclared` names any surface missed.
 
 ## 0.21.0 to 0.21.1
 

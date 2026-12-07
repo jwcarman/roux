@@ -48,7 +48,7 @@ npm run surfaces && npm run build
   the table's `rows` is `/<query>`, its paging `/<query>Args/...`, each column `sort` one of the
   query's `sorts` (`NAME`, not `name`), the Button's event is the `--command`, and its `context` sends
   each input by its name from one path (`/draft/<input>`). Every other `data` key is bound as it
-  says: a `{"query"}` lookup with its args from the add form's fields of the same names, a
+  says: a `{"query"}` lookup with each arg from the path its `"args"` declare (`{"phone": "/draft/phone"}`), a
   `{"local": true}` key starting empty (`visible` and `CheckBox` paths `false`, `Slider` `0`, others
   `""`), a `{"url"}` key from the URL. On a refusal, change what it names (the surface's word, or
   the contract's command name, then `make generate`) and run it again.
@@ -205,6 +205,7 @@ surfaces are right. The contracts must supply:
   lookup customerChoices (not declared): regions/*/description (text) optional, regions/*/inactive (boolean) optional, regions/*/label (text), regions/*/value (text)
   lookup label (internal/labels/labels.contract.json): supplied
   args customers (not declared): search (text), status (text)
+  args label (internal/labels/labels.contract.json): supplied
   args labels (internal/labels/labels.contract.json): supplied
   command addCustomer (not declared): name (text), phone (text), regionId (text)
   command addLabel (internal/labels/labels.contract.json): supplied
@@ -348,7 +349,14 @@ npm run surfaces
 - Put a row's commands in the DataTable's `actions` (`{label, event, context: {key: field}, when?}`),
   bound with `command(...)`; `when` is a yes-or-no row field. Send `version` from the row
   (`context: {id: "id", version: "version"}`, a number): never build a record page just to get it.
-- Edit a record through `xDraft: draft(query("x", { id: param("xId") }))`, never a hand-filled
+- On a record's page (`/customers/$customerId`), declare the param in data
+  (`"customerId": {"param": "customerId"}`) and pass it by path: to each query that belongs to the
+  record (`"properties": {"query": "properties", "args": {"customerId": "/customerId"}}`) and in each
+  command's context (`"customerId": {"@path": "/customerId"}`). Never read the route in a `build`.
+  A param nothing reads, a route `$param` the surface doesn't declare, and a declared param the
+  route lacks are refused. `requires` marks a query that takes none of the page's params
+  ("takes nothing from the page's $customerId"): fine for a dropdown, wrong for the record's list.
+- Edit a record through `xDraft: draft(query("x", { id: d.xId }))`, never a hand-filled
   `local`: the draft copies the record when it comes and each time its Dialog opens. Put the Form in
   an `"adds": false` Dialog labelled "Edit" in the record Card's `actions`, bind fields under the
   draft (`/customerDraft/name`), and send `"version": {"@path": "/customerDraft/version"}` with them.
@@ -361,19 +369,21 @@ npm run surfaces
   - `surfaces<Queries, Commands>(contract)` → `{ bind }`, made once in `src/surfaces.ts` from
     `contract.gen.ts` (`contract` is a `ContractEvents`: each query's `kind` and `dependsOn`, each
     command's `emits`).
-  - `bind<XSurface>(({ d, query, local, url, draft, command, navigate, none }) => ({ data, events }))`
+  - `bind<XSurface>(({ d, query, local, url, param, draft, command, navigate, none }) => ({ data, events }))`
     → a `Binding`. `XSurface` is the generated `{ data, events, sources }`. `d` is the surface's data as typed paths (a `Ref`): `d.labelsArgs.colour` is
     `/labelsArgs/colour`.
   - `data`: every top-level path is `query(name, args?)` (args are values or `d` paths),
     `local(initial)`, or `url(param, initial)`: text kept in the URL's `?param=` (a change is a new
     history entry; Back undoes it; at `initial` it is left out). Use `url` for what a shared link
-    or a refresh should keep: a calendar's date and view. A detail page's arg is `param("customerId")`,
-    the route's `$customerId` (a text arg only; a route without it is refused at render, naming the fix).
+    or a refresh should keep: a calendar's date and view. A `{"param": "customerId"}` key is
+    `param("customerId")`, the route's `$customerId` (a `ParamSource`; a route without it is refused
+    at render, naming the fix); the args its data block declares read it as `d.customerId`, and a
+    declared arg read from another path is refused at render.
     `draft(query(name, args))` (a `DraftSource`): a copy of a record a lookup answers, for a Form
     that edits it ("Rules": editing a record).
-  - `events`: every event is `command(name, (context, route) => input, { confirm?, onSuccess? })` (`route`:
-    the page's `$params` by name; a detail page's command reads `route.customerId`, never a
-    context path to the record's id),
+  - `events`: every event is `command(name, (context) => input, { confirm?, onSuccess? })` (a
+    record's id arrives in the context, from the surface's `{"param"}` key; most builds are
+    `(x) => x`),
     `navigate(to)` (goes to that page; no command) or `none()` (bound later; clicking it says so).
     The server's field problems show under the fields that send them; there is no errors path.
     `onSuccess` steps, in order: `{ reset: d.x }` (back to its `local` value; a draft to a fresh copy of its record), `{ set: d.x, value }`,

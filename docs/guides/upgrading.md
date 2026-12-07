@@ -82,6 +82,36 @@ Upgrade one release at a time, oldest first: each section assumes the one before
 | --- | --- |
 | `frontend/src/routes/_signedIn/-appearance.test.tsx` | The theme in its fixture adds `depth: "flat"`. |
 
+## 0.21.1 to 0.22.0
+
+A surface declares its route params (`{"param": ...}`) and passes them by path to its queries'
+`args` and its events' contexts; a command's `build` no longer gets the route.
+
+**The packages.** Raise both:
+
+```bash
+go get github.com/jwcarman/roux@v0.22.0 && go mod tidy
+(cd frontend && npm install @jwcarman/roux-web@0.22.0)
+```
+
+**Each surface on a route with a `$param`.** `npm run surfaces` refuses it (`paramNotDeclared`)
+until its data declares the param, and the binding no longer compiles (`param()` is no arg's
+value; `build` takes one argument). For each one:
+
+1. In the surface's `data`, add `"customerId": {"param": "customerId"}`, and on each query key that
+   took `param("customerId")`, its args: `"customer": {"query": "customer", "args": {"id": "/customerId"}}`.
+2. Each event whose `build` read `route.customerId` as `x` sends it in its context:
+   `"x": {"@path": "/customerId"}`.
+3. In the binding, add `customerId: param("customerId")` to `data`, write each `param("customerId")`
+   arg as `d.customerId`, and drop `route` from each `build`: `(property, route) => ({ ...property,
+   customerId: route.customerId })` becomes `(property) => property`, and `(_, route) => ({ id:
+   route.itemId })` becomes `(item) => item`.
+4. `npm run surfaces`, then the front end's gates.
+
+**A kept list surface with a lookup that takes args.** Declare them in its data
+(`"match": {"query": "customerMatch", "args": {"phone": "/draft/phone"}}`) before running
+`go tool roux new surface` again: it reads them only from there.
+
 ## 0.21.0 to 0.21.1
 
 `go tool roux new surface` binds every key a kept list surface's `data` names (a lookup, a

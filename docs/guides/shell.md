@@ -298,7 +298,7 @@ function CustomerFrame() {
   );
 }
 
-// routes/customer/estimate.$token.tsx: the page is a surface, its binding sending param("token")
+// routes/customer/estimate.$token.tsx: the page is a surface whose data declares the route's $token
 export const Route = createFileRoute("/customer/estimate/$token")({
   component: () => <Surface surface={surface} binding={customerEstimateBinding} />,
 });

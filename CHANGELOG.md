@@ -6,6 +6,31 @@ All notable changes to this project are documented in this file. The format foll
 
 ## [Unreleased]
 
+### Added
+
+- A surface declares the route params it reads: `"customerId": {"param": "customerId"}`, the route's `$customerId`,
+  read only. A `{"query"}` key names its own args by path (`"args": {"customerId": "/customerId"}`), and an event's
+  context sends a param like any path. So a record's page says whose rows it lists, and `go tool roux requires`
+  lists the param-fed args and command fields.
+- `npm run surfaces` and `go tool roux check` refuse a param nothing reads (`paramUnused`), a route's `$param` the
+  surface it renders doesn't declare (`paramNotDeclared`), a declared param the rendering route lacks
+  (`paramNotInRoute`), an arg whose path `data` doesn't name (`argUnnamedPath`) and an arg the query's contract
+  doesn't take (`unknownArg`). A surface's route is the route file that imports its `*.surface.json`.
+- `go tool roux requires` marks a query or lookup that takes none of its page's params ("takes nothing from the
+  page's $clientId"), and lists a surface no route renders yet with the params its route must have; `--json` has
+  `untakenParams` and `surfaces`.
+
+### Changed
+
+- `param(name)` fills the surface's `{"param"}` key (`customerId: param("customerId")`); a query's args read it as a
+  path (`{ id: d.customerId }`). A binding whose arg isn't read from the path the surface declares is refused at
+  render, naming the fix. `param()` is no longer an arg's value.
+- A command's `build` takes only the event's context: `build(context, route)` is now `build(context)`. A record's id
+  comes in the context from the `{"param"}` key.
+- `go tool roux new surface --lookup` declares the record's param, the lookup's args and the edit command's `id` in
+  the surface; a kept list surface's lookup reads its args from the `"args"` its data declares (no longer from the
+  add form's field of the same name), and a `{"param"}` key on a list page is refused.
+
 ## [0.21.1] - 2026-12-07
 
 ### Fixed

@@ -166,7 +166,7 @@ names (Resend, SMTP, or the inbox in development), its status joinable per recor
 - Table `roux_link` (cqrs's module brings it): `kind`, `subject`, `first_viewed_at`. Left join it to
   show the owner "Viewed by customer".
 - The page: `routes/customer.tsx` draws `PublicFrame` (`appName`, `logo`; `app-setup.md`), and
-  `routes/customer/estimate.$token.tsx` a `Surface` whose binding sends `param("token")`. A 410
+  `routes/customer/estimate.$token.tsx` a `Surface` whose data declares `"token": {"param": "token"}`. A 410
   shows "This link no longer works", no Retry.
 
 ### The endpoints a link opens
@@ -182,8 +182,9 @@ in place of a permission: `"link": "estimate"`, on a query, lookup or command.
   CustomerAcceptEstimate(ctx context.Context, tx pgx.Tx, link links.Link, in CustomerAcceptEstimate) (EstimateChanged, error)
   ```
 
-- The generated TypeScript adds `token: string` to its args or input: a binding sends
-  `param("token")` on reads and `(input, route) => ({ ...input, token: route.token })` on commands.
+- The generated TypeScript adds `token: string` to its args or input: the surface passes `/token`
+  in each query's `args` (`"args": {"token": "/token"}`) and each event's context
+  (`"token": {"@path": "/token"}`).
 - A token that opens nothing of the kind is a `410` before the handler runs. A record that no
   longer takes its link (an estimate past its date) is the handler's own 410
   (`problem.New(http.StatusGone, ...)` naming when).

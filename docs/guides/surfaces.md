@@ -76,7 +76,7 @@ surface binds, by name:
 | A path under `/customersArgs/` | `search` (a query that searches) or one of its args | passed to the query, starting `""` |
 | A Button's event (`saveCustomer`) | the `--command` | `saveCustomer: command("saveCustomer", ...)` |
 | The paths that Button's `context` sends (`/draft/name`) | each named as an input of the command, under one path | `draft: local(...)`, each input's empty value |
-| Another `{"query": "<lookup>"}` key (`"summary": {"query": "customerSummary"}`) | a lookup | `summary: query("customerSummary")`; each of its args read from the add form's field of that name (`{ phone: d.draft.phone }`), an optional one no field gives left out |
+| Another `{"query": "<lookup>"}` key (`"match": {"query": "customerMatch", "args": {"phone": "/draft/phone"}}`) | a lookup | `match: query("customerMatch", { phone: d.draft.phone })`: each arg read from the path its `args` declare; an optional one it doesn't declare left out, a required one refused |
 | A `{"local": true}` key (`"duplicate": {"local": true}`) | (any paths) | `duplicate: local({ found: false, message: "" })`: each path bound by a `visible` or a `CheckBox` starts `false`, by a `Slider` `0`, any other `""`; the page's own code changes it |
 | A `{"url": "<param>"}` key (`"view": {"url": "view"}`) | (any path) | `view: url("view", "")` |
 
@@ -185,22 +185,59 @@ query's args (`/itemsArgs`), a form's draft (`/draft`). `data` names the source 
 
 Every surface has a `data` block naming what fills each top-level path its components bind, so the
 surface can be checked against the app's contracts while it is drawn, before any binding or handler
-exists. Each key is exactly one of six sources:
+exists. Each key is exactly one of seven sources:
 
 | Source | Example | What the key holds |
 | --- | --- | --- |
 | A query or a lookup | `"customers": {"query": "customers"}` | its answer: a page (`{data, pagination}`) or a record |
+| A query with its own args | `"customer": {"query": "customer", "args": {"id": "/customerId"}}` | the same, each arg read from the path it names |
 | A query's args | `"customersArgs": {"argsOf": "customers"}` | the args of the query under another key, with a page's `pageIndex`, `pageSize`, `search`, `sortBy`, `sortDirection` |
 | A form a command sends | `"draft": {"sends": "addCustomer"}` | the fields the add form edits, by the command's input names |
 | A draft of a record | `"contactDraft": {"draft": "customer"}` | an edit copy of the lookup's record under another key |
 | Page state | `"tab": {"local": true}` | a value the page keeps itself |
 | Page state in the URL | `"week": {"url": "week"}` | a value kept in the URL's search parameter |
+| A route param | `"customerId": {"param": "customerId"}` | the route's `$customerId`, as text, read only |
 
 `npm run surfaces` refuses a surface without `data`, a path a component binds that `data` does not
 name, a query or command no contract declares, and a field the contract lacks or holds as another
 type (`/customers/data/*/nickname`: "it has address, id, name, phone"). A query's key is typed by
 the contract's answer, so the generated type is exactly what the server sends. Which command an
 event runs stays the binding's (an event is not a command: `sayOnMyWay` may run `onMyWay`).
+
+### A record's page: route params
+
+A page about one record (`/customers/$customerId`) declares the route's param in its data and
+passes it on by path, to the queries that belong to the record and to the commands that change it:
+
+```json
+"data": {
+  "customerId": { "param": "customerId" },
+  "customer": { "query": "customer", "args": { "id": "/customerId" } },
+  "properties": { "query": "properties", "args": { "customerId": "/customerId" } },
+  "propertiesArgs": { "argsOf": "properties" }
+}
+```
+
+```json
+{ "id": "addProperty", "component": "Button", "label": "Add", "action": { "event": { "name": "addProperty",
+  "context": { "customerId": { "@path": "/customerId" }, "address": { "@path": "/draft/address" } } } } }
+```
+
+So the surface says whose properties these are, and `go tool roux requires` lists `customerId` as
+an arg of `properties` and a field of `addProperty`. A query's `args` are its own args only (a
+page's `pageIndex`, `sortBy` and the rest stay under its `argsOf` key), each a path the data names.
+`npm run surfaces` and `go tool roux check` refuse:
+
+- a param nothing reads (`paramUnused`): pass it in a query's `args` or an event's context;
+- a route's `$param` that the surface it renders doesn't declare (`paramNotDeclared`), and a
+  declared param that a route rendering the surface lacks (`paramNotInRoute`); a surface no route
+  renders yet (drawn first) has neither, and `requires` says the route it needs;
+- an arg whose path the data doesn't name (`argUnnamedPath`), and an arg the query's contract
+  doesn't take (`unknownArg`, `check` only).
+
+A query that takes nothing from the page's params is not refused (a dropdown's choices are the
+same on every record's page), but `requires` says so: `query dogs (not declared): ...; takes
+nothing from the page's $clientId`, which is where a list of every record's rows shows.
 
 A button's `action` is an event: a name the binding gives a command, and a `context` that carries
 values from the data to it. A form's fields carry no rules of their own: they take them from the
@@ -491,19 +528,18 @@ export const itemsBinding = bind<ItemsSurface>(({ d, query, local, command, none
   is a value, or a path the arg is read from. `local(initial)` is a value the surface keeps itself.
   `url(param, initial)` is a text value kept in the URL's search parameter `param`: it starts from
   the URL (or `initial`), each change is a new history entry, so Back undoes it and a shared link
-  or a refresh keeps it, and at `initial` it is left out of the URL. An arg may also be
-  `param(name)`, the route's `$name`: a detail page's query reads its record's id from the path
-  (`query("customer", { id: param("customerId") })` on `/customers/$customerId`), and a new id
-  refetches. A surface whose query reads a `$param` its route lacks is refused when it renders,
-  naming the param and the fix. `draft(query(name, args))` is a copy of a record a lookup answers,
-  for a Form that edits it ([Editing a record](#editing-a-record)).
+  or a refresh keeps it, and at `initial` it is left out of the URL. `param(name)` fills a
+  `{"param": ...}` key from the route's `$name` (`customerId: param("customerId")` on
+  `/customers/$customerId`), and the args the data block declares read it by path
+  (`query("customer", { id: d.customerId })`); a new id refetches. A surface whose route lacks the
+  param, or whose binding passes a declared arg from another path, is refused when it renders,
+  naming the fix. `draft(query(name, args))` is a copy of a record a lookup answers, for a Form that
+  edits it ([Editing a record](#editing-a-record)).
 - `events` names every event. `command(name, build, { confirm, onSuccess })` runs the command with the input
-  `build` makes from what the event carries, each entry read by its input's rule first, and from
-  the page's route params: `build`'s second argument holds them by name, so a detail page's command
-  takes its record's id from the path,
-  `command("addProperty", (property, route) => ({ ...property, customerId: route.customerId }))`
-  on `/customers/$customerId`; reading a param the route lacks sends nothing and says so, naming it; `navigate(to)` goes to another page of the
-  app, with no command; `none()` leaves an event for later, and clicking it says it isn't bound yet.
+  `build` makes from what the event carries, each entry read by its input's rule first. A record's id
+  comes in the event's context like any other value (`"customerId": {"@path": "/customerId"}`), so
+  `build` is most often `(property) => property`; `navigate(to)` goes to another page of the app,
+  with no command; `none()` leaves an event for later, and clicking it says it isn't bound yet.
 - The server's problems land under the fields that send them ([Forms](#forms)). `onSuccess` steps
   run in order:
   `{ reset: d.draft }` puts a path back to its `local` value (a `draft` to a fresh copy of its record), `{ set: d.x, value }` sets one,
@@ -513,7 +549,7 @@ export const itemsBinding = bind<ItemsSurface>(({ d, query, local, command, none
   add lands on the new record's page.
 - `confirm` asks before a command that can't be undone, in the app's one confirmation dialog (the
   one `useConfirm` opens), and sends it only when the person confirms; Cancel sends nothing:
-  `command("deleteItem", (_, route) => ({ id: route.itemId }), { confirm: { title: "Delete this
+  `command("deleteItem", (item) => item, { confirm: { title: "Delete this
   item?", message: "It is gone for everyone on the team.", confirmLabel: "Delete", destructive: true
   }, onSuccess: [{ toast: "Item deleted" }, { navigate: "/items" }] })`.
 
@@ -613,13 +649,14 @@ A Form that changes a record edits a draft copied from it. The binding names the
 `draft(query(...))`, the same lookup the page shows the record from (react-query asks for it once):
 
 ```ts
-export const customerBinding = bind<CustomerSurface>(({ draft, param, query, command }) => ({
+export const customerBinding = bind<CustomerSurface>(({ d, draft, param, query, command }) => ({
   data: {
-    customer: query("customer", { id: param("customerId") }),
-    contactDraft: draft(query("customer", { id: param("customerId") })),
+    customerId: param("customerId"),
+    customer: query("customer", { id: d.customerId }),
+    contactDraft: draft(query("customer", { id: d.customerId })),
   },
   events: {
-    editCustomer: command("editCustomer", (contact, route) => ({ ...contact, id: route.customerId }), {
+    editCustomer: command("editCustomer", (contact) => contact, {
       onSuccess: [{ toast: "Contact saved" }],
     }),
   },
@@ -628,11 +665,12 @@ export const customerBinding = bind<CustomerSurface>(({ draft, param, query, com
 
 The Form sits in a Dialog with `"adds": false` (an Edit button beside the Card's title, in its
 `actions`), its fields bound under the draft (`/contactDraft/name`), and its submit Button sends the
-record's `version` beside them:
+record's id and `version` beside them:
 
 ```json
 { "id": "saveContact", "component": "Button", "label": "Save", "action": { "event": { "name": "editCustomer",
-  "context": { "name": { "@path": "/contactDraft/name" }, "version": { "@path": "/contactDraft/version" } } } } }
+  "context": { "id": { "@path": "/customerId" }, "name": { "@path": "/contactDraft/name" },
+  "version": { "@path": "/contactDraft/version" } } } } }
 ```
 
 - The draft is copied when the record first comes, again each time a Dialog whose fields edit it
@@ -720,9 +758,8 @@ This round, a surface can't do everything a hand-written page could:
 - **No permission gating inside a surface.** A person without the write permission sees the form;
   the server refuses the command (`403`) and the refusal is toasted. Guard the whole route with
   `requirePermission`.
-- **No detail surfaces, modals, tabs or composites.** A surface has no route parameters yet, so a
-  screen about one record (Roux The Day's item page) stays React for now. A table's column can link
-  to such a page.
+- **No tabs or composites.** A surface is one screen; a table's column links to a record's page,
+  which is a surface of its own.
 - **A field's options are loaded whole.** A `CheckboxGroup` draws a checkbox for each, and a `Select` or
   `MultiSelect` searches them in the browser; a list of thousands (customers, products) needs a server-searched field,
   which roux does not have yet.
