@@ -32,6 +32,7 @@ const at = (path: string) => ({ "@path": path });
 
 const items: SurfaceJson = {
   id: "items",
+  data: {},
   components: [
     { id: "root", component: "Column", children: ["open", "filters", "table", "addForm", "supplier", "period"] },
     { id: "open", component: "Stat", label: "Open", value: at("/counts/open") },
@@ -114,6 +115,7 @@ const paged = (d: Ref<ItemsData>) => ({
 // The items, as cards: a query that fills no table may page however it likes.
 const cards: SurfaceJson = {
   id: "cards",
+  data: {},
   components: [
     { id: "root", component: "Column", children: ["filters", "list"] },
     { id: "filters", component: "Row", children: ["status"] },

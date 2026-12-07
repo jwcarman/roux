@@ -22,7 +22,10 @@ function edits(component: SurfaceComponent, draft: Port): boolean {
 }
 
 /** For each Dialog, the drafts its fields edit: each is copied again from its record when the Dialog opens. */
-export function draftsOfDialogs(surface: SurfaceJson, plans: Map<string, Port>): Map<string, Port[]> {
+export function draftsOfDialogs(
+  surface: Pick<SurfaceJson, "id" | "components">,
+  plans: Map<string, Port>,
+): Map<string, Port[]> {
   const byId = new Map(surface.components.map((c) => [c.id, c]));
   const dialogs = new Map<string, Port[]>();
   for (const dialog of surface.components.filter((c) => c.component === "Dialog")) {

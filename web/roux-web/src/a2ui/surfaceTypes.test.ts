@@ -29,12 +29,29 @@ import {
 } from "./builder";
 import { DRAWN } from "./testdata/drawnComponents";
 import type { CatalogDocument } from "@jwcarman/a2ui-surface-schema";
-import { surfaceTypes as typesOf, type SurfaceComponent, type SurfaceJson } from "./surfaceTypes";
+import { boundPaths, topOf, type ContractSchemas } from "./surfaceData";
+import {
+  surfaceTypes as surfaceTypesOf,
+  SurfaceRefusal,
+  type SurfaceComponent,
+  type SurfaceJson,
+} from "./surfaceTypes";
 import { rouxCatalog } from "./primitives";
 import { toA2ui } from "./translate";
 
+/** Roux The Day's contracts, as `go tool roux generate` writes them. */
+const CONTRACTS = JSON.parse(
+  readFileSync(new URL("./testdata/contract.gen.json", import.meta.url), "utf8"),
+) as ContractSchemas;
+/** A surface as a test writes it: without data, every top-level path is kept on the page, typed by its components. */
+type Drawn = Omit<SurfaceJson, "data"> & { data?: SurfaceJson["data"] };
+const localData = (components: SurfaceComponent[]): SurfaceJson["data"] =>
+  Object.fromEntries(boundPaths(components).map(({ path }) => [topOf(path), { local: true as const }]));
+/** The surface's types against a catalog document and Roux The Day's contracts. */
+const typesOf = (s: Drawn, catalog: CatalogDocument): string =>
+  surfaceTypesOf({ ...s, data: s.data ?? localData(s.components) }, catalog, CONTRACTS);
 /** The surface's types against a catalog of `defs`, as roux's own catalog document carries them. */
-const surfaceTypes = (s: SurfaceJson, defs: readonly ComponentDef[]): string =>
+const surfaceTypes = (s: Drawn, defs: readonly ComponentDef[]): string =>
   typesOf(s, toA2ui(defs, { catalogId: "test", version: "0" }).document as unknown as CatalogDocument);
 
 const at = (path: string) => ({ "@path": path });
@@ -50,7 +67,7 @@ const table = (id: string, columns: unknown[], rows = "/rows"): SurfaceComponent
 });
 const without = (component: SurfaceComponent, prop: string): SurfaceComponent =>
   Object.fromEntries(Object.entries(component).filter(([key]) => key !== prop)) as SurfaceComponent;
-const surface = (...components: SurfaceComponent[]): SurfaceJson => ({ id: "demo", components });
+const surface = (...components: SurfaceComponent[]): Drawn => ({ id: "demo", components });
 const types = (...components: SurfaceComponent[]) => surfaceTypes(surface(...components), DRAWN);
 const rowsOf = (columns: unknown[]) => types(column("root", ["t"]), table("t", columns));
 
@@ -777,7 +794,7 @@ describe("surfaceTypes", () => {
   });
 
   it("typesASurfaceDrawnWithTheRealCatalogEveryPathRequired", () => {
-    const surface: SurfaceJson = {
+    const surface: Drawn = {
       id: "demo",
       components: [
         { id: "root", component: "Column", children: ["form", "owed"] },
@@ -1239,6 +1256,29 @@ describe("surfaceTypes", () => {
     } as unknown as CatalogDocument;
     const linked = table("t", [{ header: "Name", field: "name", link: { to: "/x/$k", params: { k: "name" } } }]);
     expect(typesOf(surface(column("root", ["t"]), linked), edited)).toContain("      name: string;\n");
+  });
+
+  it("aSurfaceReportsEveryProblemAtOnceEachWithItsCodeAndPlace", () => {
+    const empty = { id: "t", component: "DataTable", rows: at("/rows"), emptyText: [{ if: true, then: "None" }] };
+    const nameless = { id: "s", component: "Stat", value: at("/n") };
+    let refusal: SurfaceRefusal | undefined;
+    try {
+      surfaceTypesOf(
+        { id: "demo", data: { rows: { local: true } }, components: [column("root", ["t", "s"]), empty, nameless] },
+        toA2ui(DRAWN, { catalogId: "test", version: "0" }).document as unknown as CatalogDocument,
+        CONTRACTS,
+      );
+    } catch (error) {
+      refusal = error as SurfaceRefusal;
+    }
+    expect(refusal).toBeInstanceOf(SurfaceRefusal);
+    expect(refusal?.problems.map(({ code, component, prop, path }) => ({ code, component, prop, path }))).toEqual(
+      expect.arrayContaining([
+        { code: "unnamedPath", component: "s", prop: "value", path: "/n" },
+        { code: "missingProp", component: "s", prop: "label", path: undefined },
+        { code: "noOtherwise", component: "t", prop: "emptyText", path: undefined },
+      ]),
+    );
   });
 
   it("everyProblemSurfaceSchemaFindsIsNamedOnItsOwnLine", () => {

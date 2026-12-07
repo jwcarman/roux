@@ -22,8 +22,10 @@ describe("surfaceTypes", () => {
       },
     }));
     const { surfaceTypes } = await import("./surfaceTypes");
-    const surface = { id: "x", components: [{ id: "root", component: "Column", children: [] }] };
+    const surface = { id: "x", data: {}, components: [{ id: "root", component: "Column", children: [] }] };
     const catalog = { components: { Column: { type: "object", properties: {} } } };
-    expect(() => surfaceTypes(surface, catalog as unknown as CatalogDocument)).toThrow("the library broke");
+    expect(() =>
+      surfaceTypes(surface, catalog as unknown as CatalogDocument, { version: 1, queries: {}, commands: {} }),
+    ).toThrow("the library broke");
   });
 });

@@ -24,6 +24,7 @@ function surface(...components: Record<string, unknown>[]): SurfaceJson {
   const fields = components.filter((c) => c.component !== "Button").map((c) => c.id as string);
   return {
     id: "test",
+    data: {},
     components: [
       { id: "root", component: "Column", children: ["form"] },
       { id: "form", component: "Form", child: "fields", submit: buttons[0], actions: buttons },
@@ -120,6 +121,7 @@ describe("fieldsOfSubmits", () => {
   it("leaves out a Form with no submit", () => {
     const loose: SurfaceJson = {
       id: "t",
+      data: {},
       components: [
         { id: "root", component: "Column", children: ["form"] },
         { id: "form", component: "Form", child: "title" },
@@ -175,6 +177,7 @@ describe("checkForms", () => {
   it("refuses a Form whose submit names no Button inside it, naming the Form", () => {
     const form = (submit?: string): SurfaceJson => ({
       id: "t",
+      data: {},
       components: [
         { id: "root", component: "Column", children: ["form", "outside"] },
         { id: "form", component: "Form", child: "title", ...(submit && { submit }) },

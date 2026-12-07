@@ -1,0 +1,177 @@
+// A surface's `data`: what fills each top-level path its components bind, so the surface can be checked against the
+// app's contracts before any binding, handler or build exists. The contracts arrive as contract.gen.json, which
+// `go tool roux generate` writes: the JSON Schema of each query's args and answer and each command's input.
+import type { JsonSchema } from "@jwcarman/a2ui-surface-schema";
+import type { SurfaceProblem } from "./surfaceProblem";
+import type { SurfaceComponent, SurfaceJson } from "./surfaceTypes";
+
+/**
+ * What fills one top-level path: a query's answer (a query or a lookup, as a binding's `query()` fills both), the
+ * args of the query under another key, a form a command sends, an edit copy of a lookup's record under another key,
+ * or page state kept on the page or in the URL.
+ */
+export type DataSource =
+  { query: string } | { argsOf: string } | { sends: string } | { draft: string } | { local: true } | { url: string };
+
+/** The app's contracts as contract.gen.json holds them. */
+export type ContractSchemas = {
+  version: 1;
+  queries: Record<string, { kind: "query" | "lookup"; args: JsonSchema; answer: JsonSchema }>;
+  commands: Record<string, { input: JsonSchema }>;
+};
+
+/** A path a component binds, with the prop that binds it. */
+export type BoundPath = { component: string; prop: string; path: string };
+
+const isObject = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null;
+
+/** Paths a formatString's text reads: `${/customers/pagination/totalElementCount}`. */
+const TEMPLATE_PATH = /\$\{(\/[^}]*)\}/g;
+
+/**
+ * Every path the components bind, in order: `{"@path"}` values anywhere in a prop (an event's context, a rule's `if`)
+ * and the paths in a formatString's text.
+ */
+export function boundPaths(components: readonly SurfaceComponent[]): BoundPath[] {
+  const found: BoundPath[] = [];
+  for (const { id, ...props } of components) {
+    for (const [prop, value] of Object.entries(props)) {
+      // The component's kind is a word, never a path.
+      if (prop === "component") continue;
+      const visit = (inner: unknown, template: boolean): void => {
+        if (typeof inner === "string") {
+          if (template)
+            for (const match of inner.matchAll(TEMPLATE_PATH)) found.push({ component: id, prop, path: match[1] });
+        } else if (Array.isArray(inner)) {
+          inner.forEach((item) => visit(item, template));
+        } else if (isObject(inner)) {
+          if (typeof inner["@path"] === "string") found.push({ component: id, prop, path: inner["@path"] });
+          else for (const nested of Object.values(inner)) visit(nested, template || inner["@call"] === "formatString");
+        }
+      };
+      visit(value, false);
+    }
+  }
+  return found;
+}
+
+/** The first segment of a path: the top-level key it reads. */
+export const topOf = (path: string): string => path.split("/").find(Boolean) ?? "";
+
+const KINDS: Record<string, (value: unknown) => boolean> = {
+  query: (value) => typeof value === "string" && value !== "",
+  argsOf: (value) => typeof value === "string" && value !== "",
+  sends: (value) => typeof value === "string" && value !== "",
+  draft: (value) => typeof value === "string" && value !== "",
+  local: (value) => value === true,
+  url: (value) => typeof value === "string" && value !== "",
+};
+
+/** A data entry as a source, or undefined when it is not exactly one of the six. */
+export function sourceOf(value: unknown): DataSource | undefined {
+  if (!isObject(value)) return undefined;
+  const keys = Object.keys(value);
+  if (keys.length !== 1 || !(keys[0] in KINDS) || !KINDS[keys[0]](value[keys[0]])) return undefined;
+  return value as DataSource;
+}
+
+const declared = (names: Record<string, unknown>): string => Object.keys(names).sort().join(", ");
+
+/**
+ * Every problem with a surface's data: missing, a source not one of the six, a query or command no contract declares,
+ * an `argsOf` or `draft` naming a key that is not what it needs, and each top-level path a component binds that data
+ * does not name (once per key, at the first binding of it).
+ */
+export function checkData(surface: SurfaceJson, contracts: ContractSchemas): SurfaceProblem[] {
+  const data: unknown = (surface as { data?: unknown }).data;
+  if (!isObject(data)) {
+    return [
+      {
+        code: "noData",
+        message:
+          `${surface.id} has no "data": name what fills each top-level path its components bind, e.g. ` +
+          `"data": {"customers": {"query": "customers"}}.`,
+      },
+    ];
+  }
+  const problems: SurfaceProblem[] = [];
+  const sources = new Map<string, DataSource>();
+  for (const [key, value] of Object.entries(data)) {
+    const source = sourceOf(value);
+    const where = `${surface.id}'s data "${key}"`;
+    if (source === undefined) {
+      problems.push({
+        code: "dataKind",
+        message:
+          `${where} is not a source: write one of {"query": "<name>"}, {"argsOf": "<key>"}, {"sends": "<command>"}, ` +
+          `{"draft": "<key>"}, {"local": true} or {"url": "<name>"}.`,
+      });
+      continue;
+    }
+    sources.set(key, source);
+    if ("query" in source && contracts.queries[source.query] === undefined) {
+      problems.push({
+        code: "unknownQuery",
+        message:
+          `${where} reads the query "${source.query}", which no contract declares: name one a feature's contract ` +
+          `file declares (${declared(contracts.queries)}), then run go tool roux generate.`,
+      });
+    }
+    if ("sends" in source && contracts.commands[source.sends] === undefined) {
+      problems.push({
+        code: "unknownCommand",
+        message:
+          `${where} is sent by the command "${source.sends}", which no contract declares: name one a feature's ` +
+          `contract file declares (${declared(contracts.commands)}), then run go tool roux generate.`,
+      });
+    }
+  }
+  for (const [key, source] of sources) {
+    const where = `${surface.id}'s data "${key}"`;
+    if ("argsOf" in source && !isQueryKey(sources, source.argsOf)) {
+      problems.push({
+        code: "argsOfNotQuery",
+        message:
+          `${where} is the args of "${source.argsOf}", which is not a {"query": ...} key of data: ` +
+          `name the key of the query these args are for.`,
+      });
+    }
+    if ("draft" in source && !isLookupKey(sources, source.draft, contracts)) {
+      problems.push({
+        code: "draftOfNotRecord",
+        message:
+          `${where} copies "${source.draft}", which is not a lookup's record: ` +
+          `a draft copies a {"query": ...} key whose query is a lookup.`,
+      });
+    }
+  }
+  const named = new Set(Object.keys(data));
+  for (const bound of boundPaths(surface.components)) {
+    const key = topOf(bound.path);
+    if (named.has(key)) continue;
+    named.add(key);
+    problems.push({
+      code: "unnamedPath",
+      ...bound,
+      path: `/${key}`,
+      message:
+        `${surface.id}'s ${bound.component} binds /${key}, which data does not name: add it to "data" ` +
+        `({"query": ...}, {"argsOf": ...} or {"sends": ...}), or bind a path it names.`,
+    });
+  }
+  return problems;
+}
+
+/** The query a key of data reads, or undefined when it is not a `query` key. */
+export function queryOf(sources: ReadonlyMap<string, DataSource>, key: string): string | undefined {
+  const source = sources.get(key);
+  return source !== undefined && "query" in source ? source.query : undefined;
+}
+
+const isQueryKey = (sources: ReadonlyMap<string, DataSource>, key: string): boolean =>
+  queryOf(sources, key) !== undefined;
+
+function isLookupKey(sources: ReadonlyMap<string, DataSource>, key: string, contracts: ContractSchemas): boolean {
+  const query = queryOf(sources, key);
+  return query !== undefined && contracts.queries[query]?.kind === "lookup";
+}

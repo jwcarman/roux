@@ -3,15 +3,20 @@ import { runSurfaceTypes, type SurfaceTypesIo } from "./surfaceTypesCli";
 
 const JSON_FILE = "src/items/items.surface.json";
 const GEN_FILE = "src/items/items.surface.gen.ts";
+const CONTRACTS_FILE = "src/contract.gen.json";
+const NO_CONTRACTS = JSON.stringify({ version: 1, queries: {}, commands: {} });
 const SURFACE = JSON.stringify({
   id: "items",
+  data: { n: { local: true } },
   components: [
     { id: "root", component: "Column", children: ["n"] },
     { id: "n", component: "Stat", label: "N", value: { "@path": "/n" } },
   ],
 });
 
-function setup(files: Record<string, string | undefined>) {
+/** The bin's files: an app's contracts (none, unless `files` names them) and `files`. */
+function setup(given: Record<string, string | undefined>) {
+  const files: Record<string, string | undefined> = { [CONTRACTS_FILE]: NO_CONTRACTS, ...given };
   const written: Record<string, string> = {};
   const out: string[] = [];
   const err: string[] = [];
@@ -37,6 +42,7 @@ describe("roux-surface-types", () => {
   it("reportsATemplateWhoseChildIsMissing", () => {
     const template = {
       id: "items",
+      data: {},
       components: [{ id: "root", component: "Column", children: { componentId: "row", path: "/people" } }],
     };
     const run = setup({ [JSON_FILE]: JSON.stringify(template) });
@@ -50,6 +56,7 @@ describe("roux-surface-types", () => {
   it("refusesAPropTheCatalogRefusesAsThePageWould", () => {
     const surface = {
       id: "items",
+      data: { q: { local: true } },
       components: [
         { id: "root", component: "Column", children: ["search"] },
         { id: "search", component: "TextField", label: "Search", type: "search", value: { "@path": "/q" } },
@@ -74,6 +81,7 @@ describe("roux-surface-types", () => {
     });
     const surface = {
       id: "items",
+      data: { q: { local: true }, site: { local: true } },
       components: [
         { id: "root", component: "Column", children: ["q", "site"] },
         field("q", "password"),
@@ -96,7 +104,13 @@ describe("roux-surface-types", () => {
       emptyText: 5,
       columns: [{ header: "Count", field: "count", format: "tally" }],
     };
-    const run = setup({ [JSON_FILE]: JSON.stringify({ id: "items", components: [table] }) });
+    const run = setup({
+      [JSON_FILE]: JSON.stringify({
+        id: "items",
+        data: { rows: { local: true }, args: { local: true } },
+        components: [table],
+      }),
+    });
     expect(runSurfaceTypes([JSON_FILE], run.io)).toBe(1);
     expect(run.err[0]).toContain(
       "list (DataTable) is not what the catalog allows: columns.0.format: Invalid enum value.",
@@ -141,7 +155,7 @@ describe("roux-surface-types", () => {
   });
 
   it("aSurfaceThatCannotBeTypedFailsNamingTheFile", () => {
-    const bad = JSON.stringify({ id: "items", components: [{ id: "g", component: "Grid" }] });
+    const bad = JSON.stringify({ id: "items", data: {}, components: [{ id: "g", component: "Grid" }] });
     const run = setup({ [JSON_FILE]: bad });
     expect(runSurfaceTypes([JSON_FILE], run.io)).toBe(1);
     expect(run.err).toEqual([
@@ -154,6 +168,14 @@ describe("roux-surface-types", () => {
     const run = setup({ [JSON_FILE]: "{" });
     expect(runSurfaceTypes([JSON_FILE], run.io)).toBe(1);
     expect(run.err[0]).toMatch(/^src\/items\/items\.surface\.json: /);
+  });
+
+  it("anAppWithoutItsContractsFileSaysToGenerateIt", () => {
+    const run = setup({ [JSON_FILE]: SURFACE, [CONTRACTS_FILE]: undefined });
+    expect(runSurfaceTypes([JSON_FILE], run.io)).toBe(1);
+    expect(run.err).toEqual([
+      "src/contract.gen.json is missing: run go tool roux generate (make generate), which writes it from the contracts.",
+    ]);
   });
 
   it("aMissingFileFailsNamingIt", () => {

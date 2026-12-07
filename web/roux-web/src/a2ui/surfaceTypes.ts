@@ -10,13 +10,17 @@ import {
   type JsonSchema,
   type Problem,
 } from "@jwcarman/a2ui-surface-schema";
+import { checkData, type ContractSchemas, type DataSource } from "./surfaceData";
+import { SurfaceRefusal, type SurfaceProblem } from "./surfaceProblem";
 import { declaration } from "./schemaTypes";
+
+export { SurfaceRefusal, type SurfaceProblem } from "./surfaceProblem";
 
 /** One component of a surface: its id, the catalog component it is, and that component's props. */
 export type SurfaceComponent = { id: string; component: string; [prop: string]: unknown };
 
-/** A surface's committed file (`<id>.surface.json`): its whole shape. */
-export type SurfaceJson = { id: string; components: SurfaceComponent[] };
+/** A surface's committed file (`<id>.surface.json`): its whole shape. `data` names what fills each top-level path. */
+export type SurfaceJson = { id: string; data: Record<string, DataSource>; components: SurfaceComponent[] };
 
 type ObjectSchema = JsonSchema & { properties: Record<string, JsonSchema>; required?: string[] };
 
@@ -183,11 +187,14 @@ function sentFields(component: SurfaceComponent): Set<string> {
   return fields;
 }
 
-/** Throws, naming each, the problems a2ui-surface-schema found. */
-function refuse(surface: SurfaceJson, problems: readonly Problem[]): never {
+/** The problems a2ui-surface-schema found, each named, with roux's hint where it has one. */
+function schemaProblems(surface: SurfaceJson, problems: readonly Problem[]): SurfaceProblem[] {
   const ifs = bareIfPaths(surface);
-  const said = problems.map((problem) => `${problem.code}: ${problem.message}${hintFor(problem, ifs)}`).join("\n");
-  throw new Error(`${surface.id} is not a surface roux can type:\n${said}`);
+  return problems.map((problem) => ({
+    code: problem.code,
+    ...(problem.path === undefined ? {} : { path: problem.path }),
+    message: `${problem.code}: ${problem.message}${hintFor(problem, ifs)}`,
+  }));
 }
 
 /**
@@ -211,20 +218,26 @@ function argsOf(component: SurfaceComponent): string {
   return `${bound?.split("/").find(Boolean) ?? component.id}Args`;
 }
 
-/** Throws, naming the prop, when a component lacks one its catalog schema requires. */
-function checkRequired(surface: SurfaceJson, catalog: CatalogDocument): void {
+/** Each prop a component lacks that its catalog schema requires, naming it. */
+function checkRequired(surface: SurfaceJson, catalog: CatalogDocument): SurfaceProblem[] {
+  const problems: SurfaceProblem[] = [];
   for (const component of surface.components) {
     const { required = [], properties } = (catalog.components[component.component] ?? {}) as Partial<ObjectSchema>;
     for (const name of required) {
       if (component[name] !== undefined) continue;
       // A bindable prop is one of A2UI's dynamic types (`common_types.json#/$defs/DynamicString`).
       const bindable = JSON.stringify(properties?.[name] ?? {}).includes("/$defs/Dynamic");
-      throw new Error(
-        `${component.id} has no ${name}, which a ${component.component} always needs` +
+      problems.push({
+        code: "missingProp",
+        component: component.id,
+        prop: name,
+        message:
+          `${component.id} has no ${name}, which a ${component.component} always needs` +
           (bindable ? `; bind it, e.g. "${name}": {"@path": "/${argsOf(component)}/${name}"}.` : "."),
-      );
+      });
     }
   }
+  return problems;
 }
 
 /** What a rule list's rule may hold: its condition and its value. */
@@ -264,51 +277,78 @@ function isText(then: unknown, catalog: CatalogDocument): boolean {
 }
 
 /**
- * Throws, naming the component, prop and rule (from 1), when a rule list is not `[{"if", "then"}, ..., {"then"}]`:
- * a rule with another key, a rule without `if` before the last (the rules after it could never apply), and for text,
- * a list with no otherwise or a `then` that is not text. A2UI's validation would let some of these through to draw
- * nothing.
+ * Each way a rule list is not `[{"if", "then"}, ..., {"then"}]`, naming the component, prop and rule (from 1): a rule
+ * with another key, a rule without `if` before the last (the rules after it could never apply), and for text, a list
+ * with no otherwise or a `then` that is not text. A2UI's validation would let some of these through to draw nothing.
  */
-function checkRules(surface: SurfaceJson, catalog: CatalogDocument): void {
+function checkRules(surface: SurfaceJson, catalog: CatalogDocument): SurfaceProblem[] {
+  const problems: SurfaceProblem[] = [];
   for (const component of surface.components) {
     const { properties = {} } = (catalog.components[component.component] ?? {}) as Partial<ObjectSchema>;
     for (const [name, value] of Object.entries(component)) {
       const list = ruleListOf(properties[name]);
       if (list === undefined || !Array.isArray(value)) continue;
-      const where = `${component.id}'s ${name}`;
-      if (value.length === 0) {
-        throw new Error(`${where} has no rules: write the value, or rules ending in {"then"} alone.`);
-      }
-      value.forEach((rule: unknown, index) => {
-        const said = `${where} rule ${index + 1}`;
-        if (!isObject(rule)) {
-          throw new Error(`${said} is not a rule: a rule is {"if", "then"}, and the last is {"then"} alone.`);
-        }
-        const extra = Object.keys(rule).find((key) => !RULE_KEYS.has(key));
-        if (extra !== undefined) {
-          throw new Error(`${said} has "${extra}": a rule is {"if", "then"}, and the last is {"then"} alone.`);
-        }
-        if (rule.if !== undefined && !isCondition(rule.if)) {
-          throw new Error(
-            `${said}'s if is not a yes-or-no: write true, false, {"@path": "/..."} or a call such as {"@call": "required", ...}.`,
-          );
-        }
-        const last = index === value.length - 1;
-        if (!last && rule.if === undefined) {
-          throw new Error(
-            `${said} has no "if", so the rules after it never apply: only the last rule is {"then"} alone.`,
-          );
-        }
-        if (list.text && !isText(rule.then, catalog)) {
-          throw new Error(`${said}'s then is not text: write text, a path to text, or a formatString call.`);
-        }
-      });
-      const final: unknown = value.at(-1);
-      if (list.text && isObject(final) && final.if !== undefined) {
-        throw new Error(`${where} needs a last rule with only a "then": the text shown when no "if" matches.`);
-      }
+      const said = (code: string, message: string): void => {
+        problems.push({ code, component: component.id, prop: name, message: `${component.id}'s ${name}${message}` });
+      };
+      checkRuleList(value, list.text, catalog, said);
     }
   }
+  return problems;
+}
+
+/** One rule list's problems, each said with its code and the message after "<component>'s <prop>". */
+function checkRuleList(
+  rules: unknown[],
+  text: boolean,
+  catalog: CatalogDocument,
+  said: (code: string, message: string) => void,
+): void {
+  if (rules.length === 0) {
+    said("noRules", ` has no rules: write the value, or rules ending in {"then"} alone.`);
+    return;
+  }
+  rules.forEach((rule: unknown, index) => {
+    const which = ` rule ${index + 1}`;
+    const problem = ruleProblem(rule, index === rules.length - 1, text, catalog);
+    if (problem !== undefined) said(problem.code, which + problem.message);
+  });
+  const final: unknown = rules.at(-1);
+  if (text && isObject(final) && final.if !== undefined) {
+    said("noOtherwise", ` needs a last rule with only a "then": the text shown when no "if" matches.`);
+  }
+}
+
+/** What is wrong with one rule, or undefined: its first problem, since the rest follow from it. */
+function ruleProblem(
+  rule: unknown,
+  last: boolean,
+  text: boolean,
+  catalog: CatalogDocument,
+): { code: string; message: string } | undefined {
+  if (!isObject(rule)) {
+    return { code: "notARule", message: ` is not a rule: a rule is {"if", "then"}, and the last is {"then"} alone.` };
+  }
+  const extra = Object.keys(rule).find((key) => !RULE_KEYS.has(key));
+  if (extra !== undefined) {
+    return { code: "ruleKey", message: ` has "${extra}": a rule is {"if", "then"}, and the last is {"then"} alone.` };
+  }
+  if (rule.if !== undefined && !isCondition(rule.if)) {
+    return {
+      code: "ruleIf",
+      message: `'s if is not a yes-or-no: write true, false, {"@path": "/..."} or a call such as {"@call": "required", ...}.`,
+    };
+  }
+  if (!last && rule.if === undefined) {
+    return {
+      code: "earlyOtherwise",
+      message: ` has no "if", so the rules after it never apply: only the last rule is {"then"} alone.`,
+    };
+  }
+  if (text && !isText(rule.then, catalog)) {
+    return { code: "ruleThen", message: `'s then is not text: write text, a path to text, or a formatString call.` };
+  }
+  return undefined;
 }
 
 /** Every path a rule list's `if` binds directly: one that is text is never true, and wants `required`. */
@@ -327,21 +367,26 @@ function bareIfPaths(surface: SurfaceJson): Set<string | undefined> {
 }
 
 /** The TypeScript an app's binding of the surface must satisfy: its data, by top-level path, and its events' contexts. */
-export function surfaceTypes(surface: SurfaceJson, catalog: CatalogDocument): string {
+export function surfaceTypes(surface: SurfaceJson, catalog: CatalogDocument, contracts: ContractSchemas): string {
   if (!/^[A-Za-z][A-Za-z0-9]*$/.test(surface.id)) {
-    throw new Error(`Surface id "${surface.id}" must be letters and digits, starting with a letter.`);
+    const message = `Surface id "${surface.id}" must be letters and digits, starting with a letter.`;
+    throw new SurfaceRefusal(surface.id, [{ code: "surfaceId", message }]);
   }
-  checkRequired(surface, catalog);
-  checkRules(surface, catalog);
+  const problems = [
+    ...checkData(surface, contracts),
+    ...checkRequired(surface, catalog),
+    ...checkRules(surface, catalog),
+  ];
   let derived: ReturnType<typeof surfaceSchema>;
   try {
     derived = surfaceSchema(catalog, surface.components);
   } catch (error) {
-    if (error instanceof SurfaceSchemaError) refuse(surface, error.problems);
-    throw error;
+    if (!(error instanceof SurfaceSchemaError)) throw error;
+    throw new SurfaceRefusal(surface.id, [...problems, ...schemaProblems(surface, error.problems)]);
   }
   const data = derived.populate;
-  const typed = typeUnresolved(surface, data, derived.unresolved);
+  const typed = typeUnresolved(surface, data, derived.unresolved, problems);
+  if (problems.length > 0) throw new SurfaceRefusal(surface.id, problems);
   requireAll(data);
   narrowSent(surface.components, data);
   const events = derived.events as Record<string, ObjectSchema>;
@@ -356,6 +401,7 @@ function typeUnresolved(
   surface: SurfaceJson,
   data: JsonSchema,
   unresolved: Iterable<string>,
+  problems: SurfaceProblem[],
 ): Map<string | undefined, JsonSchema> {
   const binders = bindersOf(surface.components);
   // By path; a value bound to no path is under undefined, which nothing sets.
@@ -364,11 +410,16 @@ function typeUnresolved(
     const type = rouxTypeOf(path, data);
     if (type === undefined) {
       const by = binders.get(path);
-      throw new Error(
-        `${surface.id}: ${path} has no type: nothing on the surface shows or edits it` +
+      problems.push({
+        code: "untypedPath",
+        path,
+        ...(by === undefined ? {} : { component: by }),
+        message:
+          `${surface.id}: ${path} has no type: nothing on the surface shows or edits it` +
           (by === undefined ? "" : ` (bound by ${by})`) +
           "; bind it to a path a component uses.",
-      );
+      });
+      continue;
     }
     setAt(data, path.split("/").filter(Boolean), type);
     typed.set(path, type);
@@ -408,9 +459,8 @@ function typeRowActions(surface: SurfaceJson, data: JsonSchema, events: Record<s
     };
     const earlier = events[action.event] as ObjectSchema | undefined;
     if (earlier !== undefined && JSON.stringify(earlier) !== JSON.stringify(context)) {
-      throw new Error(
-        `${action.event} is sent with different contexts in different places; give each its own event name.`,
-      );
+      const message = `${action.event} is sent with different contexts in different places; give each its own event name.`;
+      throw new SurfaceRefusal(surface.id, [{ code: "eventContexts", message }]);
     }
     events[action.event] = context;
   }

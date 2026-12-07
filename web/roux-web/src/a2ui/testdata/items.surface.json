@@ -1,5 +1,11 @@
 {
   "id": "items",
+  "data": {
+    "items": { "query": "items" },
+    "itemsArgs": { "argsOf": "items" },
+    "counts": { "query": "itemCounts" },
+    "draft": { "sends": "addItem" }
+  },
   "components": [
     { "id": "root", "component": "Column", "children": ["title", "counts", "filters", "table", "addCard"] },
     { "id": "title", "component": "Heading", "text": "Items", "size": "xl" },

@@ -2,6 +2,7 @@
 // (`bin/roux-surface-types.mjs`) only supplies the real file system and the process's arguments and exit code.
 import type { CatalogDocument } from "@jwcarman/a2ui-surface-schema";
 import { rouxCatalog } from "./primitives";
+import type { ContractSchemas } from "./surfaceData";
 import { surfaceTypes, type SurfaceJson } from "./surfaceTypes";
 
 /**
@@ -18,6 +19,8 @@ export interface SurfaceTypesIo {
 
 const SURFACE_SUFFIX = ".surface.json";
 const SOURCES = "src";
+/** The app's contracts, as `go tool roux generate` writes them. */
+const CONTRACTS = `${SOURCES}/contract.gen.json`;
 
 /**
  * Writes `<id>.surface.gen.ts` beside each `<id>.surface.json` given, or, given none, beside every one under `src/`
@@ -39,10 +42,15 @@ export function runSurfaceTypes(args: readonly string[], io: SurfaceTypesIo): nu
     io.log(`no surfaces under ${SOURCES}/ yet: nothing to type`);
     return 0;
   }
+  const contracts = io.read(CONTRACTS);
+  if (contracts === undefined) {
+    io.error(`${CONTRACTS} is missing: run go tool roux generate (make generate), which writes it from the contracts.`);
+    return 1;
+  }
   let failed = false;
   for (const file of files) {
     try {
-      failed = !generate(file, check, io) || failed;
+      failed = !generate(file, check, JSON.parse(contracts) as ContractSchemas, io) || failed;
     } catch (error) {
       io.error(`${file}: ${(error as Error).message}`);
       failed = true;
@@ -52,7 +60,7 @@ export function runSurfaceTypes(args: readonly string[], io: SurfaceTypesIo): nu
 }
 
 /** Returns false when `--check` finds the file stale; throws when the surface cannot be typed. */
-function generate(file: string, check: boolean, io: SurfaceTypesIo): boolean {
+function generate(file: string, check: boolean, contracts: ContractSchemas, io: SurfaceTypesIo): boolean {
   if (!file.endsWith(SURFACE_SUFFIX)) throw new Error("not a surface file; name it <id>.surface.json.");
   const source = io.read(file);
   if (source === undefined) {
@@ -66,7 +74,7 @@ function generate(file: string, check: boolean, io: SurfaceTypesIo): boolean {
   const generated = `${file.slice(0, -SURFACE_SUFFIX.length)}.surface.gen.ts`;
   const surface = JSON.parse(source) as SurfaceJson;
   checkProps(surface);
-  const text = surfaceTypes(surface, rouxCatalog.document as unknown as CatalogDocument);
+  const text = surfaceTypes(surface, rouxCatalog.document as unknown as CatalogDocument, contracts);
   if (check) {
     if (io.read(generated) === text) return true;
     io.error(`${generated} is stale; run roux-surface-types ${file}`);

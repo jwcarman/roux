@@ -10,6 +10,7 @@ const field = (id: string, component: string) => ({ id, component, label: id, va
 /** A Schedule dialog whose Form edits a job's draft, and a Form in another Dialog editing nothing drafted. */
 const surface: SurfaceJson = {
   id: "job",
+  data: {},
   components: [
     { id: "root", component: "Column", children: ["scheduling", "other"] },
     { id: "scheduling", component: "Dialog", label: "Schedule", title: "Schedule", children: ["form"] },

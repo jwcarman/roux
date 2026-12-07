@@ -26,6 +26,7 @@ const ROWS = [
 
 const week = (extra: Record<string, unknown> = {}): SurfaceJson => ({
   id: "week",
+  data: {},
   components: [
     { id: "root", component: "Column", children: ["calendar", "add"] },
     {
@@ -332,6 +333,7 @@ describe("a Calendar beside other queries", () => {
     server.use(http.get("/api/queries/counts", () => HttpResponse.json({ open: 2, overdue: 0, today: 0 })));
     const surface: SurfaceJson = {
       id: "week",
+      data: {},
       components: [...week().components, { id: "open", component: "Text", text: at("/counts/open") }],
     };
     const bound = surfaces<Queries, Commands>(contract).bind<WeekData & { counts: { open: number } }, WeekEvents>(
@@ -369,6 +371,7 @@ describe("a URL's values, as text", () => {
   });
   const choices: SurfaceJson = {
     id: "choices",
+    data: {},
     components: [
       { id: "root", component: "Column", children: ["n", "flag", "shape"] },
       chips("n", ["1", "2"]),

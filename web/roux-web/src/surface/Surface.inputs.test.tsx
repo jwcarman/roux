@@ -47,6 +47,7 @@ const SENDS = {
 function contactSurface(inDialog: boolean): SurfaceJson {
   return {
     id: "contacts",
+    data: {},
     components: [
       { id: "root", component: "Column", children: [inDialog ? "adding" : "form"] },
       { id: "adding", component: "Dialog", label: "New contact", title: "Add a contact", children: ["form"] },
@@ -108,6 +109,7 @@ describe("a2ui-chakra's inputs in a surface", () => {
     setOrganization(testOrganization({ timeZone: "Asia/Tokyo", currency: null, fractionDigits: null }));
     const plain: SurfaceJson = {
       id: "contacts",
+      data: {},
       components: [{ id: "root", component: "TextField", label: "Email", value: at("/draft/email") }],
     };
     renderWithProviders(<Surface surface={plain} binding={binding({ email: "a@b.co" })} />);

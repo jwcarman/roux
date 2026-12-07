@@ -44,6 +44,7 @@ const editFields = { id: "editFields", component: "Column", children: ["title", 
 /** An item's page: its title, and an Edit dialog whose Form edits a draft of it. */
 const inADialog: SurfaceJson = {
   id: "item",
+  data: {},
   components: [
     { id: "root", component: "Column", children: ["heading", "editing"] },
     { id: "heading", component: "Text", text: at("/item/title") },
@@ -57,6 +58,7 @@ const inADialog: SurfaceJson = {
 /** The same Form on the page itself, not in a Dialog. */
 const onThePage: SurfaceJson = {
   id: "item",
+  data: {},
   components: [
     { id: "root", component: "Column", children: ["heading", "editForm"] },
     { id: "heading", component: "Text", text: at("/item/title") },

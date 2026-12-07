@@ -93,7 +93,7 @@ export class FormRules {
 }
 
 /** Each field of a Form whose submit is bound to a command takes the rule of the input its path is sent as. */
-export function formRulesOf(surface: SurfaceJson, wiring: Wiring): FormRules {
+export function formRulesOf(surface: Pick<SurfaceJson, "id" | "components">, wiring: Wiring): FormRules {
   const rules = new Map<string, z.core.$ZodType>();
   for (const [event, fields] of fieldsOfSubmits(surface)) {
     const wired = wiring.events[event];

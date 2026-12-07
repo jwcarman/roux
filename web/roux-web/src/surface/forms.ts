@@ -116,7 +116,7 @@ function submitOf(button: SurfaceComponent): FormSubmit {
 }
 
 /** Each Form of `surface`, with its submit (the Button its `submit` names, when it is inside it) and its fields. */
-export function formsOf(surface: SurfaceJson): FormPlan[] {
+export function formsOf(surface: Pick<SurfaceJson, "id" | "components">): FormPlan[] {
   const byId = new Map(surface.components.map((c) => [c.id, c]));
   return surface.components
     .filter((c) => c.component === "Form")
@@ -131,7 +131,7 @@ export function formsOf(surface: SurfaceJson): FormPlan[] {
 }
 
 /** For each Form's submit event: each input it sends from a field, and that field's path (input → path). */
-export function fieldsOfSubmits(surface: SurfaceJson): Map<string, Map<string, string>> {
+export function fieldsOfSubmits(surface: Pick<SurfaceJson, "id" | "components">): Map<string, Map<string, string>> {
   const bySubmit = new Map<string, Map<string, string>>();
   for (const form of formsOf(surface)) {
     if (form.submit === undefined) continue;
@@ -163,7 +163,7 @@ function builtKeys(
 }
 
 /** Refuses, naming the fix, a surface whose Forms don't line up with their commands' input (see the file's header). */
-export function checkForms(surface: SurfaceJson, wiring: Wiring): void {
+export function checkForms(surface: Pick<SurfaceJson, "id" | "components">, wiring: Wiring): void {
   for (const c of surface.components) {
     const gone = isField(c.component) ? GONE.find((prop) => prop in c) : undefined;
     if (gone !== undefined) {
