@@ -6,6 +6,8 @@ All notable changes to this project are documented in this file. The format foll
 
 ## [Unreleased]
 
+## [0.21.1] - 2026-12-07
+
 ### Fixed
 
 - `go tool roux new surface` refused a kept list surface whose `data` names more than the list's query, its args and
@@ -1438,7 +1440,8 @@ First release: the contracts every roux application shares, on both the Java and
 - Java 25 and Spring Boot 4.1.
 - React, Chakra UI and the TanStack libraries are peer dependencies of `@jwcarman/roux-web`.
 
-[Unreleased]: https://github.com/jwcarman/roux/compare/v0.21.0...HEAD
+[Unreleased]: https://github.com/jwcarman/roux/compare/v0.21.1...HEAD
+[0.21.1]: https://github.com/jwcarman/roux/releases/tag/v0.21.1
 [0.21.0]: https://github.com/jwcarman/roux/releases/tag/v0.21.0
 [0.20.1]: https://github.com/jwcarman/roux/releases/tag/v0.20.1
 [0.20.0]: https://github.com/jwcarman/roux/releases/tag/v0.20.0

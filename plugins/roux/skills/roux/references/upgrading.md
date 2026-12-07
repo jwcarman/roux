@@ -8,6 +8,7 @@ first.
 
 - Rules — one release at a time
 - Steps — packages, template, check
+- 0.21.0 to 0.21.1
 - 0.20.0 to 0.21.0
 - 0.19.0 to 0.20.0
 - 0.18.0 to 0.19.0
@@ -51,6 +52,15 @@ first.
 3. The release's section below.
 4. Run the skill's `scripts/check.sh` until `check: ok`; then `make dev` starts and answers at
    <http://localhost:5173>.
+
+## 0.21.0 to 0.21.1
+
+- Packages: `go get github.com/jwcarman/roux@v0.21.1 && go mod tidy`; in `frontend/`
+  `npm install @jwcarman/roux-web@0.21.1`. Nothing else changes.
+- `go tool roux new surface` binds a kept list surface's other `data` keys (lookup, `local`, `url`)
+  instead of refusing them.
+- A route test from before 0.21.1 that types a phone into an add form fails: expect
+  `"+16145550100"` in the command's body, as the field sends it.
 
 ## 0.20.0 to 0.21.0
 

@@ -82,6 +82,22 @@ Upgrade one release at a time, oldest first: each section assumes the one before
 | --- | --- |
 | `frontend/src/routes/_signedIn/-appearance.test.tsx` | The theme in its fixture adds `depth: "flat"`. |
 
+## 0.21.0 to 0.21.1
+
+`go tool roux new surface` binds every key a kept list surface's `data` names (a lookup, a
+`{"local": true}` key, a `{"url"}` key) instead of refusing it, and its route test expects a phone
+sent as `+1` and the digits. roux-web takes a surface JSON with a `{"local": true}` key.
+
+**The packages.** Raise both; nothing else changes:
+
+```bash
+go get github.com/jwcarman/roux@v0.21.1 && go mod tidy
+(cd frontend && npm install @jwcarman/roux-web@0.21.1)
+```
+
+**A route test written before 0.21.1 for an add form with a phone.** It expects the phone as typed
+and fails: expect `"+16145550100"` (what the field sends) in the command's body.
+
 ## 0.20.0 to 0.21.0
 
 `go tool roux check` and `go tool roux requires` report contracts that don't load as findings, and
