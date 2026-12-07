@@ -6,6 +6,8 @@
 // the contracts and the route tree, and every surface under frontend/src against the catalog and
 // the contracts (through the front end's roux-surface-types), and reports the roles, permissions
 // and pages; --json for tools.
+// `go tool roux requires [--json]` checks every surface on its own terms and reports what the
+// surfaces require of the contracts: the designer's verdict and the contract's to-do list.
 // `go tool roux new surface` writes a page from the contracts (a list, or one record's page): its
 // surface, binding, route and the route's test, once; the app's own code from then on.
 package main
@@ -39,17 +41,24 @@ func main() {
 const usage = `usage:
   roux generate [-check]                                         write the code the contract files and app.json make (-check: only say what is stale)
   roux check [--json]                                            check app.json and every surface, and report the roles, permissions and pages (--json: version 2, for tools)
+  roux requires [--json]                                         check every surface on its own terms, and say what they require of the contracts (--json: for tools)
   roux new surface <route> --query <query> [--command <command>]   a list page: /labels
   roux new surface <route> --lookup <lookup> [--command <command>] a record's page: /labels/$labelId`
 
 // run is the command, from dir: 0 when done, 1 when a contract or a page is refused or something is
 // stale, 2 for a command it doesn't know.
 func run(args []string, dir string, stdout, stderr io.Writer) int {
-	return runWith(args, dir, stdout, stderr, scaffold.Prettier, checkSurfaces)
+	return runWith(args, dir, stdout, stderr, scaffold.Prettier, frontEnd{check: checkSurfaces, require: requireSurfaces})
+}
+
+// frontEnd is what reads the front end's surfaces: for roux check, and for roux requires.
+type frontEnd struct {
+	check   SurfaceChecker
+	require SurfaceRequirer
 }
 
 // runWith is run with the formatter a new page's files go through and what checks the surfaces.
-func runWith(args []string, dir string, stdout, stderr io.Writer, format scaffold.Formatter, surfaces SurfaceChecker) int {
+func runWith(args []string, dir string, stdout, stderr io.Writer, format scaffold.Formatter, fe frontEnd) int {
 	if len(args) >= 2 && args[0] == "new" && args[1] == "surface" {
 		return newSurface(args[2:], dir, stdout, stderr, format)
 	}
@@ -58,7 +67,14 @@ func runWith(args []string, dir string, stdout, stderr io.Writer, format scaffol
 			_, _ = fmt.Fprintln(stderr, usage)
 			return 2
 		}
-		return check(len(args) == 2, dir, stdout, stderr, surfaces)
+		return check(len(args) == 2, dir, stdout, stderr, fe.check)
+	}
+	if len(args) >= 1 && args[0] == "requires" {
+		if len(args) > 2 || (len(args) == 2 && args[1] != "--json") {
+			_, _ = fmt.Fprintln(stderr, usage)
+			return 2
+		}
+		return requires(len(args) == 2, dir, stdout, stderr, fe.require)
 	}
 	return generate(args, dir, stdout, stderr)
 }
@@ -158,30 +174,44 @@ var surfaceTypesBin = filepath.Join("node_modules", ".bin", "roux-surface-types"
 // checkSurfaces runs the front end's roux-surface-types --json, which checks each surface against
 // the catalog and the contracts (the catalog is defined in TypeScript, so it is checked there).
 func checkSurfaces(frontend string) ([]appfile.Finding, error) {
+	var report struct {
+		Findings []appfile.Finding `json:"findings"`
+	}
+	if f := frontendReport(frontend, "--json", &report); f != nil {
+		return []appfile.Finding{*f}, nil
+	}
+	return inFrontend(report.Findings), nil
+}
+
+// frontendReport runs the front end's roux-surface-types with flag and reads its report into
+// report; a front end without roux-web, or one that can't report, is the finding saying so.
+func frontendReport(frontend, flag string, report any) *appfile.Finding {
 	bin := filepath.Join(frontend, surfaceTypesBin)
 	if _, err := os.Stat(bin); err != nil {
-		return []appfile.Finding{{File: "frontend", Code: "noRouxWeb",
-			Message: "frontend has no roux-web installed, so its surfaces were not checked: run npm ci in frontend, then go tool roux check again"}}, nil
+		return &appfile.Finding{File: "frontend", Code: "noRouxWeb",
+			Message: "frontend has no roux-web installed, so its surfaces were not checked: run npm ci in frontend, then go tool roux check again"}
 	}
-	cmd := exec.Command(bin, "--json")
+	cmd := exec.Command(bin, flag)
 	cmd.Dir = frontend
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &stdout, &stderr
 	runErr := cmd.Run()
-	var report struct {
-		Findings []appfile.Finding `json:"findings"`
-	}
-	if err := json.Unmarshal(stdout.Bytes(), &report); err != nil {
-		// An older roux-web (or no node) prints no report: a finding, so app.json's still print.
+	if err := json.Unmarshal(stdout.Bytes(), report); err != nil {
+		// An older roux-web (or no node) prints no report: a finding, so the rest still prints.
 		said := strings.TrimSpace(stdout.String() + stderr.String())
-		return []appfile.Finding{{File: "frontend", Code: "surfaceCheckFailed",
+		return &appfile.Finding{File: "frontend", Code: "surfaceCheckFailed",
 			Message: fmt.Sprintf("frontend's roux-surface-types did not report on the surfaces (%v: %s): "+
-				"install the roux-web that matches this roux (npm ci in frontend), then go tool roux check again", runErr, said)}}, nil
+				"install the roux-web that matches this roux (npm ci in frontend), then go tool roux check again", runErr, said)}
 	}
-	for i := range report.Findings {
-		report.Findings[i].File = filepath.ToSlash(filepath.Join("frontend", report.Findings[i].File))
+	return nil
+}
+
+// inFrontend is findings with each file named from the module root.
+func inFrontend(findings []appfile.Finding) []appfile.Finding {
+	for i := range findings {
+		findings[i].File = filepath.ToSlash(filepath.Join("frontend", findings[i].File))
 	}
-	return report.Findings, nil
+	return findings
 }
 
 // check is roux check [--json]: 1 when the app has a finding (or cannot be read), else 0. The

@@ -126,7 +126,7 @@ func TestNewSurfaceWritesAListPageAndSaysWhatIsNext(t *testing.T) {
 	root := labelsModule(t)
 	var out, errs bytes.Buffer
 	args := []string{"new", "surface", "/labels", "--query", "labels", "--command", "addLabel"}
-	if code := runWith(args, root, &out, &errs, noFormat, noSurfaces); code != 0 {
+	if code := runWith(args, root, &out, &errs, noFormat, frontEnd{check: noSurfaces}); code != 0 {
 		t.Fatalf("exit %d: %s", code, errs.String())
 	}
 	for _, want := range []string{
@@ -148,7 +148,7 @@ func TestNewSurfaceWritesAListPageAndSaysWhatIsNext(t *testing.T) {
 	// Scaffolding the list again (its files kept) leaves the sidebar as it is and says so.
 	out.Reset()
 	errs.Reset()
-	if code := runWith(args, root, &out, &errs, noFormat, noSurfaces); code != 1 || !strings.Contains(errs.String(), "already exists") {
+	if code := runWith(args, root, &out, &errs, noFormat, frontEnd{check: noSurfaces}); code != 1 || !strings.Contains(errs.String(), "already exists") {
 		t.Fatalf("again: exit %d: %s", code, errs.String())
 	}
 }
@@ -167,7 +167,7 @@ func TestNewSurfaceKeepsASurfaceThatExistsAndWritesTheRestFromIt(t *testing.T) {
 		t.Fatal(err)
 	}
 	var out, errs bytes.Buffer
-	if code := runWith([]string{"new", "surface", "/labels", "--query", "labels"}, root, &out, &errs, noFormat, noSurfaces); code != 0 {
+	if code := runWith([]string{"new", "surface", "/labels", "--query", "labels"}, root, &out, &errs, noFormat, frontEnd{check: noSurfaces}); code != 0 {
 		t.Fatalf("exit %d: %s", code, errs.String())
 	}
 	if !strings.Contains(out.String(), "kept frontend/src/labels/labels.surface.json: the rest is written from it") ||
@@ -185,7 +185,7 @@ func TestNewSurfaceKeepsASurfaceThatExistsAndWritesTheRestFromIt(t *testing.T) {
 func TestNewSurfaceRefusesNamingTheFix(t *testing.T) {
 	var out, errs bytes.Buffer
 	args := []string{"new", "surface", "/labels", "--query", "lables"}
-	if code := runWith(args, labelsModule(t), &out, &errs, noFormat, noSurfaces); code != 1 {
+	if code := runWith(args, labelsModule(t), &out, &errs, noFormat, frontEnd{check: noSurfaces}); code != 1 {
 		t.Fatalf("exit %d", code)
 	}
 	if !strings.Contains(errs.String(), "no query named lables: the queries are labels") {
@@ -201,7 +201,7 @@ func TestNewSurfaceUsage(t *testing.T) {
 		{"new", "surface", "/labels", "--query", "labels", "extra"},
 	} {
 		var out, errs bytes.Buffer
-		if code := runWith(args, labelsModule(t), &out, &errs, noFormat, noSurfaces); code != 2 {
+		if code := runWith(args, labelsModule(t), &out, &errs, noFormat, frontEnd{check: noSurfaces}); code != 2 {
 			t.Errorf("%v: exit %d", args, code)
 		}
 		if !strings.Contains(errs.String(), "roux new surface <route> --query <query> [--command <command>]") {
@@ -250,7 +250,7 @@ func generatedApp(t *testing.T, appJSON string) string {
 func checked(t *testing.T, root string, surfaces SurfaceChecker, args ...string) (int, string) {
 	t.Helper()
 	var out, errs bytes.Buffer
-	code := runWith(append([]string{"check"}, args...), root, &out, &errs, noFormat, surfaces)
+	code := runWith(append([]string{"check"}, args...), root, &out, &errs, noFormat, frontEnd{check: surfaces})
 	return code, out.String() + errs.String()
 }
 
