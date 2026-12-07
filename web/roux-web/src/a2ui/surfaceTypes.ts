@@ -61,6 +61,9 @@ function allSent(events: Record<string, ObjectSchema>): void {
  */
 function rouxTypeOf(path: string, data: JsonSchema): JsonSchema | undefined {
   const keys = path.split("/").filter(Boolean);
+  // A route param is typed by the data block (text) before a component could type it.
+  const typed = schemaAt(data, keys);
+  if (typed?.type !== undefined) return typed;
   if (keys.at(-1) === "version" && isRecord(schemaAt(data, keys.slice(0, -1)))) return { type: "number" };
   if (path.includes("/*/")) return { type: "string" };
   return undefined;

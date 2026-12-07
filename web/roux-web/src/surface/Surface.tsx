@@ -20,7 +20,7 @@ import { useConfirm } from "../feedback/ConfirmProvider";
 import { ErrorMessage } from "../feedback/ErrorMessage";
 import { notify } from "../feedback/notify";
 import { fetchRange } from "./allPages";
-import { argsOfSource, PAGE_ARGS, sourceOf } from "../a2ui/surfaceData";
+import { argsOfSource, sourceOf } from "../a2ui/surfaceData";
 import { wiringOf, type Arg, type Binding, type CommandWiring, type Port, type UrlPath, type Wiring } from "./bind";
 import { surfaceComponents } from "./components";
 import { copyOf, draftPlans, draftsOfDialogs } from "./drafts";
@@ -204,8 +204,7 @@ const refOf = (path: string): string => `d${path.replaceAll("/", ".")}`;
 
 /**
  * Throws, naming the fix, when a binding's query args are not what the surface's data declares: each declared arg
- * must read its declared path, and every other arg must be a page's (a table's paging, search). A key the data block
- * names as no query is not checked here (checkData refuses a bound one).
+ * must read its declared path. Its other args (a filter under its args key, a calendar's range) are the binding's.
  */
 function checkArgs(surface: SurfaceJson, wiring: Wiring): void {
   const data: Record<string, unknown> = surface.data;
@@ -224,14 +223,6 @@ function checkArgs(surface: SurfaceJson, wiring: Wiring): void {
       throw new Error(
         `The ${port.query} query's arg "${arg}" ${read}, but the surface's data declares ${path} for it: pass ` +
           `${arg}: ${refOf(path)} in the binding's query("${port.query}", ...).`,
-      );
-    }
-    for (const arg of Object.keys(port.args)) {
-      if (arg in declared || PAGE_ARGS.includes(arg)) continue;
-      throw new Error(
-        `The binding passes the arg "${arg}" to the ${port.query} query under "${named}", which the surface's data ` +
-          `doesn't declare: declare it there ("${named}": {"query": "${port.query}", "args": {"${arg}": "/<path>"}}), ` +
-          `or drop it from the binding.`,
       );
     }
   }

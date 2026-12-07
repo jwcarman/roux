@@ -1198,25 +1198,6 @@ describe("Surface", () => {
       }));
       expect(() => renderWithProviders(<Surface surface={kept} binding={binding} />)).not.toThrow();
     });
-
-    it("aBindingArgTheSurfaceDoesNotDeclareIsRefused", () => {
-      const undeclared: SurfaceJson = { ...items, data: { items: { query: "items" } } };
-      const binding = bind<Shaped<ItemsData, ItemsEvents>>(({ d, query, local, none }) => ({
-        data: {
-          counts: query("counts"),
-          items: query("items", { ...paged(d), status: "open" }),
-          itemsArgs: local({ search: "", status: "open", pageIndex: 0, sortBy: "", sortDirection: "" }),
-          draft: local(emptyDraft),
-          errors: local(noErrors),
-        },
-        events: { addItem: none(), saveSupplier: none() },
-      }));
-      expect(() => renderWithProviders(<Surface surface={undeclared} binding={binding} />)).toThrow(
-        'The binding passes the arg "status" to the items query under "items", which the surface\'s data doesn\'t ' +
-          'declare: declare it there ("items": {"query": "items", "args": {"status": "/<path>"}}), or drop it from ' +
-          "the binding.",
-      );
-    });
   });
 
   describe("navigation", () => {

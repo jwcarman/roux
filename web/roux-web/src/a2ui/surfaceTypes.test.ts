@@ -1770,6 +1770,25 @@ describe("a surface's data from its contract", () => {
     expect(out).toContain('    item: { query: "item" };\n    itemId: { param: "itemId" };\n');
   });
 
+  it("types a route param an event's context alone reads as text", () => {
+    const s: SurfaceJson = {
+      id: "one",
+      data: { itemId: { param: "itemId" } },
+      components: [
+        { id: "t", component: "Heading", text: "Item" },
+        {
+          id: "go",
+          component: "Button",
+          label: "Remove",
+          action: { event: { name: "remove", context: { id: at("/itemId") } } },
+        },
+      ],
+    };
+    const out = surfaceTypes(s, DRAWN);
+    expect(out).toContain("  itemId: string;\n");
+    expect(out).toContain("remove: {\n    id: string;\n  };");
+  });
+
   it("says a query takes no args when its contract takes none", () => {
     const s = heading({ counts: { query: "counts", args: { x: "/counts" } } }, "/counts/open");
     expect(problemsOf(s).map(({ message }) => message)).toContainEqual(
