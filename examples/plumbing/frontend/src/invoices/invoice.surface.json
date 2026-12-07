@@ -1,5 +1,34 @@
 {
   "id": "invoice",
+  "data": {
+    "invoice": {
+      "query": "invoice"
+    },
+    "lines": {
+      "query": "invoiceLines"
+    },
+    "linesArgs": {
+      "argsOf": "lines"
+    },
+    "payments": {
+      "query": "payments"
+    },
+    "paymentsArgs": {
+      "argsOf": "payments"
+    },
+    "priceChoices": {
+      "query": "priceChoices"
+    },
+    "serviceDraft": {
+      "sends": "addInvoicePriceBookLine"
+    },
+    "customDraft": {
+      "sends": "addInvoiceCustomLine"
+    },
+    "paymentDraft": {
+      "sends": "recordPayment"
+    }
+  },
   "components": [
     {
       "id": "root",

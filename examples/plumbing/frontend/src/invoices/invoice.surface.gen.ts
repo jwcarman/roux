@@ -4,27 +4,34 @@ import type { Money, Pagination } from "@jwcarman/roux-web/surface";
 /** What the invoice surface shows, by top-level path: each is bound to a query or kept locally. */
 export interface InvoiceSurfaceData {
   invoice: {
-    title: string;
-    canSend: boolean;
-    canResend: boolean;
-    canPay: boolean;
-    canVoid: boolean;
-    canReissue: boolean;
+    balance: Money;
     canEdit: boolean;
-    customerName: string | null;
-    propertyLabel: string | null;
-    jobReference: string | null;
-    status: string | null;
-    sentOn: string | null;
-    dueOn: string | null;
-    viewedAt: string | null;
-    delivery: string | null;
+    canPay: boolean;
+    canReissue: boolean;
+    canResend: boolean;
+    canSend: boolean;
+    canVoid: boolean;
+    customerId: string;
+    customerName: string;
+    delivery: "delivered" | "sent" | "sending" | "not_delivered" | null;
     deliveryNote: string | null;
-    subtotal: Money | null;
-    tax: Money | null;
-    total: Money | null;
-    paid: Money | null;
-    balance: Money | null;
+    dueOn: string | null;
+    id: string;
+    jobId: string;
+    jobReference: string;
+    lineCount: number;
+    paid: Money;
+    propertyLabel: string;
+    reference: string;
+    reissuedAsId: string | null;
+    sentOn: string | null;
+    status: "Draft" | "Sent" | "Overdue" | "Paid" | "Void";
+    subtotal: Money;
+    tax: Money;
+    title: string;
+    total: Money;
+    version: number;
+    viewedAt: string | null;
   };
   paymentDraft: {
     amount: Money | null;
@@ -44,13 +51,14 @@ export interface InvoiceSurfaceData {
   };
   lines: {
     data: {
-      name: string | null;
-      description: string | null;
-      quantity: number | null;
-      unitPrice: Money | null;
-      amount: Money | null;
-      id: string;
+      amount: Money;
       canRemove: boolean;
+      description: string;
+      id: string;
+      name: string;
+      quantity: number;
+      taxable: boolean;
+      unitPrice: Money;
     }[];
     pagination: Pagination;
   };
@@ -63,15 +71,14 @@ export interface InvoiceSurfaceData {
     items: {
       label: string;
       value: string;
-      description?: string;
-      inactive?: boolean;
     }[];
   };
   payments: {
     data: {
-      paidOn: string | null;
-      method: string | null;
-      amount: Money | null;
+      amount: Money;
+      id: string;
+      method: string;
+      paidOn: string;
     }[];
     pagination: Pagination;
   };
@@ -108,3 +115,20 @@ export interface InvoiceSurfaceEvents {
     id: string;
   };
 }
+
+/** The invoice surface, for its binding: its data, its events, and what fills each path (its data block). */
+export type InvoiceSurface = {
+  data: InvoiceSurfaceData;
+  events: InvoiceSurfaceEvents;
+  sources: {
+    invoice: { query: "invoice" };
+    paymentDraft: { sends: "recordPayment" };
+    serviceDraft: { sends: "addInvoicePriceBookLine" };
+    customDraft: { sends: "addInvoiceCustomLine" };
+    lines: { query: "invoiceLines" };
+    linesArgs: { argsOf: "lines" };
+    priceChoices: { query: "priceChoices" };
+    payments: { query: "payments" };
+    paymentsArgs: { argsOf: "payments" };
+  };
+};

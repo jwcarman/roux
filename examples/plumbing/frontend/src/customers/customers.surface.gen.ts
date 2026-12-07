@@ -20,12 +20,14 @@ export interface CustomersSurfaceData {
   };
   customers: {
     data: {
-      name: string | null;
-      firstAddress: string | null;
-      phone: string | null;
       email: string | null;
-      propertyCount: number | null;
+      firstAddress: string | null;
       id: string;
+      name: string;
+      phone: string | null;
+      propertyCount: number;
+      sendTexts: boolean;
+      version: number;
     }[];
     pagination: Pagination;
   };
@@ -43,3 +45,14 @@ export interface CustomersSurfaceEvents {
     sendTexts: boolean;
   };
 }
+
+/** The customers surface, for its binding: its data, its events, and what fills each path (its data block). */
+export type CustomersSurface = {
+  data: CustomersSurfaceData;
+  events: CustomersSurfaceEvents;
+  sources: {
+    draft: { sends: "addCustomer" };
+    customersArgs: { argsOf: "customers" };
+    customers: { query: "customers" };
+  };
+};

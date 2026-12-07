@@ -1,5 +1,28 @@
 {
   "id": "jobs",
+  "data": {
+    "waiting": {
+      "query": "jobs"
+    },
+    "waitingArgs": {
+      "argsOf": "waiting"
+    },
+    "booked": {
+      "query": "jobs"
+    },
+    "bookedArgs": {
+      "argsOf": "booked"
+    },
+    "week": {
+      "url": "week"
+    },
+    "view": {
+      "url": "view"
+    },
+    "layout": {
+      "url": "layout"
+    }
+  },
   "components": [
     {
       "id": "root",

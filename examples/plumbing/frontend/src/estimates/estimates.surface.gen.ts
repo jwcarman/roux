@@ -12,13 +12,15 @@ export interface EstimatesSurfaceData {
   };
   estimates: {
     data: {
-      reference: string | null;
-      customerName: string | null;
-      propertyLabel: string | null;
-      status: string | null;
+      customerName: string;
       expiresOn: string | null;
-      total: Money | null;
       id: string;
+      number: number;
+      propertyLabel: string;
+      reference: string;
+      status: "Draft" | "Sent" | "Accepted" | "Declined";
+      total: Money;
+      version: number;
     }[];
     pagination: Pagination;
   };
@@ -26,3 +28,13 @@ export interface EstimatesSurfaceData {
 
 /** What each of the estimates surface's events carries. */
 export type EstimatesSurfaceEvents = Record<string, never>;
+
+/** The estimates surface, for its binding: its data, its events, and what fills each path (its data block). */
+export type EstimatesSurface = {
+  data: EstimatesSurfaceData;
+  events: EstimatesSurfaceEvents;
+  sources: {
+    estimatesArgs: { argsOf: "estimates" };
+    estimates: { query: "estimates" };
+  };
+};

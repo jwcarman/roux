@@ -1,5 +1,22 @@
 {
   "id": "customerEstimate",
+  "data": {
+    "estimate": {
+      "query": "customerEstimate"
+    },
+    "lines": {
+      "query": "customerEstimateLines"
+    },
+    "linesArgs": {
+      "argsOf": "lines"
+    },
+    "acceptDraft": {
+      "sends": "customerAcceptEstimate"
+    },
+    "declineDraft": {
+      "sends": "customerDeclineEstimate"
+    }
+  },
   "components": [
     {
       "id": "root",

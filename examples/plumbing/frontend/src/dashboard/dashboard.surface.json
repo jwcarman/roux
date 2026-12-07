@@ -1,5 +1,16 @@
 {
   "id": "dashboard",
+  "data": {
+    "summary": {
+      "query": "estimateSummary"
+    },
+    "jobSummary": {
+      "query": "jobSummary"
+    },
+    "invoiceSummary": {
+      "query": "invoiceSummary"
+    }
+  },
   "components": [
     {
       "id": "root",

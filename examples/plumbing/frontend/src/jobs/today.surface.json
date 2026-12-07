@@ -1,5 +1,10 @@
 {
   "id": "today",
+  "data": {
+    "jobs": {
+      "query": "myJobs"
+    }
+  },
   "components": [
     {
       "id": "root",

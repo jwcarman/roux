@@ -1,7 +1,7 @@
 // The invoice surface (invoice.surface.json): one invoice, from the route's $invoiceId, its lines, totals and
 // payments, and what may be done with it now (the server's canEdit, canSend, canPay, canVoid, canReissue).
 import { bind } from "../surfaces";
-import type { InvoiceSurfaceData, InvoiceSurfaceEvents } from "./invoice.surface.gen";
+import type { InvoiceSurface } from "./invoice.surface.gen";
 
 const FIRST_LINES = { pageIndex: 0, sortBy: "POSITION", sortDirection: "ASC" };
 const FIRST_PAYMENTS = { pageIndex: 0, sortBy: "PAID_ON", sortDirection: "ASC" };
@@ -10,7 +10,7 @@ const NO_CUSTOM = { name: "", description: "", unitPrice: null, quantity: 1, tax
 const NO_PAYMENT = { amount: null, paidOn: "", method: "Check" };
 
 /** An invoice's page: a draft's lines change and it is sent; a sent one takes payments, or is voided and reissued. */
-export const invoiceBinding = bind<InvoiceSurfaceData, InvoiceSurfaceEvents>(({ d, query, local, param, command }) => ({
+export const invoiceBinding = bind<InvoiceSurface>(({ d, query, local, param, command }) => ({
   data: {
     invoice: query("invoice", { id: param("invoiceId") }),
     lines: query("invoiceLines", {

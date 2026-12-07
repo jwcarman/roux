@@ -1,5 +1,19 @@
 {
   "id": "myJob",
+  "data": {
+    "job": {
+      "query": "myJob"
+    },
+    "arrivedDraft": {
+      "sends": "markArrived"
+    },
+    "doneDraft": {
+      "sends": "markDone"
+    },
+    "onMyWayDraft": {
+      "sends": "onMyWay"
+    }
+  },
   "components": [
     {
       "id": "root",

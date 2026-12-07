@@ -1,5 +1,25 @@
 {
   "id": "estimate",
+  "data": {
+    "estimate": {
+      "query": "estimate"
+    },
+    "lines": {
+      "query": "estimateLines"
+    },
+    "linesArgs": {
+      "argsOf": "lines"
+    },
+    "priceChoices": {
+      "query": "priceChoices"
+    },
+    "serviceDraft": {
+      "sends": "addPriceBookLine"
+    },
+    "customDraft": {
+      "sends": "addCustomLine"
+    }
+  },
   "components": [
     {
       "id": "root",

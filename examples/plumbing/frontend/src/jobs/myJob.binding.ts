@@ -1,14 +1,14 @@
 // The my-job surface (myJob.surface.json): one of a plumber's jobs, from the route's $jobId: where, what, and "I'm
 // here" and "I'm done", now or at an earlier time (the server keeps both, so a back-dated one shows the owner).
 import { bind } from "../surfaces";
-import type { MyJobSurfaceData, MyJobSurfaceEvents } from "./myJob.surface.gen";
+import type { MyJobSurface } from "./myJob.surface.gen";
 
 const NOW = { at: "" };
 // A plumber on the way most often drives about a quarter of an hour: one tap sends it.
 const DRIVE = { minutes: "15" as const };
 
 /** A plumber's job: checked in and out with a tap, or at the time they pick. */
-export const myJobBinding = bind<MyJobSurfaceData, MyJobSurfaceEvents>(({ d, query, local, param, command }) => ({
+export const myJobBinding = bind<MyJobSurface>(({ d, query, local, param, command }) => ({
   data: {
     job: query("myJob", { id: param("jobId") }),
     arrivedDraft: local(NOW),

@@ -1,5 +1,19 @@
 {
   "id": "invoices",
+  "data": {
+    "ready": {
+      "query": "readyToInvoice"
+    },
+    "readyArgs": {
+      "argsOf": "ready"
+    },
+    "invoices": {
+      "query": "invoices"
+    },
+    "invoicesArgs": {
+      "argsOf": "invoices"
+    }
+  },
   "components": [
     {
       "id": "root",

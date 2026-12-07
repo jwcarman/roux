@@ -18,13 +18,15 @@ export interface PriceBookSurfaceData {
   };
   priceItems: {
     data: {
-      name: string | null;
-      description: string | null;
-      price: Money | null;
-      status: string | null;
-      id: string;
-      canRetire: boolean;
       canRestore: boolean;
+      canRetire: boolean;
+      description: string;
+      id: string;
+      name: string;
+      price: Money;
+      status: "Active" | "Retired";
+      taxable: boolean;
+      version: number;
     }[];
     pagination: Pagination;
   };
@@ -45,3 +47,14 @@ export interface PriceBookSurfaceEvents {
     id: string;
   };
 }
+
+/** The priceBook surface, for its binding: its data, its events, and what fills each path (its data block). */
+export type PriceBookSurface = {
+  data: PriceBookSurfaceData;
+  events: PriceBookSurfaceEvents;
+  sources: {
+    draft: { sends: "addPriceItem" };
+    priceItemsArgs: { argsOf: "priceItems" };
+    priceItems: { query: "priceItems" };
+  };
+};

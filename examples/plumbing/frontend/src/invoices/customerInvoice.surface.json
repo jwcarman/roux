@@ -1,5 +1,22 @@
 {
   "id": "customerInvoice",
+  "data": {
+    "invoice": {
+      "query": "customerInvoice"
+    },
+    "lines": {
+      "query": "customerInvoiceLines"
+    },
+    "linesArgs": {
+      "argsOf": "lines"
+    },
+    "payments": {
+      "query": "customerPayments"
+    },
+    "paymentsArgs": {
+      "argsOf": "payments"
+    }
+  },
   "components": [
     {
       "id": "root",

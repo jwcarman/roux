@@ -1,5 +1,19 @@
 {
   "id": "job",
+  "data": {
+    "job": {
+      "query": "job"
+    },
+    "plumbers": {
+      "query": "plumbers"
+    },
+    "scheduleDraft": {
+      "draft": "job"
+    },
+    "correctDraft": {
+      "draft": "job"
+    }
+  },
   "components": [
     {
       "id": "root",

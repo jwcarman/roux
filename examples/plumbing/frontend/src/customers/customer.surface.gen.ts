@@ -4,10 +4,12 @@ import type { Money, Pagination } from "@jwcarman/roux-web/surface";
 /** What the customer surface shows, by top-level path: each is bound to a query or kept locally. */
 export interface CustomerSurfaceData {
   customer: {
+    email: string | null;
+    id: string;
     name: string;
     phone: string | null;
-    sendTexts: boolean | null;
-    email: string | null;
+    sendTexts: boolean;
+    version: number;
   };
   contactDraft: {
     name: string;
@@ -27,10 +29,11 @@ export interface CustomerSurfaceData {
   };
   properties: {
     data: {
-      address: string | null;
-      city: string | null;
-      postalCode: string | null;
-      note: string | null;
+      address: string;
+      city: string;
+      id: string;
+      note: string;
+      postalCode: string;
     }[];
     pagination: Pagination;
   };
@@ -41,12 +44,15 @@ export interface CustomerSurfaceData {
   };
   estimates: {
     data: {
-      reference: string | null;
-      propertyLabel: string | null;
-      status: string | null;
+      customerName: string;
       expiresOn: string | null;
-      total: Money | null;
       id: string;
+      number: number;
+      propertyLabel: string;
+      reference: string;
+      status: "Draft" | "Sent" | "Accepted" | "Declined";
+      total: Money;
+      version: number;
     }[];
     pagination: Pagination;
   };
@@ -59,8 +65,6 @@ export interface CustomerSurfaceData {
     properties: {
       label: string;
       value: string;
-      description?: string;
-      inactive?: boolean;
     }[];
   };
 }
@@ -84,3 +88,20 @@ export interface CustomerSurfaceEvents {
     note: string;
   };
 }
+
+/** The customer surface, for its binding: its data, its events, and what fills each path (its data block). */
+export type CustomerSurface = {
+  data: CustomerSurfaceData;
+  events: CustomerSurfaceEvents;
+  sources: {
+    customer: { query: "customer" };
+    contactDraft: { draft: "customer" };
+    estimateDraft: { sends: "createEstimate" };
+    draft: { sends: "addProperty" };
+    properties: { query: "properties" };
+    propertiesArgs: { argsOf: "properties" };
+    estimates: { query: "estimates" };
+    estimatesArgs: { argsOf: "estimates" };
+    propertyChoices: { query: "propertyChoices" };
+  };
+};

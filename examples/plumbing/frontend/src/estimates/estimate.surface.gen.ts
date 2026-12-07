@@ -4,23 +4,29 @@ import type { Money, Pagination } from "@jwcarman/roux-web/surface";
 /** What the estimate surface shows, by top-level path: each is bound to a query or kept locally. */
 export interface EstimateSurfaceData {
   estimate: {
-    title: string;
-    canSend: boolean;
-    canResend: boolean;
     canDecide: boolean;
     canEdit: boolean;
-    customerName: string | null;
-    propertyLabel: string | null;
-    status: string | null;
-    expiresOn: string | null;
-    viewedAt: string | null;
-    delivery: string | null;
-    signedBy: string | null;
+    canResend: boolean;
+    canSend: boolean;
+    customerId: string;
+    customerName: string;
     declineReason: string | null;
+    delivery: "delivered" | "sent" | "sending" | "not_delivered" | null;
     deliveryNote: string | null;
-    subtotal: Money | null;
-    tax: Money | null;
-    total: Money | null;
+    expiresOn: string | null;
+    id: string;
+    lineCount: number;
+    number: number;
+    propertyLabel: string;
+    signedBy: string | null;
+    status: "Draft" | "Sent" | "Expired" | "Accepted" | "Declined";
+    subtotal: Money;
+    tax: Money;
+    taxRate: number;
+    title: string;
+    total: Money;
+    version: number;
+    viewedAt: string | null;
   };
   serviceDraft: {
     priceItemId: string;
@@ -35,13 +41,14 @@ export interface EstimateSurfaceData {
   };
   lines: {
     data: {
-      name: string | null;
-      description: string | null;
-      quantity: number | null;
-      unitPrice: Money | null;
-      amount: Money | null;
-      id: string;
+      amount: Money;
       canRemove: boolean;
+      description: string;
+      id: string;
+      name: string;
+      quantity: number;
+      taxable: boolean;
+      unitPrice: Money;
     }[];
     pagination: Pagination;
   };
@@ -54,8 +61,6 @@ export interface EstimateSurfaceData {
     items: {
       label: string;
       value: string;
-      description?: string;
-      inactive?: boolean;
     }[];
   };
 }
@@ -81,3 +86,17 @@ export interface EstimateSurfaceEvents {
     id: string;
   };
 }
+
+/** The estimate surface, for its binding: its data, its events, and what fills each path (its data block). */
+export type EstimateSurface = {
+  data: EstimateSurfaceData;
+  events: EstimateSurfaceEvents;
+  sources: {
+    estimate: { query: "estimate" };
+    serviceDraft: { sends: "addPriceBookLine" };
+    customDraft: { sends: "addCustomLine" };
+    lines: { query: "estimateLines" };
+    linesArgs: { argsOf: "lines" };
+    priceChoices: { query: "priceChoices" };
+  };
+};

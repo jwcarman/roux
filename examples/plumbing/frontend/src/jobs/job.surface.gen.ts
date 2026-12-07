@@ -3,25 +3,33 @@
 /** What the job surface shows, by top-level path: each is bound to a query or kept locally. */
 export interface JobSurfaceData {
   job: {
-    title: string;
-    canSchedule: boolean;
+    arrivalEnteredAt: string | null;
+    arrivedAt: string | null;
+    at: string | null;
     canCancel: boolean;
     canCorrect: boolean;
-    customerName: string | null;
-    propertyLabel: string | null;
-    propertyNote: string | null;
-    work: string[] | null;
-    status: string | null;
+    canSchedule: boolean;
     cancelReason: string | null;
+    customerId: string;
+    customerName: string;
     day: string | null;
-    at: string | null;
-    hours: number | null;
-    plumberName: string | null;
-    arrivedAt: string | null;
-    arrivalEnteredAt: string | null;
     doneAt: string | null;
     doneEnteredAt: string | null;
+    estimateId: string;
+    estimateNumber: number;
+    hours: number | null;
     hoursOnSite: number | null;
+    id: string;
+    length: "30m" | "1h" | "1h30" | "2h" | "3h" | "4h" | "6h" | "8h" | null;
+    number: number;
+    plumberId: string | null;
+    plumberName: string | null;
+    propertyLabel: string;
+    propertyNote: string;
+    status: "To schedule" | "Scheduled" | "On site" | "Done" | "Cancelled";
+    title: string;
+    version: number;
+    work: string[];
   };
   scheduleDraft: {
     day: string;
@@ -39,8 +47,6 @@ export interface JobSurfaceData {
     people: {
       label: string;
       value: string;
-      description?: string;
-      inactive?: boolean;
     }[];
   };
 }
@@ -61,3 +67,15 @@ export interface JobSurfaceEvents {
     version: number;
   };
 }
+
+/** The job surface, for its binding: its data, its events, and what fills each path (its data block). */
+export type JobSurface = {
+  data: JobSurfaceData;
+  events: JobSurfaceEvents;
+  sources: {
+    job: { query: "job" };
+    scheduleDraft: { draft: "job" };
+    correctDraft: { draft: "job" };
+    plumbers: { query: "plumbers" };
+  };
+};

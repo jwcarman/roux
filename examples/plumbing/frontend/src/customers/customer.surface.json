@@ -1,5 +1,34 @@
 {
   "id": "customer",
+  "data": {
+    "customer": {
+      "query": "customer"
+    },
+    "contactDraft": {
+      "draft": "customer"
+    },
+    "properties": {
+      "query": "properties"
+    },
+    "propertiesArgs": {
+      "argsOf": "properties"
+    },
+    "draft": {
+      "sends": "addProperty"
+    },
+    "estimates": {
+      "query": "estimates"
+    },
+    "estimatesArgs": {
+      "argsOf": "estimates"
+    },
+    "propertyChoices": {
+      "query": "propertyChoices"
+    },
+    "estimateDraft": {
+      "sends": "createEstimate"
+    }
+  },
   "components": [
     {
       "id": "root",

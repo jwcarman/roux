@@ -5,11 +5,12 @@ import type { Money, Pagination } from "@jwcarman/roux-web/surface";
 export interface InvoicesSurfaceData {
   ready: {
     data: {
-      reference: string | null;
-      customerName: string | null;
-      work: string | null;
-      doneAt: string | null;
+      customerName: string;
+      doneAt: string;
       id: string;
+      propertyLabel: string;
+      reference: string;
+      work: string;
     }[];
     pagination: Pagination;
   };
@@ -27,14 +28,16 @@ export interface InvoicesSurfaceData {
   };
   invoices: {
     data: {
-      reference: string | null;
-      customerName: string | null;
-      jobReference: string | null;
-      status: string | null;
+      balance: Money;
+      customerName: string;
       dueOn: string | null;
-      total: Money | null;
-      balance: Money | null;
       id: string;
+      jobReference: string;
+      propertyLabel: string;
+      reference: string;
+      status: "Draft" | "Sent" | "Overdue" | "Paid" | "Void";
+      total: Money;
+      version: number;
     }[];
     pagination: Pagination;
   };
@@ -46,3 +49,15 @@ export interface InvoicesSurfaceEvents {
     jobId: string;
   };
 }
+
+/** The invoices surface, for its binding: its data, its events, and what fills each path (its data block). */
+export type InvoicesSurface = {
+  data: InvoicesSurfaceData;
+  events: InvoicesSurfaceEvents;
+  sources: {
+    ready: { query: "readyToInvoice" };
+    readyArgs: { argsOf: "ready" };
+    invoicesArgs: { argsOf: "invoices" };
+    invoices: { query: "invoices" };
+  };
+};

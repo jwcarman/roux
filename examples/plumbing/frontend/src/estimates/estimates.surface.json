@@ -1,5 +1,13 @@
 {
   "id": "estimates",
+  "data": {
+    "estimates": {
+      "query": "estimates"
+    },
+    "estimatesArgs": {
+      "argsOf": "estimates"
+    }
+  },
   "components": [
     {
       "id": "root",

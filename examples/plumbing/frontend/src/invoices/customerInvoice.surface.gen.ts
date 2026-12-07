@@ -4,25 +4,30 @@ import type { Money, Pagination } from "@jwcarman/roux-web/surface";
 /** What the customerInvoice surface shows, by top-level path: each is bound to a query or kept locally. */
 export interface CustomerInvoiceSurfaceData {
   invoice: {
+    balance: Money;
+    customerName: string;
+    dueOn: string;
+    id: string;
+    paid: Money;
+    propertyLabel: string;
+    sentOn: string;
+    status: "Due" | "Overdue" | "Paid";
+    subtotal: Money;
+    tax: Money;
+    taxRate: number;
     title: string;
-    customerName: string | null;
-    propertyLabel: string | null;
-    status: string | null;
-    sentOn: string | null;
-    dueOn: string | null;
-    subtotal: Money | null;
-    tax: Money | null;
-    total: Money | null;
-    paid: Money | null;
-    balance: Money | null;
+    total: Money;
   };
   lines: {
     data: {
-      name: string | null;
-      description: string | null;
-      quantity: number | null;
-      unitPrice: Money | null;
-      amount: Money | null;
+      amount: Money;
+      canRemove: boolean;
+      description: string;
+      id: string;
+      name: string;
+      quantity: number;
+      taxable: boolean;
+      unitPrice: Money;
     }[];
     pagination: Pagination;
   };
@@ -33,9 +38,10 @@ export interface CustomerInvoiceSurfaceData {
   };
   payments: {
     data: {
-      paidOn: string | null;
-      method: string | null;
-      amount: Money | null;
+      amount: Money;
+      id: string;
+      method: string;
+      paidOn: string;
     }[];
     pagination: Pagination;
   };
@@ -48,3 +54,16 @@ export interface CustomerInvoiceSurfaceData {
 
 /** What each of the customerInvoice surface's events carries. */
 export type CustomerInvoiceSurfaceEvents = Record<string, never>;
+
+/** The customerInvoice surface, for its binding: its data, its events, and what fills each path (its data block). */
+export type CustomerInvoiceSurface = {
+  data: CustomerInvoiceSurfaceData;
+  events: CustomerInvoiceSurfaceEvents;
+  sources: {
+    invoice: { query: "customerInvoice" };
+    lines: { query: "customerInvoiceLines" };
+    linesArgs: { argsOf: "lines" };
+    payments: { query: "customerPayments" };
+    paymentsArgs: { argsOf: "payments" };
+  };
+};

@@ -1,13 +1,13 @@
 // The invoices surface (invoices.surface.json): the done jobs waiting for an invoice, then every invoice, by status
 // and a search.
 import { bind } from "../surfaces";
-import type { InvoicesSurfaceData, InvoicesSurfaceEvents } from "./invoices.surface.gen";
+import type { InvoicesSurface } from "./invoices.surface.gen";
 
 const FIRST_READY = { pageIndex: 0, sortBy: "DONE", sortDirection: "ASC" };
 const FIRST_ARGS = { search: "", status: "", pageIndex: 0, sortBy: "NUMBER", sortDirection: "DESC" };
 
 /** What is still to bill, then every invoice, the newest number first. */
-export const invoicesBinding = bind<InvoicesSurfaceData, InvoicesSurfaceEvents>(({ d, query, local, command }) => ({
+export const invoicesBinding = bind<InvoicesSurface>(({ d, query, local, command }) => ({
   data: {
     ready: query("readyToInvoice", {
       pageIndex: d.readyArgs.pageIndex,

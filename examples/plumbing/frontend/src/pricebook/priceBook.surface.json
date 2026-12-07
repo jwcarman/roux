@@ -1,5 +1,16 @@
 {
   "id": "priceBook",
+  "data": {
+    "priceItems": {
+      "query": "priceItems"
+    },
+    "priceItemsArgs": {
+      "argsOf": "priceItems"
+    },
+    "draft": {
+      "sends": "addPriceItem"
+    }
+  },
   "components": [
     {
       "id": "root",

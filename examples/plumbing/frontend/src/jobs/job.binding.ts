@@ -1,10 +1,10 @@
 // The job surface (job.surface.json): one job, from the route's $jobId, and what may be done with it now (the
 // server's canSchedule, canCancel, canCorrect): scheduled with a plumber, cancelled, or its times on site corrected.
 import { bind } from "../surfaces";
-import type { JobSurfaceData, JobSurfaceEvents } from "./job.surface.gen";
+import type { JobSurface } from "./job.surface.gen";
 
 /** A job's page: when and who, then what happened on site. */
-export const jobBinding = bind<JobSurfaceData, JobSurfaceEvents>(({ d, query, draft, param, command }) => ({
+export const jobBinding = bind<JobSurface>(({ d, query, draft, param, command }) => ({
   data: {
     job: query("job", { id: param("jobId") }),
     plumbers: query("plumbers"),

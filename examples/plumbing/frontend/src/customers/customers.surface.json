@@ -1,5 +1,16 @@
 {
   "id": "customers",
+  "data": {
+    "customers": {
+      "query": "customers"
+    },
+    "customersArgs": {
+      "argsOf": "customers"
+    },
+    "draft": {
+      "sends": "addCustomer"
+    }
+  },
   "components": [
     {
       "id": "root",

@@ -4,19 +4,21 @@ import type { Money, Pagination } from "@jwcarman/roux-web/surface";
 /** What the customerEstimate surface shows, by top-level path: each is bound to a query or kept locally. */
 export interface CustomerEstimateSurfaceData {
   estimate: {
-    title: string;
     canDecide: boolean;
-    customerName: string | null;
-    propertyLabel: string | null;
-    status: string | null;
-    sentOn: string | null;
-    expiresOn: string | null;
-    signedBy: string | null;
+    customerName: string;
     decidedOn: string | null;
     declineReason: string | null;
-    subtotal: Money | null;
-    tax: Money | null;
-    total: Money | null;
+    expiresOn: string;
+    id: string;
+    propertyLabel: string;
+    sentOn: string;
+    signedBy: string | null;
+    status: "Open" | "Accepted" | "Declined";
+    subtotal: Money;
+    tax: Money;
+    taxRate: number;
+    title: string;
+    total: Money;
   };
   acceptDraft: {
     signedBy: string;
@@ -26,11 +28,14 @@ export interface CustomerEstimateSurfaceData {
   };
   lines: {
     data: {
-      name: string | null;
-      description: string | null;
-      quantity: number | null;
-      unitPrice: Money | null;
-      amount: Money | null;
+      amount: Money;
+      canRemove: boolean;
+      description: string;
+      id: string;
+      name: string;
+      quantity: number;
+      taxable: boolean;
+      unitPrice: Money;
     }[];
     pagination: Pagination;
   };
@@ -50,3 +55,16 @@ export interface CustomerEstimateSurfaceEvents {
     reason: string;
   };
 }
+
+/** The customerEstimate surface, for its binding: its data, its events, and what fills each path (its data block). */
+export type CustomerEstimateSurface = {
+  data: CustomerEstimateSurfaceData;
+  events: CustomerEstimateSurfaceEvents;
+  sources: {
+    estimate: { query: "customerEstimate" };
+    acceptDraft: { sends: "customerAcceptEstimate" };
+    declineDraft: { sends: "customerDeclineEstimate" };
+    lines: { query: "customerEstimateLines" };
+    linesArgs: { argsOf: "lines" };
+  };
+};
