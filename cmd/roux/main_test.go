@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -414,5 +415,70 @@ func TestGenerateRefusesABadAppJSON(t *testing.T) {
 	}
 	if !strings.Contains(errs.String(), "roles[1].grants[0]") {
 		t.Errorf("errs = %s", errs.String())
+	}
+}
+
+// write puts text at path under root.
+func write(t *testing.T, root, path, text string) {
+	t.Helper()
+	full := filepath.Join(root, path)
+	if err := os.MkdirAll(filepath.Dir(full), 0o750); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(full, []byte(text), 0o600); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// noCheck is a front end whose surfaces must not be checked.
+func noCheck(t *testing.T) SurfaceChecker {
+	return func(string) ([]appfile.Finding, error) {
+		t.Error("surfaces checked against contracts that don't load")
+		return nil, nil
+	}
+}
+
+func TestCheckReportsEachContractProblemAsAFinding(t *testing.T) {
+	root := labelsModule(t)
+	write(t, root, "internal/labels/labels.contract.json", `{
+  "permissions": {"labels.read": "See labels"},
+  "types": {"LabelRow": {"id": "id", "name": "text"}},
+  "queries": {"labels": {"permission": "labels.nope", "row": "LabelRow", "sorts": ["NAME"], "defaultSort": "NAME"}}
+}`)
+	code, out := checked(t, root, noCheck(t), "--json")
+	var report struct {
+		Version  int               `json:"version"`
+		Findings []appfile.Finding `json:"findings"`
+	}
+	if err := json.Unmarshal([]byte(out), &report); err != nil || code != 1 {
+		t.Fatalf("exit %d, %v: %s", code, err, out)
+	}
+	want := []appfile.Finding{{File: "internal/labels/labels.contract.json", Code: "contractInvalid",
+		Message: `labels: permission "labels.nope" is not declared: add it under "permissions" in its feature's contract`}}
+	if report.Version != 2 || !reflect.DeepEqual(report.Findings, want) {
+		t.Errorf("report = %+v", report)
+	}
+	code, out = checked(t, root, noCheck(t))
+	if code != 1 || out != "contracts are wrong:\n  internal/labels/labels.contract.json: "+want[0].Message+"\n" {
+		t.Errorf("exit %d: %q", code, out)
+	}
+}
+
+func TestCheckReportsTwoFeaturesTypesOfOneNameWhenThereIsAFrontEnd(t *testing.T) {
+	root := labelsModule(t)
+	write(t, root, "internal/notes/notes.go", "package notes\n")
+	write(t, root, "internal/notes/notes.contract.json", `{
+  "permissions": {"notes.write": "Write notes"},
+  "types": {"Added": {"id": "id"}},
+  "commands": {"addNote": {"permission": "notes.write", "input": {"text": "text"}, "result": "Added"}}
+}`)
+	if _, out := checked(t, root, noSurfaces, "--json"); strings.Contains(out, "contractInvalid") {
+		t.Errorf("without a front end: %s", out)
+	}
+	write(t, root, "frontend/src/main.tsx", "")
+	code, out := checked(t, root, noCheck(t), "--json")
+	if code != 1 || !strings.Contains(out, `"file": "internal/notes/notes.contract.json",`) || !strings.Contains(out, `"code": "contractInvalid",`) ||
+		!strings.Contains(out, "has a type named Added, as internal/labels/labels.contract.json does, and the front end's contract has one namespace: rename one") {
+		t.Errorf("exit %d: %s", code, out)
 	}
 }

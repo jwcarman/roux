@@ -399,7 +399,8 @@ npm run surfaces
 
 Run `go tool roux check` (exit 0, `app.json is right`): it checks every surface against the catalog
 and the contracts, and app.json, with no build. `--json` gives each finding's `file`, `code`,
-`component`, `prop`, `path` and `message`. The skill's check script runs `npm run surfaces`, the route
+`component`, `prop`, `path` and `message`; a contract that doesn't load is a `contractInvalid`
+finding in its file, and nothing else is checked until it's fixed. The skill's check script runs `npm run surfaces`, the route
 tests at 100% coverage and the type-checked build, where a binding that misses a path, an event or
 an input fails at its line.
 Add a route test for each event you add (`screen-tests.md`): MSW answers (`server.use`), never a

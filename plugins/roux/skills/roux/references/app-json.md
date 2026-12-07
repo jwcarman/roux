@@ -39,7 +39,8 @@ code: `permissions.md`.
   `icon`, `permission`, `description`. Unknown keys are refused.
 - `go tool roux check` (exit 1 on a mistake; checks every surface too, `surfaces.md`),
   `go tool roux check --json` (`"version": 2`: findings, each with `file`, `code` (`navUnknownRoute`),
-  `field` (`nav[1].to`) and `message`; roles, permissions, pages, sidebar), `go tool roux generate`.
+  `field` (`nav[1].to`) and `message`; roles, permissions, pages, sidebar; a contract that doesn't
+  load is `contractInvalid` in its file, and nothing else is checked), `go tool roux generate`.
 - Generated: `app.gen.go` (package `appjson`, `appjson.AppJSON` for `app.Config.AppJSON`);
   `frontend/src/app.gen.ts` (`APP`, `SUPERADMIN`).
 - Go: `authz.SuperAdmin`; `Kit.Roles` (`authz.Roles`: `Holding`, `Find`, `Name`, `Permissions`,

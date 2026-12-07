@@ -422,7 +422,7 @@ func (r *reader) placeholderOK(where string, p Path, f *Feature, c *Command) boo
 }
 
 // across checks what the files say together: unique endpoint names, declared permissions.
-func across(set Set) []string {
+func across(set Set) []Problem {
 	declared := map[string]bool{}
 	for _, p := range app.RouxPermissions() {
 		declared[p] = true
@@ -451,26 +451,26 @@ func across(set Set) []string {
 type endpointNames struct {
 	declared map[string]bool
 	owner    map[string]string
-	problems []string
+	problems []Problem
 }
 
 func (e *endpointNames) add(f Feature, name, permission string) {
 	if other, ok := e.owner[name]; ok {
-		e.problems = append(e.problems, fmt.Sprintf("%s: %q is also an endpoint of %s: endpoint names are unique in the app", f.Path, name, other))
+		e.problems = append(e.problems, Problem{File: f.Path, Message: fmt.Sprintf("%q is also an endpoint of %s: endpoint names are unique in the app", name, other)})
 	}
 	e.owner[name] = f.Dir
 	if permission != "" && !e.declared[permission] {
-		e.problems = append(e.problems, fmt.Sprintf("%s: %s: permission %s is not declared: add it under \"permissions\" in its feature's contract", f.Path, name, strconv.Quote(permission)))
+		e.problems = append(e.problems, Problem{File: f.Path, Message: fmt.Sprintf("%s: permission %s is not declared: add it under \"permissions\" in its feature's contract", name, strconv.Quote(permission))})
 	}
 }
 
 // onePerPackage reports the contracts that share a package.
-func onePerPackage(set Set) []string {
-	var problems []string
+func onePerPackage(set Set) []Problem {
+	var problems []Problem
 	dirs := map[string]string{}
 	for _, f := range set.Features {
 		if other, ok := dirs[f.Dir]; ok {
-			problems = append(problems, fmt.Sprintf("%s and %s are in one package: one contract per package (merge them, or move one to its own feature)", other, f.Path))
+			problems = append(problems, Problem{File: f.Path, Message: fmt.Sprintf("is in one package with %s: one contract per package (merge them, or move one to its own feature)", other)})
 		}
 		dirs[f.Dir] = f.Path
 	}

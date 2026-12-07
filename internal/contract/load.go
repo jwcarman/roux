@@ -2,7 +2,6 @@ package contract
 
 import (
 	"encoding/json"
-	"errors"
 	"fmt"
 	"io/fs"
 	"os"
@@ -55,7 +54,7 @@ func Load(root string) (Set, error) {
 	}
 	sort.Strings(paths)
 	var set Set
-	var problems []string
+	var problems Problems
 	for _, path := range paths {
 		rel, err := filepath.Rel(root, path)
 		if err != nil {
@@ -69,7 +68,7 @@ func Load(root string) (Set, error) {
 	}
 	problems = append(problems, across(set)...)
 	if len(problems) > 0 {
-		return Set{}, errors.New("contract: " + strings.Join(problems, "\n"))
+		return Set{}, problems
 	}
 	return set, nil
 }
@@ -129,7 +128,7 @@ type choiceJSON struct {
 // reader collects one file's problems, each prefixed with the file and where in it.
 type reader struct {
 	rel      string
-	problems []string
+	problems []Problem
 }
 
 func (r *reader) bad(where, format string, args ...any) {
@@ -137,10 +136,10 @@ func (r *reader) bad(where, format string, args ...any) {
 	if where != "" {
 		msg = where + ": " + msg
 	}
-	r.problems = append(r.problems, r.rel+": "+msg)
+	r.problems = append(r.problems, Problem{File: r.rel, Message: msg})
 }
 
-func read(path, rel string) (Feature, []string) {
+func read(path, rel string) (Feature, []Problem) {
 	r := &reader{rel: rel}
 	f := Feature{Path: rel, Dir: filepath.Dir(rel)}
 	pkg, err := packageOf(filepath.Dir(path))

@@ -1,7 +1,6 @@
 package contract
 
 import (
-	"errors"
 	"fmt"
 	"slices"
 	"sort"
@@ -32,7 +31,7 @@ func tsNamed(pkg, name string, types map[string]string) string {
 // tsFile collects what the front end's contract file is made of, feature by feature.
 type tsFile struct {
 	types, owner                              map[string]string
-	problems                                  []string
+	problems                                  []Problem
 	queries, commands, qTable, cTable, schema []string
 	rules                                     map[string]bool
 	noArgs                                    bool
@@ -41,11 +40,11 @@ type tsFile struct {
 // add declares a type, refusing a name roux owns or another feature has.
 func (t *tsFile) add(f Feature, name, text string) {
 	if slices.Contains(tsReserved, name) {
-		t.problems = append(t.problems, fmt.Sprintf("%s has a type named %s, one of roux's names in the front end's contract (%s): rename it", f.Path, name, strings.Join(tsReserved, ", ")))
+		t.problems = append(t.problems, Problem{File: f.Path, Message: fmt.Sprintf("has a type named %s, one of roux's names in the front end's contract (%s): rename it", name, strings.Join(tsReserved, ", "))})
 		return
 	}
 	if prior, ok := t.owner[name]; ok && prior != f.Path {
-		t.problems = append(t.problems, fmt.Sprintf("%s and %s both have a type named %s, and the front end's contract has one namespace: rename one", prior, f.Path, name))
+		t.problems = append(t.problems, Problem{File: f.Path, Message: fmt.Sprintf("has a type named %s, as %s does, and the front end's contract has one namespace: rename one", name, prior)})
 		return
 	}
 	t.owner[name], t.types[name] = f.Path, text
@@ -108,7 +107,7 @@ func TypeScriptFile(s Set) ([]byte, error) {
 		t.feature(f)
 	}
 	if len(t.problems) > 0 {
-		return nil, errors.New("contract: " + strings.Join(t.problems, "\n"))
+		return nil, Problems(t.problems)
 	}
 	if t.noArgs {
 		t.types["NoArgs"] = "export type NoArgs = Record<string, never>;\n"

@@ -144,6 +144,10 @@ finding has its `file`, a `code` that names the kind of mistake and never change
 (`navUnknownRoute`), and its `message`; an `app.json` finding says where in the file as `field`
 (`nav[1].to`), a surface's as `component`, `prop` and the bound data `path`.
 
+Contracts that don't load (or, in an app with a front end, two features with a type of one name) are
+findings too, `contractInvalid`, each in its contract file, with the message `go tool roux generate`
+prints: nothing else is checked until they are fixed.
+
 A route mounted with `k.Handle` that needs a permission nobody holds stops startup, naming the route
 and the permission: a misspelling there would otherwise answer `403` to everyone.
 

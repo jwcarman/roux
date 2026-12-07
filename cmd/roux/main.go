@@ -15,6 +15,7 @@ package main
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"flag"
 	"fmt"
 	"io"
@@ -216,28 +217,11 @@ func inFrontend(findings []appfile.Finding) []appfile.Finding {
 // check is roux check [--json]: 1 when the app has a finding (or cannot be read), else 0. The
 // surfaces are checked against contract.gen.json, so a stale one is a finding and they are not.
 func check(asJSON bool, dir string, stdout, stderr io.Writer, surfaces SurfaceChecker) int {
-	root, err := contract.ModuleRoot(dir)
+	report, err := checkReport(dir, surfaces)
 	if err != nil {
 		_, _ = fmt.Fprintln(stderr, err)
 		return 1
 	}
-	set, err := contract.Load(root)
-	if err != nil {
-		_, _ = fmt.Fprintln(stderr, err)
-		return 1
-	}
-	l, err := appfile.Load(root, contract.DeclaredPermissions(set))
-	if err != nil {
-		_, _ = fmt.Fprintln(stderr, err)
-		return 1
-	}
-	report := l.Report()
-	more, err := surfaceFindings(root, len(report.Findings) == 0, surfaces)
-	if err != nil {
-		_, _ = fmt.Fprintln(stderr, err)
-		return 1
-	}
-	report.Findings = append(report.Findings, more...)
 	if asJSON {
 		out, err := json.MarshalIndent(report, "", "  ")
 		if err != nil {
@@ -252,6 +236,52 @@ func check(asJSON bool, dir string, stdout, stderr io.Writer, surfaces SurfaceCh
 		return 1
 	}
 	return 0
+}
+
+// checkReport is roux check's report: the contracts' problems alone when they don't load (nothing
+// else can be checked against them), else app.json's and the surfaces'.
+func checkReport(dir string, surfaces SurfaceChecker) (appfile.Report, error) {
+	root, err := contract.ModuleRoot(dir)
+	if err != nil {
+		return appfile.Report{}, err
+	}
+	set, err := contract.Load(root)
+	if info, statErr := os.Stat(filepath.Join(root, "frontend", "src")); err == nil && statErr == nil && info.IsDir() {
+		// The front end's contract has one namespace: only an app with a front end has that problem.
+		_, err = contract.TypeScriptFile(set)
+	}
+	var problems contract.Problems
+	if errors.As(err, &problems) {
+		return appfile.Report{Version: 2, Findings: contractFindings(problems), Roles: []appfile.ReportRole{},
+			Permissions: []appfile.ReportPermission{}, Pages: []appfile.ReportPage{}, Sidebar: []appfile.NavEntry{}}, nil
+	}
+	if err != nil {
+		return appfile.Report{}, err
+	}
+	l, err := appfile.Load(root, contract.DeclaredPermissions(set))
+	if err != nil {
+		return appfile.Report{}, err
+	}
+	report := l.Report()
+	more, err := surfaceFindings(root, len(report.Findings) == 0, surfaces)
+	if err != nil {
+		return appfile.Report{}, err
+	}
+	report.Findings = append(report.Findings, more...)
+	return report, nil
+}
+
+// contractInvalid is the code of a finding in a contract file: the contracts don't load, or can't
+// make the front end's contract.
+const contractInvalid = "contractInvalid"
+
+// contractFindings is each of the contracts' problems as a finding in its file.
+func contractFindings(problems contract.Problems) []appfile.Finding {
+	findings := make([]appfile.Finding, len(problems))
+	for i, p := range problems {
+		findings[i] = appfile.Finding{File: p.File, Code: contractInvalid, Message: p.Message}
+	}
+	return findings
 }
 
 // surfaceFindings is what is wrong with the surfaces, or the one finding saying the generated files
@@ -273,15 +303,18 @@ func surfaceFindings(root string, appRight bool, surfaces SurfaceChecker) ([]app
 // writeFindings is each finding under its heading: app.json's, then the surfaces' (with the
 // findings that say why they were not checked).
 func writeFindings(w io.Writer, findings []appfile.Finding) {
-	app, surfaces := "app.json is wrong:\n", "surfaces are wrong:\n"
+	contracts, app, surfaces := "contracts are wrong:\n", "app.json is wrong:\n", "surfaces are wrong:\n"
 	for _, f := range findings {
-		if f.File == "app.json" {
+		switch {
+		case f.Code == contractInvalid:
+			contracts += "  " + f.String() + "\n"
+		case f.File == "app.json":
 			app += "  " + f.String() + "\n"
-		} else {
+		default:
 			surfaces += "  " + f.String() + "\n"
 		}
 	}
-	for _, section := range []string{app, surfaces} {
+	for _, section := range []string{contracts, app, surfaces} {
 		if strings.Count(section, "\n") > 1 {
 			_, _ = fmt.Fprint(w, section)
 		}
