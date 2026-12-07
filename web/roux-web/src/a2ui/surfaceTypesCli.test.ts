@@ -338,4 +338,129 @@ describe("roux-surface-types", () => {
       expect(report(run.out)).toEqual({ version: 1, findings: [] });
     });
   });
+
+  describe("--requires", () => {
+    const CUSTOMER = "src/customers/customer.surface.json";
+    const CONTACT = "src/customers/contact.surface.json";
+    const LIST = "src/customers/customers.surface.json";
+    const at = (path: string) => ({ "@path": path });
+    const showing = (id: string, path: string, query = "customers") =>
+      JSON.stringify({
+        id,
+        data: { [query]: { query } },
+        components: [{ id: "root", component: "Text", text: at(path) }],
+      });
+    const LISTED = JSON.stringify({
+      id: "customers",
+      data: { customers: { query: "customers" }, customersArgs: { argsOf: "customers" } },
+      components: [
+        { id: "root", component: "Column", children: ["status", "table"] },
+        { id: "status", component: "TextField", label: "Status", value: at("/customersArgs/status") },
+        {
+          id: "table",
+          component: "DataTable",
+          rows: at("/customers"),
+          pageIndex: at("/customersArgs/pageIndex"),
+          sortBy: at("/customersArgs/sortBy"),
+          sortDirection: at("/customersArgs/sortDirection"),
+          columns: [{ header: "Name", field: "name" }],
+        },
+      ],
+    });
+    const report = (out: string[]) => JSON.parse(out.join("\n")) as unknown;
+
+    it("mergesEverySurfacesRequirementsNamingEachFile", () => {
+      const run = setup({
+        [CUSTOMER]: showing("customer", "/customers/name"),
+        [CONTACT]: showing("contact", "/customers/phone"),
+      });
+      expect(runSurfaceTypes(["--requires"], run.io)).toBe(0);
+      expect(report(run.out)).toEqual({
+        version: 1,
+        findings: [],
+        requires: [
+          {
+            kind: "lookup",
+            name: "customers",
+            files: [CONTACT, CUSTOMER],
+            fields: [
+              { path: "name", types: ["text"] },
+              { path: "phone", types: ["text"] },
+            ],
+          },
+        ],
+      });
+      expect(run.written).toEqual({});
+    });
+
+    it("aQueryReadAsAPageInOneFileAndARecordInAnotherIsAFindingInEach", () => {
+      const run = setup({
+        [LIST]: LISTED,
+        [CUSTOMER]: showing("customer", "/customers/name"),
+        [CONTACT]: showing("other", "/accounts/name", "accounts"),
+      });
+      expect(runSurfaceTypes(["--requires"], run.io)).toBe(1);
+      const message =
+        `${LIST} reads the customers query as a page and ${CUSTOMER} as one record: ` +
+        "read it one way, or name another query.";
+      expect(report(run.out)).toEqual({
+        version: 1,
+        findings: [
+          { file: CUSTOMER, code: "readTwoWays", message },
+          { file: LIST, code: "readTwoWays", message },
+        ],
+        requires: [
+          { kind: "lookup", name: "accounts", files: [CONTACT], fields: [{ path: "name", types: ["text"] }] },
+          { kind: "args", name: "customers", files: [LIST], fields: [{ path: "status", types: ["text"] }] },
+        ],
+      });
+    });
+
+    it("aPageOfOneQueryAndARecordOfAnotherAreBothRequired", () => {
+      const record = JSON.stringify({
+        id: "customer",
+        data: { customer: { query: "customer" } },
+        components: [{ id: "root", component: "Text", text: at("/customer/name") }],
+      });
+      const run = setup({ [LIST]: LISTED, [CUSTOMER]: record });
+      expect(runSurfaceTypes(["--requires"], run.io)).toBe(0);
+      expect(
+        (report(run.out) as { requires: { kind: string; name: string }[] }).requires.map(
+          ({ kind, name }) => `${kind} ${name}`,
+        ),
+      ).toEqual(["query customers", "lookup customer", "args customers"]);
+    });
+
+    it("aSurfacesProblemIsAFindingInItsFile", () => {
+      const lost = JSON.stringify({
+        id: "lost",
+        data: {},
+        components: [{ id: "root", component: "Text", text: at("/x") }],
+      });
+      const run = setup({ [CUSTOMER]: lost });
+      expect(runSurfaceTypes(["--requires"], run.io)).toBe(1);
+      expect(report(run.out)).toMatchObject({ findings: [{ file: CUSTOMER, code: "unnamedPath" }], requires: [] });
+    });
+
+    it("needsNoContracts", () => {
+      const run = setup({ [CUSTOMER]: showing("customer", "/customers/name"), [CONTRACTS_FILE]: undefined });
+      expect(runSurfaceTypes(["--requires"], run.io)).toBe(0);
+      expect(report(run.out)).toMatchObject({ findings: [], requires: [{ kind: "lookup", files: [CUSTOMER] }] });
+    });
+
+    it("aSurfacesOwnProblemIsAFindingAndItRequiresNothing", () => {
+      const run = setup({ [CUSTOMER]: showing("customer", "/customers/name"), [JSON_FILE]: "{" });
+      expect(runSurfaceTypes(["--requires"], run.io)).toBe(1);
+      expect(report(run.out)).toMatchObject({
+        findings: [{ file: JSON_FILE, code: "notJson" }],
+        requires: [{ kind: "lookup", name: "customers", files: [CUSTOMER] }],
+      });
+    });
+
+    it("anAppWithNoSurfacesRequiresNothing", () => {
+      const run = setup({});
+      expect(runSurfaceTypes(["--requires"], run.io)).toBe(0);
+      expect(report(run.out)).toEqual({ version: 1, findings: [], requires: [] });
+    });
+  });
 });

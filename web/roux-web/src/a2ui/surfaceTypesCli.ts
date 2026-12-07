@@ -5,6 +5,7 @@ import { rouxCatalog } from "./primitives";
 import type { ContractSchemas } from "./surfaceData";
 import { SurfaceRefusal, type SurfaceProblem } from "./surfaceProblem";
 import { checkProps } from "./surfaceProps";
+import { mergeRequirements, requiresOf, type Requirement } from "./surfaceRequires";
 import { surfaceTypes, type SurfaceJson } from "./surfaceTypes";
 
 /**
@@ -25,6 +26,8 @@ const SOURCES = "src";
 const CONTRACTS = `${SOURCES}/contract.gen.json`;
 const NO_CONTRACTS = `${CONTRACTS} is missing: run go tool roux generate (make generate), which writes it from the contracts.`;
 
+const FLAGS = new Set(["--check", "--json", "--requires"]);
+
 /** One problem in one file, as `--json` reports it: `roux check` folds these into its own report. */
 type Finding = SurfaceProblem & { file: string };
 
@@ -38,7 +41,7 @@ type Finding = SurfaceProblem & { file: string };
 export function runSurfaceTypes(args: readonly string[], io: SurfaceTypesIo): number {
   const json = args.includes("--json");
   const check = args.includes("--check");
-  const named = args.filter((arg) => arg !== "--check" && arg !== "--json");
+  const named = args.filter((arg) => !FLAGS.has(arg));
   const files =
     named.length > 0
       ? named
@@ -46,6 +49,7 @@ export function runSurfaceTypes(args: readonly string[], io: SurfaceTypesIo): nu
           .list(SOURCES)
           .filter((path) => path.endsWith(SURFACE_SUFFIX))
           .sort((a, b) => a.localeCompare(b, "en"));
+  if (args.includes("--requires")) return requiresReport(files, io);
   if (json) return report(findingsIn(files, io), io);
   if (files.length === 0) {
     io.log(`no surfaces under ${SOURCES}/ yet: nothing to type`);
@@ -80,8 +84,7 @@ function findingsIn(files: readonly string[], io: SurfaceTypesIo): Finding[] {
       return [];
     } catch (error) {
       if (error instanceof SurfaceRefusal) return error.problems.map((problem) => ({ file, ...problem }));
-      const code = error instanceof SyntaxError ? "notJson" : "notASurface";
-      return [{ file, code, message: (error as Error).message }];
+      return [unreadable(file, error as Error)];
     }
   });
 }
@@ -91,8 +94,50 @@ function report(findings: readonly Finding[], io: SurfaceTypesIo): number {
   return findings.length > 0 ? 1 : 0;
 }
 
-/** The surface's generated file; throws when it cannot be typed, a SurfaceRefusal naming every problem. */
-function typed(file: string, contracts: ContractSchemas, io: SurfaceTypesIo): string {
+/**
+ * `--requires`: every surface's problems on its own terms, and what the surfaces require of the contracts, merged;
+ * read without the contracts, so a feature's surfaces can be checked before its contract exists. A query read as a
+ * page in one file and as one record in another is a finding in each, and requires nothing.
+ */
+function requiresReport(files: readonly string[], io: SurfaceTypesIo): number {
+  const findings: Finding[] = [];
+  const requires: Requirement[] = [];
+  for (const file of files) {
+    try {
+      const surface = surfaceIn(file, io);
+      const own = requiresOf(surface, rouxCatalog.document as unknown as CatalogDocument, checkProps(surface));
+      findings.push(...own.problems.map((problem) => ({ file, ...problem })));
+      requires.push(...own.requires.map((requirement) => ({ ...requirement, files: [file] })));
+    } catch (error) {
+      findings.push(unreadable(file, error as Error));
+    }
+  }
+  const merged = mergeRequirements(requires);
+  const twoWays = merged.filter(
+    ({ kind, name }) => kind === "query" && merged.some((other) => other.kind === "lookup" && other.name === name),
+  );
+  for (const page of twoWays) {
+    const record = merged.find(({ kind, name }) => kind === "lookup" && name === page.name) as Requirement;
+    const message =
+      `${page.files[0]} reads the ${page.name} query as a page and ${record.files[0]} as one record: ` +
+      "read it one way, or name another query.";
+    const files = [...page.files, ...record.files].sort((a, b) => a.localeCompare(b));
+    findings.push(...files.map((file) => ({ file, code: "readTwoWays", message })));
+  }
+  const kept = merged.filter(
+    ({ kind, name }) => (kind !== "query" && kind !== "lookup") || !twoWays.some((page) => page.name === name),
+  );
+  io.log(JSON.stringify({ version: 1, findings, requires: kept }, null, 2));
+  return findings.length > 0 ? 1 : 0;
+}
+
+/** A file that could not be read as a surface, as a finding: not JSON, or not a surface file. */
+function unreadable(file: string, error: Error): Finding {
+  return { file, code: error instanceof SyntaxError ? "notJson" : "notASurface", message: error.message };
+}
+
+/** The surface in a file; throws when the file is not a surface file, is missing, or is not JSON. */
+function surfaceIn(file: string, io: SurfaceTypesIo): SurfaceJson {
   if (!file.endsWith(SURFACE_SUFFIX)) throw new Error("not a surface file; name it <id>.surface.json.");
   const source = io.read(file);
   if (source === undefined) {
@@ -103,7 +148,12 @@ function typed(file: string, contracts: ContractSchemas, io: SurfaceTypesIo): st
         : "file not found.",
     );
   }
-  const surface = JSON.parse(source) as SurfaceJson;
+  return JSON.parse(source) as SurfaceJson;
+}
+
+/** The surface's generated file; throws when it cannot be typed, a SurfaceRefusal naming every problem. */
+function typed(file: string, contracts: ContractSchemas, io: SurfaceTypesIo): string {
+  const surface = surfaceIn(file, io);
   return surfaceTypes(surface, rouxCatalog.document as unknown as CatalogDocument, contracts, checkProps(surface));
 }
 
