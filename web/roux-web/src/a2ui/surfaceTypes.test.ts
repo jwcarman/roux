@@ -827,6 +827,13 @@ describe("surfaceTypes", () => {
         "/** What each of the plain surface's events carries. */",
         "export type PlainSurfaceEvents = Record<string, never>;",
         "",
+        "/** The plain surface, for its binding: its data, its events, and what fills each path (its data block). */",
+        "export type PlainSurface = {",
+        "  data: PlainSurfaceData;",
+        "  events: PlainSurfaceEvents;",
+        "  sources: Record<string, never>;",
+        "};",
+        "",
       ].join("\n"),
     );
   });
@@ -1513,5 +1520,183 @@ describe("a page's pagination", () => {
   it("aPagesTotalBindsIntoText", () => {
     const text = { "@call": "formatString", args: { value: "${/rows/pagination/totalElementCount} customers" } };
     expect(withTable({ id: "n", component: "Text", text })).toContain("pagination: Pagination;");
+  });
+});
+
+describe("a surface's data from its contract", () => {
+  const fixture = JSON.parse(
+    readFileSync(new URL("testdata/items.surface.json", import.meta.url), "utf8"),
+  ) as SurfaceJson;
+  /** Roux The Day's items surface with one component changed (or added under root). */
+  const itemsWith = (changed: SurfaceComponent): SurfaceJson => {
+    const has = fixture.components.some((c) => c.id === changed.id);
+    const components = has
+      ? fixture.components.map((c) => (c.id === changed.id ? changed : c))
+      : fixture.components.map((c) =>
+          c.id === "root" ? { ...c, children: [...(c.children as string[]), changed.id] } : c,
+        );
+    return { ...fixture, components: has ? components : [...components, changed] };
+  };
+  const problemsOf = (s: SurfaceJson): SurfaceRefusal["problems"] => {
+    try {
+      surfaceTypes(s, DRAWN);
+    } catch (error) {
+      if (error instanceof SurfaceRefusal) return error.problems;
+      throw error;
+    }
+    return [];
+  };
+  const table = fixture.components.find((c) => c.id === "table") as SurfaceComponent;
+
+  it("refuses a field the query's rows lack, naming the fields they have", () => {
+    const columns = [...(table.columns as unknown[]), { header: "Nick", field: "nickname" }];
+    expect(problemsOf(itemsWith({ ...table, columns }))).toEqual([
+      {
+        code: "missingField",
+        path: "/items/data/*/nickname",
+        message:
+          'items\'s data "items" holds the items query\'s answer, which has no "nickname" at /items/data/*: ' +
+          "it has assigneeNames, at, day, id, status, title.",
+      },
+    ]);
+  });
+
+  it("refuses a prop bound to a field of another type, naming both", () => {
+    const s: SurfaceJson = {
+      id: "item",
+      data: { item: { query: "item" } },
+      components: [{ id: "t", component: "Heading", text: at("/item/done") }],
+    };
+    expect(problemsOf(s)).toEqual([
+      {
+        code: "wrongType",
+        path: "/item/done",
+        message:
+          "item's data \"item\" holds the item query's answer, which holds a yes-or-no at /item/done, but the " +
+          "surface reads text there: bind a field of that type, or show it with a component that takes a yes-or-no.",
+      },
+    ]);
+  });
+
+  it("types a query's key from the contract: every field, bound or not", () => {
+    const s: SurfaceJson = {
+      id: "item",
+      data: { item: { query: "item" } },
+      components: [{ id: "t", component: "Heading", text: at("/item/title") }],
+    };
+    const out = surfaceTypes(s, DRAWN);
+    expect(out).toContain("    title: string;\n");
+    expect(out).toContain("    notes: string;\n");
+    expect(out).toContain("    cost: Money | null;\n");
+  });
+
+  it("checks an args key's names against the query's args and a page's", () => {
+    const sort = { id: "sort", component: "InputField", label: "Size", value: at("/itemsArgs/pageSize") };
+    expect(problemsOf(itemsWith(sort))).toEqual([]);
+    const nope = { id: "nope", component: "InputField", label: "Nope", value: at("/itemsArgs/nope") };
+    expect(problemsOf(itemsWith(nope))).toEqual([
+      {
+        code: "missingField",
+        path: "/itemsArgs/nope",
+        message:
+          'items\'s data "itemsArgs" holds the items query\'s args, which has no "nope" at /itemsArgs: it has ' +
+          "assignee, from, status, to, when, and a page's pageIndex, pageSize, search, sortBy, sortDirection.",
+      },
+    ]);
+  });
+
+  it("checks a form's names against its command's input", () => {
+    const nope = { id: "nope", component: "InputField", label: "Nope", value: at("/draft/nope") };
+    expect(problemsOf(itemsWith(nope))).toEqual([
+      {
+        code: "missingField",
+        path: "/draft/nope",
+        message:
+          'items\'s data "draft" holds the addItem command\'s input, which has no "nope" at /draft: it has ' +
+          "assigneeIds, at, cost, day, done, estimate, finishedAt, title.",
+      },
+    ]);
+  });
+
+  it("checks a draft's names against the lookup's record", () => {
+    const s: SurfaceJson = {
+      id: "item",
+      data: { item: { query: "item" }, edit: { draft: "item" } },
+      components: [
+        { id: "root", component: "Column", children: ["t", "x"] },
+        { id: "t", component: "InputField", label: "Title", value: at("/edit/title") },
+        { id: "x", component: "InputField", label: "X", value: at("/edit/nope") },
+      ],
+    };
+    expect(problemsOf(s).map((problem) => problem.message)).toEqual([
+      'item\'s data "edit" holds the item lookup\'s record, which has no "nope" at /edit: it has assigneeIds, ' +
+        "assigneeNames, at, canDelete, canEdit, cost, createdBy, day, done, estimate, finishedAt, id, notes, people, " +
+        "title, version.",
+    ]);
+  });
+
+  /** A surface of one Heading reading `path`, with `data`. */
+  const heading = (data: Record<string, unknown>, path: string): SurfaceJson =>
+    ({ id: "one", data, components: [{ id: "t", component: "Heading", text: at(path) }] }) as SurfaceJson;
+  const codes = (s: SurfaceJson) => problemsOf(s).map((problem) => problem.code);
+
+  it("names money and a page's pagination when the surface reads them as text", () => {
+    expect(problemsOf(heading({ item: { query: "item" } }, "/item/cost"))[0].message).toContain(
+      "which holds money at /item/cost, but the surface reads text there",
+    );
+    expect(problemsOf(heading({ items: { query: "items" } }, "/items/pagination"))[0].message).toContain(
+      "which holds a page's pagination at /items/pagination",
+    );
+  });
+
+  it("lets text read a date", () => {
+    expect(problemsOf(heading({ item: { query: "item" } }, "/item/day"))).toEqual([]);
+  });
+
+  it("checks a lookup's args by its own args alone", () => {
+    expect(codes(heading({ item: { query: "item" }, itemArgs: { argsOf: "item" } }, "/itemArgs/id"))).toEqual([]);
+    const [problem] = problemsOf(heading({ item: { query: "item" }, itemArgs: { argsOf: "item" } }, "/itemArgs/x"));
+    expect(problem.message).toContain('has no "x" at /itemArgs: it has id.');
+  });
+
+  it("leaves to the data check what names no contract: only its problem is said", () => {
+    expect(codes(heading({}, "/item/title"))).toEqual(["unnamedPath"]);
+    expect(codes(heading({ item: { lookup: "item" } }, "/item/title"))).toEqual(["dataKind"]);
+    expect(codes(heading({ rows: { query: "nope" }, args: { argsOf: "rows" } }, "/args/x"))).toEqual(["unknownQuery"]);
+    expect(codes(heading({ state: { local: true }, args: { argsOf: "state" } }, "/args/x"))).toEqual([
+      "argsOfNotQuery",
+    ]);
+    expect(codes(heading({ items: { query: "items" }, edit: { draft: "items" } }, "/edit/x"))).toEqual([
+      "draftOfNotRecord",
+    ]);
+    const noData = { id: "one", components: [{ id: "t", component: "Heading", text: at("/a") }] };
+    expect(() =>
+      surfaceTypesOf(
+        noData as unknown as SurfaceJson,
+        toA2ui(DRAWN, { catalogId: "test", version: "0" }).document as unknown as CatalogDocument,
+        CONTRACTS,
+      ),
+    ).toThrow('one has no "data"');
+  });
+
+  it("lets a field of any value hold whatever the surface reads under it", () => {
+    const log: ContractSchemas = {
+      version: 1,
+      queries: { log: { kind: "lookup", args: {}, answer: { type: "object", properties: { details: {} } } } },
+      commands: {},
+    };
+    const s = heading({ log: { query: "log" } }, "/log/details/who");
+    expect(() =>
+      surfaceTypesOf(s, toA2ui(DRAWN, { catalogId: "test", version: "0" }).document as unknown as CatalogDocument, log),
+    ).not.toThrow();
+  });
+
+  it("writes each key's source beside the data and events", () => {
+    const out = surfaceTypes(fixture, DRAWN);
+    expect(out).toContain(
+      "export type ItemsSurface = {\n  data: ItemsSurfaceData;\n  events: ItemsSurfaceEvents;\n  sources: {\n" +
+        '    counts: { query: "counts" };\n    itemsArgs: { argsOf: "items" };\n    items: { query: "items" };\n' +
+        '    draft: { sends: "addItem" };\n  };\n};\n',
+    );
   });
 });

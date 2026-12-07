@@ -10,6 +10,7 @@ import {
   type JsonSchema,
   type Problem,
 } from "@jwcarman/a2ui-surface-schema";
+import { checkContracts, sourcesType, typeFromContracts } from "./surfaceContracts";
 import { checkData, type ContractSchemas, type DataSource } from "./surfaceData";
 import { SurfaceRefusal, type SurfaceProblem } from "./surfaceProblem";
 import { declaration } from "./schemaTypes";
@@ -386,7 +387,9 @@ export function surfaceTypes(surface: SurfaceJson, catalog: CatalogDocument, con
   }
   const data = derived.populate;
   const typed = typeUnresolved(surface, data, derived.unresolved, problems);
+  problems.push(...checkContracts(surface, data, contracts));
   if (problems.length > 0) throw new SurfaceRefusal(surface.id, problems);
+  typeFromContracts(surface, data, contracts);
   requireAll(data);
   narrowSent(surface.components, data);
   const events = derived.events as Record<string, ObjectSchema>;
@@ -476,6 +479,13 @@ function generatedFile(surface: SurfaceJson, data: JsonSchema, events: Record<st
     ``,
     `/** What each of the ${surface.id} surface's events carries. */`,
     declaration(`${name}SurfaceEvents`, eventsSchema),
+    ``,
+    `/** The ${surface.id} surface, for its binding: its data, its events, and what fills each path (its data block). */`,
+    `export type ${name}Surface = {`,
+    `  data: ${name}SurfaceData;`,
+    `  events: ${name}SurfaceEvents;`,
+    sourcesType(surface, data),
+    `};`,
     ``,
   ].join("\n");
   // Only the names the text uses are imported: an unused type import fails an app's lint.

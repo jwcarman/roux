@@ -270,31 +270,6 @@
       },
       "kind": "lookup"
     },
-    "itemCounts": {
-      "answer": {
-        "properties": {
-          "anyOverdue": {
-            "type": "boolean"
-          },
-          "open": {
-            "type": "integer"
-          },
-          "overdue": {
-            "type": "integer"
-          },
-          "today": {
-            "type": "integer"
-          }
-        },
-        "required": ["open", "overdue", "today", "anyOverdue"],
-        "type": "object"
-      },
-      "args": {
-        "properties": {},
-        "type": "object"
-      },
-      "kind": "lookup"
-    },
     "items": {
       "answer": {
         "properties": {
@@ -319,17 +294,13 @@
                   "type": "string"
                 },
                 "status": {
-                  "enum": ["Open", "Done"],
                   "type": "string"
                 },
                 "title": {
                   "type": "string"
-                },
-                "version": {
-                  "type": "integer"
                 }
               },
-              "required": ["id", "title", "day", "at", "assigneeNames", "status", "version"],
+              "required": ["id", "title", "day", "at", "assigneeNames", "status"],
               "type": "object"
             },
             "type": "array"
@@ -387,6 +358,28 @@
         "type": "object"
       },
       "kind": "query"
+    },
+    "counts": {
+      "answer": {
+        "properties": {
+          "open": {
+            "type": "integer"
+          },
+          "overdue": {
+            "type": "integer"
+          },
+          "today": {
+            "type": "integer"
+          }
+        },
+        "required": ["open", "overdue", "today"],
+        "type": "object"
+      },
+      "args": {
+        "properties": {},
+        "type": "object"
+      },
+      "kind": "lookup"
     }
   },
   "version": 1

@@ -19,12 +19,12 @@ export interface ItemsSurfaceData {
   };
   items: {
     data: {
-      day: string | null;
+      assigneeNames: string[];
       at: string | null;
-      title: string | null;
-      assigneeNames: string[] | null;
-      status: string | null;
+      day: string;
       id: string;
+      status: string;
+      title: string;
     }[];
     pagination: Pagination;
   };
@@ -41,3 +41,15 @@ export interface ItemsSurfaceEvents {
     day: string;
   };
 }
+
+/** The items surface, for its binding: its data, its events, and what fills each path (its data block). */
+export type ItemsSurface = {
+  data: ItemsSurfaceData;
+  events: ItemsSurfaceEvents;
+  sources: {
+    counts: { query: "counts" };
+    itemsArgs: { argsOf: "items" };
+    items: { query: "items" };
+    draft: { sends: "addItem" };
+  };
+};

@@ -3,7 +3,7 @@
   "data": {
     "items": { "query": "items" },
     "itemsArgs": { "argsOf": "items" },
-    "counts": { "query": "itemCounts" },
+    "counts": { "query": "counts" },
     "draft": { "sends": "addItem" }
   },
   "components": [
