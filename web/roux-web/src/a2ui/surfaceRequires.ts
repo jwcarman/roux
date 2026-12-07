@@ -1,0 +1,217 @@
+// What a surface requires of the app's contracts, read off the surface alone: each query, lookup, query's args and
+// command its data and events name, with every field it reads or sends and the kinds its props take. No contract is
+// consulted, so a feature's surfaces can be checked, and their requirements listed, before its contract is written.
+import type { CatalogDocument, JsonSchema } from "@jwcarman/a2ui-surface-schema";
+import { PAGE_ARGS, sourcesOf } from "./surfaceContracts";
+import { topOf, type ContractSchemas, type DataSource } from "./surfaceData";
+import type { SurfaceProblem } from "./surfaceProblem";
+import {
+  deriveOwn,
+  eventsSent,
+  pathOf,
+  rowActionsOf,
+  typeEvents,
+  type Derived,
+  type SurfaceJson,
+} from "./surfaceTypes";
+
+/** One field a requirement must supply: its path within it (`*` a list's items) and the kinds the surface reads. */
+export type RequiredField = { path: string; types: string[]; optional?: true };
+
+/** What the surfaces require of one query, lookup, query's args or command, and the files that require it. */
+export type Requirement = {
+  kind: "query" | "lookup" | "args" | "command";
+  name: string;
+  files: string[];
+  fields: RequiredField[];
+};
+
+const NO_CONTRACTS: ContractSchemas = { version: 1, queries: {}, commands: {} };
+/** The data block's problems that are about the contracts, not the surface: `roux check`'s, never `requires`'. */
+const CONTRACT_CODES = new Set(["unknownQuery", "unknownCommand", "draftOfNotRecord"]);
+const KIND_ORDER: Record<Requirement["kind"], number> = { query: 0, lookup: 1, args: 2, command: 3 };
+/** A date is text titled as one. */
+const DATE = "IsoDate";
+/** A JSON Schema type in a requirement's words; none for null. */
+function tokensOf(type: unknown): string[] {
+  switch (type) {
+    case "string":
+      return ["text"];
+    case "integer":
+    case "number":
+      return ["number"];
+    case "boolean":
+      return ["boolean"];
+    case "array":
+      return ["list"];
+    case "object":
+      return ["object"];
+    default:
+      return [];
+  }
+}
+
+/** roux's value type a schema is, read whole; it can arrive untitled, known by its fields (as schemaTypes knows it). */
+function wholeOf(schema: JsonSchema): string | undefined {
+  const fields = Object.keys({ ...(schema.properties as object | undefined) })
+    .sort((a, b) => a.localeCompare(b))
+    .join();
+  if (schema.title === DATE) return "date";
+  // Money is read whole, by its fields: its title doesn't survive a2ui-surface-schema merging two uses of it.
+  return fields === "currency,minorUnits" ? "money" : undefined;
+}
+
+/** The kinds a value holds, as a requirement names them: a literal's own kind, each option's, none for any value. */
+export function typesOf(schema: JsonSchema): string[] {
+  const whole = wholeOf(schema);
+  if (whole !== undefined) return [whole];
+  const options = [
+    ...((schema.anyOf as JsonSchema[] | undefined) ?? []),
+    ...((schema.allOf as JsonSchema[] | undefined) ?? []),
+  ];
+  const literals = "const" in schema ? [schema.const] : ((schema.enum as unknown[] | undefined) ?? []);
+  const types: unknown[] = [
+    ...(Array.isArray(schema.type) ? (schema.type as unknown[]) : [schema.type]),
+    ...literals.map((value) => typeof value),
+  ];
+  return [...new Set([...types.flatMap(tokensOf), ...options.flatMap(typesOf)])];
+}
+
+/** Every leaf under a schema, as fields: an object's fields by name, a list's items under `*`. */
+function leavesOf(schema: JsonSchema, path: string[] = [], optional = false): RequiredField[] {
+  const properties = schema.properties as Record<string, JsonSchema> | undefined;
+  if (properties !== undefined && wholeOf(schema) === undefined) {
+    // Only a catalog's closed value type (a Select's option) says what it can do without; roux requires the rest.
+    const closed = schema.additionalProperties === false ? (schema.required as string[]) : undefined;
+    return Object.entries(properties).flatMap(([name, field]) =>
+      leavesOf(field, [...path, name], optional || closed?.includes(name) === false),
+    );
+  }
+  if (schema.items !== undefined) return leavesOf(schema.items as JsonSchema, [...path, "*"], optional);
+  return [{ path: path.join("/"), types: typesOf(schema), ...(optional ? { optional: true as const } : {}) }];
+}
+
+/** Fields of one requirement merged by path: their kinds joined, optional only where every reading is. */
+export function mergeFields(fields: readonly RequiredField[]): RequiredField[] {
+  const byPath = new Map<string, RequiredField>();
+  for (const field of fields) {
+    const earlier = byPath.get(field.path);
+    const types = [...new Set([...(earlier?.types ?? []), ...field.types])];
+    const optional = field.optional === true && (earlier === undefined || earlier.optional === true);
+    byPath.set(field.path, { path: field.path, types, ...(optional ? { optional: true as const } : {}) });
+  }
+  return [...byPath.values()].sort((a, b) => a.path.localeCompare(b.path));
+}
+
+/** Requirements merged by kind and name, in kind order then by name; files joined and sorted. */
+export function mergeRequirements(requirements: readonly Requirement[]): Requirement[] {
+  const byName = new Map<string, Requirement>();
+  for (const requirement of requirements) {
+    const id = `${requirement.kind} ${requirement.name}`;
+    const earlier = byName.get(id);
+    byName.set(id, {
+      ...requirement,
+      files: [...new Set([...(earlier?.files ?? []), ...requirement.files])].sort((a, b) => a.localeCompare(b)),
+      fields: mergeFields([...(earlier?.fields ?? []), ...requirement.fields]),
+    });
+  }
+  return [...byName.values()].sort((a, b) => KIND_ORDER[a.kind] - KIND_ORDER[b.kind] || a.name.localeCompare(b.name));
+}
+
+/**
+ * A surface's problems on its own terms (none about the contracts), and, when it has none, what it requires of them.
+ * `files` are left empty: the caller knows which file the surface is.
+ */
+export function requiresOf(
+  surface: SurfaceJson,
+  catalog: CatalogDocument,
+  found: readonly SurfaceProblem[] = [],
+): { problems: SurfaceProblem[]; requires: Requirement[] } {
+  const own = deriveOwn(surface, catalog, NO_CONTRACTS, found);
+  const problems = own.problems.filter(({ code }) => !CONTRACT_CODES.has(code));
+  if (problems.length > 0) return { problems, requires: [] };
+  // Only a surface a2ui-surface-schema refused has no derived data, and that is a problem.
+  const { data, events, typed } = own.derived as Derived;
+  const keys = data.properties as Record<string, JsonSchema>;
+  const sources = sourcesOf(surface) as Map<string, DataSource>;
+  const isPage = (key: string): boolean => {
+    const read = { ...(keys[key]?.properties as object | undefined) };
+    return "data" in read || "pagination" in read;
+  };
+  const requires: Requirement[] = [];
+  const add = (kind: Requirement["kind"], name: string, fields: RequiredField[]) =>
+    requires.push({ kind, name, files: [], fields });
+  for (const [key, source] of sources) {
+    // A key no component reads requires nothing.
+    if (keys[key] === undefined) continue;
+    const read = leavesOf(keys[key]);
+    if ("query" in source) {
+      // A page's pagination is roux's: every paged query has it.
+      const page = isPage(key);
+      add(
+        page ? "query" : "lookup",
+        source.query,
+        page ? read.filter(({ path }) => topOf(path) !== "pagination") : read,
+      );
+    }
+    if ("argsOf" in source) {
+      const query = (sources.get(source.argsOf) as { query: string }).query;
+      const page = isPage(source.argsOf);
+      // A paged query's page args are roux's; args with none of the query's own require nothing.
+      const own = page ? read.filter(({ path }) => !PAGE_ARGS.includes(topOf(path))) : read;
+      if (own.length > 0) add("args", query, own);
+    }
+    if ("draft" in source) {
+      const query = (sources.get(source.draft) as { query: string }).query;
+      if (isPage(source.draft)) {
+        problems.push({
+          code: "readTwoWays",
+          message:
+            `${surface.id} reads the ${query} query as a page (under "${source.draft}") and as one record (the draft ` +
+            `"${key}" copies it): read it one way, or name another query.`,
+        });
+      }
+      add("lookup", query, read);
+    }
+    if ("sends" in source) add("command", source.sends, read);
+  }
+  if (problems.length > 0) return { problems, requires: [] };
+  typeEvents(surface, data, events, typed);
+  for (const [event, { command, keys: sent }] of commandsSent(surface, sources, data)) {
+    const context = events[event].properties;
+    add(
+      "command",
+      command,
+      sent.map((key) => ({ path: key, types: typesOf(context[key]) })),
+    );
+  }
+  return { problems, requires: mergeRequirements(requires) };
+}
+
+type Sent = { command: string; keys: string[] };
+
+/**
+ * Each event the surface sends, by event name, as the command it sends: the command of the form its context reads
+ * (`{"sends": c}`), else the command the event is named for; with its context's keys.
+ */
+function commandsSent(
+  surface: SurfaceJson,
+  sources: ReadonlyMap<string, DataSource>,
+  data: JsonSchema,
+): Map<string, Sent> {
+  const sent = new Map<string, Sent>();
+  const formsByKey = new Map(
+    [...sources].flatMap(([key, source]): [string, string][] => ("sends" in source ? [[key, source.sends]] : [])),
+  );
+  for (const { name, context } of eventsSent(surface.components)) {
+    const forms = Object.values(context)
+      .map(pathOf)
+      .filter((path) => path !== undefined)
+      .flatMap((path) => formsByKey.get(topOf(path)) ?? []);
+    sent.set(name, { command: forms[0] ?? name, keys: Object.keys(context) });
+  }
+  for (const { action } of rowActionsOf(surface.components, data)) {
+    sent.set(action.event, { command: action.event, keys: Object.keys(action.context) });
+  }
+  return sent;
+}

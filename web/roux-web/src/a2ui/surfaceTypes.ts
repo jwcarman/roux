@@ -23,10 +23,10 @@ export type SurfaceComponent = { id: string; component: string; [prop: string]: 
 /** A surface's committed file (`<id>.surface.json`): its whole shape. `data` names what fills each top-level path. */
 export type SurfaceJson = { id: string; data: Record<string, DataSource>; components: SurfaceComponent[] };
 
-type ObjectSchema = JsonSchema & { properties: Record<string, JsonSchema>; required?: string[] };
+export type ObjectSchema = JsonSchema & { properties: Record<string, JsonSchema>; required?: string[] };
 
 const isObject = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null;
-const pathOf = (value: unknown): string | undefined =>
+export const pathOf = (value: unknown): string | undefined =>
   isObject(value) && typeof value["@path"] === "string" ? value["@path"] : undefined;
 
 /** The schema at `keys` under `root` (`*` an array's items), or undefined. */
@@ -100,7 +100,7 @@ function bindersOf(components: SurfaceComponent[]): Map<string, string> {
 }
 
 /** Every `{ event: { name, context } }` a component sends. */
-function eventsSent(components: SurfaceComponent[]): { name: string; context: Record<string, unknown> }[] {
+export function eventsSent(components: SurfaceComponent[]): { name: string; context: Record<string, unknown> }[] {
   const sent: { name: string; context: Record<string, unknown> }[] = [];
   const visit = (value: unknown): void => {
     if (!isObject(value)) return;
@@ -121,7 +121,7 @@ type RowAction = { event: string; context: Record<string, string> };
  * Each component's row actions (a literal `actions` array of `{event, context}`), with the schema of the records
  * its `rows` hold. A Card's `actions` are its children's ids, not row actions.
  */
-function rowActionsOf(
+export function rowActionsOf(
   components: SurfaceComponent[],
   data: JsonSchema,
 ): { action: RowAction; row: JsonSchema | undefined }[] {
@@ -371,9 +371,39 @@ export function surfaceTypes(
   contracts: ContractSchemas,
   found: readonly SurfaceProblem[] = [],
 ): string {
+  const { problems, derived } = deriveOwn(surface, catalog, contracts, found);
+  if (derived === undefined) throw new SurfaceRefusal(surface.id, problems);
+  const { data, events, typed } = derived;
+  problems.push(...checkContracts(surface, data, contracts));
+  if (problems.length > 0) throw new SurfaceRefusal(surface.id, problems);
+  typeFromContracts(surface, data, contracts);
+  requireAll(data);
+  narrowSent(surface.components, data);
+  typeEvents(surface, data, events, typed);
+  return generatedFile(surface, data, events);
+}
+
+/** A surface's data and events as it alone types them, and the paths roux typed (by path). */
+export type Derived = {
+  data: JsonSchema;
+  events: Record<string, ObjectSchema>;
+  typed: Map<string | undefined, JsonSchema>;
+};
+
+/**
+ * Every problem with a surface on its own terms (its id, `found`, its data block against `contracts`, required props,
+ * rule lists, what a2ui-surface-schema refuses, untyped paths), and its data and events as a2ui-surface-schema derives
+ * them, untyped paths typed by roux. `derived` is undefined when a2ui-surface-schema refused the surface.
+ */
+export function deriveOwn(
+  surface: SurfaceJson,
+  catalog: CatalogDocument,
+  contracts: ContractSchemas,
+  found: readonly SurfaceProblem[],
+): { problems: SurfaceProblem[]; derived?: Derived } {
   if (!/^[A-Za-z][A-Za-z0-9]*$/.test(surface.id)) {
     const message = `Surface id "${surface.id}" must be letters and digits, starting with a letter.`;
-    throw new SurfaceRefusal(surface.id, [{ code: "surfaceId", message }]);
+    return { problems: [{ code: "surfaceId", message }] };
   }
   const problems = [
     ...found,
@@ -386,20 +416,23 @@ export function surfaceTypes(
     derived = surfaceSchema(catalog, surface.components);
   } catch (error) {
     if (!(error instanceof SurfaceSchemaError)) throw error;
-    throw new SurfaceRefusal(surface.id, [...problems, ...schemaProblems(surface, error.problems)]);
+    return { problems: [...problems, ...schemaProblems(surface, error.problems)] };
   }
   const data = derived.populate;
   const typed = typeUnresolved(surface, data, derived.unresolved, problems);
-  problems.push(...checkContracts(surface, data, contracts));
-  if (problems.length > 0) throw new SurfaceRefusal(surface.id, problems);
-  typeFromContracts(surface, data, contracts);
-  requireAll(data);
-  narrowSent(surface.components, data);
-  const events = derived.events as Record<string, ObjectSchema>;
+  return { problems, derived: { data, events: derived.events as Record<string, ObjectSchema>, typed } };
+}
+
+/** Each event's context sent, a context key read from a path roux typed taking that type, and each row action's. */
+export function typeEvents(
+  surface: SurfaceJson,
+  data: JsonSchema,
+  events: Record<string, ObjectSchema>,
+  typed: Map<string | undefined, JsonSchema>,
+): void {
   allSent(events);
   typeSentContexts(surface, events, typed);
   typeRowActions(surface, data, events);
-  return generatedFile(surface, data, events);
 }
 
 /** Types each path the catalog left untyped from roux's value types, by path; refuses a path nothing types. */
