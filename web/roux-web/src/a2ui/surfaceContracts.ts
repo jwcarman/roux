@@ -97,6 +97,14 @@ function kindOf(schema: JsonSchema): string | undefined {
   return words[type as string];
 }
 
+/** Each kind the surface reads at a path, in words (a prop may take text or a number); none when it doesn't say. */
+function kindsOf(schema: JsonSchema): string[] {
+  const types = Array.isArray(schema.type)
+    ? (schema.type as string[]).filter((type) => type !== "null")
+    : [schema.type];
+  return types.flatMap((type) => kindOf({ ...schema, type }) ?? []);
+}
+
 /** True when the surface may read a value of the contract's kind where it reads its own: a date is text too. */
 const readable = (surface: string, contract: string): boolean =>
   surface === contract || (surface === "text" && contract === "a date");
@@ -125,7 +133,10 @@ function compare(read: JsonSchema, heldMaybeNull: JsonSchema, at: string, c: Com
   if (fields !== undefined) {
     // A field of any value (a JSON detail) holds whatever the surface reads.
     if (heldFields === undefined) return;
+    // A field the surface reads but doesn't require (a Select option's description) may be missing.
+    const required = read.required as string[] | undefined;
     for (const [name, field] of Object.entries(fields)) {
+      if (heldFields[name] === undefined && required?.includes(name) === false) continue;
       if (heldFields[name] === undefined) {
         c.problems.push({
           code: "missingField",
@@ -142,14 +153,15 @@ function compare(read: JsonSchema, heldMaybeNull: JsonSchema, at: string, c: Com
     compare(read.items as JsonSchema, held.items as JsonSchema, `${at}/*`, c);
     return;
   }
-  const surfaceKind = kindOf(read);
+  const surfaceKinds = kindsOf(read);
   const contractKind = kindOf(held);
-  if (surfaceKind === undefined || contractKind === undefined || readable(surfaceKind, contractKind)) return;
+  if (surfaceKinds.length === 0 || contractKind === undefined) return;
+  if (surfaceKinds.some((kind) => readable(kind, contractKind))) return;
   c.problems.push({
     code: "wrongType",
     path: at,
     message:
-      `${c.where}, which holds ${contractKind} at ${at}, but the surface reads ${surfaceKind} there: ` +
+      `${c.where}, which holds ${contractKind} at ${at}, but the surface reads ${surfaceKinds.join(" or ")} there: ` +
       `bind a field of that type, or show it with a component that takes ${contractKind}.`,
   });
 }

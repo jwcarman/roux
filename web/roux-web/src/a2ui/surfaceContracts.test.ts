@@ -46,6 +46,24 @@ describe("a surface's data against its contracts", () => {
     expect(reading("tags", { type: "array", items: { type: "number" } })[0]).toContain("at /job/tags/*");
   });
 
+  it("lets a surface that reads either of two kinds read one of them, and names both when it reads neither", () => {
+    expect(reading("visits", { type: ["string", "number"] })).toEqual([]);
+    expect(reading("visits", { type: ["string", "boolean", "null"] })[0]).toContain(
+      "but the surface reads text or a yes-or-no there",
+    );
+  });
+
+  it("lets a field the surface reads but doesn't require be missing from the contract", () => {
+    const read = (required: string[]) =>
+      checkContracts(
+        surfaceOf({ job: { query: "job" } }),
+        object({ job: { type: "object", properties: { nickname: { type: "string" } }, required } }),
+        CONTRACTS,
+      ).map((problem) => problem.code);
+    expect(read([])).toEqual([]);
+    expect(read(["nickname"])).toEqual(["missingField"]);
+  });
+
   it("lets text read a date, and a kind the schema doesn't say read anything", () => {
     expect(reading("due", { type: "string" })).toEqual([]);
     expect(reading("detail", { type: "string" })).toEqual([]);
