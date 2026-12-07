@@ -174,22 +174,10 @@ function unnamedArgs(
   );
 }
 
-/** The data block's sources by key; an entry that is not a source is left out (checkData refuses it). */
-export function sourcesIn(surface: SurfaceJson): Map<string, DataSource> {
-  const data: unknown = (surface as { data?: unknown }).data;
-  const entries = isObject(data) ? Object.entries(data) : [];
-  return new Map(
-    entries.flatMap(([key, value]): [string, DataSource][] => {
-      const source = sourceOf(value);
-      return source === undefined ? [] : [[key, source]];
-    }),
-  );
-}
-
 /** Every top-level key something reads: a component, an event's context, or a query's args. */
-export function readersOf(surface: SurfaceJson): Set<string> {
+export function readersOf(surface: SurfaceJson, sources: ReadonlyMap<string, DataSource>): Set<string> {
   const read = new Set(boundPaths(surface.components).map(({ path }) => topOf(path)));
-  for (const source of sourcesIn(surface).values()) {
+  for (const source of sources.values()) {
     for (const path of Object.values(argsOfSource(source))) read.add(topOf(path));
   }
   return read;
@@ -202,7 +190,7 @@ export function paramsOf(sources: ReadonlyMap<string, DataSource | undefined>): 
 
 /** Each route param the surface declares that nothing reads. */
 function unusedParams(surface: SurfaceJson, sources: ReadonlyMap<string, DataSource>): SurfaceProblem[] {
-  const read = readersOf(surface);
+  const read = readersOf(surface, sources);
   return [...sources].flatMap(([key, source]): SurfaceProblem[] => {
     if (!("param" in source) || read.has(key)) return [];
     return [

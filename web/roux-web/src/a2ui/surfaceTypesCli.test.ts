@@ -339,6 +339,97 @@ describe("roux-surface-types", () => {
     });
   });
 
+  describe("route params", () => {
+    const CLIENT = "src/clients/client.surface.json";
+    const ROUTE = "src/routes/_signedIn/clients/$clientId.tsx";
+    const at = (path: string) => ({ "@path": path });
+    const client = (data: Record<string, unknown>) =>
+      JSON.stringify({
+        id: "client",
+        data: { client: { query: "client", args: { id: "/clientId" } }, ...data },
+        components: [{ id: "root", component: "Text", text: at("/client/name") }],
+      });
+    const route = (path: string) =>
+      `import { createFileRoute } from "@tanstack/react-router";\n` +
+      `import clientSurface from "../../../clients/client.surface.json";\n` +
+      `export const Route = createFileRoute("${path}")({});\n`;
+    const CONTRACTS = JSON.stringify({
+      version: 1,
+      queries: {
+        client: {
+          kind: "lookup",
+          args: { type: "object", properties: { id: { type: "string" } } },
+          answer: { type: "object", properties: { name: { type: "string" } } },
+        },
+      },
+      commands: {},
+    });
+    const findings = (out: string[]) => (JSON.parse(out.join("\n")) as { findings: unknown[] }).findings;
+
+    it("refusesARouteParamTheSurfaceItRendersDoesNotDeclare", () => {
+      const run = setup({
+        [CONTRACTS_FILE]: CONTRACTS,
+        [CLIENT]: client({ clientId: { local: true } }),
+        [ROUTE]: route("/_signedIn/clients/$clientId"),
+      });
+      expect(runSurfaceTypes(["--json"], run.io)).toBe(1);
+      expect(findings(run.out)).toEqual([
+        {
+          file: CLIENT,
+          code: "paramNotDeclared",
+          message:
+            `the route /clients/$clientId (${ROUTE}) has $clientId, which client.surface.json doesn't declare: add ` +
+            '"clientId": {"param": "clientId"} to its data, and pass /clientId to the queries and commands that ' +
+            "belong to it.",
+        },
+      ]);
+    });
+
+    it("refusesADeclaredParamTheRouteThatRendersItLacks", () => {
+      const run = setup({
+        [CONTRACTS_FILE]: CONTRACTS,
+        [CLIENT]: client({ clientId: { param: "clientId" } }),
+        [ROUTE]: route("/_signedIn/clients"),
+      });
+      expect(runSurfaceTypes(["--requires"], run.io)).toBe(1);
+      expect(findings(run.out)).toEqual([
+        {
+          file: CLIENT,
+          code: "paramNotInRoute",
+          message:
+            `client.surface.json declares the param clientId, but the route /clients (${ROUTE}) that renders it has ` +
+            "no $clientId: render it on a route with $clientId, or drop the param.",
+        },
+      ]);
+    });
+
+    it("passesASurfaceWhoseRouteGivesItsParams", () => {
+      const run = setup({
+        [CONTRACTS_FILE]: CONTRACTS,
+        [CLIENT]: client({ clientId: { param: "clientId" } }),
+        [ROUTE]: route("/_signedIn/clients/$clientId"),
+        "src/routes/_signedIn/clients/-$clientId.test.tsx": route("/_signedIn/clients"),
+      });
+      expect(runSurfaceTypes(["--json"], run.io)).toBe(0);
+    });
+
+    it("listsEachSurfacesParamsAndTheRoutesThatRenderIt", () => {
+      const run = setup({ [CLIENT]: client({ clientId: { param: "clientId" } }) });
+      expect(runSurfaceTypes(["--requires"], run.io)).toBe(0);
+      expect((JSON.parse(run.out.join("\n")) as { surfaces: unknown }).surfaces).toEqual([
+        { file: CLIENT, params: ["clientId"], routes: [] },
+      ]);
+      const routed = setup({
+        [CLIENT]: client({ clientId: { param: "clientId" } }),
+        [ROUTE]: route("/_signedIn/clients/$clientId"),
+      });
+      runSurfaceTypes(["--requires"], routed.io);
+      expect((JSON.parse(routed.out.join("\n")) as { surfaces: unknown }).surfaces).toEqual([
+        { file: CLIENT, params: ["clientId"], routes: ["/clients/$clientId"] },
+      ]);
+    });
+  });
+
   describe("--requires", () => {
     const CUSTOMER = "src/customers/customer.surface.json";
     const CONTACT = "src/customers/contact.surface.json";

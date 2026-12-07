@@ -2,9 +2,10 @@
 // (`bin/roux-surface-types.mjs`) only supplies the real file system and the process's arguments and exit code.
 import type { CatalogDocument } from "@jwcarman/a2ui-surface-schema";
 import { rouxCatalog } from "./primitives";
-import type { ContractSchemas } from "./surfaceData";
+import { paramsOf, sourceOf, type ContractSchemas } from "./surfaceData";
 import { SurfaceRefusal, type SurfaceProblem } from "./surfaceProblem";
 import { checkProps } from "./surfaceProps";
+import { routesOf, type RouteOf } from "./surfaceRoutes";
 import { mergeRequirements, requiresOf, type Requirement } from "./surfaceRequires";
 import { surfaceTypes, type SurfaceJson } from "./surfaceTypes";
 
@@ -78,15 +79,50 @@ function findingsIn(files: readonly string[], io: SurfaceTypesIo): Finding[] {
   if (files.length === 0) return [];
   const contracts = io.read(CONTRACTS);
   if (contracts === undefined) return [{ file: CONTRACTS, code: "noContracts", message: NO_CONTRACTS }];
+  const routes = routesOf(io);
   return files.flatMap((file) => {
     try {
       typed(file, JSON.parse(contracts) as ContractSchemas, io);
-      return [];
+      return routeFindings(file, surfaceIn(file, io), routes.get(file) ?? []);
     } catch (error) {
       if (error instanceof SurfaceRefusal) return error.problems.map((problem) => ({ file, ...problem }));
       return [unreadable(file, error as Error)];
     }
   });
+}
+
+/** A surface's route params, by name: each `{"param": name}` in its data. */
+const declaredParams = (surface: SurfaceJson): string[] =>
+  paramsOf(new Map(Object.entries(surface.data ?? {}).map(([key, value]) => [key, sourceOf(value)])));
+
+/**
+ * Each route that renders the surface with a `$param` the surface doesn't declare, and each param the surface declares
+ * that a route rendering it lacks. A surface no route renders yet (drawn before its route) has neither.
+ */
+function routeFindings(file: string, surface: SurfaceJson, routes: readonly RouteOf[]): Finding[] {
+  const name = file.slice(file.lastIndexOf("/") + 1);
+  const declared = declaredParams(surface);
+  return routes.flatMap((route) => [
+    ...route.params
+      .filter((param) => !declared.includes(param))
+      .map((param) => ({
+        file,
+        code: "paramNotDeclared",
+        message:
+          `the route ${route.path} (${route.file}) has $${param}, which ${name} doesn't declare: add ` +
+          `"${param}": {"param": "${param}"} to its data, and pass /${param} to the queries and commands that ` +
+          `belong to it.`,
+      })),
+    ...declared
+      .filter((param) => !route.params.includes(param))
+      .map((param) => ({
+        file,
+        code: "paramNotInRoute",
+        message:
+          `${name} declares the param ${param}, but the route ${route.path} (${route.file}) that renders it has ` +
+          `no $${param}: render it on a route with $${param}, or drop the param.`,
+      })),
+  ]);
 }
 
 function report(findings: readonly Finding[], io: SurfaceTypesIo): number {
@@ -102,11 +138,17 @@ function report(findings: readonly Finding[], io: SurfaceTypesIo): number {
 function requiresReport(files: readonly string[], io: SurfaceTypesIo): number {
   const findings: Finding[] = [];
   const requires: Requirement[] = [];
+  const surfaces: { file: string; params: string[]; routes: string[] }[] = [];
+  const routes = routesOf(io);
   for (const file of files) {
     try {
       const surface = surfaceIn(file, io);
       const own = requiresOf(surface, rouxCatalog.document as unknown as CatalogDocument, checkProps(surface));
       findings.push(...own.problems.map((problem) => ({ file, ...problem })));
+      const rendering = routes.get(file) ?? [];
+      findings.push(...routeFindings(file, surface, rendering));
+      const params = declaredParams(surface);
+      if (params.length > 0) surfaces.push({ file, params, routes: rendering.map(({ path }) => path) });
       requires.push(...own.requires.map((requirement) => ({ ...requirement, files: [file] })));
     } catch (error) {
       findings.push(unreadable(file, error as Error));
@@ -127,7 +169,9 @@ function requiresReport(files: readonly string[], io: SurfaceTypesIo): number {
   const kept = merged.filter(
     ({ kind, name }) => (kind !== "query" && kind !== "lookup") || !twoWays.some((page) => page.name === name),
   );
-  io.log(JSON.stringify({ version: 1, findings, requires: kept }, null, 2));
+  io.log(
+    JSON.stringify({ version: 1, findings, requires: kept, ...(surfaces.length > 0 ? { surfaces } : {}) }, null, 2),
+  );
   return findings.length > 0 ? 1 : 0;
 }
 

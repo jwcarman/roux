@@ -3,7 +3,7 @@
 // consulted, so a feature's surfaces can be checked, and their requirements listed, before its contract is written.
 import type { CatalogDocument, JsonSchema } from "@jwcarman/a2ui-surface-schema";
 import { PAGE_ARGS, sourcesOf } from "./surfaceContracts";
-import { topOf, type ContractSchemas, type DataSource } from "./surfaceData";
+import { argsOfSource, topOf, type ContractSchemas, type DataSource } from "./surfaceData";
 import type { SurfaceProblem } from "./surfaceProblem";
 import {
   deriveOwn,
@@ -26,6 +26,11 @@ export type Requirement = {
   fields: RequiredField[];
   /** A query's: each sort its tables' columns name, sorted; absent when none does. */
   sorts?: string[];
+  /**
+   * A query's or lookup's: each route param of a page that reads it which none of its args reads there, sorted; absent
+   * when it takes every one. On a record's page it is usually a list that lists every record's rows.
+   */
+  untakenParams?: string[];
 };
 
 const NO_CONTRACTS: ContractSchemas = { version: 1, queries: {}, commands: {} };
@@ -114,12 +119,16 @@ export function mergeRequirements(requirements: readonly Requirement[]): Require
     const sorts = [...new Set([...(earlier?.sorts ?? []), ...(requirement.sorts ?? [])])].sort((a, b) =>
       a.localeCompare(b),
     );
+    const untaken = [...new Set([...(earlier?.untakenParams ?? []), ...(requirement.untakenParams ?? [])])].sort(
+      (a, b) => a.localeCompare(b),
+    );
     byName.set(id, {
       kind: requirement.kind,
       name: requirement.name,
       files: [...new Set([...(earlier?.files ?? []), ...requirement.files])].sort((a, b) => a.localeCompare(b)),
       fields: mergeFields([...(earlier?.fields ?? []), ...requirement.fields]),
       ...(sorts.length > 0 ? { sorts } : {}),
+      ...(untaken.length > 0 ? { untakenParams: untaken } : {}),
     });
   }
   return [...byName.values()].sort((a, b) => KIND_ORDER[a.kind] - KIND_ORDER[b.kind] || a.name.localeCompare(b.name));
@@ -148,12 +157,28 @@ export function requiresOf(
       const read = { ...(keys[key]?.properties as object | undefined) };
       return "data" in read || "pagination" in read;
     },
-    add: (kind, name, fields, sorts = []) => requires.push({ kind, name, files: [], fields, sorts }),
+    add: (kind, name, fields, sorts = [], untakenParams = []) =>
+      requires.push({ kind, name, files: [], fields, sorts, untakenParams }),
+    untaken: (key) => {
+      const taken = new Set(Object.values(argsOfSource(reading.sources.get(key))).map(topOf));
+      return [...reading.sources].flatMap(([param, source]) =>
+        "param" in source && !taken.has(param) ? [source.param] : [],
+      );
+    },
     problems,
   };
   for (const [key, source] of reading.sources) {
     // A key no component reads requires nothing.
     if (keys[key] !== undefined) READ[Object.keys(source)[0]]?.(key, source, leavesOf(keys[key]), reading);
+    const args = Object.entries(argsOfSource(source));
+    if (args.length > 0) {
+      const query = (source as { query: string }).query;
+      reading.add(
+        "args",
+        query,
+        args.map(([arg, path]) => ({ path: arg, types: argTypes(path, reading.sources, keys) })),
+      );
+    }
   }
   if (problems.length > 0) return { problems, requires: [] };
   typeEvents(surface, data, events, typed);
@@ -174,9 +199,27 @@ type Reading = {
   sources: ReadonlyMap<string, DataSource>;
   /** Whether the key is read as a page (its data or pagination), not as one record. */
   isPage: (key: string) => boolean;
-  add: (kind: Requirement["kind"], name: string, fields: RequiredField[], sorts?: string[]) => void;
+  add: (
+    kind: Requirement["kind"],
+    name: string,
+    fields: RequiredField[],
+    sorts?: string[],
+    untakenParams?: string[],
+  ) => void;
+  /** The route params the query under `key` takes in none of its args. */
+  untaken: (key: string) => string[];
   problems: SurfaceProblem[];
 };
+
+/** The kinds an arg read from `path` takes: a route param is text; else what the surface reads there, if anything. */
+function argTypes(path: string, sources: ReadonlyMap<string, DataSource>, keys: Record<string, JsonSchema>): string[] {
+  const parts = path.split("/").filter(Boolean);
+  const source = sources.get(parts[0]);
+  if (source !== undefined && "param" in source) return ["text"];
+  let schema: JsonSchema | undefined = keys[parts[0]];
+  for (const part of parts.slice(1)) schema = (schema?.properties as Record<string, JsonSchema> | undefined)?.[part];
+  return schema === undefined ? [] : typesOf(schema);
+}
 type ReadKey = (key: string, source: DataSource, read: RequiredField[], reading: Reading) => void;
 
 /** The query a key of data reads, named by the key. */
@@ -186,10 +229,10 @@ const queryUnder = (key: string, reading: Reading): string => (reading.sources.g
 const READ: Partial<Record<string, ReadKey>> = {
   query: (key, source, read, reading) => {
     const { query } = source as { query: string };
-    if (!reading.isPage(key)) return reading.add("lookup", query, read);
+    if (!reading.isPage(key)) return reading.add("lookup", query, read, [], reading.untaken(key));
     // A page's pagination is roux's: every paged query has it.
     const rows = read.filter(({ path }) => topOf(path) !== "pagination");
-    reading.add("query", query, rows, sortsOf(reading.surface, key));
+    reading.add("query", query, rows, sortsOf(reading.surface, key), reading.untaken(key));
   },
   argsOf: (_key, source, read, reading) => {
     const { argsOf } = source as { argsOf: string };
@@ -211,7 +254,7 @@ const READ: Partial<Record<string, ReadKey>> = {
           `"${key}" copies it): read it one way, or name another query.`,
       });
     }
-    reading.add("lookup", query, read);
+    reading.add("lookup", query, read, [], reading.untaken(draft));
   },
   sends: (_key, source, read, reading) => reading.add("command", (source as { sends: string }).sends, read),
 };

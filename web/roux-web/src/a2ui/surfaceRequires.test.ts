@@ -345,6 +345,46 @@ describe("what a surface requires of the contracts", () => {
       fields: [{ path: "pageSize", types: ["text"] }],
     });
   });
+
+  it("a query's declared args are its args' requirement, a route param's as text", () => {
+    const surface = surfaceOf(
+      {
+        customerId: { param: "customerId" },
+        customer: { query: "customer", args: { id: "/customerId" } },
+        matches: { query: "matches", args: { phone: "/draft/phone" } },
+        draft: { local: true },
+      },
+      { id: "title", component: "Text", text: at("/customer/name") },
+      { id: "match", component: "Text", text: at("/matches/name") },
+      field("phone", "/draft/phone"),
+    );
+    const { requires } = requiresOf(surface, CATALOG);
+    expect(requires.filter(({ kind }) => kind === "args")).toEqual([
+      { kind: "args", name: "customer", files: [], fields: [{ path: "id", types: ["text"] }] },
+      { kind: "args", name: "matches", files: [], fields: [{ path: "phone", types: ["text"] }] },
+    ]);
+    expect(requires.find(({ name }) => name === "customer")).not.toHaveProperty("untakenParams");
+    expect(requires.find(({ kind, name }) => kind === "lookup" && name === "matches")).toMatchObject({
+      untakenParams: ["customerId"],
+    });
+  });
+
+  it("names the route params a query on a page with them takes nothing from", () => {
+    const surface = surfaceOf(
+      {
+        clientId: { param: "clientId" },
+        client: { query: "client", args: { id: "/clientId" } },
+        customers: { query: "customers" },
+        customersArgs: { argsOf: "customers" },
+      },
+      { id: "title", component: "Text", text: at("/client/name") },
+      table({ columns: [{ header: "Name", field: "name" }] }),
+    );
+    expect(requiresOf(surface, CATALOG).requires.find(({ kind }) => kind === "query")).toMatchObject({
+      name: "customers",
+      untakenParams: ["clientId"],
+    });
+  });
 });
 
 describe("requirements merged", () => {
@@ -395,6 +435,17 @@ describe("requirements merged", () => {
       ]),
     ).toEqual([{ kind: "query", name: "jobs", files: ["a", "b", "c"], fields: [], sorts: ["CREW", "DUE", "TITLE"] }]);
     expect(mergeRequirements([required("query", "jobs", "a", [])])[0]).not.toHaveProperty("sorts");
+  });
+
+  it("joins the params a query takes nothing from on every surface, each once, in order", () => {
+    expect(
+      mergeRequirements([
+        { ...required("query", "dogs", "b", []), untakenParams: ["ownerId"] },
+        required("query", "dogs", "c", []),
+        { ...required("query", "dogs", "a", []), untakenParams: ["clientId", "ownerId"] },
+      ])[0].untakenParams,
+    ).toEqual(["clientId", "ownerId"]);
+    expect(mergeRequirements([required("query", "dogs", "a", [])])[0]).not.toHaveProperty("untakenParams");
   });
 
   it("reads money a table shows as money, not as its fields", () => {
