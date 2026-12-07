@@ -1,0 +1,751 @@
+{
+  "commands": {
+    "addThing": {
+      "input": {
+        "properties": {
+          "at": {
+            "type": "string"
+          },
+          "madeOn": {
+            "format": "date",
+            "title": "IsoDate",
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "ownerIds": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "size": {
+            "type": "string"
+          },
+          "tags": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "name",
+          "size",
+          "madeOn"
+        ],
+        "type": "object"
+      }
+    },
+    "likeThing": {
+      "input": {
+        "properties": {
+          "note": {
+            "type": "string"
+          },
+          "token": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "token",
+          "note"
+        ],
+        "type": "object"
+      }
+    },
+    "noteThing": {
+      "input": {
+        "properties": {
+          "count": {
+            "type": "integer"
+          },
+          "ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "note": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "weight": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "title",
+          "count",
+          "weight"
+        ],
+        "type": "object"
+      }
+    },
+    "priceThing": {
+      "input": {
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "price": {
+            "properties": {
+              "currency": {
+                "type": "string"
+              },
+              "minorUnits": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "minorUnits",
+              "currency"
+            ],
+            "title": "Money",
+            "type": "object"
+          },
+          "tip": {
+            "properties": {
+              "currency": {
+                "type": "string"
+              },
+              "minorUnits": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "minorUnits",
+              "currency"
+            ],
+            "title": "Money",
+            "type": "object"
+          }
+        },
+        "required": [
+          "name",
+          "price"
+        ],
+        "type": "object"
+      }
+    },
+    "shapeThing": {
+      "input": {
+        "properties": {
+          "at": {
+            "type": "string"
+          },
+          "call": {
+            "type": "string"
+          },
+          "count": {
+            "type": "integer"
+          },
+          "day": {
+            "format": "date",
+            "title": "IsoDate",
+            "type": "string"
+          },
+          "flag": {
+            "type": "boolean"
+          },
+          "label": {
+            "type": "string"
+          },
+          "mail": {
+            "type": "string"
+          },
+          "owner": {
+            "type": "string"
+          },
+          "size": {
+            "type": "string"
+          },
+          "weight": {
+            "type": "number"
+          },
+          "when": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "day",
+          "at",
+          "count",
+          "weight",
+          "flag",
+          "owner",
+          "when",
+          "size",
+          "label",
+          "mail",
+          "call"
+        ],
+        "type": "object"
+      }
+    }
+  },
+  "queries": {
+    "sharedPart": {
+      "answer": {
+        "properties": {
+          "id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "args": {
+        "properties": {
+          "part": {
+            "type": "string"
+          },
+          "token": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "token",
+          "part"
+        ],
+        "type": "object"
+      },
+      "kind": "lookup"
+    },
+    "sharedThing": {
+      "answer": {
+        "properties": {
+          "id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "args": {
+        "properties": {
+          "token": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "token"
+        ],
+        "type": "object"
+      },
+      "kind": "lookup"
+    },
+    "sharedThings": {
+      "answer": {
+        "properties": {
+          "data": {
+            "items": {
+              "properties": {
+                "addedAt": {
+                  "type": "string"
+                },
+                "at": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "cost": {
+                  "anyOf": [
+                    {
+                      "properties": {
+                        "currency": {
+                          "type": "string"
+                        },
+                        "minorUnits": {
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "minorUnits",
+                        "currency"
+                      ],
+                      "title": "Money",
+                      "type": "object"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "count": {
+                  "type": "integer"
+                },
+                "fragile": {
+                  "type": "boolean"
+                },
+                "id": {
+                  "type": "string"
+                },
+                "madeOn": {
+                  "format": "date",
+                  "title": "IsoDate",
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "price": {
+                  "type": "number"
+                },
+                "size": {
+                  "enum": [
+                    "small",
+                    "large"
+                  ],
+                  "type": "string"
+                },
+                "tags": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                }
+              },
+              "required": [
+                "id",
+                "name",
+                "size",
+                "madeOn",
+                "at",
+                "tags",
+                "count",
+                "price",
+                "fragile",
+                "addedAt",
+                "cost"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "pagination": {
+            "properties": {
+              "hasNext": {
+                "type": "boolean"
+              },
+              "hasPrevious": {
+                "type": "boolean"
+              },
+              "pageIndex": {
+                "type": "integer"
+              },
+              "pageSize": {
+                "type": "integer"
+              },
+              "totalElementCount": {
+                "type": "integer"
+              },
+              "totalPageCount": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "pageIndex",
+              "pageSize",
+              "totalElementCount",
+              "totalPageCount",
+              "hasNext",
+              "hasPrevious"
+            ],
+            "title": "Pagination",
+            "type": "object"
+          }
+        },
+        "required": [
+          "data",
+          "pagination"
+        ],
+        "type": "object"
+      },
+      "args": {
+        "properties": {
+          "token": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "token"
+        ],
+        "type": "object"
+      },
+      "kind": "query"
+    },
+    "thing": {
+      "answer": {
+        "properties": {
+          "addedAt": {
+            "type": "string"
+          },
+          "at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "cost": {
+            "anyOf": [
+              {
+                "properties": {
+                  "currency": {
+                    "type": "string"
+                  },
+                  "minorUnits": {
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "minorUnits",
+                  "currency"
+                ],
+                "title": "Money",
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "count": {
+            "type": "integer"
+          },
+          "fragile": {
+            "type": "boolean"
+          },
+          "id": {
+            "type": "string"
+          },
+          "madeOn": {
+            "format": "date",
+            "title": "IsoDate",
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "price": {
+            "type": "number"
+          },
+          "size": {
+            "enum": [
+              "small",
+              "large"
+            ],
+            "type": "string"
+          },
+          "tags": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "size",
+          "madeOn",
+          "at",
+          "tags",
+          "count",
+          "price",
+          "fragile",
+          "addedAt",
+          "cost"
+        ],
+        "type": "object"
+      },
+      "args": {
+        "properties": {
+          "id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "kind": "lookup"
+    },
+    "thingCount": {
+      "answer": {
+        "properties": {
+          "id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "args": {
+        "properties": {},
+        "type": "object"
+      },
+      "kind": "lookup"
+    },
+    "thingHistory": {
+      "answer": {
+        "properties": {
+          "data": {
+            "items": {
+              "properties": {
+                "actorId": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "actorName": {
+                  "type": "string"
+                },
+                "description": {
+                  "type": "string"
+                },
+                "details": {},
+                "id": {
+                  "type": "string"
+                },
+                "occurredAt": {
+                  "type": "string"
+                },
+                "type": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "occurredAt",
+                "type",
+                "description",
+                "actorId",
+                "actorName",
+                "details"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "pagination": {
+            "properties": {
+              "hasNext": {
+                "type": "boolean"
+              },
+              "hasPrevious": {
+                "type": "boolean"
+              },
+              "pageIndex": {
+                "type": "integer"
+              },
+              "pageSize": {
+                "type": "integer"
+              },
+              "totalElementCount": {
+                "type": "integer"
+              },
+              "totalPageCount": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "pageIndex",
+              "pageSize",
+              "totalElementCount",
+              "totalPageCount",
+              "hasNext",
+              "hasPrevious"
+            ],
+            "title": "Pagination",
+            "type": "object"
+          }
+        },
+        "required": [
+          "data",
+          "pagination"
+        ],
+        "type": "object"
+      },
+      "args": {
+        "properties": {
+          "id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "kind": "query"
+    },
+    "things": {
+      "answer": {
+        "properties": {
+          "data": {
+            "items": {
+              "properties": {
+                "addedAt": {
+                  "type": "string"
+                },
+                "at": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "cost": {
+                  "anyOf": [
+                    {
+                      "properties": {
+                        "currency": {
+                          "type": "string"
+                        },
+                        "minorUnits": {
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "minorUnits",
+                        "currency"
+                      ],
+                      "title": "Money",
+                      "type": "object"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "count": {
+                  "type": "integer"
+                },
+                "fragile": {
+                  "type": "boolean"
+                },
+                "id": {
+                  "type": "string"
+                },
+                "madeOn": {
+                  "format": "date",
+                  "title": "IsoDate",
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "price": {
+                  "type": "number"
+                },
+                "size": {
+                  "enum": [
+                    "small",
+                    "large"
+                  ],
+                  "type": "string"
+                },
+                "tags": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                }
+              },
+              "required": [
+                "id",
+                "name",
+                "size",
+                "madeOn",
+                "at",
+                "tags",
+                "count",
+                "price",
+                "fragile",
+                "addedAt",
+                "cost"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "pagination": {
+            "properties": {
+              "hasNext": {
+                "type": "boolean"
+              },
+              "hasPrevious": {
+                "type": "boolean"
+              },
+              "pageIndex": {
+                "type": "integer"
+              },
+              "pageSize": {
+                "type": "integer"
+              },
+              "totalElementCount": {
+                "type": "integer"
+              },
+              "totalPageCount": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "pageIndex",
+              "pageSize",
+              "totalElementCount",
+              "totalPageCount",
+              "hasNext",
+              "hasPrevious"
+            ],
+            "title": "Pagination",
+            "type": "object"
+          }
+        },
+        "required": [
+          "data",
+          "pagination"
+        ],
+        "type": "object"
+      },
+      "args": {
+        "properties": {
+          "from": {
+            "type": "string"
+          },
+          "line": {
+            "type": "string"
+          },
+          "maker": {
+            "type": "string"
+          },
+          "owner": {
+            "type": "string"
+          },
+          "size": {
+            "enum": [
+              "small",
+              "large"
+            ],
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "kind": "query"
+    }
+  },
+  "version": 1
+}

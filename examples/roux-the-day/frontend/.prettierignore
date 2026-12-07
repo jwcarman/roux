@@ -8,4 +8,5 @@ src/routeTree.gen.ts
 src/permissions.gen.ts
 src/app.gen.ts
 src/contract.gen.ts
+src/contract.gen.json
 src/**/*.surface.gen.ts

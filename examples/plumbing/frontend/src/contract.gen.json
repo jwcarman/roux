@@ -1,0 +1,3734 @@
+{
+  "commands": {
+    "acceptEstimate": {
+      "input": {
+        "properties": {
+          "id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      }
+    },
+    "addCustomLine": {
+      "input": {
+        "properties": {
+          "description": {
+            "type": "string"
+          },
+          "estimateId": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "quantity": {
+            "type": "integer"
+          },
+          "taxable": {
+            "type": "boolean"
+          },
+          "unitPrice": {
+            "properties": {
+              "currency": {
+                "type": "string"
+              },
+              "minorUnits": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "minorUnits",
+              "currency"
+            ],
+            "title": "Money",
+            "type": "object"
+          }
+        },
+        "required": [
+          "estimateId",
+          "name",
+          "unitPrice",
+          "quantity"
+        ],
+        "type": "object"
+      }
+    },
+    "addCustomer": {
+      "input": {
+        "properties": {
+          "address": {
+            "type": "string"
+          },
+          "city": {
+            "type": "string"
+          },
+          "email": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "phone": {
+            "type": "string"
+          },
+          "postalCode": {
+            "type": "string"
+          },
+          "sendTexts": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "name",
+          "address",
+          "city",
+          "postalCode"
+        ],
+        "type": "object"
+      }
+    },
+    "addInvoiceCustomLine": {
+      "input": {
+        "properties": {
+          "description": {
+            "type": "string"
+          },
+          "invoiceId": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "quantity": {
+            "type": "integer"
+          },
+          "taxable": {
+            "type": "boolean"
+          },
+          "unitPrice": {
+            "properties": {
+              "currency": {
+                "type": "string"
+              },
+              "minorUnits": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "minorUnits",
+              "currency"
+            ],
+            "title": "Money",
+            "type": "object"
+          }
+        },
+        "required": [
+          "invoiceId",
+          "name",
+          "unitPrice",
+          "quantity"
+        ],
+        "type": "object"
+      }
+    },
+    "addInvoicePriceBookLine": {
+      "input": {
+        "properties": {
+          "invoiceId": {
+            "type": "string"
+          },
+          "priceItemId": {
+            "type": "string"
+          },
+          "quantity": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "invoiceId",
+          "priceItemId",
+          "quantity"
+        ],
+        "type": "object"
+      }
+    },
+    "addPriceBookLine": {
+      "input": {
+        "properties": {
+          "estimateId": {
+            "type": "string"
+          },
+          "priceItemId": {
+            "type": "string"
+          },
+          "quantity": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "estimateId",
+          "priceItemId",
+          "quantity"
+        ],
+        "type": "object"
+      }
+    },
+    "addPriceItem": {
+      "input": {
+        "properties": {
+          "description": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "price": {
+            "properties": {
+              "currency": {
+                "type": "string"
+              },
+              "minorUnits": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "minorUnits",
+              "currency"
+            ],
+            "title": "Money",
+            "type": "object"
+          },
+          "taxable": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "name",
+          "price"
+        ],
+        "type": "object"
+      }
+    },
+    "addProperty": {
+      "input": {
+        "properties": {
+          "address": {
+            "type": "string"
+          },
+          "city": {
+            "type": "string"
+          },
+          "customerId": {
+            "type": "string"
+          },
+          "note": {
+            "type": "string"
+          },
+          "postalCode": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "customerId",
+          "address",
+          "city",
+          "postalCode"
+        ],
+        "type": "object"
+      }
+    },
+    "cancelJob": {
+      "input": {
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      }
+    },
+    "correctTimes": {
+      "input": {
+        "properties": {
+          "arrivedAt": {
+            "type": "string"
+          },
+          "doneAt": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "version": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "arrivedAt",
+          "doneAt",
+          "version"
+        ],
+        "type": "object"
+      }
+    },
+    "createEstimate": {
+      "input": {
+        "properties": {
+          "customerId": {
+            "type": "string"
+          },
+          "propertyId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "customerId",
+          "propertyId"
+        ],
+        "type": "object"
+      }
+    },
+    "createInvoice": {
+      "input": {
+        "properties": {
+          "jobId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "jobId"
+        ],
+        "type": "object"
+      }
+    },
+    "customerAcceptEstimate": {
+      "input": {
+        "properties": {
+          "signedBy": {
+            "type": "string"
+          },
+          "token": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "token",
+          "signedBy"
+        ],
+        "type": "object"
+      }
+    },
+    "customerDeclineEstimate": {
+      "input": {
+        "properties": {
+          "reason": {
+            "type": "string"
+          },
+          "token": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "token"
+        ],
+        "type": "object"
+      }
+    },
+    "declineEstimate": {
+      "input": {
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      }
+    },
+    "editCustomer": {
+      "input": {
+        "properties": {
+          "email": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "phone": {
+            "type": "string"
+          },
+          "sendTexts": {
+            "type": "boolean"
+          },
+          "version": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "sendTexts",
+          "version"
+        ],
+        "type": "object"
+      }
+    },
+    "markArrived": {
+      "input": {
+        "properties": {
+          "at": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      }
+    },
+    "markDone": {
+      "input": {
+        "properties": {
+          "at": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      }
+    },
+    "onMyWay": {
+      "input": {
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "minutes": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "minutes"
+        ],
+        "type": "object"
+      }
+    },
+    "recordPayment": {
+      "input": {
+        "properties": {
+          "amount": {
+            "properties": {
+              "currency": {
+                "type": "string"
+              },
+              "minorUnits": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "minorUnits",
+              "currency"
+            ],
+            "title": "Money",
+            "type": "object"
+          },
+          "invoiceId": {
+            "type": "string"
+          },
+          "method": {
+            "type": "string"
+          },
+          "paidOn": {
+            "format": "date",
+            "title": "IsoDate",
+            "type": "string"
+          }
+        },
+        "required": [
+          "invoiceId",
+          "amount",
+          "paidOn",
+          "method"
+        ],
+        "type": "object"
+      }
+    },
+    "reissueInvoice": {
+      "input": {
+        "properties": {
+          "id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      }
+    },
+    "removeInvoiceLine": {
+      "input": {
+        "properties": {
+          "id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      }
+    },
+    "removeLine": {
+      "input": {
+        "properties": {
+          "id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      }
+    },
+    "resendEstimate": {
+      "input": {
+        "properties": {
+          "id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      }
+    },
+    "resendInvoice": {
+      "input": {
+        "properties": {
+          "id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      }
+    },
+    "restorePriceItem": {
+      "input": {
+        "properties": {
+          "id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      }
+    },
+    "retirePriceItem": {
+      "input": {
+        "properties": {
+          "id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      }
+    },
+    "scheduleJob": {
+      "input": {
+        "properties": {
+          "at": {
+            "type": "string"
+          },
+          "day": {
+            "format": "date",
+            "title": "IsoDate",
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "length": {
+            "type": "string"
+          },
+          "plumberId": {
+            "type": "string"
+          },
+          "version": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "day",
+          "at",
+          "length",
+          "plumberId",
+          "version"
+        ],
+        "type": "object"
+      }
+    },
+    "sendEstimate": {
+      "input": {
+        "properties": {
+          "id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      }
+    },
+    "sendInvoice": {
+      "input": {
+        "properties": {
+          "id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      }
+    },
+    "voidInvoice": {
+      "input": {
+        "properties": {
+          "id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      }
+    }
+  },
+  "queries": {
+    "customer": {
+      "answer": {
+        "properties": {
+          "email": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "phone": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "sendTexts": {
+            "type": "boolean"
+          },
+          "version": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "email",
+          "phone",
+          "sendTexts",
+          "version"
+        ],
+        "type": "object"
+      },
+      "args": {
+        "properties": {
+          "id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "kind": "lookup"
+    },
+    "customerEstimate": {
+      "answer": {
+        "properties": {
+          "canDecide": {
+            "type": "boolean"
+          },
+          "customerName": {
+            "type": "string"
+          },
+          "decidedOn": {
+            "anyOf": [
+              {
+                "format": "date",
+                "title": "IsoDate",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "declineReason": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "expiresOn": {
+            "format": "date",
+            "title": "IsoDate",
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "propertyLabel": {
+            "type": "string"
+          },
+          "sentOn": {
+            "format": "date",
+            "title": "IsoDate",
+            "type": "string"
+          },
+          "signedBy": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "status": {
+            "enum": [
+              "Open",
+              "Accepted",
+              "Declined"
+            ],
+            "type": "string"
+          },
+          "subtotal": {
+            "properties": {
+              "currency": {
+                "type": "string"
+              },
+              "minorUnits": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "minorUnits",
+              "currency"
+            ],
+            "title": "Money",
+            "type": "object"
+          },
+          "tax": {
+            "properties": {
+              "currency": {
+                "type": "string"
+              },
+              "minorUnits": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "minorUnits",
+              "currency"
+            ],
+            "title": "Money",
+            "type": "object"
+          },
+          "taxRate": {
+            "type": "number"
+          },
+          "title": {
+            "type": "string"
+          },
+          "total": {
+            "properties": {
+              "currency": {
+                "type": "string"
+              },
+              "minorUnits": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "minorUnits",
+              "currency"
+            ],
+            "title": "Money",
+            "type": "object"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "customerName",
+          "propertyLabel",
+          "status",
+          "sentOn",
+          "expiresOn",
+          "decidedOn",
+          "subtotal",
+          "tax",
+          "total",
+          "taxRate",
+          "signedBy",
+          "declineReason",
+          "canDecide"
+        ],
+        "type": "object"
+      },
+      "args": {
+        "properties": {
+          "token": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "token"
+        ],
+        "type": "object"
+      },
+      "kind": "lookup"
+    },
+    "customerEstimateLines": {
+      "answer": {
+        "properties": {
+          "data": {
+            "items": {
+              "properties": {
+                "amount": {
+                  "properties": {
+                    "currency": {
+                      "type": "string"
+                    },
+                    "minorUnits": {
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "minorUnits",
+                    "currency"
+                  ],
+                  "title": "Money",
+                  "type": "object"
+                },
+                "canRemove": {
+                  "type": "boolean"
+                },
+                "description": {
+                  "type": "string"
+                },
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "quantity": {
+                  "type": "integer"
+                },
+                "taxable": {
+                  "type": "boolean"
+                },
+                "unitPrice": {
+                  "properties": {
+                    "currency": {
+                      "type": "string"
+                    },
+                    "minorUnits": {
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "minorUnits",
+                    "currency"
+                  ],
+                  "title": "Money",
+                  "type": "object"
+                }
+              },
+              "required": [
+                "id",
+                "name",
+                "description",
+                "quantity",
+                "unitPrice",
+                "amount",
+                "taxable",
+                "canRemove"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "pagination": {
+            "properties": {
+              "hasNext": {
+                "type": "boolean"
+              },
+              "hasPrevious": {
+                "type": "boolean"
+              },
+              "pageIndex": {
+                "type": "integer"
+              },
+              "pageSize": {
+                "type": "integer"
+              },
+              "totalElementCount": {
+                "type": "integer"
+              },
+              "totalPageCount": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "pageIndex",
+              "pageSize",
+              "totalElementCount",
+              "totalPageCount",
+              "hasNext",
+              "hasPrevious"
+            ],
+            "title": "Pagination",
+            "type": "object"
+          }
+        },
+        "required": [
+          "data",
+          "pagination"
+        ],
+        "type": "object"
+      },
+      "args": {
+        "properties": {
+          "token": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "token"
+        ],
+        "type": "object"
+      },
+      "kind": "query"
+    },
+    "customerInvoice": {
+      "answer": {
+        "properties": {
+          "balance": {
+            "properties": {
+              "currency": {
+                "type": "string"
+              },
+              "minorUnits": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "minorUnits",
+              "currency"
+            ],
+            "title": "Money",
+            "type": "object"
+          },
+          "customerName": {
+            "type": "string"
+          },
+          "dueOn": {
+            "format": "date",
+            "title": "IsoDate",
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "paid": {
+            "properties": {
+              "currency": {
+                "type": "string"
+              },
+              "minorUnits": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "minorUnits",
+              "currency"
+            ],
+            "title": "Money",
+            "type": "object"
+          },
+          "propertyLabel": {
+            "type": "string"
+          },
+          "sentOn": {
+            "format": "date",
+            "title": "IsoDate",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "Due",
+              "Overdue",
+              "Paid"
+            ],
+            "type": "string"
+          },
+          "subtotal": {
+            "properties": {
+              "currency": {
+                "type": "string"
+              },
+              "minorUnits": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "minorUnits",
+              "currency"
+            ],
+            "title": "Money",
+            "type": "object"
+          },
+          "tax": {
+            "properties": {
+              "currency": {
+                "type": "string"
+              },
+              "minorUnits": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "minorUnits",
+              "currency"
+            ],
+            "title": "Money",
+            "type": "object"
+          },
+          "taxRate": {
+            "type": "number"
+          },
+          "title": {
+            "type": "string"
+          },
+          "total": {
+            "properties": {
+              "currency": {
+                "type": "string"
+              },
+              "minorUnits": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "minorUnits",
+              "currency"
+            ],
+            "title": "Money",
+            "type": "object"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "customerName",
+          "propertyLabel",
+          "status",
+          "sentOn",
+          "dueOn",
+          "subtotal",
+          "tax",
+          "total",
+          "paid",
+          "balance",
+          "taxRate"
+        ],
+        "type": "object"
+      },
+      "args": {
+        "properties": {
+          "token": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "token"
+        ],
+        "type": "object"
+      },
+      "kind": "lookup"
+    },
+    "customerInvoiceLines": {
+      "answer": {
+        "properties": {
+          "data": {
+            "items": {
+              "properties": {
+                "amount": {
+                  "properties": {
+                    "currency": {
+                      "type": "string"
+                    },
+                    "minorUnits": {
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "minorUnits",
+                    "currency"
+                  ],
+                  "title": "Money",
+                  "type": "object"
+                },
+                "canRemove": {
+                  "type": "boolean"
+                },
+                "description": {
+                  "type": "string"
+                },
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "quantity": {
+                  "type": "integer"
+                },
+                "taxable": {
+                  "type": "boolean"
+                },
+                "unitPrice": {
+                  "properties": {
+                    "currency": {
+                      "type": "string"
+                    },
+                    "minorUnits": {
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "minorUnits",
+                    "currency"
+                  ],
+                  "title": "Money",
+                  "type": "object"
+                }
+              },
+              "required": [
+                "id",
+                "name",
+                "description",
+                "quantity",
+                "unitPrice",
+                "amount",
+                "taxable",
+                "canRemove"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "pagination": {
+            "properties": {
+              "hasNext": {
+                "type": "boolean"
+              },
+              "hasPrevious": {
+                "type": "boolean"
+              },
+              "pageIndex": {
+                "type": "integer"
+              },
+              "pageSize": {
+                "type": "integer"
+              },
+              "totalElementCount": {
+                "type": "integer"
+              },
+              "totalPageCount": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "pageIndex",
+              "pageSize",
+              "totalElementCount",
+              "totalPageCount",
+              "hasNext",
+              "hasPrevious"
+            ],
+            "title": "Pagination",
+            "type": "object"
+          }
+        },
+        "required": [
+          "data",
+          "pagination"
+        ],
+        "type": "object"
+      },
+      "args": {
+        "properties": {
+          "token": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "token"
+        ],
+        "type": "object"
+      },
+      "kind": "query"
+    },
+    "customerPayments": {
+      "answer": {
+        "properties": {
+          "data": {
+            "items": {
+              "properties": {
+                "amount": {
+                  "properties": {
+                    "currency": {
+                      "type": "string"
+                    },
+                    "minorUnits": {
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "minorUnits",
+                    "currency"
+                  ],
+                  "title": "Money",
+                  "type": "object"
+                },
+                "id": {
+                  "type": "string"
+                },
+                "method": {
+                  "type": "string"
+                },
+                "paidOn": {
+                  "format": "date",
+                  "title": "IsoDate",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "paidOn",
+                "method",
+                "amount"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "pagination": {
+            "properties": {
+              "hasNext": {
+                "type": "boolean"
+              },
+              "hasPrevious": {
+                "type": "boolean"
+              },
+              "pageIndex": {
+                "type": "integer"
+              },
+              "pageSize": {
+                "type": "integer"
+              },
+              "totalElementCount": {
+                "type": "integer"
+              },
+              "totalPageCount": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "pageIndex",
+              "pageSize",
+              "totalElementCount",
+              "totalPageCount",
+              "hasNext",
+              "hasPrevious"
+            ],
+            "title": "Pagination",
+            "type": "object"
+          }
+        },
+        "required": [
+          "data",
+          "pagination"
+        ],
+        "type": "object"
+      },
+      "args": {
+        "properties": {
+          "token": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "token"
+        ],
+        "type": "object"
+      },
+      "kind": "query"
+    },
+    "customers": {
+      "answer": {
+        "properties": {
+          "data": {
+            "items": {
+              "properties": {
+                "email": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "firstAddress": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "phone": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "propertyCount": {
+                  "type": "integer"
+                },
+                "sendTexts": {
+                  "type": "boolean"
+                },
+                "version": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "id",
+                "name",
+                "email",
+                "phone",
+                "sendTexts",
+                "propertyCount",
+                "firstAddress",
+                "version"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "pagination": {
+            "properties": {
+              "hasNext": {
+                "type": "boolean"
+              },
+              "hasPrevious": {
+                "type": "boolean"
+              },
+              "pageIndex": {
+                "type": "integer"
+              },
+              "pageSize": {
+                "type": "integer"
+              },
+              "totalElementCount": {
+                "type": "integer"
+              },
+              "totalPageCount": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "pageIndex",
+              "pageSize",
+              "totalElementCount",
+              "totalPageCount",
+              "hasNext",
+              "hasPrevious"
+            ],
+            "title": "Pagination",
+            "type": "object"
+          }
+        },
+        "required": [
+          "data",
+          "pagination"
+        ],
+        "type": "object"
+      },
+      "args": {
+        "properties": {},
+        "type": "object"
+      },
+      "kind": "query"
+    },
+    "estimate": {
+      "answer": {
+        "properties": {
+          "canDecide": {
+            "type": "boolean"
+          },
+          "canEdit": {
+            "type": "boolean"
+          },
+          "canResend": {
+            "type": "boolean"
+          },
+          "canSend": {
+            "type": "boolean"
+          },
+          "customerId": {
+            "type": "string"
+          },
+          "customerName": {
+            "type": "string"
+          },
+          "declineReason": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "delivery": {
+            "anyOf": [
+              {
+                "enum": [
+                  "delivered",
+                  "sent",
+                  "sending",
+                  "not_delivered"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "deliveryNote": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "expiresOn": {
+            "anyOf": [
+              {
+                "format": "date",
+                "title": "IsoDate",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "id": {
+            "type": "string"
+          },
+          "lineCount": {
+            "type": "integer"
+          },
+          "number": {
+            "type": "integer"
+          },
+          "propertyLabel": {
+            "type": "string"
+          },
+          "signedBy": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "status": {
+            "enum": [
+              "Draft",
+              "Sent",
+              "Expired",
+              "Accepted",
+              "Declined"
+            ],
+            "type": "string"
+          },
+          "subtotal": {
+            "properties": {
+              "currency": {
+                "type": "string"
+              },
+              "minorUnits": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "minorUnits",
+              "currency"
+            ],
+            "title": "Money",
+            "type": "object"
+          },
+          "tax": {
+            "properties": {
+              "currency": {
+                "type": "string"
+              },
+              "minorUnits": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "minorUnits",
+              "currency"
+            ],
+            "title": "Money",
+            "type": "object"
+          },
+          "taxRate": {
+            "type": "number"
+          },
+          "title": {
+            "type": "string"
+          },
+          "total": {
+            "properties": {
+              "currency": {
+                "type": "string"
+              },
+              "minorUnits": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "minorUnits",
+              "currency"
+            ],
+            "title": "Money",
+            "type": "object"
+          },
+          "version": {
+            "type": "integer"
+          },
+          "viewedAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "number",
+          "title",
+          "customerId",
+          "customerName",
+          "propertyLabel",
+          "status",
+          "subtotal",
+          "tax",
+          "total",
+          "taxRate",
+          "lineCount",
+          "expiresOn",
+          "declineReason",
+          "signedBy",
+          "viewedAt",
+          "delivery",
+          "deliveryNote",
+          "canEdit",
+          "canSend",
+          "canResend",
+          "canDecide",
+          "version"
+        ],
+        "type": "object"
+      },
+      "args": {
+        "properties": {
+          "id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "kind": "lookup"
+    },
+    "estimateLines": {
+      "answer": {
+        "properties": {
+          "data": {
+            "items": {
+              "properties": {
+                "amount": {
+                  "properties": {
+                    "currency": {
+                      "type": "string"
+                    },
+                    "minorUnits": {
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "minorUnits",
+                    "currency"
+                  ],
+                  "title": "Money",
+                  "type": "object"
+                },
+                "canRemove": {
+                  "type": "boolean"
+                },
+                "description": {
+                  "type": "string"
+                },
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "quantity": {
+                  "type": "integer"
+                },
+                "taxable": {
+                  "type": "boolean"
+                },
+                "unitPrice": {
+                  "properties": {
+                    "currency": {
+                      "type": "string"
+                    },
+                    "minorUnits": {
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "minorUnits",
+                    "currency"
+                  ],
+                  "title": "Money",
+                  "type": "object"
+                }
+              },
+              "required": [
+                "id",
+                "name",
+                "description",
+                "quantity",
+                "unitPrice",
+                "amount",
+                "taxable",
+                "canRemove"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "pagination": {
+            "properties": {
+              "hasNext": {
+                "type": "boolean"
+              },
+              "hasPrevious": {
+                "type": "boolean"
+              },
+              "pageIndex": {
+                "type": "integer"
+              },
+              "pageSize": {
+                "type": "integer"
+              },
+              "totalElementCount": {
+                "type": "integer"
+              },
+              "totalPageCount": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "pageIndex",
+              "pageSize",
+              "totalElementCount",
+              "totalPageCount",
+              "hasNext",
+              "hasPrevious"
+            ],
+            "title": "Pagination",
+            "type": "object"
+          }
+        },
+        "required": [
+          "data",
+          "pagination"
+        ],
+        "type": "object"
+      },
+      "args": {
+        "properties": {
+          "estimateId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "estimateId"
+        ],
+        "type": "object"
+      },
+      "kind": "query"
+    },
+    "estimateSummary": {
+      "answer": {
+        "properties": {
+          "months": {
+            "items": {
+              "properties": {
+                "lost": {
+                  "properties": {
+                    "currency": {
+                      "type": "string"
+                    },
+                    "minorUnits": {
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "minorUnits",
+                    "currency"
+                  ],
+                  "title": "Money",
+                  "type": "object"
+                },
+                "month": {
+                  "type": "string"
+                },
+                "sent": {
+                  "properties": {
+                    "currency": {
+                      "type": "string"
+                    },
+                    "minorUnits": {
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "minorUnits",
+                    "currency"
+                  ],
+                  "title": "Money",
+                  "type": "object"
+                },
+                "won": {
+                  "properties": {
+                    "currency": {
+                      "type": "string"
+                    },
+                    "minorUnits": {
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "minorUnits",
+                    "currency"
+                  ],
+                  "title": "Money",
+                  "type": "object"
+                }
+              },
+              "required": [
+                "month",
+                "sent",
+                "won",
+                "lost"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "openCount": {
+            "type": "integer"
+          },
+          "openValue": {
+            "properties": {
+              "currency": {
+                "type": "string"
+              },
+              "minorUnits": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "minorUnits",
+              "currency"
+            ],
+            "title": "Money",
+            "type": "object"
+          },
+          "wonValue": {
+            "properties": {
+              "currency": {
+                "type": "string"
+              },
+              "minorUnits": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "minorUnits",
+              "currency"
+            ],
+            "title": "Money",
+            "type": "object"
+          }
+        },
+        "required": [
+          "months",
+          "openCount",
+          "openValue",
+          "wonValue"
+        ],
+        "type": "object"
+      },
+      "args": {
+        "properties": {},
+        "type": "object"
+      },
+      "kind": "lookup"
+    },
+    "estimates": {
+      "answer": {
+        "properties": {
+          "data": {
+            "items": {
+              "properties": {
+                "customerName": {
+                  "type": "string"
+                },
+                "expiresOn": {
+                  "anyOf": [
+                    {
+                      "format": "date",
+                      "title": "IsoDate",
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "id": {
+                  "type": "string"
+                },
+                "number": {
+                  "type": "integer"
+                },
+                "propertyLabel": {
+                  "type": "string"
+                },
+                "reference": {
+                  "type": "string"
+                },
+                "status": {
+                  "enum": [
+                    "Draft",
+                    "Sent",
+                    "Accepted",
+                    "Declined"
+                  ],
+                  "type": "string"
+                },
+                "total": {
+                  "properties": {
+                    "currency": {
+                      "type": "string"
+                    },
+                    "minorUnits": {
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "minorUnits",
+                    "currency"
+                  ],
+                  "title": "Money",
+                  "type": "object"
+                },
+                "version": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "id",
+                "number",
+                "reference",
+                "customerName",
+                "propertyLabel",
+                "status",
+                "total",
+                "expiresOn",
+                "version"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "pagination": {
+            "properties": {
+              "hasNext": {
+                "type": "boolean"
+              },
+              "hasPrevious": {
+                "type": "boolean"
+              },
+              "pageIndex": {
+                "type": "integer"
+              },
+              "pageSize": {
+                "type": "integer"
+              },
+              "totalElementCount": {
+                "type": "integer"
+              },
+              "totalPageCount": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "pageIndex",
+              "pageSize",
+              "totalElementCount",
+              "totalPageCount",
+              "hasNext",
+              "hasPrevious"
+            ],
+            "title": "Pagination",
+            "type": "object"
+          }
+        },
+        "required": [
+          "data",
+          "pagination"
+        ],
+        "type": "object"
+      },
+      "args": {
+        "properties": {
+          "customerId": {
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "draft",
+              "sent",
+              "accepted",
+              "declined"
+            ],
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "kind": "query"
+    },
+    "invoice": {
+      "answer": {
+        "properties": {
+          "balance": {
+            "properties": {
+              "currency": {
+                "type": "string"
+              },
+              "minorUnits": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "minorUnits",
+              "currency"
+            ],
+            "title": "Money",
+            "type": "object"
+          },
+          "canEdit": {
+            "type": "boolean"
+          },
+          "canPay": {
+            "type": "boolean"
+          },
+          "canReissue": {
+            "type": "boolean"
+          },
+          "canResend": {
+            "type": "boolean"
+          },
+          "canSend": {
+            "type": "boolean"
+          },
+          "canVoid": {
+            "type": "boolean"
+          },
+          "customerId": {
+            "type": "string"
+          },
+          "customerName": {
+            "type": "string"
+          },
+          "delivery": {
+            "anyOf": [
+              {
+                "enum": [
+                  "delivered",
+                  "sent",
+                  "sending",
+                  "not_delivered"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "deliveryNote": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "dueOn": {
+            "anyOf": [
+              {
+                "format": "date",
+                "title": "IsoDate",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "id": {
+            "type": "string"
+          },
+          "jobId": {
+            "type": "string"
+          },
+          "jobReference": {
+            "type": "string"
+          },
+          "lineCount": {
+            "type": "integer"
+          },
+          "paid": {
+            "properties": {
+              "currency": {
+                "type": "string"
+              },
+              "minorUnits": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "minorUnits",
+              "currency"
+            ],
+            "title": "Money",
+            "type": "object"
+          },
+          "propertyLabel": {
+            "type": "string"
+          },
+          "reference": {
+            "type": "string"
+          },
+          "reissuedAsId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "sentOn": {
+            "anyOf": [
+              {
+                "format": "date",
+                "title": "IsoDate",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "status": {
+            "enum": [
+              "Draft",
+              "Sent",
+              "Overdue",
+              "Paid",
+              "Void"
+            ],
+            "type": "string"
+          },
+          "subtotal": {
+            "properties": {
+              "currency": {
+                "type": "string"
+              },
+              "minorUnits": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "minorUnits",
+              "currency"
+            ],
+            "title": "Money",
+            "type": "object"
+          },
+          "tax": {
+            "properties": {
+              "currency": {
+                "type": "string"
+              },
+              "minorUnits": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "minorUnits",
+              "currency"
+            ],
+            "title": "Money",
+            "type": "object"
+          },
+          "title": {
+            "type": "string"
+          },
+          "total": {
+            "properties": {
+              "currency": {
+                "type": "string"
+              },
+              "minorUnits": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "minorUnits",
+              "currency"
+            ],
+            "title": "Money",
+            "type": "object"
+          },
+          "version": {
+            "type": "integer"
+          },
+          "viewedAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "reference",
+          "jobId",
+          "jobReference",
+          "customerId",
+          "customerName",
+          "propertyLabel",
+          "status",
+          "subtotal",
+          "tax",
+          "total",
+          "paid",
+          "balance",
+          "lineCount",
+          "sentOn",
+          "dueOn",
+          "reissuedAsId",
+          "viewedAt",
+          "delivery",
+          "deliveryNote",
+          "canEdit",
+          "canSend",
+          "canResend",
+          "canVoid",
+          "canReissue",
+          "canPay",
+          "version"
+        ],
+        "type": "object"
+      },
+      "args": {
+        "properties": {
+          "id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "kind": "lookup"
+    },
+    "invoiceLines": {
+      "answer": {
+        "properties": {
+          "data": {
+            "items": {
+              "properties": {
+                "amount": {
+                  "properties": {
+                    "currency": {
+                      "type": "string"
+                    },
+                    "minorUnits": {
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "minorUnits",
+                    "currency"
+                  ],
+                  "title": "Money",
+                  "type": "object"
+                },
+                "canRemove": {
+                  "type": "boolean"
+                },
+                "description": {
+                  "type": "string"
+                },
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "quantity": {
+                  "type": "integer"
+                },
+                "taxable": {
+                  "type": "boolean"
+                },
+                "unitPrice": {
+                  "properties": {
+                    "currency": {
+                      "type": "string"
+                    },
+                    "minorUnits": {
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "minorUnits",
+                    "currency"
+                  ],
+                  "title": "Money",
+                  "type": "object"
+                }
+              },
+              "required": [
+                "id",
+                "name",
+                "description",
+                "quantity",
+                "unitPrice",
+                "amount",
+                "taxable",
+                "canRemove"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "pagination": {
+            "properties": {
+              "hasNext": {
+                "type": "boolean"
+              },
+              "hasPrevious": {
+                "type": "boolean"
+              },
+              "pageIndex": {
+                "type": "integer"
+              },
+              "pageSize": {
+                "type": "integer"
+              },
+              "totalElementCount": {
+                "type": "integer"
+              },
+              "totalPageCount": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "pageIndex",
+              "pageSize",
+              "totalElementCount",
+              "totalPageCount",
+              "hasNext",
+              "hasPrevious"
+            ],
+            "title": "Pagination",
+            "type": "object"
+          }
+        },
+        "required": [
+          "data",
+          "pagination"
+        ],
+        "type": "object"
+      },
+      "args": {
+        "properties": {
+          "invoiceId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "invoiceId"
+        ],
+        "type": "object"
+      },
+      "kind": "query"
+    },
+    "invoiceSummary": {
+      "answer": {
+        "properties": {
+          "ages": {
+            "items": {
+              "properties": {
+                "age": {
+                  "type": "string"
+                },
+                "owed": {
+                  "properties": {
+                    "currency": {
+                      "type": "string"
+                    },
+                    "minorUnits": {
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "minorUnits",
+                    "currency"
+                  ],
+                  "title": "Money",
+                  "type": "object"
+                }
+              },
+              "required": [
+                "age",
+                "owed"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "anyOverdue": {
+            "type": "boolean"
+          },
+          "months": {
+            "items": {
+              "properties": {
+                "invoiced": {
+                  "properties": {
+                    "currency": {
+                      "type": "string"
+                    },
+                    "minorUnits": {
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "minorUnits",
+                    "currency"
+                  ],
+                  "title": "Money",
+                  "type": "object"
+                },
+                "month": {
+                  "type": "string"
+                },
+                "paid": {
+                  "properties": {
+                    "currency": {
+                      "type": "string"
+                    },
+                    "minorUnits": {
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "minorUnits",
+                    "currency"
+                  ],
+                  "title": "Money",
+                  "type": "object"
+                }
+              },
+              "required": [
+                "month",
+                "invoiced",
+                "paid"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "overdue": {
+            "properties": {
+              "currency": {
+                "type": "string"
+              },
+              "minorUnits": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "minorUnits",
+              "currency"
+            ],
+            "title": "Money",
+            "type": "object"
+          },
+          "owed": {
+            "properties": {
+              "currency": {
+                "type": "string"
+              },
+              "minorUnits": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "minorUnits",
+              "currency"
+            ],
+            "title": "Money",
+            "type": "object"
+          }
+        },
+        "required": [
+          "months",
+          "ages",
+          "owed",
+          "overdue",
+          "anyOverdue"
+        ],
+        "type": "object"
+      },
+      "args": {
+        "properties": {},
+        "type": "object"
+      },
+      "kind": "lookup"
+    },
+    "invoices": {
+      "answer": {
+        "properties": {
+          "data": {
+            "items": {
+              "properties": {
+                "balance": {
+                  "properties": {
+                    "currency": {
+                      "type": "string"
+                    },
+                    "minorUnits": {
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "minorUnits",
+                    "currency"
+                  ],
+                  "title": "Money",
+                  "type": "object"
+                },
+                "customerName": {
+                  "type": "string"
+                },
+                "dueOn": {
+                  "anyOf": [
+                    {
+                      "format": "date",
+                      "title": "IsoDate",
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "id": {
+                  "type": "string"
+                },
+                "jobReference": {
+                  "type": "string"
+                },
+                "propertyLabel": {
+                  "type": "string"
+                },
+                "reference": {
+                  "type": "string"
+                },
+                "status": {
+                  "enum": [
+                    "Draft",
+                    "Sent",
+                    "Overdue",
+                    "Paid",
+                    "Void"
+                  ],
+                  "type": "string"
+                },
+                "total": {
+                  "properties": {
+                    "currency": {
+                      "type": "string"
+                    },
+                    "minorUnits": {
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "minorUnits",
+                    "currency"
+                  ],
+                  "title": "Money",
+                  "type": "object"
+                },
+                "version": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "id",
+                "reference",
+                "jobReference",
+                "customerName",
+                "propertyLabel",
+                "status",
+                "total",
+                "balance",
+                "dueOn",
+                "version"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "pagination": {
+            "properties": {
+              "hasNext": {
+                "type": "boolean"
+              },
+              "hasPrevious": {
+                "type": "boolean"
+              },
+              "pageIndex": {
+                "type": "integer"
+              },
+              "pageSize": {
+                "type": "integer"
+              },
+              "totalElementCount": {
+                "type": "integer"
+              },
+              "totalPageCount": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "pageIndex",
+              "pageSize",
+              "totalElementCount",
+              "totalPageCount",
+              "hasNext",
+              "hasPrevious"
+            ],
+            "title": "Pagination",
+            "type": "object"
+          }
+        },
+        "required": [
+          "data",
+          "pagination"
+        ],
+        "type": "object"
+      },
+      "args": {
+        "properties": {
+          "customerId": {
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "draft",
+              "sent",
+              "overdue",
+              "paid",
+              "void"
+            ],
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "kind": "query"
+    },
+    "job": {
+      "answer": {
+        "properties": {
+          "arrivalEnteredAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "arrivedAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "canCancel": {
+            "type": "boolean"
+          },
+          "canCorrect": {
+            "type": "boolean"
+          },
+          "canSchedule": {
+            "type": "boolean"
+          },
+          "cancelReason": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "customerId": {
+            "type": "string"
+          },
+          "customerName": {
+            "type": "string"
+          },
+          "day": {
+            "anyOf": [
+              {
+                "format": "date",
+                "title": "IsoDate",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "doneAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "doneEnteredAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "estimateId": {
+            "type": "string"
+          },
+          "estimateNumber": {
+            "type": "integer"
+          },
+          "hours": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "hoursOnSite": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "id": {
+            "type": "string"
+          },
+          "length": {
+            "anyOf": [
+              {
+                "enum": [
+                  "30m",
+                  "1h",
+                  "1h30",
+                  "2h",
+                  "3h",
+                  "4h",
+                  "6h",
+                  "8h"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "number": {
+            "type": "integer"
+          },
+          "plumberId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "plumberName": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "propertyLabel": {
+            "type": "string"
+          },
+          "propertyNote": {
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "To schedule",
+              "Scheduled",
+              "On site",
+              "Done",
+              "Cancelled"
+            ],
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "version": {
+            "type": "integer"
+          },
+          "work": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "number",
+          "title",
+          "estimateId",
+          "estimateNumber",
+          "customerId",
+          "customerName",
+          "propertyLabel",
+          "propertyNote",
+          "work",
+          "status",
+          "day",
+          "at",
+          "hours",
+          "length",
+          "plumberId",
+          "plumberName",
+          "arrivedAt",
+          "arrivalEnteredAt",
+          "doneAt",
+          "doneEnteredAt",
+          "hoursOnSite",
+          "cancelReason",
+          "canSchedule",
+          "canCancel",
+          "canCorrect",
+          "version"
+        ],
+        "type": "object"
+      },
+      "args": {
+        "properties": {
+          "id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "kind": "lookup"
+    },
+    "jobSummary": {
+      "answer": {
+        "properties": {
+          "plumbers": {
+            "items": {
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "onSite": {
+                  "type": "number"
+                },
+                "scheduled": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "name",
+                "scheduled",
+                "onSite"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "weeks": {
+            "items": {
+              "properties": {
+                "booked": {
+                  "type": "integer"
+                },
+                "week": {
+                  "format": "date",
+                  "title": "IsoDate",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "week",
+                "booked"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "weeks",
+          "plumbers"
+        ],
+        "type": "object"
+      },
+      "args": {
+        "properties": {},
+        "type": "object"
+      },
+      "kind": "lookup"
+    },
+    "jobs": {
+      "answer": {
+        "properties": {
+          "data": {
+            "items": {
+              "properties": {
+                "at": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "customerName": {
+                  "type": "string"
+                },
+                "day": {
+                  "anyOf": [
+                    {
+                      "format": "date",
+                      "title": "IsoDate",
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "id": {
+                  "type": "string"
+                },
+                "number": {
+                  "type": "integer"
+                },
+                "plumberName": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "propertyLabel": {
+                  "type": "string"
+                },
+                "reference": {
+                  "type": "string"
+                },
+                "status": {
+                  "enum": [
+                    "To schedule",
+                    "Scheduled",
+                    "On site",
+                    "Done",
+                    "Cancelled"
+                  ],
+                  "type": "string"
+                },
+                "summary": {
+                  "type": "string"
+                },
+                "version": {
+                  "type": "integer"
+                },
+                "work": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "number",
+                "reference",
+                "customerName",
+                "propertyLabel",
+                "work",
+                "summary",
+                "status",
+                "day",
+                "at",
+                "plumberName",
+                "version"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "pagination": {
+            "properties": {
+              "hasNext": {
+                "type": "boolean"
+              },
+              "hasPrevious": {
+                "type": "boolean"
+              },
+              "pageIndex": {
+                "type": "integer"
+              },
+              "pageSize": {
+                "type": "integer"
+              },
+              "totalElementCount": {
+                "type": "integer"
+              },
+              "totalPageCount": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "pageIndex",
+              "pageSize",
+              "totalElementCount",
+              "totalPageCount",
+              "hasNext",
+              "hasPrevious"
+            ],
+            "title": "Pagination",
+            "type": "object"
+          }
+        },
+        "required": [
+          "data",
+          "pagination"
+        ],
+        "type": "object"
+      },
+      "args": {
+        "properties": {
+          "from": {
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "toSchedule",
+              "scheduled",
+              "onSite",
+              "done",
+              "cancelled"
+            ],
+            "type": "string"
+          },
+          "to": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "kind": "query"
+    },
+    "myJob": {
+      "answer": {
+        "properties": {
+          "arrivedAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "at": {
+            "type": "string"
+          },
+          "canArrive": {
+            "type": "boolean"
+          },
+          "canFinish": {
+            "type": "boolean"
+          },
+          "canSayOnMyWay": {
+            "type": "boolean"
+          },
+          "customerName": {
+            "type": "string"
+          },
+          "customerPhone": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "day": {
+            "format": "date",
+            "title": "IsoDate",
+            "type": "string"
+          },
+          "doneAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "type": "string"
+          },
+          "propertyLabel": {
+            "type": "string"
+          },
+          "propertyNote": {
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "Scheduled",
+              "On site",
+              "Done",
+              "Cancelled"
+            ],
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "work": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "customerName",
+          "customerPhone",
+          "propertyLabel",
+          "propertyNote",
+          "work",
+          "status",
+          "day",
+          "at",
+          "arrivedAt",
+          "doneAt",
+          "canArrive",
+          "canFinish",
+          "canSayOnMyWay"
+        ],
+        "type": "object"
+      },
+      "args": {
+        "properties": {
+          "id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "kind": "lookup"
+    },
+    "myJobs": {
+      "answer": {
+        "properties": {
+          "data": {
+            "items": {
+              "properties": {
+                "at": {
+                  "type": "string"
+                },
+                "customerName": {
+                  "type": "string"
+                },
+                "id": {
+                  "type": "string"
+                },
+                "propertyLabel": {
+                  "type": "string"
+                },
+                "status": {
+                  "enum": [
+                    "Scheduled",
+                    "On site",
+                    "Done"
+                  ],
+                  "type": "string"
+                },
+                "work": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "customerName",
+                "propertyLabel",
+                "work",
+                "status",
+                "at"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "pagination": {
+            "properties": {
+              "hasNext": {
+                "type": "boolean"
+              },
+              "hasPrevious": {
+                "type": "boolean"
+              },
+              "pageIndex": {
+                "type": "integer"
+              },
+              "pageSize": {
+                "type": "integer"
+              },
+              "totalElementCount": {
+                "type": "integer"
+              },
+              "totalPageCount": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "pageIndex",
+              "pageSize",
+              "totalElementCount",
+              "totalPageCount",
+              "hasNext",
+              "hasPrevious"
+            ],
+            "title": "Pagination",
+            "type": "object"
+          }
+        },
+        "required": [
+          "data",
+          "pagination"
+        ],
+        "type": "object"
+      },
+      "args": {
+        "properties": {},
+        "type": "object"
+      },
+      "kind": "query"
+    },
+    "payments": {
+      "answer": {
+        "properties": {
+          "data": {
+            "items": {
+              "properties": {
+                "amount": {
+                  "properties": {
+                    "currency": {
+                      "type": "string"
+                    },
+                    "minorUnits": {
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "minorUnits",
+                    "currency"
+                  ],
+                  "title": "Money",
+                  "type": "object"
+                },
+                "id": {
+                  "type": "string"
+                },
+                "method": {
+                  "type": "string"
+                },
+                "paidOn": {
+                  "format": "date",
+                  "title": "IsoDate",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "paidOn",
+                "method",
+                "amount"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "pagination": {
+            "properties": {
+              "hasNext": {
+                "type": "boolean"
+              },
+              "hasPrevious": {
+                "type": "boolean"
+              },
+              "pageIndex": {
+                "type": "integer"
+              },
+              "pageSize": {
+                "type": "integer"
+              },
+              "totalElementCount": {
+                "type": "integer"
+              },
+              "totalPageCount": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "pageIndex",
+              "pageSize",
+              "totalElementCount",
+              "totalPageCount",
+              "hasNext",
+              "hasPrevious"
+            ],
+            "title": "Pagination",
+            "type": "object"
+          }
+        },
+        "required": [
+          "data",
+          "pagination"
+        ],
+        "type": "object"
+      },
+      "args": {
+        "properties": {
+          "invoiceId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "invoiceId"
+        ],
+        "type": "object"
+      },
+      "kind": "query"
+    },
+    "plumbers": {
+      "answer": {
+        "properties": {
+          "people": {
+            "items": {
+              "properties": {
+                "label": {
+                  "type": "string"
+                },
+                "value": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "value",
+                "label"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "people"
+        ],
+        "type": "object"
+      },
+      "args": {
+        "properties": {},
+        "type": "object"
+      },
+      "kind": "lookup"
+    },
+    "priceChoices": {
+      "answer": {
+        "properties": {
+          "items": {
+            "items": {
+              "properties": {
+                "label": {
+                  "type": "string"
+                },
+                "value": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "value",
+                "label"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "type": "object"
+      },
+      "args": {
+        "properties": {},
+        "type": "object"
+      },
+      "kind": "lookup"
+    },
+    "priceItems": {
+      "answer": {
+        "properties": {
+          "data": {
+            "items": {
+              "properties": {
+                "canRestore": {
+                  "type": "boolean"
+                },
+                "canRetire": {
+                  "type": "boolean"
+                },
+                "description": {
+                  "type": "string"
+                },
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "price": {
+                  "properties": {
+                    "currency": {
+                      "type": "string"
+                    },
+                    "minorUnits": {
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "minorUnits",
+                    "currency"
+                  ],
+                  "title": "Money",
+                  "type": "object"
+                },
+                "status": {
+                  "enum": [
+                    "Active",
+                    "Retired"
+                  ],
+                  "type": "string"
+                },
+                "taxable": {
+                  "type": "boolean"
+                },
+                "version": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "id",
+                "name",
+                "description",
+                "price",
+                "taxable",
+                "status",
+                "canRetire",
+                "canRestore",
+                "version"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "pagination": {
+            "properties": {
+              "hasNext": {
+                "type": "boolean"
+              },
+              "hasPrevious": {
+                "type": "boolean"
+              },
+              "pageIndex": {
+                "type": "integer"
+              },
+              "pageSize": {
+                "type": "integer"
+              },
+              "totalElementCount": {
+                "type": "integer"
+              },
+              "totalPageCount": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "pageIndex",
+              "pageSize",
+              "totalElementCount",
+              "totalPageCount",
+              "hasNext",
+              "hasPrevious"
+            ],
+            "title": "Pagination",
+            "type": "object"
+          }
+        },
+        "required": [
+          "data",
+          "pagination"
+        ],
+        "type": "object"
+      },
+      "args": {
+        "properties": {
+          "status": {
+            "enum": [
+              "active",
+              "retired"
+            ],
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "kind": "query"
+    },
+    "properties": {
+      "answer": {
+        "properties": {
+          "data": {
+            "items": {
+              "properties": {
+                "address": {
+                  "type": "string"
+                },
+                "city": {
+                  "type": "string"
+                },
+                "id": {
+                  "type": "string"
+                },
+                "note": {
+                  "type": "string"
+                },
+                "postalCode": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "address",
+                "city",
+                "postalCode",
+                "note"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "pagination": {
+            "properties": {
+              "hasNext": {
+                "type": "boolean"
+              },
+              "hasPrevious": {
+                "type": "boolean"
+              },
+              "pageIndex": {
+                "type": "integer"
+              },
+              "pageSize": {
+                "type": "integer"
+              },
+              "totalElementCount": {
+                "type": "integer"
+              },
+              "totalPageCount": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "pageIndex",
+              "pageSize",
+              "totalElementCount",
+              "totalPageCount",
+              "hasNext",
+              "hasPrevious"
+            ],
+            "title": "Pagination",
+            "type": "object"
+          }
+        },
+        "required": [
+          "data",
+          "pagination"
+        ],
+        "type": "object"
+      },
+      "args": {
+        "properties": {
+          "customerId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "customerId"
+        ],
+        "type": "object"
+      },
+      "kind": "query"
+    },
+    "propertyChoices": {
+      "answer": {
+        "properties": {
+          "properties": {
+            "items": {
+              "properties": {
+                "label": {
+                  "type": "string"
+                },
+                "value": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "value",
+                "label"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "properties"
+        ],
+        "type": "object"
+      },
+      "args": {
+        "properties": {
+          "customerId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "customerId"
+        ],
+        "type": "object"
+      },
+      "kind": "lookup"
+    },
+    "readyToInvoice": {
+      "answer": {
+        "properties": {
+          "data": {
+            "items": {
+              "properties": {
+                "customerName": {
+                  "type": "string"
+                },
+                "doneAt": {
+                  "type": "string"
+                },
+                "id": {
+                  "type": "string"
+                },
+                "propertyLabel": {
+                  "type": "string"
+                },
+                "reference": {
+                  "type": "string"
+                },
+                "work": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "reference",
+                "customerName",
+                "propertyLabel",
+                "work",
+                "doneAt"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "pagination": {
+            "properties": {
+              "hasNext": {
+                "type": "boolean"
+              },
+              "hasPrevious": {
+                "type": "boolean"
+              },
+              "pageIndex": {
+                "type": "integer"
+              },
+              "pageSize": {
+                "type": "integer"
+              },
+              "totalElementCount": {
+                "type": "integer"
+              },
+              "totalPageCount": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "pageIndex",
+              "pageSize",
+              "totalElementCount",
+              "totalPageCount",
+              "hasNext",
+              "hasPrevious"
+            ],
+            "title": "Pagination",
+            "type": "object"
+          }
+        },
+        "required": [
+          "data",
+          "pagination"
+        ],
+        "type": "object"
+      },
+      "args": {
+        "properties": {},
+        "type": "object"
+      },
+      "kind": "query"
+    }
+  },
+  "version": 1
+}

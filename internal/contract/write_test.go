@@ -54,7 +54,7 @@ func TestWriteWritesEveryFileAndThenNothingIsStale(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := []string{"wrote app.gen.go", "wrote frontend/src/app.gen.ts", "wrote frontend/src/contract.gen.ts",
+	want := []string{"wrote app.gen.go", "wrote frontend/src/app.gen.ts", "wrote frontend/src/contract.gen.json", "wrote frontend/src/contract.gen.ts",
 		"wrote frontend/src/permissions.gen.ts", "wrote internal/items/contract.gen.go"}
 	if !slices.Equal(written, want) {
 		t.Errorf("written = %v, want %v", written, want)

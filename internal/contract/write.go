@@ -19,7 +19,7 @@ const generated = "contract.gen.go"
 
 // Files is everything the contracts and app.json under root generate, by path relative to root:
 // each feature's contract.gen.go and, when root has a front end (frontend/src), its contract.gen.ts,
-// permissions.gen.ts and app.gen.ts, and app.gen.go beside app.json. A front end needs an app.json;
+// contract.gen.json, permissions.gen.ts and app.gen.ts, and app.gen.go beside app.json. A front end needs an app.json;
 // an app.json roux check refuses is an error naming each finding.
 func Files(root string) (map[string][]byte, error) {
 	set, err := Load(root)
@@ -40,6 +40,11 @@ func Files(root string) (map[string][]byte, error) {
 			return nil, err
 		}
 		out["frontend/src/contract.gen.ts"] = ts
+		schemas, err := SchemaFile(set)
+		if err != nil {
+			return nil, err
+		}
+		out["frontend/src/contract.gen.json"] = schemas
 		out["frontend/src/permissions.gen.ts"] = PermissionsFile(set)
 		l, err := appfile.Load(root, DeclaredPermissions(set))
 		if err != nil {

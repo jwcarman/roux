@@ -1,0 +1,470 @@
+{
+  "commands": {
+    "addItem": {
+      "input": {
+        "properties": {
+          "assigneeIds": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "at": {
+            "type": "string"
+          },
+          "cost": {
+            "properties": {
+              "currency": {
+                "type": "string"
+              },
+              "minorUnits": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "minorUnits",
+              "currency"
+            ],
+            "title": "Money",
+            "type": "object"
+          },
+          "day": {
+            "format": "date",
+            "title": "IsoDate",
+            "type": "string"
+          },
+          "done": {
+            "type": "boolean"
+          },
+          "estimate": {
+            "type": "integer"
+          },
+          "finishedAt": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "title"
+        ],
+        "type": "object"
+      }
+    },
+    "deleteItem": {
+      "input": {
+        "properties": {
+          "id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      }
+    },
+    "updateItem": {
+      "input": {
+        "properties": {
+          "assigneeIds": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "at": {
+            "type": "string"
+          },
+          "cost": {
+            "properties": {
+              "currency": {
+                "type": "string"
+              },
+              "minorUnits": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "minorUnits",
+              "currency"
+            ],
+            "title": "Money",
+            "type": "object"
+          },
+          "day": {
+            "format": "date",
+            "title": "IsoDate",
+            "type": "string"
+          },
+          "done": {
+            "type": "boolean"
+          },
+          "estimate": {
+            "type": "integer"
+          },
+          "finishedAt": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "notes": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "version": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "day",
+          "version"
+        ],
+        "type": "object"
+      }
+    }
+  },
+  "queries": {
+    "assignable": {
+      "answer": {
+        "properties": {
+          "people": {
+            "items": {
+              "properties": {
+                "inactive": {
+                  "type": "boolean"
+                },
+                "label": {
+                  "type": "string"
+                },
+                "value": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "value",
+                "label",
+                "inactive"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "people"
+        ],
+        "type": "object"
+      },
+      "args": {
+        "properties": {},
+        "type": "object"
+      },
+      "kind": "lookup"
+    },
+    "item": {
+      "answer": {
+        "properties": {
+          "assigneeIds": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "assigneeNames": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "canDelete": {
+            "type": "boolean"
+          },
+          "canEdit": {
+            "type": "boolean"
+          },
+          "cost": {
+            "anyOf": [
+              {
+                "properties": {
+                  "currency": {
+                    "type": "string"
+                  },
+                  "minorUnits": {
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "minorUnits",
+                  "currency"
+                ],
+                "title": "Money",
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "createdBy": {
+            "type": "string"
+          },
+          "day": {
+            "format": "date",
+            "title": "IsoDate",
+            "type": "string"
+          },
+          "done": {
+            "type": "boolean"
+          },
+          "estimate": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "finishedAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "type": "string"
+          },
+          "notes": {
+            "type": "string"
+          },
+          "people": {
+            "items": {
+              "properties": {
+                "inactive": {
+                  "type": "boolean"
+                },
+                "label": {
+                  "type": "string"
+                },
+                "value": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "value",
+                "label",
+                "inactive"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "title": {
+            "type": "string"
+          },
+          "version": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "day",
+          "at",
+          "done",
+          "estimate",
+          "cost",
+          "finishedAt",
+          "assigneeNames",
+          "version",
+          "notes",
+          "assigneeIds",
+          "people",
+          "createdBy",
+          "canDelete",
+          "canEdit"
+        ],
+        "type": "object"
+      },
+      "args": {
+        "properties": {
+          "id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "kind": "lookup"
+    },
+    "itemCounts": {
+      "answer": {
+        "properties": {
+          "anyOverdue": {
+            "type": "boolean"
+          },
+          "open": {
+            "type": "integer"
+          },
+          "overdue": {
+            "type": "integer"
+          },
+          "today": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "open",
+          "overdue",
+          "today",
+          "anyOverdue"
+        ],
+        "type": "object"
+      },
+      "args": {
+        "properties": {},
+        "type": "object"
+      },
+      "kind": "lookup"
+    },
+    "items": {
+      "answer": {
+        "properties": {
+          "data": {
+            "items": {
+              "properties": {
+                "assigneeNames": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                "at": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "day": {
+                  "format": "date",
+                  "title": "IsoDate",
+                  "type": "string"
+                },
+                "id": {
+                  "type": "string"
+                },
+                "status": {
+                  "enum": [
+                    "Open",
+                    "Done"
+                  ],
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "version": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "id",
+                "title",
+                "day",
+                "at",
+                "assigneeNames",
+                "status",
+                "version"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "pagination": {
+            "properties": {
+              "hasNext": {
+                "type": "boolean"
+              },
+              "hasPrevious": {
+                "type": "boolean"
+              },
+              "pageIndex": {
+                "type": "integer"
+              },
+              "pageSize": {
+                "type": "integer"
+              },
+              "totalElementCount": {
+                "type": "integer"
+              },
+              "totalPageCount": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "pageIndex",
+              "pageSize",
+              "totalElementCount",
+              "totalPageCount",
+              "hasNext",
+              "hasPrevious"
+            ],
+            "title": "Pagination",
+            "type": "object"
+          }
+        },
+        "required": [
+          "data",
+          "pagination"
+        ],
+        "type": "object"
+      },
+      "args": {
+        "properties": {
+          "assignee": {
+            "enum": [
+              "me"
+            ],
+            "type": "string"
+          },
+          "from": {
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "open",
+              "done"
+            ],
+            "type": "string"
+          },
+          "to": {
+            "type": "string"
+          },
+          "when": {
+            "enum": [
+              "overdue",
+              "today",
+              "week"
+            ],
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "kind": "query"
+    }
+  },
+  "version": 1
+}
