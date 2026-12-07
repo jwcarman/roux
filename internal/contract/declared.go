@@ -35,34 +35,57 @@ type endpoint struct {
 func find(s Set, kind, name string) *endpoint {
 	for i := range s.Features {
 		f := &s.Features[i]
+		var e *endpoint
 		if kind == "command" {
-			for _, c := range f.Commands {
-				if c.Name == name {
-					refs := append(refsOf(c.Input), TypeRef{Kind: Named, Name: c.Result})
-					return &endpoint{feature: f, section: "commands", refs: refs, fields: func() []Field { return c.Input }}
-				}
-			}
+			e = commandIn(f, name)
+		} else if e = queryIn(f, kind, name); e == nil {
+			e = lookupIn(f, kind, name)
+		}
+		if e != nil {
+			return e
+		}
+	}
+	return nil
+}
+
+// commandIn is f's command name; nil when f has none.
+func commandIn(f *Feature, name string) *endpoint {
+	for _, c := range f.Commands {
+		if c.Name == name {
+			refs := append(refsOf(c.Input), TypeRef{Kind: Named, Name: c.Result})
+			return &endpoint{feature: f, section: "commands", refs: refs, fields: func() []Field { return c.Input }}
+		}
+	}
+	return nil
+}
+
+// queryIn is f's query name, holding its args when kind is args, else its page; nil when f has none.
+func queryIn(f *Feature, kind, name string) *endpoint {
+	for _, q := range f.Queries {
+		if q.Name != name {
 			continue
 		}
-		for _, q := range f.Queries {
-			if q.Name == name {
-				refs := append(refsOf(q.Args), TypeRef{Kind: Named, Name: q.Row})
-				fields := func() []Field { return q.Args }
-				if kind != "args" {
-					fields = func() []Field { return []Field{{Name: "data", Type: TypeRef{Kind: Named, Name: q.Row, List: true}}} }
-				}
-				return &endpoint{feature: f, section: "queries", refs: refs, fields: fields, search: kind == "args" && q.Search}
-			}
+		refs := append(refsOf(q.Args), TypeRef{Kind: Named, Name: q.Row})
+		fields := func() []Field { return q.Args }
+		if kind != "args" {
+			fields = func() []Field { return []Field{{Name: "data", Type: TypeRef{Kind: Named, Name: q.Row, List: true}}} }
 		}
-		for _, l := range f.Lookups {
-			if l.Name == name {
-				fields := func() []Field { return l.Args }
-				if kind != "args" {
-					fields = func() []Field { return []Field{{Type: l.Result}} }
-				}
-				return &endpoint{feature: f, section: "lookups", refs: append(refsOf(l.Args), l.Result), fields: fields}
-			}
+		return &endpoint{feature: f, section: "queries", refs: refs, fields: fields, search: kind == "args" && q.Search}
+	}
+	return nil
+}
+
+// lookupIn is f's lookup name, holding its args when kind is args, else its result; nil when f has none.
+func lookupIn(f *Feature, kind, name string) *endpoint {
+	for _, l := range f.Lookups {
+		if l.Name != name {
+			continue
 		}
+		fields := func() []Field { return l.Args }
+		if kind != "args" {
+			fields = func() []Field { return []Field{{Type: l.Result}} }
+		}
+		return &endpoint{feature: f, section: "lookups", refs: append(refsOf(l.Args), l.Result), fields: fields}
 	}
 	return nil
 }
@@ -118,7 +141,20 @@ func Missing(s Set, kind, name string, paths []string) []string {
 	if e == nil {
 		return nil
 	}
-	held := map[string]bool{} // each path the declaration holds; true when it holds all under it too
+	held := heldBy(e)
+	var missing []string
+	for _, p := range paths {
+		if !holds(held, p) {
+			missing = append(missing, p)
+		}
+	}
+	sort.Strings(missing)
+	return missing
+}
+
+// heldBy is each path e holds; true when it holds all under it too (money, roux's own types).
+func heldBy(e *endpoint) map[string]bool {
+	held := map[string]bool{}
 	types := map[string]Type{}
 	for _, t := range e.feature.Types {
 		types[t.Name] = t
@@ -143,14 +179,7 @@ func Missing(s Set, kind, name string, paths []string) []string {
 	if e.search {
 		held["search"] = false
 	}
-	var missing []string
-	for _, p := range paths {
-		if !holds(held, p) {
-			missing = append(missing, p)
-		}
-	}
-	sort.Strings(missing)
-	return missing
+	return held
 }
 
 func join(path, key string) string {

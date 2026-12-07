@@ -187,12 +187,12 @@ func writeRequires(w io.Writer, report requiresReport) {
 	}
 	_, _ = fmt.Fprintln(w, "surfaces are right. The contracts must supply:")
 	for _, r := range report.Requires {
-		_, _ = fmt.Fprintf(w, "  %s %s %s\n", r.Kind, r.Name, toDo(r))
+		_, _ = fmt.Fprintf(w, "  %s %s %s\n", r.Kind, r.Name, owed(r))
 	}
 }
 
-// toDo is one requirement's line: what its contract lacks, or that it supplies it all.
-func toDo(r requirement) string {
+// owed is one requirement's line: what its contract lacks, or that it supplies it all.
+func owed(r requirement) string {
 	if r.Declared == nil {
 		return "(not declared): " + withSorts(fieldsIn(r.Fields, nil), r.Sorts)
 	}

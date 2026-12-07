@@ -62,22 +62,21 @@ func runWith(args []string, dir string, stdout, stderr io.Writer, format scaffol
 	if len(args) >= 2 && args[0] == "new" && args[1] == "surface" {
 		return newSurface(args[2:], dir, stdout, stderr, format)
 	}
-	if len(args) >= 1 && args[0] == "check" {
-		if len(args) > 2 || (len(args) == 2 && args[1] != "--json") {
+	if len(args) >= 1 && (args[0] == "check" || args[0] == "requires") {
+		if len(args) > 2 || (len(args) == 2 && args[1] != jsonFlag) {
 			_, _ = fmt.Fprintln(stderr, usage)
 			return 2
 		}
-		return check(len(args) == 2, dir, stdout, stderr, fe.check)
-	}
-	if len(args) >= 1 && args[0] == "requires" {
-		if len(args) > 2 || (len(args) == 2 && args[1] != "--json") {
-			_, _ = fmt.Fprintln(stderr, usage)
-			return 2
+		if args[0] == "check" {
+			return check(len(args) == 2, dir, stdout, stderr, fe.check)
 		}
 		return requires(len(args) == 2, dir, stdout, stderr, fe.require)
 	}
 	return generate(args, dir, stdout, stderr)
 }
+
+// jsonFlag asks roux check and roux requires, and the front end's roux-surface-types, for their report as data.
+const jsonFlag = "--json"
 
 // generate is roux generate [-check]: write the generated files, or with -check say which are stale.
 func generate(args []string, dir string, stdout, stderr io.Writer) int {
@@ -177,7 +176,7 @@ func checkSurfaces(frontend string) ([]appfile.Finding, error) {
 	var report struct {
 		Findings []appfile.Finding `json:"findings"`
 	}
-	if f := frontendReport(frontend, "--json", &report); f != nil {
+	if f := frontendReport(frontend, jsonFlag, &report); f != nil {
 		return []appfile.Finding{*f}, nil
 	}
 	return inFrontend(report.Findings), nil

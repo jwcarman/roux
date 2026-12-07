@@ -54,41 +54,51 @@ func TestRequiresPrintsWhatTheContractsMustSupply(t *testing.T) {
 	}
 }
 
-func TestRequiresJSONAddsDeclarationsMissingAndApp(t *testing.T) {
+// requiresJSON is roux requires --json, as a tool reads it.
+type requiresJSON struct {
+	Version  int               `json:"version"`
+	Findings []appfile.Finding `json:"findings"`
+	Requires []struct {
+		Kind     string `json:"kind"`
+		Name     string `json:"name"`
+		Declared *struct {
+			File        string                     `json:"file"`
+			Declaration json.RawMessage            `json:"declaration"`
+			Types       map[string]json.RawMessage `json:"types"`
+		} `json:"declared"`
+		Missing      []string `json:"missing"`
+		Sorts        []string `json:"sorts"`
+		MissingSorts []string `json:"missingSorts"`
+	} `json:"requires"`
+	App struct {
+		Roles []struct {
+			ID     string   `json:"id"`
+			Name   string   `json:"name"`
+			Grants []string `json:"grants"`
+		} `json:"roles"`
+		Permissions []struct {
+			Name string `json:"name"`
+			File string `json:"file"`
+		} `json:"permissions"`
+	} `json:"app"`
+}
+
+// requiredJSON is roux requires --json on the labels module, its surfaces read by labelsRequire.
+func requiredJSON(t *testing.T) requiresJSON {
+	t.Helper()
 	code, out := required(t, labelsModule(t), labelsRequire, "--json")
-	var report struct {
-		Version  int               `json:"version"`
-		Findings []appfile.Finding `json:"findings"`
-		Requires []struct {
-			Kind     string `json:"kind"`
-			Name     string `json:"name"`
-			Declared *struct {
-				File        string                     `json:"file"`
-				Declaration json.RawMessage            `json:"declaration"`
-				Types       map[string]json.RawMessage `json:"types"`
-			} `json:"declared"`
-			Missing      []string `json:"missing"`
-			Sorts        []string `json:"sorts"`
-			MissingSorts []string `json:"missingSorts"`
-		} `json:"requires"`
-		App struct {
-			Roles []struct {
-				ID     string   `json:"id"`
-				Name   string   `json:"name"`
-				Grants []string `json:"grants"`
-			} `json:"roles"`
-			Permissions []struct {
-				Name string `json:"name"`
-				File string `json:"file"`
-			} `json:"permissions"`
-		} `json:"app"`
-	}
+	var report requiresJSON
 	if err := json.Unmarshal([]byte(out), &report); err != nil || code != 0 {
 		t.Fatalf("exit %d, %v:\n%s", code, err, out)
 	}
 	if report.Version != 1 || report.Findings == nil || len(report.Findings) != 0 || len(report.Requires) != 4 {
 		t.Fatalf("report = %+v", report)
 	}
+	return report
+}
+
+func TestRequiresJSONAddsDeclarationsAndWhatTheyLack(t *testing.T) {
+	report := requiredJSON(t)
 	labels, add, remove := report.Requires[0], report.Requires[1], report.Requires[2]
 	if labels.Declared == nil || labels.Declared.File != "internal/labels/labels.contract.json" ||
 		!strings.Contains(compacted(t, labels.Declared.Declaration), `"row":"LabelRow"`) ||
@@ -97,24 +107,25 @@ func TestRequiresJSONAddsDeclarationsMissingAndApp(t *testing.T) {
 		!reflect.DeepEqual(labels.Sorts, []string{"COLOUR", "NAME"}) || !reflect.DeepEqual(labels.MissingSorts, []string{"COLOUR"}) {
 		t.Errorf("labels = %+v", labels)
 	}
-	if add.Declared == nil || add.Missing == nil || len(add.Missing) != 0 {
+	if add.Declared == nil || add.Missing == nil || len(add.Missing) != 0 || add.Sorts != nil || add.MissingSorts != nil {
 		t.Errorf("addLabel = %+v", add)
-	}
-	if add.Sorts != nil || add.MissingSorts != nil {
-		t.Errorf("a command has no sorts: %+v", add)
 	}
 	if remove.Declared != nil || remove.Missing == nil || len(remove.Missing) != 0 {
 		t.Errorf("removeLabel = %+v", remove)
 	}
-	if len(report.App.Roles) != 1 || report.App.Roles[0].ID != "superadmin" || report.App.Roles[0].Name != "Owner" || report.App.Roles[0].Grants == nil {
-		t.Errorf("roles = %+v", report.App.Roles)
+}
+
+func TestRequiresJSONAddsTheAppsRolesAndPermissions(t *testing.T) {
+	app := requiredJSON(t).App
+	if len(app.Roles) != 1 || app.Roles[0].ID != "superadmin" || app.Roles[0].Name != "Owner" || app.Roles[0].Grants == nil {
+		t.Errorf("roles = %+v", app.Roles)
 	}
 	files := map[string]string{}
-	for _, p := range report.App.Permissions {
+	for _, p := range app.Permissions {
 		files[p.Name] = p.File
 	}
 	if files["labels.manage"] != "internal/labels/labels.contract.json" || files["labels.read"] != "internal/labels/labels.contract.json" {
-		t.Errorf("permissions = %+v", report.App.Permissions)
+		t.Errorf("permissions = %+v", app.Permissions)
 	}
 	if file, ok := files["users.read"]; !ok || file != "" {
 		t.Errorf("roux's users.read = %q, %v", file, ok)
@@ -175,10 +186,10 @@ func compacted(t *testing.T, text json.RawMessage) string {
 	return out.String()
 }
 
-func TestToDoNamesOnlyTheSortsWhenEveryFieldIsSupplied(t *testing.T) {
+func TestOwedNamesOnlyTheSortsWhenEveryFieldIsSupplied(t *testing.T) {
 	r := requirement{Kind: "query", Name: "labels", Fields: []requiredField{{Path: "data/*/name", Types: []string{"text"}}},
 		Sorts: []string{"NAME"}, Declared: &contract.Declaration{File: "labels.contract.json"}, Missing: []string{}, MissingSorts: []string{"NAME"}}
-	if got := toDo(r); got != "(labels.contract.json): add sorts NAME" {
-		t.Errorf("toDo = %q", got)
+	if got := owed(r); got != "(labels.contract.json): add sorts NAME" {
+		t.Errorf("owed = %q", got)
 	}
 }

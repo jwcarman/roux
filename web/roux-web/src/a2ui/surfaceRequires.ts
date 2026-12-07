@@ -140,55 +140,26 @@ export function requiresOf(
   // Only a surface a2ui-surface-schema refused has no derived data, and that is a problem.
   const { data, events, typed } = own.derived as Derived;
   const keys = data.properties as Record<string, JsonSchema>;
-  const sources = sourcesOf(surface) as Map<string, DataSource>;
-  const isPage = (key: string): boolean => {
-    const read = { ...(keys[key]?.properties as object | undefined) };
-    return "data" in read || "pagination" in read;
-  };
   const requires: Requirement[] = [];
-  const add = (kind: Requirement["kind"], name: string, fields: RequiredField[], sorts: string[] = []) =>
-    requires.push({ kind, name, files: [], fields, sorts });
-  for (const [key, source] of sources) {
+  const reading: Reading = {
+    surface,
+    sources: sourcesOf(surface) as Map<string, DataSource>,
+    isPage: (key) => {
+      const read = { ...(keys[key]?.properties as object | undefined) };
+      return "data" in read || "pagination" in read;
+    },
+    add: (kind, name, fields, sorts = []) => requires.push({ kind, name, files: [], fields, sorts }),
+    problems,
+  };
+  for (const [key, source] of reading.sources) {
     // A key no component reads requires nothing.
-    if (keys[key] === undefined) continue;
-    const read = leavesOf(keys[key]);
-    if ("query" in source) {
-      // A page's pagination is roux's: every paged query has it.
-      const page = isPage(key);
-      add(
-        page ? "query" : "lookup",
-        source.query,
-        page ? read.filter(({ path }) => topOf(path) !== "pagination") : read,
-        page ? sortsOf(surface, key) : [],
-      );
-    }
-    if ("argsOf" in source) {
-      const query = (sources.get(source.argsOf) as { query: string }).query;
-      const page = isPage(source.argsOf);
-      // A paged query's page args are roux's, but search only a query that searches takes; args with none of the
-      // query's own require nothing.
-      const own = page ? read.filter(({ path }) => topOf(path) === "search" || !PAGE_ARGS.includes(topOf(path))) : read;
-      if (own.length > 0) add("args", query, own);
-    }
-    if ("draft" in source) {
-      const query = (sources.get(source.draft) as { query: string }).query;
-      if (isPage(source.draft)) {
-        problems.push({
-          code: "readTwoWays",
-          message:
-            `${surface.id} reads the ${query} query as a page (under "${source.draft}") and as one record (the draft ` +
-            `"${key}" copies it): read it one way, or name another query.`,
-        });
-      }
-      add("lookup", query, read);
-    }
-    if ("sends" in source) add("command", source.sends, read);
+    if (keys[key] !== undefined) READ[Object.keys(source)[0]]?.(key, source, leavesOf(keys[key]), reading);
   }
   if (problems.length > 0) return { problems, requires: [] };
   typeEvents(surface, data, events, typed);
-  for (const [event, { command, keys: sent }] of commandsSent(surface, sources, data)) {
+  for (const [event, { command, keys: sent }] of commandsSent(surface, reading.sources, data)) {
     const context = events[event].properties;
-    add(
+    reading.add(
       "command",
       command,
       sent.map((key) => ({ path: key, types: typesOf(context[key]) })),
@@ -196,6 +167,54 @@ export function requiresOf(
   }
   return { problems, requires: mergeRequirements(requires) };
 }
+
+/** What reading a surface's keys needs, and where their requirements and problems go. */
+type Reading = {
+  surface: SurfaceJson;
+  sources: ReadonlyMap<string, DataSource>;
+  /** Whether the key is read as a page (its data or pagination), not as one record. */
+  isPage: (key: string) => boolean;
+  add: (kind: Requirement["kind"], name: string, fields: RequiredField[], sorts?: string[]) => void;
+  problems: SurfaceProblem[];
+};
+type ReadKey = (key: string, source: DataSource, read: RequiredField[], reading: Reading) => void;
+
+/** The query a key of data reads, named by the key. */
+const queryUnder = (key: string, reading: Reading): string => (reading.sources.get(key) as { query: string }).query;
+
+/** What each kind of source requires, given the fields read under its key; page state requires nothing. */
+const READ: Partial<Record<string, ReadKey>> = {
+  query: (key, source, read, reading) => {
+    const { query } = source as { query: string };
+    if (!reading.isPage(key)) return reading.add("lookup", query, read);
+    // A page's pagination is roux's: every paged query has it.
+    const rows = read.filter(({ path }) => topOf(path) !== "pagination");
+    reading.add("query", query, rows, sortsOf(reading.surface, key));
+  },
+  argsOf: (_key, source, read, reading) => {
+    const { argsOf } = source as { argsOf: string };
+    // A paged query's page args are roux's, but search only a query that searches takes; args with none of the
+    // query's own require nothing.
+    const own = reading.isPage(argsOf)
+      ? read.filter(({ path }) => topOf(path) === "search" || !PAGE_ARGS.includes(topOf(path)))
+      : read;
+    if (own.length > 0) reading.add("args", queryUnder(argsOf, reading), own);
+  },
+  draft: (key, source, read, reading) => {
+    const { draft } = source as { draft: string };
+    const query = queryUnder(draft, reading);
+    if (reading.isPage(draft)) {
+      reading.problems.push({
+        code: "readTwoWays",
+        message:
+          `${reading.surface.id} reads the ${query} query as a page (under "${draft}") and as one record (the draft ` +
+          `"${key}" copies it): read it one way, or name another query.`,
+      });
+    }
+    reading.add("lookup", query, read);
+  },
+  sends: (_key, source, read, reading) => reading.add("command", (source as { sends: string }).sends, read),
+};
 
 /** Each sort the columns of the tables whose rows bind `/key` name (a CardList or Calendar binding them has none). */
 function sortsOf(surface: SurfaceJson, key: string): string[] {
