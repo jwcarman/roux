@@ -131,7 +131,7 @@ func withData(t *testing.T, data, components string) func(string) ([]byte, bool)
 
 func TestAKeptSurfaceIsBoundAsItsDataBlockSays(t *testing.T) {
 	existing := withData(t,
-		`"summary":{"query":"customerSummary"},"match":{"query":"customerMatch"},"duplicate":{"local":true},"view":{"url":"view"}`,
+		`"summary":{"query":"customerSummary"},"match":{"query":"customerMatch","args":{"phone":"/draft/phone","email":"/draft/email"}},"duplicate":{"local":true},"view":{"url":"view"}`,
 		`{"id":"count","component":"Stat","label":"Customers","value":{"@path":"/summary/total"}},`+
 			`{"id":"matched","component":"Text","text":{"@path":"/match/message"},"visible":{"@path":"/match/found"}},`+
 			`{"id":"duplicateWarning","component":"Text","text":{"@path":"/duplicate/message"},"tone":"warning","visible":{"@path":"/duplicate/found"}},`+
@@ -164,9 +164,12 @@ func TestAKeptSurfaceIsBoundAsItsDataBlockSays(t *testing.T) {
 
 func TestAKeptSurfaceWhoseDataBlockNewSurfaceCannotFillIsRefusedNamingTheFix(t *testing.T) {
 	for _, c := range []struct{ name, data, components, want string }{
-		{"a lookup's arg no field gives", `"named":{"query":"customerNamed"}`,
+		{"a lookup's arg the data block doesn't declare", `"named":{"query":"customerNamed"}`,
 			`{"id":"named","component":"Text","text":{"@path":"/named/message"}}`,
-			`frontend/src/customers/customers.surface.json binds /named, which the customerNamed lookup fills, and it takes nickname: new surface reads a lookup's arg from the add form's field of that name, /draft/nickname; add that field, or make nickname optional in the contract`},
+			`frontend/src/customers/customers.surface.json binds /named, which the customerNamed lookup fills, and it takes nickname: declare it in the surface's data, "named": {"query": "customerNamed", "args": {"nickname": "/<path>"}}, or make nickname optional in the contract`},
+		{"a route param", `"customerId":{"param":"customerId"}`,
+			`{"id":"others","component":"Text","text":{"@path":"/customerId"}}`,
+			`frontend/src/customers/customers.surface.json binds /customerId, the route's $customerId: a list page's route has no params; draw the record's page (roux new surface --lookup)`},
 		{"another list", `"others":{"query":"customers"}`,
 			`{"id":"others","component":"Text","text":{"@path":"/others/total"}}`,
 			`frontend/src/customers/customers.surface.json binds /others, filled by the customers query: a list page shows its one query, at /customers; bind the table and its paths there`},

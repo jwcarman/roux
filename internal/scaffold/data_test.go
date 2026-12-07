@@ -46,7 +46,8 @@ func TestARecordPageNamesItsLookupAndItsDraft(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := map[string]map[string]any{"label": {"query": "label"}, "labelDraft": {"draft": "label"}}
+	record := map[string]any{"query": "label", "args": map[string]any{"id": "/labelId"}}
+	want := map[string]map[string]any{"labelId": {"param": "labelId"}, "label": record, "labelDraft": {"draft": "label"}}
 	if got := dataOf(t, page, "label.surface.json"); !reflect.DeepEqual(got, want) {
 		t.Errorf("data = %v, want %v", got, want)
 	}
@@ -54,7 +55,7 @@ func TestARecordPageNamesItsLookupAndItsDraft(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := dataOf(t, page, "label.surface.json"); !reflect.DeepEqual(got, map[string]map[string]any{"label": {"query": "label"}}) {
+	if got := dataOf(t, page, "label.surface.json"); !reflect.DeepEqual(got, map[string]map[string]any{"labelId": {"param": "labelId"}, "label": record}) {
 		t.Errorf("without a command, data = %v", got)
 	}
 }

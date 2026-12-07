@@ -158,9 +158,9 @@ func (r recordPage) surface() []byte {
 		)
 		components = append(components, form("editForm", "editFields", ids, "save")...)
 		components = append(components, fields...)
-		components = append(components, submit("save", "Save", r.edit.Name, "/"+r.draft(), append(namesOf(edited), "version")))
+		components = append(components, submit("save", "Save", r.edit.Name, "/"+r.draft(), append(namesOf(edited), "version"), kv{"id", at("/" + r.param)}))
 	}
-	data := obj{{name, obj{{"query", name}}}}
+	data := obj{{r.param, obj{{"param", r.param}}}, {name, obj{{"query", name}, {"args", obj{{r.lookup.Args[0].Name, "/" + r.param}}}}}}
 	if r.edit != nil {
 		data = append(data, kv{r.draft(), obj{{"draft", name}}})
 	}
@@ -169,7 +169,7 @@ func (r recordPage) surface() []byte {
 
 func (r recordPage) binding() string {
 	name, pascal := r.lookup.Name, pascalOf(r.lookup.Name)
-	source := fmt.Sprintf("query(%q, { %s: param(%q) })", name, r.lookup.Args[0].Name, r.param)
+	source := fmt.Sprintf("query(%q, { %s: d.%s })", name, r.lookup.Args[0].Name, r.param)
 	var b strings.Builder
 	what := "the " + name + " lookup"
 	if r.edit != nil {
@@ -183,12 +183,13 @@ func (r recordPage) binding() string {
 		fmt.Fprintf(&b, "; it is edited in a dialog, a draft of the %s", r.singular())
 	}
 	b.WriteString(". */\n")
-	tools := "query, param"
+	tools := "d, query, param"
 	if r.edit != nil {
-		tools = "query, draft, param, command"
+		tools = "d, query, draft, param, command"
 	}
 	fmt.Fprintf(&b, "export const %sBinding = bind<%sSurface>(({ %s }) => ({\n", name, pascal, tools)
 	b.WriteString("  data: {\n")
+	fmt.Fprintf(&b, "    %s: param(%q),\n", r.param, r.param)
 	fmt.Fprintf(&b, "    %s: %s,\n", name, source)
 	if r.edit != nil {
 		fmt.Fprintf(&b, "    %s: draft(%s),\n", r.draft(), source)
@@ -196,7 +197,7 @@ func (r recordPage) binding() string {
 	b.WriteString("  },\n")
 	if r.edit != nil {
 		b.WriteString("  events: {\n")
-		fmt.Fprintf(&b, "    %s: command(%q, (%s, route) => ({ ...%s, id: route.%s }), {\n", r.edit.Name, r.edit.Name, name, name, r.param)
+		fmt.Fprintf(&b, "    %s: command(%q, (%s) => %s, {\n", r.edit.Name, r.edit.Name, name, name)
 		fmt.Fprintf(&b, "      onSuccess: [{ toast: %q }],\n", titleOf(r.singular())+" saved")
 		b.WriteString("    }),\n  },\n")
 	} else {

@@ -34,12 +34,24 @@ type requirement struct {
 	Missing  []string              `json:"missing"`
 	// MissingSorts are the sorts the declared query lacks.
 	MissingSorts []string `json:"missingSorts,omitempty"`
+	// UntakenParams are a query's or lookup's: each route param of a page that reads it which
+	// none of its args reads there. On a record's page that is usually a list of every record's rows.
+	UntakenParams []string `json:"untakenParams,omitempty"`
+}
+
+// surfaceParams is a surface that declares route params, and the routes that render it (none
+// for a surface drawn before its route).
+type surfaceParams struct {
+	File   string   `json:"file"`
+	Params []string `json:"params"`
+	Routes []string `json:"routes"`
 }
 
 // surfaceRequires is the front end's roux-surface-types --requires report.
 type surfaceRequires struct {
 	Findings []appfile.Finding `json:"findings"`
 	Requires []requirement     `json:"requires"`
+	Surfaces []surfaceParams   `json:"surfaces,omitempty"`
 }
 
 // SurfaceRequirer reads every surface in the front end at frontend (each file named from the
@@ -53,12 +65,20 @@ func requireSurfaces(frontend string) (surfaceRequires, error) {
 		return surfaceRequires{Findings: []appfile.Finding{*f}}, nil
 	}
 	report.Findings = inFrontend(report.Findings)
+	inModule(&report)
+	return report, nil
+}
+
+// inModule names each requirement's and surface's file from the module root, as findings are.
+func inModule(report *surfaceRequires) {
 	for i := range report.Requires {
 		for j, file := range report.Requires[i].Files {
 			report.Requires[i].Files[j] = filepath.ToSlash(filepath.Join("frontend", file))
 		}
 	}
-	return report, nil
+	for i := range report.Surfaces {
+		report.Surfaces[i].File = filepath.ToSlash(filepath.Join("frontend", report.Surfaces[i].File))
+	}
 }
 
 // requiresReport is roux requires --json: version 1.
@@ -66,7 +86,9 @@ type requiresReport struct {
 	Version  int               `json:"version"`
 	Findings []appfile.Finding `json:"findings"`
 	Requires []requirement     `json:"requires"`
-	App      requiresApp       `json:"app"`
+	// Surfaces are those that declare route params, with the routes that render them.
+	Surfaces []surfaceParams `json:"surfaces"`
+	App      requiresApp     `json:"app"`
 }
 
 // requiresApp is what the architect names permissions from: app.json's roles as it writes them,
@@ -128,7 +150,7 @@ func readRequires(dir string, require SurfaceRequirer) (requiresReport, error) {
 	if err != nil {
 		return requiresReport{}, err
 	}
-	empty := requiresReport{Version: 1, Requires: []requirement{},
+	empty := requiresReport{Version: 1, Requires: []requirement{}, Surfaces: []surfaceParams{},
 		App: requiresApp{Roles: []requiresRole{}, Permissions: []requiresPermission{}}}
 	if len(surfaces.Findings) > 0 {
 		empty.Findings = surfaces.Findings
@@ -143,9 +165,13 @@ func readRequires(dir string, require SurfaceRequirer) (requiresReport, error) {
 	if err != nil {
 		return requiresReport{}, err
 	}
-	report := requiresReport{Version: 1, Findings: []appfile.Finding{}, Requires: surfaces.Requires, App: appOf(l.File, set)}
+	report := requiresReport{Version: 1, Findings: []appfile.Finding{}, Requires: surfaces.Requires,
+		Surfaces: surfaces.Surfaces, App: appOf(l.File, set)}
 	if report.Requires == nil {
 		report.Requires = []requirement{}
+	}
+	if report.Surfaces == nil {
+		report.Surfaces = []surfaceParams{}
 	}
 	for i := range report.Requires {
 		r := &report.Requires[i]
@@ -198,8 +224,30 @@ func writeRequires(w io.Writer, report requiresReport) {
 	}
 	_, _ = fmt.Fprintln(w, "surfaces are right. The contracts must supply:")
 	for _, r := range report.Requires {
-		_, _ = fmt.Fprintf(w, "  %s %s %s\n", r.Kind, r.Name, owed(r))
+		_, _ = fmt.Fprintf(w, "  %s %s %s%s\n", r.Kind, r.Name, owed(r), untaken(r.UntakenParams))
 	}
+	var unrouted []surfaceParams
+	for _, s := range report.Surfaces {
+		if len(s.Routes) == 0 {
+			unrouted = append(unrouted, s)
+		}
+	}
+	if len(unrouted) == 0 {
+		return
+	}
+	_, _ = fmt.Fprintln(w, "Each route must give its surface's params:")
+	for _, s := range unrouted {
+		_, _ = fmt.Fprintf(w, "  %s: its route must have $%s (no route renders it yet)\n", s.File, strings.Join(s.Params, ", $"))
+	}
+}
+
+// untaken is what a requirement's line adds for the page params it takes nothing from: none, or
+// "; takes nothing from the page's $clientId".
+func untaken(params []string) string {
+	if len(params) == 0 {
+		return ""
+	}
+	return "; takes nothing from the page's $" + strings.Join(params, ", $")
 }
 
 // owed is one requirement's line: what its contract lacks, or that it supplies it all.

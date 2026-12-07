@@ -338,7 +338,10 @@ func (m *listModel) dataKey(r dataReader, key string, source map[string]any) (da
 	name, _ := source["query"].(string)
 	switch {
 	case name != "":
-		return m.lookupKey(r, key, name)
+		args, _ := source["args"].(map[string]any)
+		return m.lookupKey(r, key, name, args)
+	case source["param"] != nil:
+		return dataKey{}, fmt.Errorf("%s binds /%s, the route's $%v: a list page's route has no params; draw the record's page (roux new surface --lookup)", r.file, key, source["param"])
 	case source["local"] == true:
 		return dataKey{key: key, local: map[string]any{}}, nil
 	case source["url"] != nil:
@@ -353,9 +356,9 @@ func (m *listModel) dataKey(r dataReader, key string, source map[string]any) (da
 	}
 }
 
-// lookupKey is a key a lookup fills, each of its args read from the add form's field of that name;
-// an optional arg no field gives is left out, and a required one refused.
-func (m *listModel) lookupKey(r dataReader, key, name string) (dataKey, error) {
+// lookupKey is a key a lookup fills, each of its args read from the path the data block declares
+// for it (args); an optional arg it doesn't declare is left out, and a required one refused.
+func (m *listModel) lookupKey(r dataReader, key, name string, args map[string]any) (dataKey, error) {
 	if name == r.query.Name || slices.ContainsFunc(r.set.Features, func(f contract.Feature) bool {
 		return slices.ContainsFunc(f.Queries, func(q contract.Query) bool { return q.Name == name })
 	}) {
@@ -367,15 +370,12 @@ func (m *listModel) lookupKey(r dataReader, key, name string) (dataKey, error) {
 	}
 	k := dataKey{key: key, lookup: &l}
 	for _, a := range l.item.Args {
+		path, declared := args[a.Name].(string)
 		switch {
-		case m.add != nil && slices.ContainsFunc(m.add.sends, func(f formField) bool { return f.segment == a.Name }):
-			k.args = append(k.args, fmt.Sprintf("%s: d.%s.%s", a.Name, m.add.local, a.Name))
+		case declared:
+			k.args = append(k.args, fmt.Sprintf("%s: d%s", a.Name, strings.ReplaceAll(path, "/", ".")))
 		case !a.Type.Optional:
-			local := "draft"
-			if m.add != nil {
-				local = m.add.local
-			}
-			return dataKey{}, fmt.Errorf("%s binds /%s, which the %s lookup fills, and it takes %s: new surface reads a lookup's arg from the add form's field of that name, /%s/%s; add that field, or make %s optional in the contract", r.file, key, name, a.Name, local, a.Name, a.Name)
+			return dataKey{}, fmt.Errorf(`%s binds /%s, which the %s lookup fills, and it takes %s: declare it in the surface's data, "%s": {"query": "%s", "args": {"%s": "/<path>"}}, or make %s optional in the contract`, r.file, key, name, a.Name, key, name, a.Name, a.Name)
 		}
 	}
 	return k, nil

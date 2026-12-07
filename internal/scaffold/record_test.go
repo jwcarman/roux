@@ -30,9 +30,10 @@ func TestRecordReadsItsIdFromTheRoute(t *testing.T) {
 	}
 	binding := contentOf(t, page, "label.binding.ts")
 	for _, want := range []string{
-		`label: query("label", { id: param("labelId") }),`,
-		`labelDraft: draft(query("label", { id: param("labelId") })),`,
-		`(label, route) => ({ ...label, id: route.labelId })`,
+		`labelId: param("labelId"),`,
+		`label: query("label", { id: d.labelId }),`,
+		`labelDraft: draft(query("label", { id: d.labelId })),`,
+		`command("editLabel", (label) => label, {`,
 	} {
 		if !strings.Contains(binding, want) {
 			t.Errorf("the binding lacks %s:\n%s", want, binding)
@@ -111,8 +112,8 @@ func TestRecordReadsItsLookupArgByName(t *testing.T) {
 	}
 	binding := contentOf(t, page, "tally.binding.ts")
 	for _, want := range []string{
-		`tally: query("tally", { tallyId: param("tallyId") }),`,
-		`(tally, route) => ({ ...tally, id: route.tallyId })`,
+		`tally: query("tally", { tallyId: d.tallyId }),`,
+		`command("editTally", (tally) => tally, {`,
 	} {
 		if !strings.Contains(binding, want) {
 			t.Errorf("the binding lacks %s:\n%s", want, binding)

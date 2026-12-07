@@ -1,8 +1,14 @@
 {
   "id": "label",
   "data": {
+    "labelId": {
+      "param": "labelId"
+    },
     "label": {
-      "query": "label"
+      "query": "label",
+      "args": {
+        "id": "/labelId"
+      }
     },
     "labelDraft": {
       "draft": "label"
@@ -160,6 +166,9 @@
         "event": {
           "name": "editLabel",
           "context": {
+            "id": {
+              "@path": "/labelId"
+            },
             "name": {
               "@path": "/labelDraft/name"
             },

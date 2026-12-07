@@ -54,6 +54,60 @@ func TestRequiresPrintsWhatTheContractsMustSupply(t *testing.T) {
 	}
 }
 
+// clientRequire is a front end whose client page, drawn before its route, lists dogs that take
+// nothing from the page's $clientId.
+func clientRequire(string) (surfaceRequires, error) {
+	file := "frontend/src/clients/client.surface.json"
+	return surfaceRequires{
+		Requires: []requirement{
+			{Kind: "query", Name: "dogs", Files: []string{file}, Fields: []requiredField{
+				{Path: "data/*/name", Types: []string{"text"}},
+			}, UntakenParams: []string{"clientId"}},
+			{Kind: "args", Name: "client", Files: []string{file}, Fields: []requiredField{
+				{Path: "id", Types: []string{"text"}},
+			}},
+		},
+		Surfaces: []surfaceParams{
+			{File: file, Params: []string{"clientId"}, Routes: []string{}},
+			{File: "frontend/src/clients/routed.surface.json", Params: []string{"clientId"}, Routes: []string{"/clients/$clientId"}},
+		},
+	}, nil
+}
+
+func TestRequiresNamesTheRouteParamsAQueryTakesNothingFromAndTheRoutesStillToMake(t *testing.T) {
+	code, out := required(t, labelsModule(t), clientRequire)
+	want := "surfaces are right. The contracts must supply:\n" +
+		"  query dogs (not declared): data/*/name (text); takes nothing from the page's $clientId\n" +
+		"  args client (not declared): id (text)\n" +
+		"Each route must give its surface's params:\n" +
+		"  frontend/src/clients/client.surface.json: its route must have $clientId (no route renders it yet)\n"
+	if code != 0 || out != want {
+		t.Errorf("exit %d:\n%s\nwant:\n%s", code, out, want)
+	}
+	code, out = required(t, labelsModule(t), clientRequire, "--json")
+	var report struct {
+		Requires []struct {
+			UntakenParams []string `json:"untakenParams"`
+		} `json:"requires"`
+		Surfaces []surfaceParams `json:"surfaces"`
+	}
+	if err := json.Unmarshal([]byte(out), &report); err != nil || code != 0 {
+		t.Fatalf("exit %d, %v:\n%s", code, err, out)
+	}
+	if !reflect.DeepEqual(report.Requires[0].UntakenParams, []string{"clientId"}) || len(report.Surfaces) != 2 ||
+		report.Surfaces[0].File != "frontend/src/clients/client.surface.json" {
+		t.Errorf("report = %+v", report)
+	}
+}
+
+func TestRequireSurfacesNamesEachSurfaceFromTheModuleRoot(t *testing.T) {
+	report := surfaceRequires{Surfaces: []surfaceParams{{File: "src/clients/client.surface.json", Params: []string{"clientId"}}}}
+	inModule(&report)
+	if report.Surfaces[0].File != "frontend/src/clients/client.surface.json" {
+		t.Errorf("surfaces = %+v", report.Surfaces)
+	}
+}
+
 // requiresJSON is roux requires --json, as a tool reads it.
 type requiresJSON struct {
 	Version  int               `json:"version"`

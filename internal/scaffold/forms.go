@@ -50,8 +50,8 @@ func form(id, fieldsID string, ids []string, button string) []obj {
 }
 
 // submit is a Form's solid Button sending each path under base as the input of that name.
-func submit(id, label, event, base string, sends []string) obj {
-	context := obj{}
+func submit(id, label, event, base string, sends []string, also ...kv) obj {
+	context := obj(also)
 	for _, name := range sends {
 		context = append(context, kv{name, at(base + "/" + name)})
 	}
