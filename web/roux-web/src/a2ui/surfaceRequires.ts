@@ -30,7 +30,7 @@ export type Requirement = {
 
 const NO_CONTRACTS: ContractSchemas = { version: 1, queries: {}, commands: {} };
 /** The data block's problems that are about the contracts, not the surface: `roux check`'s, never `requires`'. */
-const CONTRACT_CODES = new Set(["unknownQuery", "unknownCommand", "draftOfNotRecord"]);
+const CONTRACT_CODES = new Set(["unknownQuery", "unknownCommand", "draftOfNotRecord", "unknownArg"]);
 const KIND_ORDER: Record<Requirement["kind"], number> = { query: 0, lookup: 1, args: 2, command: 3 };
 /** A date is text titled as one. */
 const DATE = "IsoDate";

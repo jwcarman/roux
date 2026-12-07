@@ -6,13 +6,20 @@ import type { SurfaceProblem } from "./surfaceProblem";
 import type { SurfaceComponent, SurfaceJson } from "./surfaceTypes";
 
 /**
- * What fills one top-level path: a query's answer (a query or a lookup, as a binding's `query()` fills both), the
- * args of the query under another key, a form a command sends, an edit copy of a lookup's record under another key,
- * or page state kept on the page or in the URL. `local` is a boolean because a surface's JSON file, imported, reads its
- * `true` as one; the check refuses anything but `true`.
+ * What fills one top-level path: a query's answer (a query or a lookup, as a binding's `query()` fills both), with
+ * each of its own args read from a path (`"args": {"customerId": "/customerId"}`), the args of the query under
+ * another key, a form a command sends, an edit copy of a lookup's record under another key, page state kept on the
+ * page or in the URL, or the page's route param (`$customerId`), read only. `local` is a boolean because a surface's
+ * JSON file, imported, reads its `true` as one; the check refuses anything but `true`.
  */
 export type DataSource =
-  { query: string } | { argsOf: string } | { sends: string } | { draft: string } | { local: boolean } | { url: string };
+  | { query: string; args?: Record<string, string> }
+  | { argsOf: string }
+  | { sends: string }
+  | { draft: string }
+  | { local: boolean }
+  | { url: string }
+  | { param: string };
 
 /** The app's contracts as contract.gen.json holds them. */
 export type ContractSchemas = {
@@ -72,15 +79,26 @@ const KINDS: Record<string, (value: unknown) => boolean> = {
   draft: named,
   local: (value) => value === true,
   url: named,
+  param: named,
 };
 
-/** A data entry as a source, or undefined when it is not exactly one of the six. */
+/** A query's args as a surface names them: each a path from the data's root. */
+const isArgs = (args: unknown): boolean =>
+  isObject(args) && Object.values(args).every((path) => typeof path === "string" && path.startsWith("/"));
+
+/** A data entry as a source, or undefined when it is not exactly one of the seven (a query may name its args). */
 export function sourceOf(value: unknown): DataSource | undefined {
   if (!isObject(value)) return undefined;
-  const keys = Object.keys(value);
-  if (keys.length !== 1 || !(keys[0] in KINDS) || !KINDS[keys[0]](value[keys[0]])) return undefined;
+  const { args, ...rest } = value;
+  const keys = Object.keys(rest);
+  if (keys.length !== 1 || !(keys[0] in KINDS) || !KINDS[keys[0]](rest[keys[0]])) return undefined;
+  if ("args" in value && (keys[0] !== "query" || !isArgs(args))) return undefined;
   return value as DataSource;
 }
+
+/** The args a source names for its query, by arg: none for a query that names none, or a source of another kind. */
+export const argsOfSource = (source: DataSource | undefined): Record<string, string> =>
+  source !== undefined && "query" in source ? { ...source.args } : {};
 
 const declared = (names: Record<string, unknown>): string =>
   Object.keys(names)
@@ -112,8 +130,9 @@ export function checkData(surface: SurfaceJson, contracts: ContractSchemas): Sur
       problems.push({
         code: "dataKind",
         message:
-          `${surface.id}'s data "${key}" is not a source: write one of {"query": "<name>"}, {"argsOf": "<key>"}, ` +
-          `{"sends": "<command>"}, {"draft": "<key>"}, {"local": true} or {"url": "<name>"}.`,
+          `${surface.id}'s data "${key}" is not a source: write one of {"query": "<name>"} (with "args": ` +
+          `{"<arg>": "/<path>"} for its own args), {"argsOf": "<key>"}, {"sends": "<command>"}, {"draft": "<key>"}, ` +
+          `{"local": true}, {"url": "<name>"} or {"param": "<name>"}.`,
       });
     } else {
       sources.set(key, source);
@@ -123,7 +142,79 @@ export function checkData(surface: SurfaceJson, contracts: ContractSchemas): Sur
   for (const [key, source] of sources) {
     problems.push(...referenceProblems(`${surface.id}'s data "${key}"`, source, sources, contracts));
   }
-  return [...problems, ...unnamedPaths(surface, Object.keys(data))];
+  return [
+    ...problems,
+    ...unnamedPaths(surface, Object.keys(data)),
+    ...unnamedArgs(surface, sources, Object.keys(data)),
+    ...unusedParams(surface, sources),
+  ];
+}
+
+/** Each query arg whose path names a key data does not name. */
+function unnamedArgs(
+  surface: SurfaceJson,
+  sources: ReadonlyMap<string, DataSource>,
+  keys: readonly string[],
+): SurfaceProblem[] {
+  const named = new Set(keys);
+  return [...sources].flatMap(([key, source]) =>
+    Object.entries(argsOfSource(source)).flatMap(([arg, path]): SurfaceProblem[] => {
+      const top = topOf(path);
+      if (named.has(top)) return [];
+      return [
+        {
+          code: "argUnnamedPath",
+          path,
+          message:
+            `${surface.id}'s data "${key}" passes ${path} as its arg "${arg}", which data does not name: add ` +
+            `"${top}" to "data" (a route's value is {"param": "${top}"}), or pass a path it names.`,
+        },
+      ];
+    }),
+  );
+}
+
+/** The data block's sources by key; an entry that is not a source is left out (checkData refuses it). */
+export function sourcesIn(surface: SurfaceJson): Map<string, DataSource> {
+  const data: unknown = (surface as { data?: unknown }).data;
+  const entries = isObject(data) ? Object.entries(data) : [];
+  return new Map(
+    entries.flatMap(([key, value]): [string, DataSource][] => {
+      const source = sourceOf(value);
+      return source === undefined ? [] : [[key, source]];
+    }),
+  );
+}
+
+/** Every top-level key something reads: a component, an event's context, or a query's args. */
+export function readersOf(surface: SurfaceJson): Set<string> {
+  const read = new Set(boundPaths(surface.components).map(({ path }) => topOf(path)));
+  for (const source of sourcesIn(surface).values()) {
+    for (const path of Object.values(argsOfSource(source))) read.add(topOf(path));
+  }
+  return read;
+}
+
+/** The route params a surface declares, by name, in its data's order. */
+export function paramsOf(sources: ReadonlyMap<string, DataSource | undefined>): string[] {
+  return [...sources.values()].flatMap((source) => (source !== undefined && "param" in source ? [source.param] : []));
+}
+
+/** Each route param the surface declares that nothing reads. */
+function unusedParams(surface: SurfaceJson, sources: ReadonlyMap<string, DataSource>): SurfaceProblem[] {
+  const read = readersOf(surface);
+  return [...sources].flatMap(([key, source]): SurfaceProblem[] => {
+    if (!("param" in source) || read.has(key)) return [];
+    return [
+      {
+        code: "paramUnused",
+        message:
+          `${surface.id}'s data "${key}" is the route's $${source.param}, which nothing reads: pass /${key} in a ` +
+          `query's args ({"query": "<name>", "args": {"${source.param}": "/${key}"}}) or a command's context ` +
+          `({"@path": "/${key}"}).`,
+      },
+    ];
+  });
 }
 
 /** A query or command the source names that no contract declares. */

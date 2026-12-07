@@ -10,7 +10,7 @@ import {
   type JsonSchema,
   type Problem,
 } from "@jwcarman/a2ui-surface-schema";
-import { checkContracts, sourcesType, typeFromContracts } from "./surfaceContracts";
+import { checkContracts, sourcesOf, sourcesType, typeFromContracts } from "./surfaceContracts";
 import { checkData, type ContractSchemas, type DataSource } from "./surfaceData";
 import { SurfaceRefusal, type SurfaceProblem } from "./surfaceProblem";
 import { declaration } from "./schemaTypes";
@@ -419,8 +419,21 @@ export function deriveOwn(
     return { problems: [...problems, ...schemaProblems(surface, error.problems)] };
   }
   const data = derived.populate;
+  typeParams(surface, data);
   const typed = typeUnresolved(surface, data, derived.unresolved, problems);
   return { problems, derived: { data, events: derived.events as Record<string, ObjectSchema>, typed } };
+}
+
+/**
+ * Each route param the data block declares is text, in the data whether a component binds it or only a query's args
+ * or a command's context read it: the binding fills every one with `param()`.
+ */
+function typeParams(surface: SurfaceJson, data: JsonSchema): void {
+  const properties = (data.properties ?? {}) as Record<string, JsonSchema>;
+  for (const [key, source] of sourcesOf(surface)) {
+    if (source !== undefined && "param" in source) properties[key] = { type: "string" };
+  }
+  data.properties = properties;
 }
 
 /** Each event's context sent, a context key read from a path roux typed taking that type, and each row action's. */

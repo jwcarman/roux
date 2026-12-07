@@ -2,7 +2,15 @@
 // contracts fill exists there, with a type the surface can read. A query's answer is checked field by field and types
 // the key; args, a form and a draft are checked by name only (their values are the page's, typed by the surface).
 import type { JsonSchema } from "@jwcarman/a2ui-surface-schema";
-import { boundPaths, queryOf, sourceOf, type BoundPath, type ContractSchemas, type DataSource } from "./surfaceData";
+import {
+  argsOfSource,
+  boundPaths,
+  queryOf,
+  sourceOf,
+  type BoundPath,
+  type ContractSchemas,
+  type DataSource,
+} from "./surfaceData";
 import type { SurfaceProblem } from "./surfaceProblem";
 import type { SurfaceJson } from "./surfaceTypes";
 
@@ -123,7 +131,26 @@ export function checkContracts(surface: SurfaceJson, data: JsonSchema, contracts
     ...problems.map((problem) => ({ ...problem, ...binderOf(problem.path as string, bound) })),
     ...sortProblems(surface, sources, contracts),
     ...searchProblems(surface, sources, contracts, bound),
+    ...argProblems(surface, sources, contracts),
   ];
+}
+
+/** Each arg a query key passes that the query's contract does not take. */
+function argProblems(surface: SurfaceJson, sources: Sources, contracts: ContractSchemas): SurfaceProblem[] {
+  return [...sources].flatMap(([key, source]) => {
+    const query = source !== undefined && "query" in source ? contracts.queries[source.query] : undefined;
+    if (query === undefined) return [];
+    const takes = Object.keys({ ...(query.args.properties as object | undefined) }).sort((a, b) => a.localeCompare(b));
+    return Object.keys(argsOfSource(source))
+      .filter((arg) => !takes.includes(arg))
+      .map((arg): SurfaceProblem => ({
+        code: "unknownArg",
+        message:
+          `${surface.id}'s data "${key}" passes the arg "${arg}", which the ${(source as { query: string }).query} ` +
+          `query does not take: it takes ${takes.join(", ") || "none"}. Rename the arg, or add it to the query's ` +
+          `args in its contract (then go tool roux generate).`,
+      }));
+  });
 }
 
 type Column = { header?: string; sort?: string };

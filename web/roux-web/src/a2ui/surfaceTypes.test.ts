@@ -1760,4 +1760,28 @@ describe("a surface's data from its contract", () => {
         '    draft: { sends: "addItem" };\n  };\n};\n',
     );
   });
+
+  it("types a route param as text, read only by a query's args, and writes its source", () => {
+    const out = surfaceTypes(
+      heading({ itemId: { param: "itemId" }, item: { query: "item", args: { id: "/itemId" } } }, "/item/title"),
+      DRAWN,
+    );
+    expect(out).toContain("  itemId: string;\n");
+    expect(out).toContain('    item: { query: "item" };\n    itemId: { param: "itemId" };\n');
+  });
+
+  it("refuses an arg the query's contract does not take, naming those it does", () => {
+    const s = heading(
+      { itemId: { param: "itemId" }, item: { query: "item", args: { item: "/itemId" } } },
+      "/item/title",
+    );
+    expect(problemsOf(s)).toEqual([
+      {
+        code: "unknownArg",
+        message:
+          'one\'s data "item" passes the arg "item", which the item query does not take: it takes id. Rename the ' +
+          "arg, or add it to the query's args in its contract (then go tool roux generate).",
+      },
+    ]);
+  });
 });

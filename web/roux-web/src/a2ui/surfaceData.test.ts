@@ -110,16 +110,22 @@ describe("a surface's data", () => {
     expect(checkData(surface({}, root), CONTRACTS).map((problem) => problem.path)).toEqual(["/"]);
   });
 
-  it("refuses a source that is not one of the six, naming them", () => {
+  it("refuses a source that is not one of the seven, naming them", () => {
     expect(messages(surface({ customers: { lookup: "customer" } }, table))).toEqual([
-      'customers\'s data "customers" is not a source: write one of {"query": "<name>"}, {"argsOf": "<key>"}, ' +
-        '{"sends": "<command>"}, {"draft": "<key>"}, {"local": true} or {"url": "<name>"}.',
+      'customers\'s data "customers" is not a source: write one of {"query": "<name>"} (with "args": ' +
+        '{"<arg>": "/<path>"} for its own args), {"argsOf": "<key>"}, {"sends": "<command>"}, {"draft": "<key>"}, ' +
+        '{"local": true}, {"url": "<name>"} or {"param": "<name>"}.',
     ]);
     expect(messages(surface({ customers: { query: "customers", local: true } }, table))).toHaveLength(1);
     expect(messages(surface({ customers: { local: "yes" } }, table))).toHaveLength(1);
     expect(messages(surface({ customers: "customers" }, table))).toHaveLength(1);
     expect(messages(surface({ customers: null }, table))).toHaveLength(1);
-    for (const kind of ["query", "argsOf", "sends", "draft", "url"]) {
+    for (const args of [{ id: "x" }, { id: 5 }, "id", null]) {
+      expect(messages(surface({ customer: { query: "customer", args } }))).toHaveLength(1);
+    }
+    expect(messages(surface({ customer: { query: "customer", args: {}, local: true } }))).toHaveLength(1);
+    expect(messages(surface({ customer: { argsOf: "x", args: {} } }))).toHaveLength(1);
+    for (const kind of ["query", "argsOf", "sends", "draft", "url", "param"]) {
       for (const value of ["", 5, true]) {
         expect(checkData(surface({ customers: { [kind]: value } }, table), CONTRACTS)).toEqual([
           expect.objectContaining({ code: "dataKind" }),
@@ -172,5 +178,59 @@ describe("a surface's data", () => {
         ),
       ),
     ).toEqual([]);
+  });
+
+  describe("a route param", () => {
+    const name: SurfaceComponent = { id: "name", component: "Text", text: at("/customer/name") };
+    const save: SurfaceComponent = {
+      id: "save",
+      component: "Button",
+      action: { event: { name: "addCustomer", context: { customerId: at("/customerId") } } },
+    };
+
+    it("is a source, read by a query's args", () => {
+      expect(
+        messages(
+          surface(
+            { customerId: { param: "customerId" }, customer: { query: "customer", args: { id: "/customerId" } } },
+            name,
+          ),
+        ),
+      ).toEqual([]);
+    });
+
+    it("is read by a command's context or a component as well", () => {
+      expect(messages(surface({ customerId: { param: "customerId" } }, save))).toEqual([]);
+      const shown: SurfaceComponent = { id: "shown", component: "Text", text: at("/customerId") };
+      expect(messages(surface({ customerId: { param: "customerId" } }, shown))).toEqual([]);
+    });
+
+    it("that nothing reads is refused, naming how to pass it on", () => {
+      expect(
+        checkData(surface({ customerId: { param: "customerId" }, customer: { query: "customer" } }, name), CONTRACTS),
+      ).toEqual([
+        {
+          code: "paramUnused",
+          message:
+            "customers's data \"customerId\" is the route's $customerId, which nothing reads: pass /customerId in a " +
+            'query\'s args ({"query": "<name>", "args": {"customerId": "/customerId"}}) or a command\'s context ' +
+            '({"@path": "/customerId"}).',
+        },
+      ]);
+    });
+
+    it("refuses a query arg whose path data does not name", () => {
+      expect(
+        checkData(surface({ customer: { query: "customer", args: { id: "/customerId" } } }, name), CONTRACTS),
+      ).toEqual([
+        {
+          code: "argUnnamedPath",
+          path: "/customerId",
+          message:
+            'customers\'s data "customer" passes /customerId as its arg "id", which data does not name: add ' +
+            '"customerId" to "data" (a route\'s value is {"param": "customerId"}), or pass a path it names.',
+        },
+      ]);
+    });
   });
 });
