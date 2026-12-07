@@ -124,7 +124,8 @@ roles that hold it, `Find(id)`, `Name(id)`, `Permissions(id)` and `All()` the re
 ## Checking app.json
 
 `go tool roux check` reads `app.json`, the contracts and `frontend/src/routeTree.gen.ts` (no build,
-no database), reports every mistake with its fix, and exits `1` when there is one:
+no database), reports every mistake with its fix, and exits `1` when there is one. It checks every
+surface too ([Surfaces](surfaces.md#checking-every-surface-go-tool-roux-check)):
 
 ```
 app.json is right. Roles:
@@ -137,8 +138,11 @@ It refuses: an unknown key; a `name` that is not 1 to 60 characters; a missing o
 grant naming a permission nobody declares; an `includes` naming an unknown role or making a cycle; a
 role granting nothing; a `start` the role cannot see; a sidebar `to` that is not a route (or is a
 record page), a duplicate label or `to`, an icon that is not Lucide's, a `permission` nobody
-declares. `go tool roux check --json` prints the same as data (`"version": 1`): the findings, each
-role and its permissions, each permission and who holds it, every page and the sidebar.
+declares. `go tool roux check --json` prints the same as data (`"version": 2`): the findings, each
+role and its permissions, each permission and who holds it, every page and the sidebar. Each
+finding has its `file`, a `code` that names the kind of mistake and never changes for it
+(`navUnknownRoute`), and its `message`; an `app.json` finding says where in the file as `field`
+(`nav[1].to`), a surface's as `component`, `prop` and the bound data `path`.
 
 A route mounted with `k.Handle` that needs a permission nobody holds stops startup, naming the route
 and the permission: a misspelling there would otherwise answer `403` to everyone.

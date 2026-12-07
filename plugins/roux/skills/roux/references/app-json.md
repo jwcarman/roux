@@ -37,8 +37,9 @@ code: `permissions.md`.
 
 - File: `name`; `roles[]`: `id`, `name`, `grants[]`, `includes[]`, `start`; `nav[]`: `label`, `to`,
   `icon`, `permission`, `description`. Unknown keys are refused.
-- `go tool roux check` (exit 1 on a mistake), `go tool roux check --json` (`"version": 1`: findings,
-  roles, permissions, pages, sidebar), `go tool roux generate`.
+- `go tool roux check` (exit 1 on a mistake; checks every surface too, `surfaces.md`),
+  `go tool roux check --json` (`"version": 2`: findings, each with `file`, `code` (`navUnknownRoute`),
+  `field` (`nav[1].to`) and `message`; roles, permissions, pages, sidebar), `go tool roux generate`.
 - Generated: `app.gen.go` (package `appjson`, `appjson.AppJSON` for `app.Config.AppJSON`);
   `frontend/src/app.gen.ts` (`APP`, `SUPERADMIN`).
 - Go: `authz.SuperAdmin`; `Kit.Roles` (`authz.Roles`: `Holding`, `Find`, `Name`, `Permissions`,

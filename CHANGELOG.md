@@ -17,9 +17,30 @@ All notable changes to this project are documented in this file. The format foll
 - `roux new surface` writes that rule list for a list whose query searches.
 - A list's total binds: `/customers/pagination/totalElementCount` in a Stat's `value` or a `formatString`. A path
   into a page's `pagination` used to be refused as a type conflict.
+- `go tool roux check` checks every surface under `frontend/src`, against roux's catalog and the app's contracts, with
+  no build, binding, handler or database: a path no source fills, a field the contract's answer lacks or holds as
+  another type, a query or command no contract declares, a prop the catalog refuses, a rule list it can't read. It
+  runs the front end's `roux-surface-types --json` and folds its findings into its own report. Stale generated files
+  are one finding naming `go tool roux generate`; a front end without roux-web installed is one naming `npm ci`.
+- `roux-surface-types --json` checks every surface without writing or comparing generated files, and prints every
+  problem as data: `{"version": 1, "findings": [{"file", "code", "component", "prop", "path", "message"}]}`. A
+  surface reports all its problems at once.
+- `go tool roux generate` writes `frontend/src/contract.gen.json`: each query's `kind`, `args` and `answer` and each
+  command's `input`, as JSON Schema.
 
 ### Changed
 
+- **Breaking: every surface has a `data` block** naming what fills each top-level path its components bind, one of
+  `{"query": "<name>"}`, `{"argsOf": "<key>"}`, `{"sends": "<command>"}`, `{"draft": "<key>"}`, `{"local": true}`,
+  `{"url": "<param>"}`. A query's key is typed by the contract's answer. `roux new surface` writes it.
+- **Breaking: `bind<XSurface>`** takes the surface's generated `XSurface` (`{ data, events, sources }`) in place of
+  `bind<XSurfaceData, XSurfaceEvents>`; a binding that fills a key from another source than `data` names does not
+  compile.
+- **Breaking: `go tool roux check --json` is version 2.** Each finding has its `file`; an `app.json` finding's
+  location is `field` (was `path`); codes are camelCase (`navUnknownRoute`, was `nav-unknown-route`); a surface's
+  finding has `component`, `prop` and the bound data `path`.
+- `surfaceTypes(surface, catalog, contracts)` takes the app's contracts, and refuses a surface with every problem at
+  once (a `SurfaceRefusal` in place of the first problem's error).
 - `roux new surface` refuses a field that sends an event on a list page by what it is ("the
   \"Search by name\" TextField sends searchCustomers"), and says to remove the action: a field
   bound to the query's args refetches the list by itself. It used to call it a button and ask for a

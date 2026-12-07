@@ -82,6 +82,47 @@ Upgrade one release at a time, oldest first: each section assumes the one before
 | --- | --- |
 | `frontend/src/routes/_signedIn/-appearance.test.tsx` | The theme in its fixture adds `depth: "flat"`. |
 
+## 0.19.0 to 0.20.0
+
+Every surface names what fills each top-level path in a `data` block, so a surface is checked
+against the contracts while it is drawn, and `go tool roux check` checks every surface
+([What fills each path](surfaces.md#what-fills-each-path-data)).
+
+**The packages.** Raise both:
+
+```bash
+go get github.com/jwcarman/roux@v0.20.0 && go mod tidy
+(cd frontend && npm install @jwcarman/roux-web@0.20.0)
+```
+
+**The contracts as JSON.** `go tool roux generate` writes `frontend/src/contract.gen.json` too; add
+`src/contract.gen.json` to `frontend/.prettierignore`.
+
+**Each surface.** Add `"data"` after its `"id"`, reading its binding:
+
+- `query("customers", ...)` is `{"query": "customers"}`; `url("week", ...)` is `{"url": "week"}`.
+- `draft(query("customer", ...))` is `{"draft": "customer"}`, naming the key that reads the lookup.
+- A `local` whose values a query's args read (`d.customersArgs.pageIndex`) is
+  `{"argsOf": "customers"}`, naming that query's key.
+- A `local` an event's `context` reads (`/draft/name`) is `{"sends": "addCustomer"}`, naming the
+  command the binding runs for that event.
+- Any other `local` is `{"local": true}`.
+
+Then `npm run surfaces`: it names each path `data` doesn't name, and each field the contract lacks
+or holds as another type.
+
+**Each binding.** Take the surface's generated type: `import type { CustomersSurface } from
+"./customers.surface.gen"` and `bind<CustomersSurface>(...)`, in place of
+`bind<CustomersSurfaceData, CustomersSurfaceEvents>(...)` (then `npm run format`: the shorter line
+may fit on one).
+
+**A tool reading `go tool roux check --json`.** The report is `"version": 2`: each finding has its
+`file`; an `app.json` finding's `path` is now `field`; codes are camelCase (`nav-unknown-route` is
+`navUnknownRoute`); a surface's finding has `component`, `prop` and `path`.
+
+**The template's files.** From a fresh 0.20.0 app: `frontend/.prettierignore`, and the Playwright
+tests (`e2e/tests/helpers.ts`, each spec), which find fields by role and exact name.
+
 ## 0.18.0 to 0.19.0
 
 Roles, what each grants and the sidebar move into one file, `app.json`, at the app's root

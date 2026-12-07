@@ -8,6 +8,7 @@ first.
 
 - Rules — one release at a time
 - Steps — packages, template, check
+- 0.19.0 to 0.20.0
 - 0.18.0 to 0.19.0
 - 0.17.0 to 0.18.0
 - 0.16.0 to 0.17.0
@@ -49,6 +50,23 @@ first.
 3. The release's section below.
 4. Run the skill's `scripts/check.sh` until `check: ok`; then `make dev` starts and answers at
    <http://localhost:5173>.
+
+## 0.19.0 to 0.20.0
+
+- Packages: `go get github.com/jwcarman/roux@v0.20.0 && go mod tidy`; in `frontend/`
+  `npm install @jwcarman/roux-web@0.20.0`. `go tool roux generate` writes
+  `frontend/src/contract.gen.json`; add `src/contract.gen.json` to `frontend/.prettierignore`.
+- Each `*.surface.json`: add `"data"` after `"id"` (`surfaces.md`, "Rules"), read off its binding:
+  `query("x")` → `{"query": "x"}`; `url("p")` → `{"url": "p"}`; `draft(query("x"))` →
+  `{"draft": "<key reading x>"}`; a `local` a query's args read → `{"argsOf": "<that query's key>"}`;
+  a `local` an event's `context` reads → `{"sends": "<the command that event runs>"}`; else
+  `{"local": true}`. Then `npm run surfaces` until it passes.
+- Each binding: `import type { XSurface } from "./x.surface.gen"`, `bind<XSurface>(...)` in place
+  of `bind<XSurfaceData, XSurfaceEvents>(...)`; `npm run format`.
+- `go tool roux check --json` is `"version": 2`: findings carry `file`; app.json's `path` is `field`;
+  codes are camelCase (`navUnknownRoute`); surface findings carry `component`, `prop`, `path`.
+- Template files to copy from a fresh 0.20.0 app: `frontend/.prettierignore`, `e2e/tests/helpers.ts`
+  and the e2e specs (fields found by role and exact name).
 
 ## 0.18.0 to 0.19.0
 

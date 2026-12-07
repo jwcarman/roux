@@ -1,9 +1,9 @@
 # Surfaces: a feature's pages
 
 Purpose: a feature's pages, after `feature.md` built its server. A page is a surface: A2UI JSON from
-roux's catalog (`<id>.surface.json`), its generated types (`<id>.surface.gen.ts`) and a binding
-(`<id>.binding.ts`) mapping each path to a query or local value and each event to a command or a
-page; `<Surface>` renders it in a route. The example is `feature.md`'s `labels`.
+roux's catalog (`<id>.surface.json`, whose `data` block names what fills each top-level path), its
+generated types (`<id>.surface.gen.ts`) and a binding (`<id>.binding.ts`) filling each path from
+that source and mapping each event to a command or a page; `<Surface>` renders it in a route. The example is `feature.md`'s `labels`.
 
 ## Contents
 
@@ -95,6 +95,16 @@ After the server (`feature.md`, "Add a field to an existing feature"):
   restarts the surface every render.
 - Give each source its own top-level path: the query's page (`/labels`), its args (`/labelsArgs`), a
   form's draft (`/draft`). Start every bound path with `/`; list children by id.
+- Name every top-level path's source in the surface's `"data"` (required; `roux new surface` writes
+  it): `npm run surfaces` checks each bound field against the contract with it, before any binding
+  exists, and `bind<XSurface>` refuses a binding that fills a key from another source. One of six:
+  - a query or lookup: `"labels": {"query": "labels"}` → `query("labels", ...)`;
+  - its args: `"labelsArgs": {"argsOf": "labels"}` → `local(FIRST_ARGS)`;
+  - a form a command sends: `"draft": {"sends": "addLabel"}` → `local(EMPTY)`;
+  - an edit copy of a lookup's record: `"labelDraft": {"draft": "label"}` → `draft(query("label", ...))`;
+  - page state: `"tab": {"local": true}` → `local(...)`;
+  - page state in the URL: `"week": {"url": "week"}` → `url("week", ...)`.
+  Which command an event runs stays the binding's (`sayOnMyWay` may run `onMyWay`).
 - Put no rules on fields: send each field's path in the Form's submit Button's `context` (the Form's `submit` names it; it sits in the Form's `actions`, its fields in one `child`); the field
   then takes that input's rule from the contract (`forms.md`).
 - A Card holds one `child` (a `Column` for several), and a Form one `child` of its fields, its
@@ -152,8 +162,8 @@ After the server (`feature.md`, "Add a field to an existing feature"):
   - `surfaces<Queries, Commands>(contract)` → `{ bind }`, made once in `src/surfaces.ts` from
     `contract.gen.ts` (`contract` is a `ContractEvents`: each query's `kind` and `dependsOn`, each
     command's `emits`).
-  - `bind<XSurfaceData, XSurfaceEvents>(({ d, query, local, url, draft, command, navigate, none }) => ({ data, events }))`
-    → a `Binding`. `d` is the surface's data as typed paths (a `Ref`): `d.labelsArgs.colour` is
+  - `bind<XSurface>(({ d, query, local, url, draft, command, navigate, none }) => ({ data, events }))`
+    → a `Binding`. `XSurface` is the generated `{ data, events, sources }`. `d` is the surface's data as typed paths (a `Ref`): `d.labelsArgs.colour` is
     `/labelsArgs/colour`.
   - `data`: every top-level path is `query(name, args?)` (args are values or `d` paths),
     `local(initial)`, or `url(param, initial)`: text kept in the URL's `?param=` (a change is a new
@@ -177,12 +187,14 @@ After the server (`feature.md`, "Add a field to an existing feature"):
   - `<Surface surface={json} binding={binding} />`: renders it, in a route's `component`.
   - `Money`, `Pagination`: the value types the generated files name (a date is a `yyyy-mm-dd` `string`).
   - `surfaceComponents`: the catalog's React implementation (`Catalog<ReactCatalogComponent>`).
-- From `@jwcarman/roux-web/a2ui`: `SurfaceJson` (`{ id, components }`), `SurfaceComponent`
-  (`{ id, component, ...props }`), `surfaceTypes(surface, defs)` (the generated text; a path used
-  as two types throws), `runSurfaceTypes(args, io)` with `SurfaceTypesIo` (the bin's logic).
+- From `@jwcarman/roux-web/a2ui`: `SurfaceJson` (`{ id, data, components }`), `SurfaceComponent`
+  (`{ id, component, ...props }`), `surfaceTypes(surface, catalog, contracts)` (the generated text;
+  refuses with every problem at once), `runSurfaceTypes(args, io)` with `SurfaceTypesIo` (the bin's logic).
 - The bin: `roux-surface-types <file.surface.json>...` writes each `<id>.surface.gen.ts`
-  (`<Id>SurfaceData`, `<Id>SurfaceEvents`); `--check` writes nothing and exits 1 naming each stale
-  file. The app's scripts: `npm run surfaces`, `npm run surfaces:check`.
+  (`<Id>SurfaceData`, `<Id>SurfaceEvents`, `<Id>Surface`) from it and `src/contract.gen.json`
+  (`make generate` writes it); `--check` writes nothing and exits 1 naming each stale file; `--json`
+  writes nothing, compares nothing and prints every problem as data. The app's scripts:
+  `npm run surfaces`, `npm run surfaces:check`.
 
 - A prop is bound as `{ "@path": "/draft/name" }`; an action as
   `{ "event": { "name": "addLabel", "context": { "name": { "@path": "/draft/name" } } } }`; the
@@ -190,12 +202,21 @@ After the server (`feature.md`, "Add a field to an existing feature"):
 
 ## Check
 
-The skill's check script runs `npm run surfaces`, the route tests at 100% coverage and the
-type-checked build, where a binding that misses a path, an event or an input fails at its line.
+Run `go tool roux check` (exit 0, `app.json is right`): it checks every surface against the catalog
+and the contracts, and app.json, with no build. `--json` gives each finding's `file`, `code`,
+`component`, `prop`, `path` and `message`. The skill's check script runs `npm run surfaces`, the route
+tests at 100% coverage and the type-checked build, where a binding that misses a path, an event or
+an input fails at its line.
 Add a route test for each event you add (`screen-tests.md`): MSW answers (`server.use`), never a
 mock of roux.
 
 ## Pitfalls
+
+- A path a component binds that `data` doesn't name, a field the contract's answer lacks, or one of
+  another type: `npm run surfaces` and `go tool roux check` refuse, naming the component, the prop
+  and what the contract has. Fix the surface's path or the contract, then `make generate`.
+- A binding filling a key from another source than `data` names (`local` for a `{"query"}` key):
+  it doesn't compile. Make the binding match `data`, or change `data`.
 
 - A query answer lacking a field the surface shows, or a command input missing a member: the
   build fails at the binding's line. Fix the contract or the surface, then regenerate.

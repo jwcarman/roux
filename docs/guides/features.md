@@ -574,12 +574,17 @@ with a `$`). Each writes four files and formats them with the app's Prettier:
 | `frontend/src/routes/_signedIn/labels/$labelId.tsx` | The route: the lookup's permission and `<Surface>` |
 | `frontend/src/routes/_signedIn/labels/-$labelId.test.tsx` | The page through its route: the record, and a save with what it sends |
 
+Each surface starts with its `data` block, naming what fills each top-level path: the list's
+`{"labels": {"query": "labels"}, "labelsArgs": {"argsOf": "labels"}, "draft": {"sends": "addLabel"}}`,
+the record's `{"label": {"query": "label"}, "labelDraft": {"draft": "label"}}`
+([What fills each path](surfaces.md#what-fills-each-path-data)).
+
 The list's binding, as written:
 
 ```ts
 // The labels surface (labels.surface.json) bound to the labels query and the addLabel command.
 import { bind } from "../surfaces";
-import type { LabelsSurfaceData, LabelsSurfaceEvents } from "./labels.surface.gen";
+import type { LabelsSurface } from "./labels.surface.gen";
 
 /** The list's first page, in its default order. */
 const FIRST_ARGS = { search: "", pageIndex: 0, sortBy: "NAME", sortDirection: "ASC" };
@@ -587,7 +592,7 @@ const FIRST_ARGS = { search: "", pageIndex: 0, sortBy: "NAME", sortDirection: "A
 const EMPTY = { name: "", colour: "" };
 
 /** The labels, a page at a time; a label is added in a dialog. */
-export const labelsBinding = bind<LabelsSurfaceData, LabelsSurfaceEvents>(({ d, query, local, command }) => ({
+export const labelsBinding = bind<LabelsSurface>(({ d, query, local, command }) => ({
   data: {
     labels: query("labels", {
       search: d.labelsArgs.search,
@@ -612,10 +617,10 @@ the version it was loaded at; the id comes from the route ([Editing a record](su
 ```ts
 // The label surface (label.surface.json) bound to the label lookup and the editLabel command.
 import { bind } from "../surfaces";
-import type { LabelSurfaceData, LabelSurfaceEvents } from "./label.surface.gen";
+import type { LabelSurface } from "./label.surface.gen";
 
 /** One label, from the route's $labelId; it is edited in a dialog, a draft of the label. */
-export const labelBinding = bind<LabelSurfaceData, LabelSurfaceEvents>(({ query, draft, param, command }) => ({
+export const labelBinding = bind<LabelSurface>(({ query, draft, param, command }) => ({
   data: {
     label: query("label", { id: param("labelId") }),
     labelDraft: draft(query("label", { id: param("labelId") })),

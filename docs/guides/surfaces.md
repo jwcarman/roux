@@ -103,8 +103,11 @@ addCustomer*. A record page's surface is still drawn by the command, never kept.
   `a2ui` group and a `zod3` group), which the browser fetches once and caches apart from the app's
   code.
 - **The contract.** `make generate` writes `frontend/src/contract.gen.ts` from the features'
-  contract files ([Queries and commands](cqrs.md#what-it-generates)). A new app's is empty: `Queries` and `Commands` with no members. It and the surfaces' types are
-  generated, so `frontend/.prettierignore` lists `src/contract.gen.ts` and `src/**/*.surface.gen.ts`.
+  contract files ([Queries and commands](cqrs.md#what-it-generates)). A new app's is empty: `Queries` and `Commands` with no members. It also writes
+  `frontend/src/contract.gen.json`, the same contracts as JSON Schema (each query's `kind`, `args` and `answer`, each
+  command's `input`), which `roux-surface-types` checks every surface against. They and the surfaces' types are
+  generated, so `frontend/.prettierignore` lists `src/contract.gen.ts`, `src/contract.gen.json` and
+  `src/**/*.surface.gen.ts`.
 - **The binder.** `frontend/src/surfaces.ts` makes the app's `bind` once from the contract:
 
   ```ts
@@ -123,6 +126,12 @@ addCustomer*. A record page's surface is still drawn by the command, never kept.
 ```json
 {
   "id": "items",
+  "data": {
+    "items": { "query": "items" },
+    "itemsArgs": { "argsOf": "items" },
+    "counts": { "query": "itemCounts" },
+    "draft": { "sends": "addItem" }
+  },
   "components": [
     { "id": "root", "component": "Column", "children": ["header", "counts", "table", "addCard"] },
     { "id": "header", "component": "PageHeader", "title": "Items" },
@@ -160,11 +169,32 @@ addCustomer*. A record page's surface is still drawn by the command, never kept.
 }
 ```
 
-A surface (a `SurfaceJson`, `{ id, components }`) is a flat list of components (each a
+A surface (a `SurfaceJson`, `{ id, data, components }`) is a flat list of components (each a
 `SurfaceComponent`, `{ id, component, ...props }`) that name their children by id; `root` is drawn
 first. A prop is written literally, or bound to the surface's data with `{"@path": "/..."}`. The
 top-level paths are the surface's data, one per source: a query's answer (`/items`, `/counts`), a
-query's args (`/itemsArgs`), a form's draft (`/draft`).
+query's args (`/itemsArgs`), a form's draft (`/draft`). `data` names the source of each.
+
+### What fills each path: `data`
+
+Every surface has a `data` block naming what fills each top-level path its components bind, so the
+surface can be checked against the app's contracts while it is drawn, before any binding or handler
+exists. Each key is exactly one of six sources:
+
+| Source | Example | What the key holds |
+| --- | --- | --- |
+| A query or a lookup | `"customers": {"query": "customers"}` | its answer: a page (`{data, pagination}`) or a record |
+| A query's args | `"customersArgs": {"argsOf": "customers"}` | the args of the query under another key, with a page's `pageIndex`, `pageSize`, `search`, `sortBy`, `sortDirection` |
+| A form a command sends | `"draft": {"sends": "addCustomer"}` | the fields the add form edits, by the command's input names |
+| A draft of a record | `"contactDraft": {"draft": "customer"}` | an edit copy of the lookup's record under another key |
+| Page state | `"tab": {"local": true}` | a value the page keeps itself |
+| Page state in the URL | `"week": {"url": "week"}` | a value kept in the URL's search parameter |
+
+`npm run surfaces` refuses a surface without `data`, a path a component binds that `data` does not
+name, a query or command no contract declares, and a field the contract lacks or holds as another
+type (`/customers/data/*/nickname`: "it has address, id, name, phone"). A query's key is typed by
+the contract's answer, so the generated type is exactly what the server sends. Which command an
+event runs stays the binding's (an event is not a command: `sayOnMyWay` may run `onMyWay`).
 
 A button's `action` is an event: a name the binding gives a command, and a `context` that carries
 values from the data to it. A form's fields carry no rules of their own: they take them from the
@@ -318,6 +348,18 @@ export interface ItemsSurfaceData {
 export interface ItemsSurfaceEvents {
   addItem: { title: string };
 }
+
+/** The items surface, for its binding: its data, its events, and what fills each path (its data block). */
+export type ItemsSurface = {
+  data: ItemsSurfaceData;
+  events: ItemsSurfaceEvents;
+  sources: {
+    counts: { query: "itemCounts" };
+    itemsArgs: { argsOf: "items" };
+    items: { query: "items" };
+    draft: { sends: "addItem" };
+  };
+};
 ```
 
 Each bound prop's catalog type says what its path must hold, and the uses of each top-level path
@@ -331,18 +373,38 @@ both uses (a date and a text are two, though both are written `string`); a surfa
 `{componentId, path}` template is an error until surfaces support them).
 
 `roux-surface-types --check` writes nothing and exits 1 naming each generated file that is missing
-or stale, with the command that fixes it. The command's logic is `runSurfaceTypes(args, io)`, with
-its file access passed in as a `SurfaceTypesIo`; the generator itself is
-`surfaceTypes(surface, defs)`, from `@jwcarman/roux-web/a2ui`. `Money` and `Pagination`
-are exported from `@jwcarman/roux-web/surface` for the generated files.
+or stale, with the command that fixes it. `roux-surface-types --json` writes nothing and compares
+nothing (a surface being drawn has no generated file yet): it checks every surface and prints every
+problem as data, `{"version": 1, "findings": [{"file", "code", "component", "prop", "path",
+"message"}]}`, exit 1 when there is one. A surface reports all its problems at once, not the first.
+The command's logic is `runSurfaceTypes(args, io)`, with its file access passed in as a
+`SurfaceTypesIo`; the generator itself is `surfaceTypes(surface, catalog, contracts)`, from
+`@jwcarman/roux-web/a2ui`. `Money` and `Pagination` are exported from `@jwcarman/roux-web/surface`
+for the generated files.
+
+### Checking every surface: `go tool roux check`
+
+`go tool roux check` checks every surface under `frontend/src` (by running the front end's
+`roux-surface-types --json`) along with `app.json` ([Roles](roles.md#checking-appjson)), and needs no
+build, binding, handler or database: only the contract files, `app.json` and the surfaces. Run it
+before finishing:
+
+```
+surfaces are wrong:
+  frontend/src/customers/customers.surface.json: count's text: customers's count binds /customersNote, which data does not name: add it to "data" ({"query": ...}, {"argsOf": ...} or {"sends": ...}), or bind a path it names.
+```
+
+Stale generated files are one finding naming `go tool roux generate`, and the surfaces wait for it
+(they are checked against `contract.gen.json`). A front end without roux-web installed is a finding
+naming `npm ci` in `frontend`: a skipped check is never reported as passed.
 
 ## The binding
 
 ```ts
 import { bind } from "../surfaces";
-import type { ItemsSurfaceData, ItemsSurfaceEvents } from "./items.surface.gen";
+import type { ItemsSurface } from "./items.surface.gen";
 
-export const itemsBinding = bind<ItemsSurfaceData, ItemsSurfaceEvents>(({ d, query, local, command, none }) => ({
+export const itemsBinding = bind<ItemsSurface>(({ d, query, local, command, none }) => ({
   data: {
     items: query("items", {
       pageIndex: d.itemsArgs.pageIndex,
@@ -368,6 +430,10 @@ export const itemsBinding = bind<ItemsSurfaceData, ItemsSurfaceEvents>(({ d, que
   declared with `cqrs.NoArgs` still takes these (and `pageSize`, `search`); it takes no filters.
   Their `local` starts at the query's `defaultSort` and `defaultSortDirection` (`roux new surface`
   writes both from the contract).
+- `bind<ItemsSurface>` takes the surface's generated type. A path filled from another source than
+  the surface's `data` names does not compile: a `{"query": "items"}` key takes `query("items", ...)`,
+  an `{"url": ...}` key takes `url(...)`, a `{"draft": ...}` key takes `draft(...)`, and an `argsOf`,
+  `sends` or `local` key takes `local(...)`.
 - `data` names every top-level path. `query(name, args)` fills it from a query or lookup; each arg
   is a value, or a path the arg is read from. `local(initial)` is a value the surface keeps itself.
   `url(param, initial)` is a text value kept in the URL's search parameter `param`: it starts from
@@ -404,22 +470,20 @@ A drawing of several screens is several surfaces, each on its own route, and the
 between them. A list with an "Add customer" button and a form with Cancel and Save:
 
 ```ts
-export const customersBinding = bind<CustomersSurfaceData, CustomersSurfaceEvents>(({ query, navigate }) => ({
+export const customersBinding = bind<CustomersSurface>(({ query, navigate }) => ({
   data: { customers: query("customers") },
   events: { openNewCustomer: navigate("/customers/new") },
 }));
 
-export const newCustomerBinding = bind<NewCustomerSurfaceData, NewCustomerSurfaceEvents>(
-  ({ local, command, navigate }) => ({
-    data: { draft: local(emptyCustomer) },
-    events: {
-      cancelNewCustomer: navigate("/customers"),
-      saveCustomer: command("addCustomer", (customer) => customer, {
-        onSuccess: [{ toast: "Customer saved" }, { navigate: "/customers" }],
-      }),
-    },
-  }),
-);
+export const newCustomerBinding = bind<NewCustomerSurface>(({ local, command, navigate }) => ({
+  data: { draft: local(emptyCustomer) },
+  events: {
+    cancelNewCustomer: navigate("/customers"),
+    saveCustomer: command("addCustomer", (customer) => customer, {
+      onSuccess: [{ toast: "Customer saved" }, { navigate: "/customers" }],
+    }),
+  },
+}));
 ```
 
 `to` is checked against the app's routes, as a navigation entry's is: a route that doesn't exist
@@ -496,7 +560,7 @@ A Form that changes a record edits a draft copied from it. The binding names the
 `draft(query(...))`, the same lookup the page shows the record from (react-query asks for it once):
 
 ```ts
-export const customerBinding = bind<CustomerSurfaceData, CustomerSurfaceEvents>(({ draft, param, query, command }) => ({
+export const customerBinding = bind<CustomerSurface>(({ draft, param, query, command }) => ({
   data: {
     customer: query("customer", { id: param("customerId") }),
     contactDraft: draft(query("customer", { id: param("customerId") })),
