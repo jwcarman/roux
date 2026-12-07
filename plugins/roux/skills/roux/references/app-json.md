@@ -9,7 +9,7 @@ code: `permissions.md`.
 
 - Rules — one file, ids and names, superadmin
 - Names — the file's keys, the commands, the generated names
-- Steps: grant a permission, add a role, add a sidebar entry, remove a role
+- Steps — grant a permission, add a role, add a sidebar entry, remove a role
 - Example — a team with an office and plumbers
 - Check — `go tool roux check`
 - Pitfalls — what goes wrong, and the fix
