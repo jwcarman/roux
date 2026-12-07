@@ -130,21 +130,7 @@ function compare(read: JsonSchema, heldMaybeNull: JsonSchema, at: string, c: Com
   const heldFields = held.properties as Record<string, JsonSchema> | undefined;
   if (fields !== undefined) {
     // A field of any value (a JSON detail) holds whatever the surface reads.
-    if (heldFields === undefined) return;
-    // A field the surface reads but doesn't require (a Select option's description) may be missing.
-    const required = read.required as string[] | undefined;
-    for (const [name, field] of Object.entries(fields)) {
-      if (heldFields[name] === undefined && required?.includes(name) === false) continue;
-      if (heldFields[name] === undefined) {
-        c.problems.push({
-          code: "missingField",
-          path: `${at}/${name}`,
-          message: `${c.where}, which has no "${name}" at ${at}: it has ${c.contracted.listed ?? fieldsOf(held).join(", ")}.`,
-        });
-      } else {
-        compare(field, heldFields[name], `${at}/${name}`, c);
-      }
-    }
+    if (heldFields !== undefined) compareFields(read, fields, held, heldFields, at, c);
     return;
   }
   if (read.items !== undefined && held.items !== undefined) {
@@ -162,6 +148,30 @@ function compare(read: JsonSchema, heldMaybeNull: JsonSchema, at: string, c: Com
       `${c.where}, which holds ${contractKind} at ${at}, but the surface reads ${surfaceKinds.join(" or ")} there: ` +
       `bind a field of that type, or show it with a component that takes ${contractKind}.`,
   });
+}
+
+/** Compares each field the surface reads at `at` with the contract's field of that name. */
+function compareFields(
+  read: JsonSchema,
+  fields: Record<string, JsonSchema>,
+  held: JsonSchema,
+  heldFields: Record<string, JsonSchema>,
+  at: string,
+  c: Comparing,
+): void {
+  // A field the surface reads but doesn't require (a Select option's description) may be missing.
+  const required = read.required as string[] | undefined;
+  for (const [name, field] of Object.entries(fields)) {
+    if (heldFields[name] !== undefined) {
+      compare(field, heldFields[name], `${at}/${name}`, c);
+    } else if (required?.includes(name) !== false) {
+      c.problems.push({
+        code: "missingField",
+        path: `${at}/${name}`,
+        message: `${c.where}, which has no "${name}" at ${at}: it has ${c.contracted.listed ?? fieldsOf(held).join(", ")}.`,
+      });
+    }
+  }
 }
 
 /** Each query key bound, typed by the contract's answer (a copy: the generator narrows it in place). */

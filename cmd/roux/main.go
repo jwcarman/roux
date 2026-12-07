@@ -237,23 +237,29 @@ func surfaceFindings(root string, appRight bool, surfaces SurfaceChecker) ([]app
 	return surfaces(filepath.Join(root, "frontend"))
 }
 
+// writeFindings is each finding under its heading: app.json's, then the surfaces' (with the
+// findings that say why they were not checked).
+func writeFindings(w io.Writer, findings []appfile.Finding) {
+	app, surfaces := "app.json is wrong:\n", "surfaces are wrong:\n"
+	for _, f := range findings {
+		if f.File == "app.json" {
+			app += "  " + f.String() + "\n"
+		} else {
+			surfaces += "  " + f.String() + "\n"
+		}
+	}
+	for _, section := range []string{app, surfaces} {
+		if strings.Count(section, "\n") > 1 {
+			_, _ = fmt.Fprint(w, section)
+		}
+	}
+}
+
 // writeReport is the report for a person: what is wrong first, then the roles and what only
 // superadmin holds.
 func writeReport(w io.Writer, r appfile.Report) {
 	if len(r.Findings) > 0 {
-		app, surfaces := "app.json is wrong:\n", "surfaces are wrong:\n"
-		for _, f := range r.Findings {
-			if f.File == "app.json" {
-				app += "  " + f.String() + "\n"
-			} else {
-				surfaces += "  " + f.String() + "\n"
-			}
-		}
-		for _, section := range []string{app, surfaces} {
-			if strings.Count(section, "\n") > 1 {
-				_, _ = fmt.Fprint(w, section)
-			}
-		}
+		writeFindings(w, r.Findings)
 		return
 	}
 	_, _ = fmt.Fprintln(w, "app.json is right. Roles:")

@@ -77,7 +77,10 @@ export function sourceOf(value: unknown): DataSource | undefined {
   return value as DataSource;
 }
 
-const declared = (names: Record<string, unknown>): string => Object.keys(names).sort().join(", ");
+const declared = (names: Record<string, unknown>): string =>
+  Object.keys(names)
+    .sort((a, b) => a.localeCompare(b))
+    .join(", ");
 
 /**
  * Every problem with a surface's data: missing, a source not one of the six, a query or command no contract declares,
@@ -96,58 +99,87 @@ export function checkData(surface: SurfaceJson, contracts: ContractSchemas): Sur
       },
     ];
   }
-  const problems: SurfaceProblem[] = [];
   const sources = new Map<string, DataSource>();
+  const problems: SurfaceProblem[] = [];
   for (const [key, value] of Object.entries(data)) {
     const source = sourceOf(value);
-    const where = `${surface.id}'s data "${key}"`;
     if (source === undefined) {
       problems.push({
         code: "dataKind",
         message:
-          `${where} is not a source: write one of {"query": "<name>"}, {"argsOf": "<key>"}, {"sends": "<command>"}, ` +
-          `{"draft": "<key>"}, {"local": true} or {"url": "<name>"}.`,
+          `${surface.id}'s data "${key}" is not a source: write one of {"query": "<name>"}, {"argsOf": "<key>"}, ` +
+          `{"sends": "<command>"}, {"draft": "<key>"}, {"local": true} or {"url": "<name>"}.`,
       });
-      continue;
+    } else {
+      sources.set(key, source);
+      problems.push(...namedProblems(`${surface.id}'s data "${key}"`, source, contracts));
     }
-    sources.set(key, source);
-    if ("query" in source && contracts.queries[source.query] === undefined) {
-      problems.push({
+  }
+  for (const [key, source] of sources) {
+    problems.push(...referenceProblems(`${surface.id}'s data "${key}"`, source, sources, contracts));
+  }
+  return [...problems, ...unnamedPaths(surface, Object.keys(data))];
+}
+
+/** A query or command the source names that no contract declares. */
+function namedProblems(where: string, source: DataSource, contracts: ContractSchemas): SurfaceProblem[] {
+  if ("query" in source && contracts.queries[source.query] === undefined) {
+    return [
+      {
         code: "unknownQuery",
         message:
           `${where} reads the query "${source.query}", which no contract declares: name one a feature's contract ` +
           `file declares (${declared(contracts.queries)}), then run go tool roux generate.`,
-      });
-    }
-    if ("sends" in source && contracts.commands[source.sends] === undefined) {
-      problems.push({
+      },
+    ];
+  }
+  if ("sends" in source && contracts.commands[source.sends] === undefined) {
+    return [
+      {
         code: "unknownCommand",
         message:
           `${where} is sent by the command "${source.sends}", which no contract declares: name one a feature's ` +
           `contract file declares (${declared(contracts.commands)}), then run go tool roux generate.`,
-      });
-    }
+      },
+    ];
   }
-  for (const [key, source] of sources) {
-    const where = `${surface.id}'s data "${key}"`;
-    if ("argsOf" in source && !isQueryKey(sources, source.argsOf)) {
-      problems.push({
+  return [];
+}
+
+/** An `argsOf` or `draft` naming a key of data that is not what it needs. */
+function referenceProblems(
+  where: string,
+  source: DataSource,
+  sources: ReadonlyMap<string, DataSource>,
+  contracts: ContractSchemas,
+): SurfaceProblem[] {
+  if ("argsOf" in source && !isQueryKey(sources, source.argsOf)) {
+    return [
+      {
         code: "argsOfNotQuery",
         message:
           `${where} is the args of "${source.argsOf}", which is not a {"query": ...} key of data: ` +
           `name the key of the query these args are for.`,
-      });
-    }
-    if ("draft" in source && !isLookupKey(sources, source.draft, contracts)) {
-      problems.push({
+      },
+    ];
+  }
+  if ("draft" in source && !isLookupKey(sources, source.draft, contracts)) {
+    return [
+      {
         code: "draftOfNotRecord",
         message:
           `${where} copies "${source.draft}", which is not a lookup's record: ` +
           `a draft copies a {"query": ...} key whose query is a lookup.`,
-      });
-    }
+      },
+    ];
   }
-  const named = new Set(Object.keys(data));
+  return [];
+}
+
+/** Each top-level path a component binds that data does not name, once per key, at the first binding of it. */
+function unnamedPaths(surface: SurfaceJson, keys: readonly string[]): SurfaceProblem[] {
+  const named = new Set(keys);
+  const problems: SurfaceProblem[] = [];
   for (const bound of boundPaths(surface.components)) {
     const key = topOf(bound.path);
     if (named.has(key)) continue;

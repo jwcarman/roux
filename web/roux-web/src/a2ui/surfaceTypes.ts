@@ -354,17 +354,10 @@ function ruleProblem(
 
 /** Every path a rule list's `if` binds directly: one that is text is never true, and wants `required`. */
 function bareIfPaths(surface: SurfaceJson): Set<string | undefined> {
-  const paths = new Set<string | undefined>();
-  for (const component of surface.components) {
-    for (const value of Object.values(component)) {
-      if (!Array.isArray(value)) continue;
-      for (const rule of value) {
-        const path = isObject(rule) ? pathOf(rule.if) : undefined;
-        if (path !== undefined) paths.add(path);
-      }
-    }
-  }
-  return paths;
+  const rules = surface.components.flatMap((component) => Object.values<unknown>(component).flat());
+  return new Set(
+    rules.map((rule) => (isObject(rule) ? pathOf(rule.if) : undefined)).filter((path) => path !== undefined),
+  );
 }
 
 /**
