@@ -103,8 +103,9 @@ func findRow(t contract.Type) string {
 	return "    expect(await screen.findByRole(\"table\", {}, { timeout: 5000 })).toBeInTheDocument();\n"
 }
 
-// expected is an input's value in the command's body after fill: a matcher where the browser's zone
-// decides it (a time, a moment) or the organization's currency does. A matcher is typed any, which
+// expected is an input's value in the command's body after fill: a phone as its tel field sends it
+// (+1 and the digits), a matcher where the browser's zone decides it (a time, a moment) or the
+// organization's currency does. A matcher is typed any, which
 // lint refuses in an object literal, so it is cast to unknown.
 func expected(in contract.Field) string {
 	switch {
@@ -112,6 +113,8 @@ func expected(in contract.Field) string {
 		return "[]"
 	case in.Type.Kind == contract.Money:
 		return "expect.objectContaining({ minorUnits: 1250 }) as unknown"
+	case in.Type.Kind == contract.Phone:
+		return `"+16145550100"`
 	case in.Type.Kind == contract.Time || in.Type.Kind == contract.Moment:
 		return "expect.any(String) as unknown"
 	default:
@@ -155,4 +158,16 @@ func sentFrom(sends []formField) string {
 		parts[i] = f.input.Name + ": " + value
 	}
 	return "{ " + strings.Join(parts, ", ") + " }"
+}
+
+// exampleResult is a TypeScript literal of a lookup's answer: an example of its type, a list empty.
+func exampleResult(f contract.Feature, t contract.TypeRef) string {
+	switch {
+	case t.List:
+		return "[]"
+	case t.Kind == contract.Named:
+		return exampleObject(f, typeOf(f, t.Name))
+	default:
+		return tsValue(exampleOf("value", t, asAnswered))
+	}
 }

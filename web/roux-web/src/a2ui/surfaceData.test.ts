@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { boundPaths, checkData, type ContractSchemas } from "./surfaceData";
 import type { SurfaceComponent, SurfaceJson } from "./surfaceTypes";
+import keptSurface from "./testdata/kept.surface.json";
 
 const at = (path: string) => ({ "@path": path });
 const page = { type: "object", properties: { data: { type: "array" }, pagination: { type: "object" } } };
@@ -19,6 +20,11 @@ const surface = (data: unknown, ...components: SurfaceComponent[]): SurfaceJson 
 const messages = (s: SurfaceJson) => checkData(s, CONTRACTS).map((problem) => problem.message);
 
 describe("a surface's data", () => {
+  it("takes a page-kept key from a surface's JSON file, where TypeScript reads its true as a boolean", () => {
+    const kept: SurfaceJson = keptSurface;
+    expect(kept.data.duplicate).toEqual({ local: true });
+  });
+
   it("is required", () => {
     expect(checkData({ id: "customers", components: [table] } as unknown as SurfaceJson, CONTRACTS)).toEqual([
       {

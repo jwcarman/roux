@@ -80,6 +80,7 @@ func segments(path string) []string {
 // surfaceDoc is a surface read for what its page binds and shows.
 type surfaceDoc struct {
 	id         string
+	data       map[string]map[string]any
 	components []component
 	byID       map[string]component
 	parent     map[string]string
@@ -87,13 +88,14 @@ type surfaceDoc struct {
 
 func readSurface(file string, content []byte) (surfaceDoc, error) {
 	var raw struct {
-		ID         string      `json:"id"`
-		Components []component `json:"components"`
+		ID         string                    `json:"id"`
+		Data       map[string]map[string]any `json:"data"`
+		Components []component               `json:"components"`
 	}
 	if err := json.Unmarshal(content, &raw); err != nil {
 		return surfaceDoc{}, fmt.Errorf("%s is not a surface's JSON: %w", file, err)
 	}
-	doc := surfaceDoc{id: raw.ID, components: raw.Components, byID: map[string]component{}, parent: map[string]string{}}
+	doc := surfaceDoc{id: raw.ID, data: raw.Data, components: raw.Components, byID: map[string]component{}, parent: map[string]string{}}
 	for _, c := range raw.Components {
 		doc.byID[c.str("id")] = c
 		for _, child := range c.children() {
@@ -101,6 +103,18 @@ func readSurface(file string, content []byte) (surfaceDoc, error) {
 		}
 	}
 	return doc, nil
+}
+
+// boundBy is the component and prop binding the path, the first met; nil when none binds it whole.
+func (d surfaceDoc) boundBy(path string) (component, string) {
+	for _, c := range d.components {
+		for _, prop := range slices.Sorted(maps.Keys(c)) {
+			if pathOf(c[prop]) == path {
+				return c, prop
+			}
+		}
+	}
+	return nil, ""
 }
 
 // enclosing is the nearest component of that kind holding id, or nil.
@@ -139,11 +153,28 @@ type listModel struct {
 	filters []string
 	columns []column
 	add     *sending
+	// more is each other key of the surface's data block a path binds, in the order first met.
+	more []dataKey
+}
+
+// dataKey is a key of a surface's data block other than the list's query, its args and the add
+// form's local: a lookup the server answers, a value the page keeps, or one kept in the URL.
+type dataKey struct {
+	key string
+	// lookup is the lookup filling it, and args how each of its args is read ("phone: d.draft.phone").
+	lookup *found[contract.Lookup]
+	args   []string
+	// local is the value a key the page keeps starts at, by the paths bound under it, and whole its
+	// start when a component binds the key itself.
+	local map[string]any
+	whole any
+	// url is the URL's search parameter a key kept in the URL is kept in.
+	url string
 }
 
 // readList reads a list page's surface against its query and command, refusing what doesn't line
 // up with the contract, naming the fix.
-func readList(file string, doc surfaceDoc, query contract.Query, row contract.Type, cmd *contract.Command) (listModel, error) {
+func readList(file string, doc surfaceDoc, set contract.Set, query contract.Query, row contract.Type, cmd *contract.Command) (listModel, error) {
 	var m listModel
 	table, err := listTable(file, doc, query)
 	if err != nil {
@@ -165,10 +196,12 @@ func readList(file string, doc surfaceDoc, query contract.Query, row contract.Ty
 		m.add = &s
 		locals[s.local] = true
 	}
-	// Every path the surface binds is the query's rows, its args, or the form's local.
+	// Every path the surface binds is the query's rows, its args, the form's local, or another key of
+	// its data block.
+	r := dataReader{file: file, doc: doc, set: set, query: query}
 	for _, c := range doc.components {
 		for _, p := range pathsIn(map[string]any(c)) {
-			if err := m.readPath(file, p, query, locals); err != nil {
+			if err := m.readPath(r, p, locals); err != nil {
 				return m, err
 			}
 		}
@@ -249,19 +282,133 @@ func sendingButton(file string, doc surfaceDoc, query string, cmd *contract.Comm
 	return button, nil
 }
 
-// readPath takes one bound path: the query's rows, its args (a search or filter it notes), or a
-// local the form sends; anything else is refused.
-func (m *listModel) readPath(file, p string, query contract.Query, locals map[string]bool) error {
-	args := query.Name + "Args"
+// dataReader is what reading a list surface's other data keys needs.
+type dataReader struct {
+	file  string
+	doc   surfaceDoc
+	set   contract.Set
+	query contract.Query
+}
+
+// readPath takes one bound path: the query's rows, its args (a search or filter it notes), a local
+// the form sends, or another key its data block names.
+func (m *listModel) readPath(r dataReader, p string, locals map[string]bool) error {
+	args := r.query.Name + "Args"
 	seg := segments(p)
 	switch {
-	case seg[0] == query.Name || locals[seg[0]]:
+	case seg[0] == r.query.Name || locals[seg[0]]:
 		return nil
 	case seg[0] == args && len(seg) == 2:
-		return m.readArg(file, p, seg[1], query)
+		return m.readArg(r.file, p, seg[1], r.query)
 	default:
-		return fmt.Errorf("%s binds %s, which new surface can't fill: a list page binds /%s, /%s/..., and the paths its Form's button sends", file, p, query.Name, args)
+		return m.readData(r, p, seg)
 	}
+}
+
+// readData takes a path under another key of the data block: a lookup, a value the page keeps, or a
+// value kept in the URL; a key the block doesn't name, or one a list page can't fill, is refused.
+func (m *listModel) readData(r dataReader, p string, seg []string) error {
+	key := seg[0]
+	source, named := r.doc.data[key]
+	if !named {
+		return fmt.Errorf(`%s binds %s, which its data block doesn't name: name /%s there ({"local": true} for a value the page keeps, {"query": "<lookup>"} for one the server answers)`, r.file, p, key)
+	}
+	i := slices.IndexFunc(m.more, func(k dataKey) bool { return k.key == key })
+	if i < 0 {
+		k, err := m.dataKey(r, key, source)
+		if err != nil {
+			return err
+		}
+		m.more = append(m.more, k)
+		i = len(m.more) - 1
+	}
+	if k := &m.more[i]; k.local != nil {
+		c, prop := r.doc.boundBy(p)
+		if len(seg) == 1 {
+			k.whole = startOf(c.str("component"), prop)
+		} else {
+			setLeaf(k.local, seg[1:], startOf(c.str("component"), prop))
+		}
+	}
+	return nil
+}
+
+// dataKey reads what fills one key of the data block, refusing what a list page can't fill.
+func (m *listModel) dataKey(r dataReader, key string, source map[string]any) (dataKey, error) {
+	name, _ := source["query"].(string)
+	switch {
+	case name != "":
+		return m.lookupKey(r, key, name)
+	case source["local"] == true:
+		return dataKey{key: key, local: map[string]any{}}, nil
+	case source["url"] != nil:
+		param, _ := source["url"].(string)
+		return dataKey{key: key, url: param}, nil
+	case source["argsOf"] != nil:
+		return dataKey{}, fmt.Errorf("%s binds /%s, the args of %v: a list page's args are its query's, under /%sArgs", r.file, key, source["argsOf"], r.query.Name)
+	case source["draft"] != nil:
+		return dataKey{}, fmt.Errorf("%s binds /%s, a draft of %v: a list page has no record to edit; edit it on the record's page (roux new surface --lookup)", r.file, key, source["draft"])
+	default:
+		return dataKey{}, fmt.Errorf("%s binds /%s, which %v's form sends: a list page sends one command, its add form's (--command)", r.file, key, source["sends"])
+	}
+}
+
+// lookupKey is a key a lookup fills, each of its args read from the add form's field of that name;
+// an optional arg no field gives is left out, and a required one refused.
+func (m *listModel) lookupKey(r dataReader, key, name string) (dataKey, error) {
+	if name == r.query.Name || slices.ContainsFunc(r.set.Features, func(f contract.Feature) bool {
+		return slices.ContainsFunc(f.Queries, func(q contract.Query) bool { return q.Name == name })
+	}) {
+		return dataKey{}, fmt.Errorf("%s binds /%s, filled by the %s query: a list page shows its one query, at /%s; bind the table and its paths there", r.file, key, name, r.query.Name)
+	}
+	l, err := findLookup(r.set, name)
+	if err != nil {
+		return dataKey{}, fmt.Errorf("%s binds /%s: %w", r.file, key, err)
+	}
+	k := dataKey{key: key, lookup: &l}
+	for _, a := range l.item.Args {
+		switch {
+		case m.add != nil && slices.ContainsFunc(m.add.sends, func(f formField) bool { return f.segment == a.Name }):
+			k.args = append(k.args, fmt.Sprintf("%s: d.%s.%s", a.Name, m.add.local, a.Name))
+		case !a.Type.Optional:
+			local := "draft"
+			if m.add != nil {
+				local = m.add.local
+			}
+			return dataKey{}, fmt.Errorf("%s binds /%s, which the %s lookup fills, and it takes %s: new surface reads a lookup's arg from the add form's field of that name, /%s/%s; add that field, or make %s optional in the contract", r.file, key, name, a.Name, local, a.Name, a.Name)
+		}
+	}
+	return k, nil
+}
+
+// startOf is the value a path the page keeps starts at, by what binds it: no for a yes-or-no, 0 for
+// a number, else no text. The binding's type check refuses a wrong one at its local(...).
+func startOf(kind, prop string) any {
+	switch {
+	case prop == "visible", kind == "CheckBox" && prop == "value":
+		return false
+	case kind == "Slider" && prop == "value":
+		return 0
+	default:
+		return ""
+	}
+}
+
+// setLeaf puts v at the path under tree, making the objects between; a member bound whole and under
+// it is the object its members make.
+func setLeaf(tree map[string]any, path []string, v any) {
+	if len(path) == 1 {
+		if _, ok := tree[path[0]].(map[string]any); !ok {
+			tree[path[0]] = v
+		}
+		return
+	}
+	next, ok := tree[path[0]].(map[string]any)
+	if !ok {
+		next = map[string]any{}
+		tree[path[0]] = next
+	}
+	setLeaf(next, path[1:], v)
 }
 
 // readArg takes one of the query's args a path binds: paging and sorting, its search, or a filter.

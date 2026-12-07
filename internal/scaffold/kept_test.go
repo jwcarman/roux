@@ -105,11 +105,11 @@ func TestAKeptSurfaceThatDoesNotMatchTheContractIsRefusedNamingTheFix(t *testing
 				return strings.Replace(s, `"rows":{"@path":"/customers"}`, `"rows":{"@path":"/people"}`, 1)
 			},
 			`frontend/src/customers/customers.surface.json has no DataTable whose rows are /customers: bind the table's rows to the customers query's name`},
-		{"a path the page can't fill", "frontend/src/customers/customers.surface.json", "saveCustomer",
+		{"a path the data block doesn't name", "frontend/src/customers/customers.surface.json", "saveCustomer",
 			func(s string) string {
 				return strings.Replace(s, `"title":"Customers"`, `"title":{"@path":"/title"}`, 1)
 			},
-			`frontend/src/customers/customers.surface.json binds /title, which new surface can't fill: a list page binds /customers, /customersArgs/..., and the paths its Form's button sends`},
+			`frontend/src/customers/customers.surface.json binds /title, which its data block doesn't name: name /title there ({"local": true} for a value the page keeps, {"query": "<lookup>"} for one the server answers)`},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			_, err := New(customers(t), Request{Route: "/customers", Query: "customers", Command: c.command, Existing: withSurface(t, c.file, c.edit)})
@@ -117,5 +117,117 @@ func TestAKeptSurfaceThatDoesNotMatchTheContractIsRefusedNamingTheFix(t *testing
 				t.Errorf("error = %v\nwant    %s", err, c.want)
 			}
 		})
+	}
+}
+
+// withData is the kept customers surface with more data keys and the components that bind them.
+func withData(t *testing.T, data, components string) func(string) ([]byte, bool) {
+	t.Helper()
+	return withSurface(t, "frontend/src/customers/customers.surface.json", func(s string) string {
+		s = strings.Replace(s, `"draft":{"sends":"saveCustomer"}}`, `"draft":{"sends":"saveCustomer"},`+data+`}`, 1)
+		return strings.Replace(s, `"components":[`, `"components":[`+components+`,`, 1)
+	})
+}
+
+func TestAKeptSurfaceIsBoundAsItsDataBlockSays(t *testing.T) {
+	existing := withData(t,
+		`"summary":{"query":"customerSummary"},"match":{"query":"customerMatch"},"duplicate":{"local":true},"view":{"url":"view"}`,
+		`{"id":"count","component":"Stat","label":"Customers","value":{"@path":"/summary/total"}},`+
+			`{"id":"matched","component":"Text","text":{"@path":"/match/message"},"visible":{"@path":"/match/found"}},`+
+			`{"id":"duplicateWarning","component":"Text","text":{"@path":"/duplicate/message"},"tone":"warning","visible":{"@path":"/duplicate/found"}},`+
+			`{"id":"viewName","component":"Text","text":{"@path":"/view"}}`)
+	page, err := New(customers(t), Request{Route: "/customers", Query: "customers", Command: "saveCustomer", Existing: existing})
+	if err != nil {
+		t.Fatal(err)
+	}
+	binding, test := string(page.Files[0].Content), string(page.Files[2].Content)
+	for _, want := range []string{
+		`bind<CustomersSurface>(({ d, query, local, url, command }) => ({`,
+		"    summary: query(\"customerSummary\"),\n",
+		"    match: query(\"customerMatch\", { phone: d.draft.phone, email: d.draft.email }),\n",
+		"    duplicate: local({ found: false, message: \"\" }),\n",
+		"    view: url(\"view\", \"\"),\n",
+	} {
+		if !strings.Contains(binding, want) {
+			t.Errorf("the binding has no %q:\n%s", want, binding)
+		}
+	}
+	for _, want := range []string{
+		`http.get("/api/queries/customerSummary", () => HttpResponse.json({ total: 3 })),`,
+		`http.get("/api/queries/customerMatch", () => HttpResponse.json({ found: true, message: "Example message" })),`,
+	} {
+		if !strings.Contains(test, want) {
+			t.Errorf("the test has no %q:\n%s", want, test)
+		}
+	}
+}
+
+func TestAKeptSurfaceWhoseDataBlockNewSurfaceCannotFillIsRefusedNamingTheFix(t *testing.T) {
+	for _, c := range []struct{ name, data, components, want string }{
+		{"a lookup's arg no field gives", `"named":{"query":"customerNamed"}`,
+			`{"id":"named","component":"Text","text":{"@path":"/named/message"}}`,
+			`frontend/src/customers/customers.surface.json binds /named, which the customerNamed lookup fills, and it takes nickname: new surface reads a lookup's arg from the add form's field of that name, /draft/nickname; add that field, or make nickname optional in the contract`},
+		{"another list", `"others":{"query":"customers"}`,
+			`{"id":"others","component":"Text","text":{"@path":"/others/total"}}`,
+			`frontend/src/customers/customers.surface.json binds /others, filled by the customers query: a list page shows its one query, at /customers; bind the table and its paths there`},
+		{"another query's args", `"otherArgs":{"argsOf":"customerMatch"}`,
+			`{"id":"others","component":"TextField","label":"Other","value":{"@path":"/otherArgs/phone"}}`,
+			`frontend/src/customers/customers.surface.json binds /otherArgs, the args of customerMatch: a list page's args are its query's, under /customersArgs`},
+		{"a draft", `"record":{"draft":"customers"}`,
+			`{"id":"others","component":"TextField","label":"Other","value":{"@path":"/record/name"}}`,
+			`frontend/src/customers/customers.surface.json binds /record, a draft of customers: a list page has no record to edit; edit it on the record's page (roux new surface --lookup)`},
+		{"a form no command is named for", `"other":{"sends":"addCustomer"}`,
+			`{"id":"others","component":"TextField","label":"Other","value":{"@path":"/other/name"}}`,
+			`frontend/src/customers/customers.surface.json binds /other, which addCustomer's form sends: a list page sends one command, its add form's (--command)`},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			_, err := New(customers(t), Request{Route: "/customers", Query: "customers", Command: "saveCustomer", Existing: withData(t, c.data, c.components)})
+			if err == nil || err.Error() != c.want {
+				t.Errorf("error = %v\nwant    %s", err, c.want)
+			}
+		})
+	}
+}
+
+func TestAValueThePageKeepsStartsEmptyByWhatBindsIt(t *testing.T) {
+	tree := map[string]any{}
+	setLeaf(tree, []string{"found"}, startOf("Text", "visible"))
+	setLeaf(tree, []string{"agreed"}, startOf("CheckBox", "value"))
+	setLeaf(tree, []string{"limits", "most"}, startOf("Slider", "value"))
+	setLeaf(tree, []string{"limits", "note"}, startOf("TextField", "value"))
+	setLeaf(tree, []string{"limits"}, startOf("Text", "text"))
+	want := `local({ agreed: false, found: false, limits: { most: 0, note: "" } })`
+	if got := (dataKey{local: tree}).source(); got != want {
+		t.Errorf("source = %s\nwant     %s", got, want)
+	}
+	if got := (dataKey{local: map[string]any{}, whole: ""}).source(); got != `local("")` {
+		t.Errorf("a key bound whole = %s", got)
+	}
+	if got := (dataKey{local: map[string]any{}}).source(); got != "local({})" {
+		t.Errorf("a key nothing binds under = %s", got)
+	}
+}
+
+func TestALookupIsAnsweredInTheTestAsItsResultIs(t *testing.T) {
+	f := customers(t).Features[0]
+	for _, c := range []struct {
+		result contract.TypeRef
+		want   string
+	}{
+		{contract.TypeRef{Kind: contract.Named, Name: "CustomerSummary", List: true}, "[]"},
+		{contract.TypeRef{Kind: contract.Integer}, "3"},
+	} {
+		if got := exampleResult(f, c.result); got != c.want {
+			t.Errorf("exampleResult(%v) = %s, want %s", c.result, got, c.want)
+		}
+	}
+}
+
+func TestAKeptSurfaceBindingALookupTheContractLacksIsRefused(t *testing.T) {
+	_, err := New(customers(t), Request{Route: "/customers", Query: "customers", Command: "saveCustomer",
+		Existing: withData(t, `"stats":{"query":"customerStats"}`, `{"id":"stats","component":"Text","text":{"@path":"/stats/total"}}`)})
+	want := "frontend/src/customers/customers.surface.json binds /stats: no lookup named customerStats: the lookups are customerMatch, customerNamed, customerSummary"
+	if err == nil || err.Error() != want {
+		t.Errorf("error = %v\nwant    %s", err, want)
 	}
 }

@@ -47,8 +47,11 @@ npm run surfaces && npm run build
   the surface (`kept ...`) and writes the binding, route and route test from it. Names must line up:
   the table's `rows` is `/<query>`, its paging `/<query>Args/...`, each column `sort` one of the
   query's `sorts` (`NAME`, not `name`), the Button's event is the `--command`, and its `context` sends
-  each input by its name from one path (`/draft/<input>`). On a refusal, change what it names (the
-  surface's word, or the contract's command name, then `make generate`) and run it again.
+  each input by its name from one path (`/draft/<input>`). Every other `data` key is bound as it
+  says: a `{"query"}` lookup with its args from the add form's fields of the same names, a
+  `{"local": true}` key starting empty (`visible` and `CheckBox` paths `false`, `Slider` `0`, others
+  `""`), a `{"url"}` key from the URL. On a refusal, change what it names (the surface's word, or
+  the contract's command name, then `make generate`) and run it again.
 
 ### 2. The sidebar entry: `app.json`
 

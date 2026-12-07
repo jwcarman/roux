@@ -1,0 +1,5 @@
+{
+  "id": "kept",
+  "data": { "duplicate": { "local": true } },
+  "components": [{ "id": "root", "component": "Text", "text": { "@path": "/duplicate/message" } }]
+}

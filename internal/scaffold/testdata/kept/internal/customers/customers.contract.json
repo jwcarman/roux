@@ -2,12 +2,25 @@
   "permissions": { "customers.read": "See the customers", "customers.manage": "Add customers" },
   "types": {
     "CustomerRow": { "id": "id", "name": "text", "phone": "text", "email": "text", "address": "text", "createdAt": "moment" },
-    "Added": { "id": "id" }
+    "Added": { "id": "id" },
+    "CustomerSummary": { "total": "integer" },
+    "CustomerMatch": { "found": "boolean", "message": "text" }
   },
   "queries": {
     "customers": {
       "permission": "customers.read", "dependsOn": ["customersChanged"], "row": "CustomerRow",
       "sorts": ["NAME", "CREATED_AT"], "defaultSort": "CREATED_AT", "defaultSortDirection": "DESC", "pageSize": 25
+    }
+  },
+  "lookups": {
+    "customerSummary": { "permission": "customers.read", "dependsOn": ["customersChanged"], "result": "CustomerSummary" },
+    "customerMatch": {
+      "permission": "customers.read", "dependsOn": ["customersChanged"],
+      "args": { "phone": "phone?", "email": "email?" }, "result": "CustomerMatch"
+    },
+    "customerNamed": {
+      "permission": "customers.read", "dependsOn": ["customersChanged"],
+      "args": { "nickname": "text" }, "result": "CustomerMatch"
     }
   },
   "commands": {

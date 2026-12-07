@@ -46,6 +46,6 @@ describe("/customers", () => {
     await userEvent.type(within(dialog).getByLabelText(/^Email/), "pat@example.com");
     await userEvent.type(within(dialog).getByLabelText(/^Address/), "Example address");
     await userEvent.click(within(dialog).getByRole("button", { name: "Save customer" }));
-    await waitFor(() => expect(sent).toEqual([{ name: "Example name", phone: "614-555-0100", email: "pat@example.com", address: "Example address" }]));
+    await waitFor(() => expect(sent).toEqual([{ name: "Example name", phone: "+16145550100", email: "pat@example.com", address: "Example address" }]));
   });
 });

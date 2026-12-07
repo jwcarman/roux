@@ -3,6 +3,7 @@ package scaffold
 import (
 	"errors"
 	"fmt"
+	"maps"
 	"slices"
 	"strings"
 
@@ -48,7 +49,7 @@ func list(set contract.Set, req Request, things, param string) (Page, error) {
 	if err != nil {
 		return Page{}, err
 	}
-	l.model, err = readList(surfacePath, doc, query, l.row, add)
+	l.model, err = readList(surfacePath, doc, set, query, l.row, add)
 	if err != nil {
 		return Page{}, err
 	}
@@ -246,6 +247,9 @@ func (l listPage) binding() string {
 		fmt.Fprintf(&b, "const EMPTY = { %s };\n", strings.Join(parts, ", "))
 	}
 	tools := "d, query, local"
+	if slices.ContainsFunc(m.more, func(k dataKey) bool { return k.url != "" }) {
+		tools += ", url"
+	}
 	if m.add != nil {
 		tools += ", command"
 	}
@@ -265,6 +269,9 @@ func (l listPage) binding() string {
 	if m.add != nil {
 		fmt.Fprintf(&b, "    %s: local(EMPTY),\n", m.add.local)
 	}
+	for _, k := range m.more {
+		fmt.Fprintf(&b, "    %s: %s,\n", k.key, k.source())
+	}
 	b.WriteString("  },\n")
 	if m.add != nil {
 		b.WriteString("  events: {\n")
@@ -277,6 +284,39 @@ func (l listPage) binding() string {
 	}
 	b.WriteString("}));\n")
 	return b.String()
+}
+
+// source is what fills a key of the data block: its lookup, the value the page keeps (from which
+// the page's own code changes it), or the URL's parameter.
+func (k dataKey) source() string {
+	switch {
+	case k.lookup != nil && len(k.args) > 0:
+		return fmt.Sprintf("query(%q, { %s })", k.lookup.item.Name, strings.Join(k.args, ", "))
+	case k.lookup != nil:
+		return fmt.Sprintf("query(%q)", k.lookup.item.Name)
+	case k.url != "":
+		return fmt.Sprintf("url(%q, \"\")", k.url)
+	case len(k.local) == 0 && k.whole != nil:
+		return "local(" + tsValue(k.whole) + ")"
+	default:
+		return "local(" + tsLiteral(k.local) + ")"
+	}
+}
+
+// tsLiteral is a value as a TypeScript literal, an object's members in name order: { found: false }.
+func tsLiteral(v any) string {
+	tree, ok := v.(map[string]any)
+	if !ok {
+		return tsValue(v)
+	}
+	if len(tree) == 0 {
+		return "{}"
+	}
+	parts := make([]string, 0, len(tree))
+	for _, name := range slices.Sorted(maps.Keys(tree)) {
+		parts = append(parts, name+": "+tsLiteral(tree[name]))
+	}
+	return "{ " + strings.Join(parts, ", ") + " }"
 }
 
 func (l listPage) routeSource() string {
@@ -335,6 +375,11 @@ func (l listPage) test() string {
 	fmt.Fprintf(&b, "    http.get(\"/api/queries/%s\", ({ request }) => {\n", name)
 	b.WriteString("      asked.push(new URL(request.url).searchParams);\n")
 	b.WriteString("      return HttpResponse.json(pageOf([ROW], {}));\n    }),\n")
+	for _, k := range m.more {
+		if k.lookup != nil {
+			fmt.Fprintf(&b, "    http.get(\"/api/queries/%s\", () => HttpResponse.json(%s)),\n", k.lookup.item.Name, exampleResult(k.lookup.feature, k.lookup.item.Result))
+		}
+	}
 	if m.add != nil {
 		fmt.Fprintf(&b, "    http.post(\"/api/commands/%s\", async ({ request }) => {\n", l.add.Name)
 		b.WriteString("      sent.push(await request.json());\n")

@@ -122,3 +122,10 @@ func TestExampleNumbersFitTheirLimits(t *testing.T) {
 		t.Errorf("a number of at most 1 is %v", got)
 	}
 }
+
+func TestAPhoneTypedIntoAFormIsSentAsItsFieldSendsIt(t *testing.T) {
+	got := expected(contract.Field{Name: "phone", Type: contract.TypeRef{Kind: contract.Phone}})
+	if got != `"+16145550100"` {
+		t.Errorf("expected = %s, want the number as the tel field sends it, \"+16145550100\"", got)
+	}
+}

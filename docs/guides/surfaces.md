@@ -76,6 +76,9 @@ surface binds, by name:
 | A path under `/customersArgs/` | `search` (a query that searches) or one of its args | passed to the query, starting `""` |
 | A Button's event (`saveCustomer`) | the `--command` | `saveCustomer: command("saveCustomer", ...)` |
 | The paths that Button's `context` sends (`/draft/name`) | each named as an input of the command, under one path | `draft: local(...)`, each input's empty value |
+| Another `{"query": "<lookup>"}` key (`"summary": {"query": "customerSummary"}`) | a lookup | `summary: query("customerSummary")`; each of its args read from the add form's field of that name (`{ phone: d.draft.phone }`), an optional one no field gives left out |
+| A `{"local": true}` key (`"duplicate": {"local": true}`) | (any paths) | `duplicate: local({ found: false, message: "" })`: each path bound by a `visible` or a `CheckBox` starts `false`, by a `Slider` `0`, any other `""`; the page's own code changes it |
+| A `{"url": "<param>"}` key (`"view": {"url": "view"}`) | (any path) | `view: url("view", "")` |
 
 The route test then checks what that surface shows: it waits for a row's value in a column, checks
 the query was asked in its default order, and, for the Button, opens its Dialog by the Dialog's
@@ -84,7 +87,10 @@ the command was sent each value. A name that doesn't line up is refused before a
 naming the fix: *column "Name" sorts by "name", which is not one of the customers query's sorts
 (NAME, CREATED_AT): write "NAME"*; *the "Save customer" button sends saveCustomer, but the command
 is addCustomer: name the command saveCustomer in the contract (then make generate), or the event
-addCustomer*. A record page's surface is still drawn by the command, never kept.
+addCustomer*. So is a key a list page can't fill: a path its `data` doesn't name, another query, another
+query's args, a draft, a second form, or a lookup arg that is required and no add-form field gives.
+The route test answers each lookup with an example of its result. A record page's surface is still
+drawn by the command, never kept.
 
 ## Setting up an app
 

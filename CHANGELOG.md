@@ -6,6 +6,19 @@ All notable changes to this project are documented in this file. The format foll
 
 ## [Unreleased]
 
+### Fixed
+
+- `go tool roux new surface` refused a kept list surface whose `data` names more than the list's query, its args and
+  the add form, though `go tool roux check` passed it. It now binds every key its `data` block names: another
+  `{"query"}` key as its lookup (each arg read from the add form's field of that name; an optional one no field gives
+  left out), a `{"local": true}` key starting empty, a `{"url"}` key from the URL. The route test answers each lookup.
+  What a list page can't fill (a path `data` doesn't name, another query, a draft, a second form, a required lookup
+  arg no field gives) is refused, naming the fix.
+- A generated route test expected a phone typed into the add form to be sent as typed; the field sends `+1` and the
+  digits, and the test now expects that.
+- A surface's JSON with a `{"local": true}` key failed the app's type check when imported (`true` reads as `boolean`);
+  roux-web's `DataSource` takes it.
+
 ## [0.21.0] - 2026-12-06
 
 ### Changed

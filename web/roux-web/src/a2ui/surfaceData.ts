@@ -8,10 +8,11 @@ import type { SurfaceComponent, SurfaceJson } from "./surfaceTypes";
 /**
  * What fills one top-level path: a query's answer (a query or a lookup, as a binding's `query()` fills both), the
  * args of the query under another key, a form a command sends, an edit copy of a lookup's record under another key,
- * or page state kept on the page or in the URL.
+ * or page state kept on the page or in the URL. `local` is a boolean because a surface's JSON file, imported, reads its
+ * `true` as one; the check refuses anything but `true`.
  */
 export type DataSource =
-  { query: string } | { argsOf: string } | { sends: string } | { draft: string } | { local: true } | { url: string };
+  { query: string } | { argsOf: string } | { sends: string } | { draft: string } | { local: boolean } | { url: string };
 
 /** The app's contracts as contract.gen.json holds them. */
 export type ContractSchemas = {
