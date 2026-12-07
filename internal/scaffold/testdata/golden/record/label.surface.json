@@ -1,5 +1,13 @@
 {
   "id": "label",
+  "data": {
+    "label": {
+      "query": "label"
+    },
+    "labelDraft": {
+      "draft": "label"
+    }
+  },
   "components": [
     {
       "id": "root",

@@ -190,8 +190,8 @@ func (o obj) MarshalJSON() ([]byte, error) {
 func at(path string) obj { return obj{{"@path", path}} }
 
 // surfaceOf is a surface document, two-space indented (the app's prettier settles the rest).
-func surfaceOf(id string, components []obj) []byte {
-	out, err := json.MarshalIndent(obj{{"id", id}, {"components", components}}, "", "  ")
+func surfaceOf(id string, data obj, components []obj) []byte {
+	out, err := json.MarshalIndent(obj{{"id", id}, {"data", data}, {"components", components}}, "", "  ")
 	if err != nil {
 		panic(err) // only strings, numbers, booleans and objects of them: never fails
 	}

@@ -190,7 +190,11 @@ func (l listPage) surface() []byte {
 		{"emptyText", l.emptyText()},
 		{"columns", columns},
 	})
-	return surfaceOf(name, components)
+	data := obj{{name, obj{{"query", name}}}, {l.args(), obj{{"argsOf", name}}}}
+	if l.add != nil {
+		data = append(data, kv{"draft", obj{{"sends", l.add.Name}}})
+	}
+	return surfaceOf(name, data, components)
 }
 
 // emptyText is what the table says with no rows: that there are none yet, or, while a search is typed,
@@ -220,7 +224,7 @@ func (l listPage) binding() string {
 	}
 	fmt.Fprintf(&b, "// The %s surface (%s.surface.json) bound to %s.\n", name, name, what)
 	b.WriteString("import { bind } from \"../surfaces\";\n")
-	fmt.Fprintf(&b, "import type { %sSurfaceData, %sSurfaceEvents } from \"./%s.surface.gen\";\n\n", pascal, pascal, name)
+	fmt.Fprintf(&b, "import type { %sSurface } from \"./%s.surface.gen\";\n\n", pascal, name)
 	var reads []string
 	if m.search {
 		reads = append(reads, "search")
@@ -250,7 +254,7 @@ func (l listPage) binding() string {
 		fmt.Fprintf(&b, "; %s is added in a dialog", article(l.singular()))
 	}
 	b.WriteString(". */\n")
-	fmt.Fprintf(&b, "export const %sBinding = bind<%sSurfaceData, %sSurfaceEvents>(({ %s }) => ({\n", name, pascal, pascal, tools)
+	fmt.Fprintf(&b, "export const %sBinding = bind<%sSurface>(({ %s }) => ({\n", name, pascal, tools)
 	b.WriteString("  data: {\n")
 	fmt.Fprintf(&b, "    %s: query(%q, {\n", name, name)
 	for _, p := range append(reads, "pageIndex", "sortBy", "sortDirection") {

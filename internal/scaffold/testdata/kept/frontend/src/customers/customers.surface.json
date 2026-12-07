@@ -1,4 +1,4 @@
-{"id":"customers","components":[
+{"id":"customers","data":{"customers":{"query":"customers"},"customersArgs":{"argsOf":"customers"},"draft":{"sends":"saveCustomer"}},"components":[
 {"id":"root","component":"Column","gap":"lg","children":["header","table"]},
 {"id":"header","component":"PageHeader","title":"Customers","actions":["newCustomer"]},
 {"id":"newCustomer","component":"Dialog","label":"New customer","title":"New customer","children":["customerForm"]},

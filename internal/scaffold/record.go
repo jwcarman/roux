@@ -160,7 +160,11 @@ func (r recordPage) surface() []byte {
 		components = append(components, fields...)
 		components = append(components, submit("save", "Save", r.edit.Name, "/"+r.draft(), append(namesOf(edited), "version")))
 	}
-	return surfaceOf(name, components)
+	data := obj{{name, obj{{"query", name}}}}
+	if r.edit != nil {
+		data = append(data, kv{r.draft(), obj{{"draft", name}}})
+	}
+	return surfaceOf(name, data, components)
 }
 
 func (r recordPage) binding() string {
@@ -173,7 +177,7 @@ func (r recordPage) binding() string {
 	}
 	fmt.Fprintf(&b, "// The %s surface (%s.surface.json) bound to %s.\n", name, name, what)
 	b.WriteString("import { bind } from \"../surfaces\";\n")
-	fmt.Fprintf(&b, "import type { %sSurfaceData, %sSurfaceEvents } from \"./%s.surface.gen\";\n\n", pascal, pascal, name)
+	fmt.Fprintf(&b, "import type { %sSurface } from \"./%s.surface.gen\";\n\n", pascal, name)
 	fmt.Fprintf(&b, "/** One %s, from the route's $%s", r.singular(), r.param)
 	if r.edit != nil {
 		fmt.Fprintf(&b, "; it is edited in a dialog, a draft of the %s", r.singular())
@@ -183,7 +187,7 @@ func (r recordPage) binding() string {
 	if r.edit != nil {
 		tools = "query, draft, param, command"
 	}
-	fmt.Fprintf(&b, "export const %sBinding = bind<%sSurfaceData, %sSurfaceEvents>(({ %s }) => ({\n", name, pascal, pascal, tools)
+	fmt.Fprintf(&b, "export const %sBinding = bind<%sSurface>(({ %s }) => ({\n", name, pascal, tools)
 	b.WriteString("  data: {\n")
 	fmt.Fprintf(&b, "    %s: %s,\n", name, source)
 	if r.edit != nil {

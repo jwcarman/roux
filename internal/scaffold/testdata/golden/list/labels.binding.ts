@@ -1,6 +1,6 @@
 // The labels surface (labels.surface.json) bound to the labels query and the addLabel command.
 import { bind } from "../surfaces";
-import type { LabelsSurfaceData, LabelsSurfaceEvents } from "./labels.surface.gen";
+import type { LabelsSurface } from "./labels.surface.gen";
 
 /** The list's first page, in its default order. */
 const FIRST_ARGS = { search: "", pageIndex: 0, sortBy: "NAME", sortDirection: "ASC" };
@@ -8,7 +8,7 @@ const FIRST_ARGS = { search: "", pageIndex: 0, sortBy: "NAME", sortDirection: "A
 const EMPTY = { name: "", colour: "" };
 
 /** The labels, a page at a time; a label is added in a dialog. */
-export const labelsBinding = bind<LabelsSurfaceData, LabelsSurfaceEvents>(({ d, query, local, command }) => ({
+export const labelsBinding = bind<LabelsSurface>(({ d, query, local, command }) => ({
   data: {
     labels: query("labels", {
       search: d.labelsArgs.search,

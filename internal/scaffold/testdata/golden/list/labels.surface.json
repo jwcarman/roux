@@ -1,5 +1,16 @@
 {
   "id": "labels",
+  "data": {
+    "labels": {
+      "query": "labels"
+    },
+    "labelsArgs": {
+      "argsOf": "labels"
+    },
+    "draft": {
+      "sends": "addLabel"
+    }
+  },
   "components": [
     {
       "id": "root",
