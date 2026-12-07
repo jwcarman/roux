@@ -51,6 +51,9 @@ describe("a surface's data against its contracts", () => {
     expect(reading("visits", { type: ["string", "boolean", "null"] })[0]).toContain(
       "but the surface reads text or a yes-or-no there",
     );
+    expect(reading("visits", { title: "IsoDate", type: ["string", "null"] })[0]).toContain(
+      "but the surface reads a date there",
+    );
   });
 
   it("lets a field the surface reads but doesn't require be missing from the contract", () => {
@@ -61,6 +64,12 @@ describe("a surface's data against its contracts", () => {
         CONTRACTS,
       ).map((problem) => problem.code);
     expect(read([])).toEqual([]);
+    const optional = checkContracts(
+      surfaceOf({ job: { query: "job" } }),
+      object({ job: { type: "object", properties: { visits: { type: "boolean" } }, required: [] } }),
+      CONTRACTS,
+    );
+    expect(optional.map((problem) => problem.code)).toEqual(["wrongType"]);
     expect(read(["nickname"])).toEqual(["missingField"]);
   });
 

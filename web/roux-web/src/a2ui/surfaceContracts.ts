@@ -97,12 +97,10 @@ function kindOf(schema: JsonSchema): string | undefined {
   return words[type as string];
 }
 
-/** Each kind the surface reads at a path, in words (a prop may take text or a number); none when it doesn't say. */
+/** Each kind the surface reads at a path, in words (a prop may take text or a number; null is no kind). */
 function kindsOf(schema: JsonSchema): string[] {
-  const types = Array.isArray(schema.type)
-    ? (schema.type as string[]).filter((type) => type !== "null")
-    : [schema.type];
-  return types.flatMap((type) => kindOf({ ...schema, type }) ?? []);
+  const types: unknown[] = Array.isArray(schema.type) ? schema.type : [schema.type];
+  return [...new Set(types.flatMap((type) => kindOf({ ...schema, type }) ?? []))];
 }
 
 /** True when the surface may read a value of the contract's kind where it reads its own: a date is text too. */
