@@ -38,6 +38,7 @@ export interface JobSurfaceData {
     plumberId: string;
     version: number;
   };
+  jobId: string;
   correctDraft: {
     arrivedAt: string;
     doneAt: string;
@@ -59,12 +60,16 @@ export interface JobSurfaceEvents {
     length: string;
     plumberId: string;
     version: number;
+    id: string;
   };
-  cancelJob: Record<string, never>;
+  cancelJob: {
+    id: string;
+  };
   correctTimes: {
     arrivedAt: string;
     doneAt: string;
     version: number;
+    id: string;
   };
 }
 
@@ -75,6 +80,7 @@ export type JobSurface = {
   sources: {
     job: { query: "job" };
     scheduleDraft: { draft: "job" };
+    jobId: { param: "jobId" };
     correctDraft: { draft: "job" };
     plumbers: { query: "plumbers" };
   };

@@ -1,14 +1,23 @@
 {
   "id": "customer",
   "data": {
+    "customerId": {
+      "param": "customerId"
+    },
     "customer": {
-      "query": "customer"
+      "query": "customer",
+      "args": {
+        "id": "/customerId"
+      }
     },
     "contactDraft": {
       "draft": "customer"
     },
     "properties": {
-      "query": "properties"
+      "query": "properties",
+      "args": {
+        "customerId": "/customerId"
+      }
     },
     "propertiesArgs": {
       "argsOf": "properties"
@@ -17,13 +26,19 @@
       "sends": "addProperty"
     },
     "estimates": {
-      "query": "estimates"
+      "query": "estimates",
+      "args": {
+        "customerId": "/customerId"
+      }
     },
     "estimatesArgs": {
       "argsOf": "estimates"
     },
     "propertyChoices": {
-      "query": "propertyChoices"
+      "query": "propertyChoices",
+      "args": {
+        "customerId": "/customerId"
+      }
     },
     "estimateDraft": {
       "sends": "createEstimate"
@@ -160,6 +175,9 @@
             },
             "version": {
               "@path": "/contactDraft/version"
+            },
+            "id": {
+              "@path": "/customerId"
             }
           }
         }
@@ -206,7 +224,7 @@
         {
           "header": "Note",
           "field": "note",
-          "emptyText": "—"
+          "emptyText": "\u2014"
         }
       ]
     },
@@ -286,6 +304,9 @@
             },
             "note": {
               "@path": "/draft/note"
+            },
+            "customerId": {
+              "@path": "/customerId"
             }
           }
         }
@@ -347,7 +368,7 @@
           "header": "Expires",
           "field": "expiresOn",
           "format": "date",
-          "emptyText": "—"
+          "emptyText": "\u2014"
         },
         {
           "header": "Total",
@@ -399,6 +420,9 @@
           "context": {
             "propertyId": {
               "@path": "/estimateDraft/propertyId"
+            },
+            "customerId": {
+              "@path": "/customerId"
             }
           }
         }

@@ -12,10 +12,11 @@ const FIRST_ESTIMATES = { pageIndex: 0, sortBy: "NUMBER", sortDirection: "DESC" 
  */
 export const customerBinding = bind<CustomerSurface>(({ d, query, local, draft, param, command }) => ({
   data: {
-    customer: query("customer", { id: param("customerId") }),
-    contactDraft: draft(query("customer", { id: param("customerId") })),
+    customerId: param("customerId"),
+    customer: query("customer", { id: d.customerId }),
+    contactDraft: draft(query("customer", { id: d.customerId })),
     properties: query("properties", {
-      customerId: param("customerId"),
+      customerId: d.customerId,
       pageIndex: d.propertiesArgs.pageIndex,
       sortBy: d.propertiesArgs.sortBy,
       sortDirection: d.propertiesArgs.sortDirection,
@@ -23,24 +24,24 @@ export const customerBinding = bind<CustomerSurface>(({ d, query, local, draft, 
     propertiesArgs: local(FIRST_ARGS),
     draft: local(EMPTY),
     estimates: query("estimates", {
-      customerId: param("customerId"),
+      customerId: d.customerId,
       pageIndex: d.estimatesArgs.pageIndex,
       sortBy: d.estimatesArgs.sortBy,
       sortDirection: d.estimatesArgs.sortDirection,
     }),
     estimatesArgs: local(FIRST_ESTIMATES),
-    propertyChoices: query("propertyChoices", { customerId: param("customerId") }),
+    propertyChoices: query("propertyChoices", { customerId: d.customerId }),
     estimateDraft: local({ propertyId: "" }),
   },
   events: {
-    editCustomer: command("editCustomer", (contact, route) => ({ ...contact, id: route.customerId }), {
+    editCustomer: command("editCustomer", (contact) => contact, {
       onSuccess: [{ toast: "Contact saved" }],
     }),
-    addProperty: command("addProperty", (property, route) => ({ ...property, customerId: route.customerId }), {
+    addProperty: command("addProperty", (property) => property, {
       onSuccess: [{ reset: d.draft }, { toast: "Property added" }],
     }),
     // A new estimate is a draft: its page is where its lines are added.
-    createEstimate: command("createEstimate", (estimate, route) => ({ ...estimate, customerId: route.customerId }), {
+    createEstimate: command("createEstimate", (estimate) => estimate, {
       onSuccess: [
         { reset: d.estimateDraft },
         { navigate: "/estimates/$estimateId", params: (made) => ({ estimateId: made.id }) },

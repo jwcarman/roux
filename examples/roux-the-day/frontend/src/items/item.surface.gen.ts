@@ -25,6 +25,7 @@ export interface ItemSurfaceData {
     title: string;
     version: number;
   };
+  itemId: string;
   itemDraft: {
     title: string;
     day: string;
@@ -41,7 +42,9 @@ export interface ItemSurfaceData {
 
 /** What each of the item surface's events carries. */
 export interface ItemSurfaceEvents {
-  deleteItem: Record<string, never>;
+  deleteItem: {
+    id: string;
+  };
   updateItem: {
     title: string;
     day: string;
@@ -53,6 +56,7 @@ export interface ItemSurfaceEvents {
     done: boolean;
     notes: string;
     version: number;
+    id: string;
   };
 }
 
@@ -62,6 +66,7 @@ export type ItemSurface = {
   events: ItemSurfaceEvents;
   sources: {
     item: { query: "item" };
+    itemId: { param: "itemId" };
     itemDraft: { draft: "item" };
   };
 };

@@ -10,25 +10,26 @@ const DRIVE = { minutes: "15" as const };
 /** A plumber's job: checked in and out with a tap, or at the time they pick. */
 export const myJobBinding = bind<MyJobSurface>(({ d, query, local, param, command }) => ({
   data: {
-    job: query("myJob", { id: param("jobId") }),
+    jobId: param("jobId"),
+    job: query("myJob", { id: d.jobId }),
     arrivedDraft: local(NOW),
     doneDraft: local(NOW),
     onMyWayDraft: local(DRIVE),
   },
   events: {
-    sayOnMyWay: command("onMyWay", (drive, route) => ({ ...drive, id: route.jobId }), {
+    sayOnMyWay: command("onMyWay", (drive) => drive, {
       onSuccess: [{ toast: "Customer texted" }],
     }),
-    markArrived: command("markArrived", (_, route) => ({ id: route.jobId, at: null }), {
+    markArrived: command("markArrived", (context) => ({ ...context, at: null }), {
       onSuccess: [{ toast: "Checked in" }],
     }),
-    markArrivedEarlier: command("markArrived", (arrived, route) => ({ ...arrived, id: route.jobId }), {
+    markArrivedEarlier: command("markArrived", (arrived) => arrived, {
       onSuccess: [{ reset: d.arrivedDraft }, { toast: "Checked in" }],
     }),
-    markDone: command("markDone", (_, route) => ({ id: route.jobId, at: null }), {
+    markDone: command("markDone", (context) => ({ ...context, at: null }), {
       onSuccess: [{ toast: "Checked out" }],
     }),
-    markDoneEarlier: command("markDone", (done, route) => ({ ...done, id: route.jobId }), {
+    markDoneEarlier: command("markDone", (done) => done, {
       onSuccess: [{ reset: d.doneDraft }, { toast: "Checked out" }],
     }),
   },

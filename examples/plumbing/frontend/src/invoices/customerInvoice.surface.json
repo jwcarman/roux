@@ -1,17 +1,29 @@
 {
   "id": "customerInvoice",
   "data": {
+    "token": {
+      "param": "token"
+    },
     "invoice": {
-      "query": "customerInvoice"
+      "query": "customerInvoice",
+      "args": {
+        "token": "/token"
+      }
     },
     "lines": {
-      "query": "customerInvoiceLines"
+      "query": "customerInvoiceLines",
+      "args": {
+        "token": "/token"
+      }
     },
     "linesArgs": {
       "argsOf": "lines"
     },
     "payments": {
-      "query": "customerPayments"
+      "query": "customerPayments",
+      "args": {
+        "token": "/token"
+      }
     },
     "paymentsArgs": {
       "argsOf": "payments"

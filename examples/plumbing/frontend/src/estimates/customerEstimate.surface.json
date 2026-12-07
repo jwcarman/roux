@@ -1,11 +1,20 @@
 {
   "id": "customerEstimate",
   "data": {
+    "token": {
+      "param": "token"
+    },
     "estimate": {
-      "query": "customerEstimate"
+      "query": "customerEstimate",
+      "args": {
+        "token": "/token"
+      }
     },
     "lines": {
-      "query": "customerEstimateLines"
+      "query": "customerEstimateLines",
+      "args": {
+        "token": "/token"
+      }
     },
     "linesArgs": {
       "argsOf": "lines"
@@ -78,6 +87,9 @@
           "context": {
             "signedBy": {
               "@path": "/acceptDraft/signedBy"
+            },
+            "token": {
+              "@path": "/token"
             }
           }
         }
@@ -126,6 +138,9 @@
           "context": {
             "reason": {
               "@path": "/declineDraft/reason"
+            },
+            "token": {
+              "@path": "/token"
             }
           }
         }

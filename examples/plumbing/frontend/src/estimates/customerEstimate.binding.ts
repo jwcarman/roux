@@ -8,9 +8,10 @@ const FIRST_LINES = { pageIndex: 0, sortBy: "POSITION", sortDirection: "ASC" };
 /** A customer's estimate: what the work is and costs, accepted by typing their name, or declined. */
 export const customerEstimateBinding = bind<CustomerEstimateSurface>(({ d, query, local, param, command }) => ({
   data: {
-    estimate: query("customerEstimate", { token: param("token") }),
+    token: param("token"),
+    estimate: query("customerEstimate", { token: d.token }),
     lines: query("customerEstimateLines", {
-      token: param("token"),
+      token: d.token,
       pageIndex: d.linesArgs.pageIndex,
       sortBy: d.linesArgs.sortBy,
       sortDirection: d.linesArgs.sortDirection,
@@ -20,15 +21,11 @@ export const customerEstimateBinding = bind<CustomerEstimateSurface>(({ d, query
     declineDraft: local({ reason: "" }),
   },
   events: {
-    customerAcceptEstimate: command(
-      "customerAcceptEstimate",
-      (acceptance, route) => ({ ...acceptance, token: route.token }),
-      { onSuccess: [{ reset: d.acceptDraft }, { toast: "Thank you: the estimate is accepted" }] },
-    ),
-    customerDeclineEstimate: command(
-      "customerDeclineEstimate",
-      (decline, route) => ({ ...decline, token: route.token }),
-      { onSuccess: [{ reset: d.declineDraft }, { toast: "The estimate is declined" }] },
-    ),
+    customerAcceptEstimate: command("customerAcceptEstimate", (acceptance) => acceptance, {
+      onSuccess: [{ reset: d.acceptDraft }, { toast: "Thank you: the estimate is accepted" }],
+    }),
+    customerDeclineEstimate: command("customerDeclineEstimate", (decline) => decline, {
+      onSuccess: [{ reset: d.declineDraft }, { toast: "The estimate is declined" }],
+    }),
   },
 }));

@@ -18,6 +18,7 @@ export interface CustomerSurfaceData {
     sendTexts: boolean;
     version: number;
   };
+  customerId: string;
   estimateDraft: {
     propertyId: string;
   };
@@ -77,15 +78,18 @@ export interface CustomerSurfaceEvents {
     email: string;
     sendTexts: boolean;
     version: number;
+    id: string;
   };
   createEstimate: {
     propertyId: string;
+    customerId: string;
   };
   addProperty: {
     address: string;
     city: string;
     postalCode: string;
     note: string;
+    customerId: string;
   };
 }
 
@@ -96,6 +100,7 @@ export type CustomerSurface = {
   sources: {
     customer: { query: "customer" };
     contactDraft: { draft: "customer" };
+    customerId: { param: "customerId" };
     estimateDraft: { sends: "createEstimate" };
     draft: { sends: "addProperty" };
     properties: { query: "properties" };

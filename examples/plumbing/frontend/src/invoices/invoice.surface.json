@@ -1,17 +1,29 @@
 {
   "id": "invoice",
   "data": {
+    "invoiceId": {
+      "param": "invoiceId"
+    },
     "invoice": {
-      "query": "invoice"
+      "query": "invoice",
+      "args": {
+        "id": "/invoiceId"
+      }
     },
     "lines": {
-      "query": "invoiceLines"
+      "query": "invoiceLines",
+      "args": {
+        "invoiceId": "/invoiceId"
+      }
     },
     "linesArgs": {
       "argsOf": "lines"
     },
     "payments": {
-      "query": "payments"
+      "query": "payments",
+      "args": {
+        "invoiceId": "/invoiceId"
+      }
     },
     "paymentsArgs": {
       "argsOf": "payments"
@@ -56,7 +68,12 @@
       },
       "action": {
         "event": {
-          "name": "sendInvoice"
+          "name": "sendInvoice",
+          "context": {
+            "id": {
+              "@path": "/invoiceId"
+            }
+          }
         }
       }
     },
@@ -70,7 +87,12 @@
       },
       "action": {
         "event": {
-          "name": "resendInvoice"
+          "name": "resendInvoice",
+          "context": {
+            "id": {
+              "@path": "/invoiceId"
+            }
+          }
         }
       }
     },
@@ -158,6 +180,9 @@
             },
             "method": {
               "@path": "/paymentDraft/method"
+            },
+            "invoiceId": {
+              "@path": "/invoiceId"
             }
           }
         }
@@ -173,7 +198,12 @@
       },
       "action": {
         "event": {
-          "name": "voidInvoice"
+          "name": "voidInvoice",
+          "context": {
+            "id": {
+              "@path": "/invoiceId"
+            }
+          }
         }
       }
     },
@@ -186,7 +216,12 @@
       },
       "action": {
         "event": {
-          "name": "reissueInvoice"
+          "name": "reissueInvoice",
+          "context": {
+            "id": {
+              "@path": "/invoiceId"
+            }
+          }
         }
       }
     },
@@ -419,6 +454,9 @@
             },
             "quantity": {
               "@path": "/serviceDraft/quantity"
+            },
+            "invoiceId": {
+              "@path": "/invoiceId"
             }
           }
         }
@@ -515,6 +553,9 @@
             },
             "taxable": {
               "@path": "/customDraft/taxable"
+            },
+            "invoiceId": {
+              "@path": "/invoiceId"
             }
           }
         }

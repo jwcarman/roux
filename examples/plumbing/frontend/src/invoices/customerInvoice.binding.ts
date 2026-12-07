@@ -9,16 +9,17 @@ const FIRST_PAYMENTS = { pageIndex: 0, sortBy: "PAID_ON", sortDirection: "ASC" }
 /** A customer's invoice: the work, what it cost, what they have paid and what is still due. */
 export const customerInvoiceBinding = bind<CustomerInvoiceSurface>(({ d, query, local, param }) => ({
   data: {
-    invoice: query("customerInvoice", { token: param("token") }),
+    token: param("token"),
+    invoice: query("customerInvoice", { token: d.token }),
     lines: query("customerInvoiceLines", {
-      token: param("token"),
+      token: d.token,
       pageIndex: d.linesArgs.pageIndex,
       sortBy: d.linesArgs.sortBy,
       sortDirection: d.linesArgs.sortDirection,
     }),
     linesArgs: local(FIRST_LINES),
     payments: query("customerPayments", {
-      token: param("token"),
+      token: d.token,
       pageIndex: d.paymentsArgs.pageIndex,
       sortBy: d.paymentsArgs.sortBy,
       sortDirection: d.paymentsArgs.sortDirection,

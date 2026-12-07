@@ -23,6 +23,7 @@ export interface CustomerEstimateSurfaceData {
   acceptDraft: {
     signedBy: string;
   };
+  token: string;
   declineDraft: {
     reason: string;
   };
@@ -50,9 +51,11 @@ export interface CustomerEstimateSurfaceData {
 export interface CustomerEstimateSurfaceEvents {
   customerAcceptEstimate: {
     signedBy: string;
+    token: string;
   };
   customerDeclineEstimate: {
     reason: string;
+    token: string;
   };
 }
 
@@ -63,6 +66,7 @@ export type CustomerEstimateSurface = {
   sources: {
     estimate: { query: "customerEstimate" };
     acceptDraft: { sends: "customerAcceptEstimate" };
+    token: { param: "token" };
     declineDraft: { sends: "customerDeclineEstimate" };
     lines: { query: "customerEstimateLines" };
     linesArgs: { argsOf: "lines" };

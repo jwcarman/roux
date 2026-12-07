@@ -1,8 +1,14 @@
 {
   "id": "myJob",
   "data": {
+    "jobId": {
+      "param": "jobId"
+    },
     "job": {
-      "query": "myJob"
+      "query": "myJob",
+      "args": {
+        "id": "/jobId"
+      }
     },
     "arrivedDraft": {
       "sends": "markArrived"
@@ -93,6 +99,9 @@
           "context": {
             "minutes": {
               "@path": "/onMyWayDraft/minutes"
+            },
+            "id": {
+              "@path": "/jobId"
             }
           }
         }
@@ -107,7 +116,12 @@
       },
       "action": {
         "event": {
-          "name": "markArrived"
+          "name": "markArrived",
+          "context": {
+            "id": {
+              "@path": "/jobId"
+            }
+          }
         }
       }
     },
@@ -155,6 +169,9 @@
           "context": {
             "at": {
               "@path": "/arrivedDraft/at"
+            },
+            "id": {
+              "@path": "/jobId"
             }
           }
         }
@@ -169,7 +186,12 @@
       },
       "action": {
         "event": {
-          "name": "markDone"
+          "name": "markDone",
+          "context": {
+            "id": {
+              "@path": "/jobId"
+            }
+          }
         }
       }
     },
@@ -217,6 +239,9 @@
           "context": {
             "at": {
               "@path": "/doneDraft/at"
+            },
+            "id": {
+              "@path": "/jobId"
             }
           }
         }

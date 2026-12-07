@@ -28,6 +28,7 @@ export interface EstimateSurfaceData {
     version: number;
     viewedAt: string | null;
   };
+  estimateId: string;
   serviceDraft: {
     priceItemId: string;
     quantity: number | null;
@@ -67,13 +68,22 @@ export interface EstimateSurfaceData {
 
 /** What each of the estimate surface's events carries. */
 export interface EstimateSurfaceEvents {
-  sendEstimate: Record<string, never>;
-  resendEstimate: Record<string, never>;
-  acceptEstimate: Record<string, never>;
-  declineEstimate: Record<string, never>;
+  sendEstimate: {
+    id: string;
+  };
+  resendEstimate: {
+    id: string;
+  };
+  acceptEstimate: {
+    id: string;
+  };
+  declineEstimate: {
+    id: string;
+  };
   addPriceBookLine: {
     priceItemId: string;
     quantity: number | null;
+    estimateId: string;
   };
   addCustomLine: {
     name: string;
@@ -81,6 +91,7 @@ export interface EstimateSurfaceEvents {
     unitPrice: Money | null;
     quantity: number | null;
     taxable: boolean;
+    estimateId: string;
   };
   removeLine: {
     id: string;
@@ -93,6 +104,7 @@ export type EstimateSurface = {
   events: EstimateSurfaceEvents;
   sources: {
     estimate: { query: "estimate" };
+    estimateId: { param: "estimateId" };
     serviceDraft: { sends: "addPriceBookLine" };
     customDraft: { sends: "addCustomLine" };
     lines: { query: "estimateLines" };

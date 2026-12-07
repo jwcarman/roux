@@ -1,20 +1,35 @@
 {
   "id": "item",
   "data": {
+    "itemId": {
+      "param": "itemId"
+    },
     "item": {
-      "query": "item"
+      "query": "item",
+      "args": {
+        "id": "/itemId"
+      }
     },
     "itemDraft": {
       "draft": "item"
     }
   },
   "components": [
-    { "id": "root", "component": "Column", "children": ["header", "editCard"] },
+    {
+      "id": "root",
+      "component": "Column",
+      "children": ["header", "editCard"]
+    },
     {
       "id": "header",
       "component": "PageHeader",
-      "title": { "@path": "/item/title" },
-      "back": { "to": "/items", "label": "All items" },
+      "title": {
+        "@path": "/item/title"
+      },
+      "back": {
+        "to": "/items",
+        "label": "All items"
+      },
       "actions": ["remove"]
     },
     {
@@ -23,37 +38,71 @@
       "label": "Delete",
       "variant": "outline",
       "tone": "error",
-      "visible": { "@path": "/item/canDelete" },
-      "action": { "event": { "name": "deleteItem" } }
+      "visible": {
+        "@path": "/item/canDelete"
+      },
+      "action": {
+        "event": {
+          "name": "deleteItem",
+          "context": {
+            "id": {
+              "@path": "/itemId"
+            }
+          }
+        }
+      }
     },
-    { "id": "editCard", "component": "Card", "child": "editForm", "visible": { "@path": "/item/canEdit" } },
-    { "id": "editForm", "component": "Form", "child": "editFields", "submit": "save", "actions": ["save"] },
+    {
+      "id": "editCard",
+      "component": "Card",
+      "child": "editForm",
+      "visible": {
+        "@path": "/item/canEdit"
+      }
+    },
+    {
+      "id": "editForm",
+      "component": "Form",
+      "child": "editFields",
+      "submit": "save",
+      "actions": ["save"]
+    },
     {
       "id": "editFields",
       "component": "Column",
       "children": ["editWhen", "editDetails", "editAssignees", "editNotes"]
     },
-    { "id": "editWhen", "component": "Row", "children": ["editTitle", "editDay", "editAt"] },
+    {
+      "id": "editWhen",
+      "component": "Row",
+      "children": ["editTitle", "editDay", "editAt"]
+    },
     {
       "id": "editTitle",
       "component": "TextField",
       "label": "Title",
       "weight": 2,
-      "value": { "@path": "/itemDraft/title" }
+      "value": {
+        "@path": "/itemDraft/title"
+      }
     },
     {
       "id": "editDay",
       "component": "DateTimeInput",
       "label": "Day",
       "type": "date",
-      "value": { "@path": "/itemDraft/day" }
+      "value": {
+        "@path": "/itemDraft/day"
+      }
     },
     {
       "id": "editAt",
       "component": "DateTimeInput",
       "label": "Time",
       "type": "time",
-      "value": { "@path": "/itemDraft/at" }
+      "value": {
+        "@path": "/itemDraft/at"
+      }
     },
     {
       "id": "editDetails",
@@ -64,13 +113,17 @@
       "id": "editEstimate",
       "component": "NumberInput",
       "label": "Estimate (minutes)",
-      "value": { "@path": "/itemDraft/estimate" }
+      "value": {
+        "@path": "/itemDraft/estimate"
+      }
     },
     {
       "id": "editCost",
       "component": "MoneyInput",
       "label": "Cost",
-      "value": { "@path": "/itemDraft/cost" },
+      "value": {
+        "@path": "/itemDraft/cost"
+      },
       "min": 0
     },
     {
@@ -78,22 +131,37 @@
       "component": "DateTimeInput",
       "label": "Finished at",
       "type": "datetime",
-      "value": { "@path": "/itemDraft/finishedAt" }
+      "value": {
+        "@path": "/itemDraft/finishedAt"
+      }
     },
-    { "id": "editDone", "component": "Checkbox", "label": "Done", "value": { "@path": "/itemDraft/done" } },
+    {
+      "id": "editDone",
+      "component": "Checkbox",
+      "label": "Done",
+      "value": {
+        "@path": "/itemDraft/done"
+      }
+    },
     {
       "id": "editAssignees",
       "component": "MultiSelect",
       "label": "Assigned to",
-      "value": { "@path": "/itemDraft/assigneeIds" },
-      "options": { "@path": "/item/people" }
+      "value": {
+        "@path": "/itemDraft/assigneeIds"
+      },
+      "options": {
+        "@path": "/item/people"
+      }
     },
     {
       "id": "editNotes",
       "component": "TextField",
       "label": "Notes",
       "type": "multiline",
-      "value": { "@path": "/itemDraft/notes" }
+      "value": {
+        "@path": "/itemDraft/notes"
+      }
     },
     {
       "id": "save",
@@ -104,16 +172,39 @@
         "event": {
           "name": "updateItem",
           "context": {
-            "title": { "@path": "/itemDraft/title" },
-            "day": { "@path": "/itemDraft/day" },
-            "at": { "@path": "/itemDraft/at" },
-            "assigneeIds": { "@path": "/itemDraft/assigneeIds" },
-            "estimate": { "@path": "/itemDraft/estimate" },
-            "cost": { "@path": "/itemDraft/cost" },
-            "finishedAt": { "@path": "/itemDraft/finishedAt" },
-            "done": { "@path": "/itemDraft/done" },
-            "notes": { "@path": "/itemDraft/notes" },
-            "version": { "@path": "/itemDraft/version" }
+            "title": {
+              "@path": "/itemDraft/title"
+            },
+            "day": {
+              "@path": "/itemDraft/day"
+            },
+            "at": {
+              "@path": "/itemDraft/at"
+            },
+            "assigneeIds": {
+              "@path": "/itemDraft/assigneeIds"
+            },
+            "estimate": {
+              "@path": "/itemDraft/estimate"
+            },
+            "cost": {
+              "@path": "/itemDraft/cost"
+            },
+            "finishedAt": {
+              "@path": "/itemDraft/finishedAt"
+            },
+            "done": {
+              "@path": "/itemDraft/done"
+            },
+            "notes": {
+              "@path": "/itemDraft/notes"
+            },
+            "version": {
+              "@path": "/itemDraft/version"
+            },
+            "id": {
+              "@path": "/itemId"
+            }
           }
         }
       }

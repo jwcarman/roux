@@ -10,9 +10,10 @@ const NO_CUSTOM = { name: "", description: "", unitPrice: null, quantity: 1, tax
 /** An estimate's page: lines added from the price book or by hand, removed while a draft; sent, then decided. */
 export const estimateBinding = bind<EstimateSurface>(({ d, query, local, param, command }) => ({
   data: {
-    estimate: query("estimate", { id: param("estimateId") }),
+    estimateId: param("estimateId"),
+    estimate: query("estimate", { id: d.estimateId }),
     lines: query("estimateLines", {
-      estimateId: param("estimateId"),
+      estimateId: d.estimateId,
       pageIndex: d.linesArgs.pageIndex,
       sortBy: d.linesArgs.sortBy,
       sortDirection: d.linesArgs.sortDirection,
@@ -23,23 +24,23 @@ export const estimateBinding = bind<EstimateSurface>(({ d, query, local, param, 
     customDraft: local(NO_CUSTOM),
   },
   events: {
-    addPriceBookLine: command("addPriceBookLine", (line, route) => ({ ...line, estimateId: route.estimateId }), {
+    addPriceBookLine: command("addPriceBookLine", (line) => line, {
       onSuccess: [{ reset: d.serviceDraft }, { toast: "Line added" }],
     }),
-    addCustomLine: command("addCustomLine", (line, route) => ({ ...line, estimateId: route.estimateId }), {
+    addCustomLine: command("addCustomLine", (line) => line, {
       onSuccess: [{ reset: d.customDraft }, { toast: "Line added" }],
     }),
     removeLine: command("removeLine", (line) => line, { onSuccess: [{ toast: "Line removed" }] }),
-    sendEstimate: command("sendEstimate", (_, route) => ({ id: route.estimateId }), {
+    sendEstimate: command("sendEstimate", (context) => context, {
       onSuccess: [{ toast: "Estimate sent" }],
     }),
-    resendEstimate: command("resendEstimate", (_, route) => ({ id: route.estimateId }), {
+    resendEstimate: command("resendEstimate", (context) => context, {
       onSuccess: [{ toast: "Estimate sent again: the old link no longer works" }],
     }),
-    acceptEstimate: command("acceptEstimate", (_, route) => ({ id: route.estimateId }), {
+    acceptEstimate: command("acceptEstimate", (context) => context, {
       onSuccess: [{ toast: "Estimate accepted" }],
     }),
-    declineEstimate: command("declineEstimate", (_, route) => ({ id: route.estimateId, reason: null }), {
+    declineEstimate: command("declineEstimate", (context) => ({ ...context, reason: null }), {
       onSuccess: [{ toast: "Estimate declined" }],
     }),
   },

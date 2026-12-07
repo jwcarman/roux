@@ -1,8 +1,14 @@
 {
   "id": "job",
   "data": {
+    "jobId": {
+      "param": "jobId"
+    },
     "job": {
-      "query": "job"
+      "query": "job",
+      "args": {
+        "id": "/jobId"
+      }
     },
     "plumbers": {
       "query": "plumbers"
@@ -96,7 +102,7 @@
         },
         {
           "value": "1h30",
-          "label": "1½ hours"
+          "label": "1\u00bd hours"
         },
         {
           "value": "2h",
@@ -155,6 +161,9 @@
             },
             "version": {
               "@path": "/scheduleDraft/version"
+            },
+            "id": {
+              "@path": "/jobId"
             }
           }
         }
@@ -170,7 +179,12 @@
       },
       "action": {
         "event": {
-          "name": "cancelJob"
+          "name": "cancelJob",
+          "context": {
+            "id": {
+              "@path": "/jobId"
+            }
+          }
         }
       }
     },
@@ -233,6 +247,9 @@
             },
             "version": {
               "@path": "/correctDraft/version"
+            },
+            "id": {
+              "@path": "/jobId"
             }
           }
         }

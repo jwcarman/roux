@@ -1,11 +1,20 @@
 {
   "id": "estimate",
   "data": {
+    "estimateId": {
+      "param": "estimateId"
+    },
     "estimate": {
-      "query": "estimate"
+      "query": "estimate",
+      "args": {
+        "id": "/estimateId"
+      }
     },
     "lines": {
-      "query": "estimateLines"
+      "query": "estimateLines",
+      "args": {
+        "estimateId": "/estimateId"
+      }
     },
     "linesArgs": {
       "argsOf": "lines"
@@ -47,7 +56,12 @@
       },
       "action": {
         "event": {
-          "name": "sendEstimate"
+          "name": "sendEstimate",
+          "context": {
+            "id": {
+              "@path": "/estimateId"
+            }
+          }
         }
       }
     },
@@ -61,7 +75,12 @@
       },
       "action": {
         "event": {
-          "name": "resendEstimate"
+          "name": "resendEstimate",
+          "context": {
+            "id": {
+              "@path": "/estimateId"
+            }
+          }
         }
       }
     },
@@ -74,7 +93,12 @@
       },
       "action": {
         "event": {
-          "name": "acceptEstimate"
+          "name": "acceptEstimate",
+          "context": {
+            "id": {
+              "@path": "/estimateId"
+            }
+          }
         }
       }
     },
@@ -88,7 +112,12 @@
       },
       "action": {
         "event": {
-          "name": "declineEstimate"
+          "name": "declineEstimate",
+          "context": {
+            "id": {
+              "@path": "/estimateId"
+            }
+          }
         }
       }
     },
@@ -311,6 +340,9 @@
             },
             "quantity": {
               "@path": "/serviceDraft/quantity"
+            },
+            "estimateId": {
+              "@path": "/estimateId"
             }
           }
         }
@@ -407,6 +439,9 @@
             },
             "taxable": {
               "@path": "/customDraft/taxable"
+            },
+            "estimateId": {
+              "@path": "/estimateId"
             }
           }
         }

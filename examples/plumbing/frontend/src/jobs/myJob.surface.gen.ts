@@ -22,6 +22,7 @@ export interface MyJobSurfaceData {
   onMyWayDraft: {
     minutes: string;
   };
+  jobId: string;
   arrivedDraft: {
     at: string;
   };
@@ -34,14 +35,21 @@ export interface MyJobSurfaceData {
 export interface MyJobSurfaceEvents {
   sayOnMyWay: {
     minutes: string;
+    id: string;
   };
-  markArrived: Record<string, never>;
+  markArrived: {
+    id: string;
+  };
   markArrivedEarlier: {
     at: string;
+    id: string;
   };
-  markDone: Record<string, never>;
+  markDone: {
+    id: string;
+  };
   markDoneEarlier: {
     at: string;
+    id: string;
   };
 }
 
@@ -52,6 +60,7 @@ export type MyJobSurface = {
   sources: {
     job: { query: "myJob" };
     onMyWayDraft: { sends: "onMyWay" };
+    jobId: { param: "jobId" };
     arrivedDraft: { sends: "markArrived" };
     doneDraft: { sends: "markDone" };
   };

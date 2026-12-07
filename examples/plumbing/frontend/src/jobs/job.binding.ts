@@ -6,20 +6,21 @@ import type { JobSurface } from "./job.surface.gen";
 /** A job's page: when and who, then what happened on site. */
 export const jobBinding = bind<JobSurface>(({ d, query, draft, param, command }) => ({
   data: {
-    job: query("job", { id: param("jobId") }),
+    jobId: param("jobId"),
+    job: query("job", { id: d.jobId }),
     plumbers: query("plumbers"),
     // Each dialog opens on the job as it is: Schedule on its day, time, length and plumber, Correct on its times.
-    scheduleDraft: draft(query("job", { id: param("jobId") })),
-    correctDraft: draft(query("job", { id: param("jobId") })),
+    scheduleDraft: draft(query("job", { id: d.jobId })),
+    correctDraft: draft(query("job", { id: d.jobId })),
   },
   events: {
-    scheduleJob: command("scheduleJob", (schedule, route) => ({ ...schedule, id: route.jobId }), {
+    scheduleJob: command("scheduleJob", (schedule) => schedule, {
       onSuccess: [{ reset: d.scheduleDraft }, { toast: "Job scheduled" }],
     }),
-    cancelJob: command("cancelJob", (_, route) => ({ id: route.jobId, reason: null }), {
+    cancelJob: command("cancelJob", (context) => ({ ...context, reason: null }), {
       onSuccess: [{ toast: "Job cancelled" }],
     }),
-    correctTimes: command("correctTimes", (times, route) => ({ ...times, id: route.jobId }), {
+    correctTimes: command("correctTimes", (times) => times, {
       onSuccess: [{ reset: d.correctDraft }, { toast: "Times corrected" }],
     }),
   },

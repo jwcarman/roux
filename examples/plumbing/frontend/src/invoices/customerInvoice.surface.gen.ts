@@ -50,6 +50,7 @@ export interface CustomerInvoiceSurfaceData {
     sortBy: string;
     sortDirection: string;
   };
+  token: string;
 }
 
 /** What each of the customerInvoice surface's events carries. */
@@ -65,5 +66,6 @@ export type CustomerInvoiceSurface = {
     linesArgs: { argsOf: "lines" };
     payments: { query: "customerPayments" };
     paymentsArgs: { argsOf: "payments" };
+    token: { param: "token" };
   };
 };

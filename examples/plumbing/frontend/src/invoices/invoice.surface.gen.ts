@@ -33,6 +33,7 @@ export interface InvoiceSurfaceData {
     version: number;
     viewedAt: string | null;
   };
+  invoiceId: string;
   paymentDraft: {
     amount: Money | null;
     paidOn: string;
@@ -91,18 +92,28 @@ export interface InvoiceSurfaceData {
 
 /** What each of the invoice surface's events carries. */
 export interface InvoiceSurfaceEvents {
-  sendInvoice: Record<string, never>;
-  resendInvoice: Record<string, never>;
+  sendInvoice: {
+    id: string;
+  };
+  resendInvoice: {
+    id: string;
+  };
   recordPayment: {
     amount: Money | null;
     paidOn: string;
     method: string;
+    invoiceId: string;
   };
-  voidInvoice: Record<string, never>;
-  reissueInvoice: Record<string, never>;
+  voidInvoice: {
+    id: string;
+  };
+  reissueInvoice: {
+    id: string;
+  };
   addInvoicePriceBookLine: {
     priceItemId: string;
     quantity: number | null;
+    invoiceId: string;
   };
   addInvoiceCustomLine: {
     name: string;
@@ -110,6 +121,7 @@ export interface InvoiceSurfaceEvents {
     unitPrice: Money | null;
     quantity: number | null;
     taxable: boolean;
+    invoiceId: string;
   };
   removeInvoiceLine: {
     id: string;
@@ -122,6 +134,7 @@ export type InvoiceSurface = {
   events: InvoiceSurfaceEvents;
   sources: {
     invoice: { query: "invoice" };
+    invoiceId: { param: "invoiceId" };
     paymentDraft: { sends: "recordPayment" };
     serviceDraft: { sends: "addInvoicePriceBookLine" };
     customDraft: { sends: "addInvoiceCustomLine" };
