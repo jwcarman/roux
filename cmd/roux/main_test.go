@@ -2,10 +2,13 @@ package main
 
 import (
 	"bytes"
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/jwcarman/roux/internal/appfile"
 )
 
 func module(t *testing.T) string {
@@ -116,11 +119,14 @@ func labelsModule(t *testing.T) string {
 
 func noFormat(string, []string) error { return nil }
 
+// noSurfaces is a front end whose surfaces are all right.
+func noSurfaces(string) ([]appfile.Finding, error) { return nil, nil }
+
 func TestNewSurfaceWritesAListPageAndSaysWhatIsNext(t *testing.T) {
 	root := labelsModule(t)
 	var out, errs bytes.Buffer
 	args := []string{"new", "surface", "/labels", "--query", "labels", "--command", "addLabel"}
-	if code := runWith(args, root, &out, &errs, noFormat); code != 0 {
+	if code := runWith(args, root, &out, &errs, noFormat, noSurfaces); code != 0 {
 		t.Fatalf("exit %d: %s", code, errs.String())
 	}
 	for _, want := range []string{
@@ -142,7 +148,7 @@ func TestNewSurfaceWritesAListPageAndSaysWhatIsNext(t *testing.T) {
 	// Scaffolding the list again (its files kept) leaves the sidebar as it is and says so.
 	out.Reset()
 	errs.Reset()
-	if code := runWith(args, root, &out, &errs, noFormat); code != 1 || !strings.Contains(errs.String(), "already exists") {
+	if code := runWith(args, root, &out, &errs, noFormat, noSurfaces); code != 1 || !strings.Contains(errs.String(), "already exists") {
 		t.Fatalf("again: exit %d: %s", code, errs.String())
 	}
 }
@@ -161,7 +167,7 @@ func TestNewSurfaceKeepsASurfaceThatExistsAndWritesTheRestFromIt(t *testing.T) {
 		t.Fatal(err)
 	}
 	var out, errs bytes.Buffer
-	if code := runWith([]string{"new", "surface", "/labels", "--query", "labels"}, root, &out, &errs, noFormat); code != 0 {
+	if code := runWith([]string{"new", "surface", "/labels", "--query", "labels"}, root, &out, &errs, noFormat, noSurfaces); code != 0 {
 		t.Fatalf("exit %d: %s", code, errs.String())
 	}
 	if !strings.Contains(out.String(), "kept frontend/src/labels/labels.surface.json: the rest is written from it") ||
@@ -179,7 +185,7 @@ func TestNewSurfaceKeepsASurfaceThatExistsAndWritesTheRestFromIt(t *testing.T) {
 func TestNewSurfaceRefusesNamingTheFix(t *testing.T) {
 	var out, errs bytes.Buffer
 	args := []string{"new", "surface", "/labels", "--query", "lables"}
-	if code := runWith(args, labelsModule(t), &out, &errs, noFormat); code != 1 {
+	if code := runWith(args, labelsModule(t), &out, &errs, noFormat, noSurfaces); code != 1 {
 		t.Fatalf("exit %d", code)
 	}
 	if !strings.Contains(errs.String(), "no query named lables: the queries are labels") {
@@ -195,7 +201,7 @@ func TestNewSurfaceUsage(t *testing.T) {
 		{"new", "surface", "/labels", "--query", "labels", "extra"},
 	} {
 		var out, errs bytes.Buffer
-		if code := runWith(args, labelsModule(t), &out, &errs, noFormat); code != 2 {
+		if code := runWith(args, labelsModule(t), &out, &errs, noFormat, noSurfaces); code != 2 {
 			t.Errorf("%v: exit %d", args, code)
 		}
 		if !strings.Contains(errs.String(), "roux new surface <route> --query <query> [--command <command>]") {
@@ -229,41 +235,170 @@ const labelsApp = `{"name": "Labels", "roles": [
   "nav": [{"label": "Home", "to": "/", "icon": "house", "description": "A welcome page."},
           {"label": "Labels", "to": "/labels", "icon": "tag", "permission": "labels.read", "description": "The labels."}]}`
 
-func TestCheckReportsTheRolesAndWhatOnlySuperadminHolds(t *testing.T) {
-	root := app(t, labelsApp)
+// generatedApp is app with its generated files written, as an app is after make generate.
+func generatedApp(t *testing.T, appJSON string) string {
+	t.Helper()
+	root := app(t, appJSON)
 	var out, errs bytes.Buffer
-	if code := run([]string{"check"}, root, &out, &errs); code != 0 {
-		t.Fatalf("exit %d: %s %s", code, out.String(), errs.String())
+	if code := run([]string{"generate"}, root, &out, &errs); code != 0 {
+		t.Fatalf("generate: exit %d: %s", code, errs.String())
+	}
+	return root
+}
+
+// checked is roux check with args on root, its surfaces checked by surfaces.
+func checked(t *testing.T, root string, surfaces SurfaceChecker, args ...string) (int, string) {
+	t.Helper()
+	var out, errs bytes.Buffer
+	code := runWith(append([]string{"check"}, args...), root, &out, &errs, noFormat, surfaces)
+	return code, out.String() + errs.String()
+}
+
+var noteFinding = appfile.Finding{File: "frontend/src/notes/notes.surface.json", Code: "unnamedPath", Component: "note",
+	Prop: "text", Path: "/note", Message: "notes's note binds /note, which data does not name"}
+
+func TestCheckReportsTheRolesAndWhatOnlySuperadminHolds(t *testing.T) {
+	code, out := checked(t, generatedApp(t, labelsApp), noSurfaces)
+	if code != 0 {
+		t.Fatalf("exit %d: %s", code, out)
 	}
 	for _, want := range []string{"app.json is right", "user (Team member) starts on /labels, holds labels.read", "Only superadmin holds: theme.manage"} {
-		if !strings.Contains(out.String(), want) {
-			t.Errorf("no %q in %s", want, out.String())
+		if !strings.Contains(out, want) {
+			t.Errorf("no %q in %s", want, out)
 		}
 	}
 }
 
-func TestCheckJSONIsVersionOne(t *testing.T) {
-	root := app(t, labelsApp)
-	var out, errs bytes.Buffer
-	if code := run([]string{"check", "--json"}, root, &out, &errs); code != 0 {
-		t.Fatalf("exit %d: %s", code, errs.String())
+func TestCheckJSONIsVersionTwo(t *testing.T) {
+	code, out := checked(t, generatedApp(t, labelsApp), noSurfaces, "--json")
+	if code != 0 {
+		t.Fatalf("exit %d: %s", code, out)
 	}
-	if !strings.HasPrefix(out.String(), "{\n  \"version\": 1,") || !strings.Contains(out.String(), `"inSidebar": true`) {
-		t.Errorf("out = %s", out.String())
+	if !strings.HasPrefix(out, "{\n  \"version\": 2,\n  \"findings\": [],") || !strings.Contains(out, `"inSidebar": true`) {
+		t.Errorf("out = %s", out)
+	}
+}
+
+func TestCheckFoldsInEverySurfaceFinding(t *testing.T) {
+	root := generatedApp(t, labelsApp)
+	asked := ""
+	surfaces := func(frontend string) ([]appfile.Finding, error) {
+		asked = frontend
+		return []appfile.Finding{noteFinding}, nil
+	}
+	code, out := checked(t, root, surfaces, "--json")
+	if code != 1 || asked != filepath.Join(root, "frontend") {
+		t.Fatalf("exit %d, asked %q: %s", code, asked, out)
+	}
+	var report struct {
+		Version  int               `json:"version"`
+		Findings []appfile.Finding `json:"findings"`
+	}
+	if err := json.Unmarshal([]byte(out), &report); err != nil {
+		t.Fatal(err)
+	}
+	if report.Version != 2 || len(report.Findings) != 1 || report.Findings[0] != noteFinding {
+		t.Errorf("report = %+v", report)
+	}
+	if !strings.Contains(out, `"component": "note",`) || !strings.Contains(out, `"prop": "text",`) {
+		t.Errorf("out = %s", out)
+	}
+	code, out = checked(t, root, surfaces)
+	want := "surfaces are wrong:\n  frontend/src/notes/notes.surface.json: note's text: notes's note binds /note"
+	if code != 1 || !strings.Contains(out, want) || strings.Contains(out, "app.json is right") {
+		t.Errorf("exit %d: %s", code, out)
+	}
+}
+
+func TestCheckNamesAnAppJSONFindingsFileAndField(t *testing.T) {
+	root := app(t, strings.Replace(labelsApp, `"to": "/labels", "icon"`, `"to": "/lables", "icon"`, 1))
+	code, out := checked(t, root, noSurfaces, "--json")
+	if code != 1 {
+		t.Fatalf("exit %d", code)
+	}
+	for _, want := range []string{`"file": "app.json",`, `"code": "navUnknownRoute",`, `"field": "nav[1].to",`} {
+		if !strings.Contains(out, want) {
+			t.Errorf("no %s in %s", want, out)
+		}
+	}
+	var report struct {
+		Findings []map[string]string `json:"findings"`
+	}
+	if err := json.Unmarshal([]byte(out), &report); err != nil {
+		t.Fatal(err)
+	}
+	for _, key := range []string{"component", "prop", "path"} {
+		if _, ok := report.Findings[0][key]; ok {
+			t.Errorf("an app.json finding has no %s: %v", key, report.Findings[0])
+		}
 	}
 }
 
 func TestCheckExitsOneOnAFinding(t *testing.T) {
 	root := app(t, strings.Replace(labelsApp, `"to": "/labels", "icon"`, `"to": "/lables", "icon"`, 1))
-	var out, errs bytes.Buffer
-	if code := run([]string{"check"}, root, &out, &errs); code != 1 {
+	code, out := checked(t, root, noSurfaces)
+	if code != 1 {
 		t.Fatalf("exit %d", code)
 	}
-	if !strings.Contains(out.String(), `nav[1].to: "/lables" is not a page of the app`) {
-		t.Errorf("out = %s", out.String())
+	if !strings.Contains(out, "app.json is wrong:\n  nav[1].to: \"/lables\" is not a page of the app") {
+		t.Errorf("out = %s", out)
 	}
-	if code := run([]string{"check", "--yaml"}, root, &out, &errs); code != 2 {
+	if code, _ := checked(t, root, noSurfaces, "--yaml"); code != 2 {
 		t.Errorf("a bad flag: exit %d", code)
+	}
+}
+
+func TestCheckSaysStaleGeneratedFilesAndChecksNoSurface(t *testing.T) {
+	root := app(t, labelsApp)
+	surfaces := func(string) ([]appfile.Finding, error) {
+		t.Error("surfaces checked against stale contracts")
+		return nil, nil
+	}
+	code, out := checked(t, root, surfaces, "--json")
+	if code != 1 || strings.Count(out, `"code": "stale"`) != 1 || !strings.Contains(out, "go tool roux generate") {
+		t.Errorf("exit %d: %s", code, out)
+	}
+}
+
+func TestCheckSurfacesRunsTheFrontEndsRouxSurfaceTypes(t *testing.T) {
+	frontend := t.TempDir()
+	bin := filepath.Join(frontend, "node_modules", ".bin")
+	if err := os.MkdirAll(bin, 0o750); err != nil {
+		t.Fatal(err)
+	}
+	script := "#!/bin/sh\n[ \"$*\" = \"--json\" ] && [ \"$(pwd)\" = \"" + frontend + "\" ] || exit 9\n" +
+		`echo '{"version": 1, "findings": [{"file": "src/notes/notes.surface.json", "code": "unnamedPath", ` +
+		`"component": "note", "prop": "text", "path": "/note", "message": "notes'"'"'s note binds /note, which data does not name"}]}'` +
+		"\nexit 1\n"
+	if err := os.WriteFile(filepath.Join(bin, "roux-surface-types"), []byte(script), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	findings, err := checkSurfaces(frontend)
+	if err != nil || len(findings) != 1 || findings[0] != noteFinding {
+		t.Errorf("findings = %+v, err = %v", findings, err)
+	}
+}
+
+func TestCheckSurfacesWithoutRouxWebSaysToInstallIt(t *testing.T) {
+	findings, err := checkSurfaces(t.TempDir())
+	want := appfile.Finding{File: "frontend", Code: "noRouxWeb",
+		Message: "frontend has no roux-web installed, so its surfaces were not checked: run npm ci in frontend, then go tool roux check again"}
+	if err != nil || len(findings) != 1 || findings[0] != want {
+		t.Errorf("findings = %+v, err = %v", findings, err)
+	}
+}
+
+func TestCheckSurfacesRefusesOutputThatIsNotAReport(t *testing.T) {
+	frontend := t.TempDir()
+	bin := filepath.Join(frontend, "node_modules", ".bin")
+	if err := os.MkdirAll(bin, 0o750); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(bin, "roux-surface-types"), []byte("#!/bin/sh\necho boom >&2\nexit 1\n"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := checkSurfaces(frontend); err == nil || !strings.Contains(err.Error(), "boom") {
+		t.Errorf("err = %v", err)
 	}
 }
 

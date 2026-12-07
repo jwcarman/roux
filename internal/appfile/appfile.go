@@ -39,22 +39,44 @@ type NavEntry struct {
 	Description string `json:"description"`
 }
 
-// Finding is one thing wrong with app.json: Code is stable (for Fabio), Path is where in the file
-// (roles[2].includes[0]), Message says what is wrong and what to do.
+// Finding is one thing wrong with the app, as roux check reports it: File is the file it is in
+// (app.json, or a surface under frontend/), Code is stable and names the kind of problem (a tool
+// counts them), Message says what is wrong and what to do. Where in the file: Field for app.json
+// (roles[2].includes[0]); Component, Prop and the bound data Path for a surface.
 type Finding struct {
-	Code    string `json:"code"`
-	Path    string `json:"path"`
-	Message string `json:"message"`
+	File      string `json:"file"`
+	Code      string `json:"code"`
+	Field     string `json:"field,omitempty"`
+	Component string `json:"component,omitempty"`
+	Prop      string `json:"prop,omitempty"`
+	Path      string `json:"path,omitempty"`
+	Message   string `json:"message"`
+}
+
+// appJSON is the file an app.json finding is in.
+const appJSON = "app.json"
+
+// appFinding is a finding in app.json at field.
+func appFinding(code, field, message string) Finding {
+	return Finding{File: appJSON, Code: code, Field: field, Message: message}
 }
 
 // badJSON is the finding for an app.json that is not the shape of one.
-const badJSON = "bad-json"
+const badJSON = "badJson"
 
+// String is the finding for a person: where it is, then the message. An app.json finding is at
+// its field; a surface's names its component and prop.
 func (f Finding) String() string {
-	if f.Path == "" {
-		return "app.json: " + f.Message
+	where := f.File
+	switch {
+	case f.Field != "":
+		where = f.Field
+	case f.Component != "" && f.Prop != "":
+		where += ": " + f.Component + "'s " + f.Prop
+	case f.Component != "":
+		where += ": " + f.Component
 	}
-	return f.Path + ": " + f.Message
+	return where + ": " + f.Message
 }
 
 var (
@@ -67,7 +89,7 @@ var (
 func Parse(data []byte) (File, []Finding) {
 	var top map[string]json.RawMessage
 	if err := json.Unmarshal(data, &top); err != nil {
-		return File{}, []Finding{{badJSON, "", "app.json is not a JSON object: " + err.Error()}}
+		return File{}, []Finding{appFinding(badJSON, "", "app.json is not a JSON object: "+err.Error())}
 	}
 	findings := unknownKeys("", top, fileKeys)
 	var raw struct {
@@ -75,7 +97,7 @@ func Parse(data []byte) (File, []Finding) {
 		Nav   []map[string]json.RawMessage `json:"nav"`
 	}
 	if err := json.Unmarshal(data, &raw); err != nil {
-		return File{}, append(findings, Finding{badJSON, "", "roles and nav must be arrays of objects: " + err.Error()})
+		return File{}, append(findings, appFinding(badJSON, "", "roles and nav must be arrays of objects: "+err.Error()))
 	}
 	for i, r := range raw.Roles {
 		findings = append(findings, unknownKeys(fmt.Sprintf("roles[%d]", i), r, roleKeys)...)
@@ -87,9 +109,9 @@ func Parse(data []byte) (File, []Finding) {
 	if err := json.Unmarshal(data, &f); err != nil {
 		var typeErr *json.UnmarshalTypeError
 		if errors.As(err, &typeErr) {
-			return File{}, append(findings, Finding{badJSON, typeErr.Field, fmt.Sprintf("must be a %s", typeErr.Type)})
+			return File{}, append(findings, appFinding(badJSON, typeErr.Field, fmt.Sprintf("must be a %s", typeErr.Type)))
 		}
-		return File{}, append(findings, Finding{badJSON, "", err.Error()})
+		return File{}, append(findings, appFinding(badJSON, "", err.Error()))
 	}
 	return f, findings
 }
@@ -104,8 +126,8 @@ func unknownKeys(path string, object map[string]json.RawMessage, allowed []strin
 	slices.Sort(unknown)
 	var findings []Finding
 	for _, key := range unknown {
-		findings = append(findings, Finding{"unknown-key", path,
-			fmt.Sprintf("%q is not a key here: the keys are %s", key, strings.Join(allowed, ", "))})
+		findings = append(findings, appFinding("unknownKey", path,
+			fmt.Sprintf("%q is not a key here: the keys are %s", key, strings.Join(allowed, ", "))))
 	}
 	return findings
 }

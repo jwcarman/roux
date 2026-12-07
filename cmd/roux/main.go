@@ -3,17 +3,21 @@
 // contract.gen.ts and permissions.gen.ts, and removes a contract.gen.go whose contract is gone;
 // `go tool roux generate -check` writes nothing and fails, naming each file that is out of date.
 // `go tool roux check [--json]` checks app.json (roles, grants, start pages, the sidebar) against
-// the contracts and the route tree, and reports the roles, permissions and pages; --json for tools.
+// the contracts and the route tree, and every surface under frontend/src against the catalog and
+// the contracts (through the front end's roux-surface-types), and reports the roles, permissions
+// and pages; --json for tools.
 // `go tool roux new surface` writes a page from the contracts (a list, or one record's page): its
 // surface, binding, route and the route's test, once; the app's own code from then on.
 package main
 
 import (
+	"bytes"
 	"encoding/json"
 	"flag"
 	"fmt"
 	"io"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 
@@ -34,18 +38,18 @@ func main() {
 
 const usage = `usage:
   roux generate [-check]                                         write the code the contract files and app.json make (-check: only say what is stale)
-  roux check [--json]                                            check app.json and report its roles, permissions and pages (--json: version 1, for tools)
+  roux check [--json]                                            check app.json and every surface, and report the roles, permissions and pages (--json: version 2, for tools)
   roux new surface <route> --query <query> [--command <command>]   a list page: /labels
   roux new surface <route> --lookup <lookup> [--command <command>] a record's page: /labels/$labelId`
 
 // run is the command, from dir: 0 when done, 1 when a contract or a page is refused or something is
 // stale, 2 for a command it doesn't know.
 func run(args []string, dir string, stdout, stderr io.Writer) int {
-	return runWith(args, dir, stdout, stderr, scaffold.Prettier)
+	return runWith(args, dir, stdout, stderr, scaffold.Prettier, checkSurfaces)
 }
 
-// runWith is run with the formatter a new page's files go through.
-func runWith(args []string, dir string, stdout, stderr io.Writer, format scaffold.Formatter) int {
+// runWith is run with the formatter a new page's files go through and what checks the surfaces.
+func runWith(args []string, dir string, stdout, stderr io.Writer, format scaffold.Formatter, surfaces SurfaceChecker) int {
 	if len(args) >= 2 && args[0] == "new" && args[1] == "surface" {
 		return newSurface(args[2:], dir, stdout, stderr, format)
 	}
@@ -54,7 +58,7 @@ func runWith(args []string, dir string, stdout, stderr io.Writer, format scaffol
 			_, _ = fmt.Fprintln(stderr, usage)
 			return 2
 		}
-		return check(len(args) == 2, dir, stdout, stderr)
+		return check(len(args) == 2, dir, stdout, stderr, surfaces)
 	}
 	return generate(args, dir, stdout, stderr)
 }
@@ -144,8 +148,41 @@ func newSurface(args []string, dir string, stdout, stderr io.Writer, format scaf
 	return 0
 }
 
-// check is roux check [--json]: 1 when app.json has a finding (or cannot be read), else 0.
-func check(asJSON bool, dir string, stdout, stderr io.Writer) int {
+// SurfaceChecker checks every surface of the front end at frontend: each problem a finding, its
+// File relative to the module. An error is a checker that could not say.
+type SurfaceChecker func(frontend string) ([]appfile.Finding, error)
+
+// surfaceTypesBin is the front end's roux-surface-types, as npm ci installs it with roux-web.
+var surfaceTypesBin = filepath.Join("node_modules", ".bin", "roux-surface-types")
+
+// checkSurfaces runs the front end's roux-surface-types --json, which checks each surface against
+// the catalog and the contracts (the catalog is defined in TypeScript, so it is checked there).
+func checkSurfaces(frontend string) ([]appfile.Finding, error) {
+	bin := filepath.Join(frontend, surfaceTypesBin)
+	if _, err := os.Stat(bin); err != nil {
+		return []appfile.Finding{{File: "frontend", Code: "noRouxWeb",
+			Message: "frontend has no roux-web installed, so its surfaces were not checked: run npm ci in frontend, then go tool roux check again"}}, nil
+	}
+	cmd := exec.Command(bin, "--json")
+	cmd.Dir = frontend
+	var stdout, stderr bytes.Buffer
+	cmd.Stdout, cmd.Stderr = &stdout, &stderr
+	runErr := cmd.Run()
+	var report struct {
+		Findings []appfile.Finding `json:"findings"`
+	}
+	if err := json.Unmarshal(stdout.Bytes(), &report); err != nil {
+		return nil, fmt.Errorf("frontend's roux-surface-types --json did not report (%v): %s%s", runErr, stdout.String(), stderr.String())
+	}
+	for i := range report.Findings {
+		report.Findings[i].File = filepath.ToSlash(filepath.Join("frontend", report.Findings[i].File))
+	}
+	return report.Findings, nil
+}
+
+// check is roux check [--json]: 1 when the app has a finding (or cannot be read), else 0. The
+// surfaces are checked against contract.gen.json, so a stale one is a finding and they are not.
+func check(asJSON bool, dir string, stdout, stderr io.Writer, surfaces SurfaceChecker) int {
 	root, err := contract.ModuleRoot(dir)
 	if err != nil {
 		_, _ = fmt.Fprintln(stderr, err)
@@ -162,6 +199,12 @@ func check(asJSON bool, dir string, stdout, stderr io.Writer) int {
 		return 1
 	}
 	report := l.Report()
+	more, err := surfaceFindings(root, len(report.Findings) == 0, surfaces)
+	if err != nil {
+		_, _ = fmt.Fprintln(stderr, err)
+		return 1
+	}
+	report.Findings = append(report.Findings, more...)
 	if asJSON {
 		out, err := json.MarshalIndent(report, "", "  ")
 		if err != nil {
@@ -178,13 +221,38 @@ func check(asJSON bool, dir string, stdout, stderr io.Writer) int {
 	return 0
 }
 
+// surfaceFindings is what is wrong with the surfaces, or the one finding saying the generated files
+// are stale, so the surfaces were not checked. Staleness is known only when app.json is right
+// (generate refuses a wrong one).
+func surfaceFindings(root string, appRight bool, surfaces SurfaceChecker) ([]appfile.Finding, error) {
+	if appRight {
+		msg, err := contract.StaleMessage(root)
+		if err != nil {
+			return nil, err
+		}
+		if msg != "" {
+			return []appfile.Finding{{Code: "stale", Message: "the surfaces were not checked: the generated files are stale:\n" + msg}}, nil
+		}
+	}
+	return surfaces(filepath.Join(root, "frontend"))
+}
+
 // writeReport is the report for a person: what is wrong first, then the roles and what only
 // superadmin holds.
 func writeReport(w io.Writer, r appfile.Report) {
 	if len(r.Findings) > 0 {
-		_, _ = fmt.Fprintf(w, "app.json is wrong:\n")
+		app, surfaces := "app.json is wrong:\n", "surfaces are wrong:\n"
 		for _, f := range r.Findings {
-			_, _ = fmt.Fprintf(w, "  %s\n", f)
+			if f.File == "app.json" {
+				app += "  " + f.String() + "\n"
+			} else {
+				surfaces += "  " + f.String() + "\n"
+			}
+		}
+		for _, section := range []string{app, surfaces} {
+			if strings.Count(section, "\n") > 1 {
+				_, _ = fmt.Fprint(w, section)
+			}
 		}
 		return
 	}

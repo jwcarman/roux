@@ -105,7 +105,7 @@ func TestNavIndexRouteMatches(t *testing.T) {
 		t.Fatalf("%v %v", l.Findings, err)
 	}
 	l, err = Load(appDir(t, edit(t, `"to": "/jobs"`, `"to": "/jobs/"`)), declared)
-	if err != nil || len(l.Findings) != 1 || l.Findings[0].Code != "nav-unknown-route" {
+	if err != nil || len(l.Findings) != 1 || l.Findings[0].Code != "navUnknownRoute" {
 		t.Fatalf("/jobs/: %v %v", l.Findings, err)
 	}
 }

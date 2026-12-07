@@ -68,7 +68,7 @@ func Routes(tree []byte) ([]string, error) {
 	return routes, nil
 }
 
-// Report is what roux check --json answers (version 1): what is wrong, and the facts Fabio reads
+// Report is what roux check --json answers (version 2): what is wrong, and the facts Fabio reads
 // instead of copying.
 type Report struct {
 	Version     int                `json:"version"`
@@ -103,7 +103,7 @@ type ReportPage struct {
 
 // Report is the loaded app as roux check reports it.
 func (l Loaded) Report() Report {
-	r := Report{Version: 1, Findings: nonNil(l.Findings), Roles: []ReportRole{}, Permissions: []ReportPermission{},
+	r := Report{Version: 2, Findings: nonNil(l.Findings), Roles: []ReportRole{}, Permissions: []ReportPermission{},
 		Pages: []ReportPage{}, Sidebar: nonNil(l.File.Nav)}
 	roles := authz.NewRoles(l.Roles)
 	for _, role := range l.Roles {

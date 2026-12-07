@@ -24,7 +24,7 @@ var (
 func Check(f File, permissions, routes []string) []Finding {
 	c := checker{f: f, permissions: permissions, routes: routes, byID: map[string]RoleDecl{}}
 	if n := utf8.RuneCountInString(strings.TrimSpace(f.Name)); n < 1 || n > 60 {
-		c.add("bad-app-name", "name", "the app's name must be 1 to 60 characters: name it what people see (\"Northside Plumbing\")")
+		c.add("badAppName", "name", "the app's name must be 1 to 60 characters: name it what people see (\"Northside Plumbing\")")
 	}
 	c.roles()
 	c.nav()
@@ -40,7 +40,7 @@ type checker struct {
 }
 
 func (c *checker) add(code, path, format string, args ...any) {
-	c.findings = append(c.findings, Finding{code, path, fmt.Sprintf(format, args...)})
+	c.findings = append(c.findings, appFinding(code, path, fmt.Sprintf(format, args...)))
 }
 
 func (c *checker) roles() {
@@ -51,14 +51,14 @@ func (c *checker) roles() {
 		if r.ID == authz.SuperAdmin {
 			hasSuper = true
 			if len(r.Grants) > 0 || len(r.Includes) > 0 {
-				c.add("superadmin-grants", at, "superadmin holds every permission the app declares: remove its grants and includes")
+				c.add("superadminGrants", at, "superadmin holds every permission the app declares: remove its grants and includes")
 			}
 			continue
 		}
 		c.grants(at, r)
 	}
 	if !hasSuper {
-		c.add("superadmin-missing", "roles", `there is no "superadmin" role: declare { "id": "superadmin", "name": "Owner", "start": "/" }, with the name and start you want`)
+		c.add("superadminMissing", "roles", `there is no "superadmin" role: declare { "id": "superadmin", "name": "Owner", "start": "/" }, with the name and start you want`)
 	}
 	c.includes()
 	c.cycles()
@@ -68,17 +68,17 @@ func (c *checker) roles() {
 func (c *checker) identity(at string, r RoleDecl) {
 	switch {
 	case !roleID.MatchString(r.ID):
-		c.add("bad-role-id", at+".id", "%q is not a role id: use lowercase letters, digits and hyphens, starting with a letter (office-manager)", r.ID)
+		c.add("badRoleId", at+".id", "%q is not a role id: use lowercase letters, digits and hyphens, starting with a letter (office-manager)", r.ID)
 	case c.byID[r.ID].ID != "":
-		c.add("duplicate-role", at+".id", "%q is declared twice: give each role its own id", r.ID)
+		c.add("duplicateRole", at+".id", "%q is declared twice: give each role its own id", r.ID)
 	default:
 		c.byID[r.ID] = r
 	}
 	if strings.TrimSpace(r.Name) == "" {
-		c.add("missing-name", at+".name", "%s has no name: give it the name people read (\"Office manager\")", r.ID)
+		c.add("missingName", at+".name", "%s has no name: give it the name people read (\"Office manager\")", r.ID)
 	}
 	if r.Start == "" {
-		c.add("missing-start", at+".start", "%s has no start: name the sidebar entry its holders open on after signing in", r.ID)
+		c.add("missingStart", at+".start", "%s has no start: name the sidebar entry its holders open on after signing in", r.ID)
 	}
 }
 
@@ -86,16 +86,16 @@ func (c *checker) identity(at string, r RoleDecl) {
 // superadmin need not keep to itself.
 func (c *checker) grants(at string, r RoleDecl) {
 	if len(r.Grants) == 0 && len(r.Includes) == 0 {
-		c.add("empty-role", at, "%s holds nothing: give it grants, or includes naming roles it holds everything of", r.ID)
+		c.add("emptyRole", at, "%s holds nothing: give it grants, or includes naming roles it holds everything of", r.ID)
 	}
 	for j, p := range r.Grants {
 		path := fmt.Sprintf("%s.grants[%d]", at, j)
 		switch {
 		case p == superAdminOnly:
-			c.add("superadmin-only", path,
+			c.add("superadminOnly", path,
 				"%s makes superadmins, who hold every permission, so only superadmin holds it: remove it from %s's grants", p, r.ID)
 		case !slices.Contains(c.permissions, p):
-			c.add("unknown-permission", path,
+			c.add("unknownPermission", path,
 				"%q is not a declared permission: grant one of %s", p, strings.Join(c.permissions, ", "))
 		}
 	}
@@ -109,9 +109,9 @@ func (c *checker) includes() {
 			at := fmt.Sprintf("roles[%d].includes[%d]", i, j)
 			switch {
 			case inc == authz.SuperAdmin:
-				c.add("superadmin-included", at, "superadmin holds every permission; no role may include it")
+				c.add("superadminIncluded", at, "superadmin holds every permission; no role may include it")
 			case c.byID[inc].ID == "":
-				c.add("unknown-include", at, "%q is not a role: include one of %s", inc, strings.Join(others, ", "))
+				c.add("unknownInclude", at, "%q is not a role: include one of %s", inc, strings.Join(others, ", "))
 			}
 		}
 	}
@@ -139,7 +139,7 @@ func (c *checker) cycles() {
 			key := strings.Join(members, ",")
 			if !reported[key] {
 				reported[key] = true
-				c.add("include-cycle", fmt.Sprintf("roles[%d].includes", i),
+				c.add("includeCycle", fmt.Sprintf("roles[%d].includes", i),
 					"the includes go round: %s; a role cannot hold itself, so take one of them out", strings.Join(path, " → "))
 			}
 		}
@@ -167,28 +167,28 @@ func (c *checker) nav() {
 	for i, e := range c.f.Nav {
 		at := fmt.Sprintf("nav[%d]", i)
 		if strings.TrimSpace(e.Label) == "" {
-			c.add("nav-no-label", at+".label", "the entry has no label: give it the text the sidebar shows")
+			c.add("navNoLabel", at+".label", "the entry has no label: give it the text the sidebar shows")
 		} else if labels[e.Label] {
-			c.add("nav-duplicate", at+".label", "%q labels two entries: give each its own", e.Label)
+			c.add("navDuplicate", at+".label", "%q labels two entries: give each its own", e.Label)
 		}
 		labels[e.Label] = true
 		switch {
 		case tos[e.To]:
-			c.add("nav-duplicate", at+".to", "%q is the place of two entries: keep one", e.To)
+			c.add("navDuplicate", at+".to", "%q is the place of two entries: keep one", e.To)
 		case strings.Contains(e.To, "$"):
-			c.add("nav-record-page", at+".to", "%q is a record page (it has a path parameter): the sidebar lists pages, such as the list the record is in", e.To)
+			c.add("navRecordPage", at+".to", "%q is a record page (it has a path parameter): the sidebar lists pages, such as the list the record is in", e.To)
 		case c.routes != nil && !slices.Contains(c.routes, e.To):
-			c.add("nav-unknown-route", at+".to", "%q is not a page of the app: use one of %s, or make the page first (go tool roux new surface), then cd frontend && npm run build, so TanStack Router lists it in routeTree.gen.ts", e.To, strings.Join(c.pages(), ", "))
+			c.add("navUnknownRoute", at+".to", "%q is not a page of the app: use one of %s, or make the page first (go tool roux new surface), then cd frontend && npm run build, so TanStack Router lists it in routeTree.gen.ts", e.To, strings.Join(c.pages(), ", "))
 		}
 		tos[e.To] = true
 		if !iconName.MatchString(e.Icon) {
-			c.add("nav-bad-icon", at+".icon", "%q is not a Lucide icon name: use Lucide's own name, lowercase with hyphens (layout-dashboard, wrench)", e.Icon)
+			c.add("navBadIcon", at+".icon", "%q is not a Lucide icon name: use Lucide's own name, lowercase with hyphens (layout-dashboard, wrench)", e.Icon)
 		}
 		if e.Permission != "" && !slices.Contains(c.permissions, e.Permission) {
-			c.add("nav-unknown-permission", at+".permission", "%q is not a declared permission: use one of %s, or leave it out for a page everyone signed in may open", e.Permission, strings.Join(c.permissions, ", "))
+			c.add("navUnknownPermission", at+".permission", "%q is not a declared permission: use one of %s, or leave it out for a page everyone signed in may open", e.Permission, strings.Join(c.permissions, ", "))
 		}
 		if strings.TrimSpace(e.Description) == "" {
-			c.add("nav-no-description", at+".description", "the %s entry has no description: say what the page is for, in one sentence", e.Label)
+			c.add("navNoDescription", at+".description", "the %s entry has no description: say what the page is for, in one sentence", e.Label)
 		}
 	}
 }
@@ -212,7 +212,7 @@ func (c *checker) starts() {
 		at := fmt.Sprintf("roles[%d].start", i)
 		j := slices.IndexFunc(c.f.Nav, func(e NavEntry) bool { return e.To == r.Start })
 		if j < 0 {
-			c.add("bad-start", at, "%q is not in the sidebar: a role starts on a sidebar entry it may see", r.Start)
+			c.add("badStart", at, "%q is not in the sidebar: a role starts on a sidebar entry it may see", r.Start)
 			continue
 		}
 		need := c.f.Nav[j].Permission
@@ -220,7 +220,7 @@ func (c *checker) starts() {
 			continue
 		}
 		if !slices.Contains(holds(c.byID, r.ID), need) {
-			c.add("bad-start", at, "%s cannot see %s (%q needs %q): start it on an entry it may see, or grant it %q",
+			c.add("badStart", at, "%s cannot see %s (%q needs %q): start it on an entry it may see, or grant it %q",
 				r.ID, c.f.Nav[j].Label, r.Start, need, need)
 		}
 	}

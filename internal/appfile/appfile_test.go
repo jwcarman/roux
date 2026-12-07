@@ -86,79 +86,79 @@ func TestRefusals(t *testing.T) {
 		name, code, path, says string
 		doc                    func(t *testing.T) string
 	}{
-		{"unknown key", "unknown-key", "", "name, roles, nav",
+		{"unknown key", "unknownKey", "", "name, roles, nav",
 			func(t *testing.T) string {
 				return edit(t, `"name": "Northside Plumbing",`, `"name": "Northside Plumbing", "colour": 1,`)
 			}},
-		{"unknown role key", "unknown-key", "roles[3]", "id, name, includes, grants, start",
+		{"unknown role key", "unknownKey", "roles[3]", "id, name, includes, grants, start",
 			func(t *testing.T) string { return edit(t, `"grants": ["users.read"]`, `"grant": ["users.read"]`) }},
-		{"unknown nav key", "unknown-key", "nav[0]", "label, to, icon, permission, description",
+		{"unknown nav key", "unknownKey", "nav[0]", "label, to, icon, permission, description",
 			func(t *testing.T) string { return edit(t, `"icon": "house"`, `"icon": "house", "start": true`) }},
-		{"superadmin missing", "superadmin-missing", "roles", `"superadmin"`,
+		{"superadmin missing", "superadminMissing", "roles", `"superadmin"`,
 			func(t *testing.T) string {
 				return edit(t, `{ "id": "superadmin", "name": "Owner", "start": "/dashboard" },`, ``)
 			}},
-		{"superadmin grants", "superadmin-grants", "roles[0]", "every permission",
+		{"superadmin grants", "superadminGrants", "roles[0]", "every permission",
 			func(t *testing.T) string {
 				return edit(t, `"name": "Owner",`, `"name": "Owner", "grants": ["jobs.read"],`)
 			}},
-		{"superadmin included", "superadmin-included", "roles[2].includes[1]", "holds every",
+		{"superadmin included", "superadminIncluded", "roles[2].includes[1]", "holds every",
 			func(t *testing.T) string {
 				return edit(t, `"includes": ["user"]`, `"includes": ["user", "superadmin"]`)
 			}},
-		{"duplicate role", "duplicate-role", "roles[3].id", `"plumber"`,
+		{"duplicate role", "duplicateRole", "roles[3].id", `"plumber"`,
 			func(t *testing.T) string {
 				return edit(t, `{ "id": "user", "name": "Team member"`, `{ "id": "plumber", "name": "Team member"`)
 			}},
-		{"bad role id", "bad-role-id", "roles[3].id", "lowercase letters, digits and hyphens",
+		{"bad role id", "badRoleId", "roles[3].id", "lowercase letters, digits and hyphens",
 			func(t *testing.T) string {
 				return edit(t, `{ "id": "user",`, `{ "id": "Team Member",`, `["plumber", "user"]`, `["plumber", "Team Member"]`, `"includes": ["user"]`, `"includes": ["Team Member"]`)
 			}},
-		{"unknown permission", "unknown-permission", "roles[2].grants[0]", "jobs.read, jobs.work",
+		{"unknown permission", "unknownPermission", "roles[2].grants[0]", "jobs.read, jobs.work",
 			func(t *testing.T) string { return edit(t, `"grants": ["jobs.work"]`, `"grants": ["jobs.wrk"]`) }},
-		{"unknown include", "unknown-include", "roles[2].includes[0]", "manager, plumber, user",
+		{"unknown include", "unknownInclude", "roles[2].includes[0]", "manager, plumber, user",
 			func(t *testing.T) string { return edit(t, `"includes": ["user"]`, `"includes": ["usr"]`) }},
-		{"include cycle", "include-cycle", "roles[2].includes", "plumber → user → plumber",
+		{"include cycle", "includeCycle", "roles[2].includes", "plumber → user → plumber",
 			func(t *testing.T) string {
 				return edit(t, `"grants": ["users.read"]`, `"includes": ["plumber"], "grants": ["users.read"]`)
 			}},
-		{"superadmin-only permission granted", "superadmin-only", "roles[3].grants[1]", "users.superadmins",
+		{"superadmin-only permission granted", "superadminOnly", "roles[3].grants[1]", "users.superadmins",
 			func(t *testing.T) string {
 				return edit(t, `"grants": ["users.read"]`, `"grants": ["users.read", "users.superadmins"]`)
 			}},
-		{"no app name", "bad-app-name", "name", "1 to 60 characters",
+		{"no app name", "badAppName", "name", "1 to 60 characters",
 			func(t *testing.T) string { return edit(t, `"name": "Northside Plumbing",`, `"name": "  ",`) }},
-		{"app name too long", "bad-app-name", "name", "1 to 60 characters",
+		{"app name too long", "badAppName", "name", "1 to 60 characters",
 			func(t *testing.T) string {
 				return edit(t, `"name": "Northside Plumbing",`, `"name": "`+strings.Repeat("N", 61)+`",`)
 			}},
-		{"empty role", "empty-role", "roles[3]", "grants",
+		{"empty role", "emptyRole", "roles[3]", "grants",
 			func(t *testing.T) string { return edit(t, `"grants": ["users.read"], `, ``) }},
-		{"missing start", "missing-start", "roles[3].start", "start",
+		{"missing start", "missingStart", "roles[3].start", "start",
 			func(t *testing.T) string {
 				return edit(t, `"grants": ["users.read"], "start": "/"`, `"grants": ["users.read"]`)
 			}},
-		{"start not in the sidebar", "bad-start", "roles[3].start", "sidebar",
+		{"start not in the sidebar", "badStart", "roles[3].start", "sidebar",
 			func(t *testing.T) string {
 				return edit(t, `"grants": ["users.read"], "start": "/"`, `"grants": ["users.read"], "start": "/elsewhere"`)
 			}},
-		{"start the role cannot see", "bad-start", "roles[2].start", `"jobs.read"`,
+		{"start the role cannot see", "badStart", "roles[2].start", `"jobs.read"`,
 			func(t *testing.T) string { return edit(t, `"start": "/today"`, `"start": "/jobs"`) }},
-		{"nav to unknown route", "nav-unknown-route", "nav[3].to", "/dashboard, /jobs",
+		{"nav to unknown route", "navUnknownRoute", "nav[3].to", "/dashboard, /jobs",
 			func(t *testing.T) string { return edit(t, `"to": "/jobs"`, `"to": "/jbos"`) }},
-		{"nav to a page the route tree does not list yet", "nav-unknown-route", "nav[3].to", "npm run build",
+		{"nav to a page the route tree does not list yet", "navUnknownRoute", "nav[3].to", "npm run build",
 			func(t *testing.T) string { return edit(t, `"to": "/jobs"`, `"to": "/jbos"`) }},
-		{"nav to a record page", "nav-record-page", "nav[3].to", "record",
+		{"nav to a record page", "navRecordPage", "nav[3].to", "record",
 			func(t *testing.T) string { return edit(t, `"to": "/jobs"`, `"to": "/jobs/$jobId"`) }},
-		{"nav unknown permission", "nav-unknown-permission", "nav[3].permission", "jobs.read, jobs.work",
+		{"nav unknown permission", "navUnknownPermission", "nav[3].permission", "jobs.read, jobs.work",
 			func(t *testing.T) string { return edit(t, `"permission": "jobs.read"`, `"permission": "jobs.rd"`) }},
-		{"nav duplicate label", "nav-duplicate", "nav[3].label", `"Today"`,
+		{"nav duplicate label", "navDuplicate", "nav[3].label", `"Today"`,
 			func(t *testing.T) string { return edit(t, `"label": "Jobs"`, `"label": "Today"`) }},
-		{"nav duplicate to", "nav-duplicate", "nav[3].to", `"/today"`,
+		{"nav duplicate to", "navDuplicate", "nav[3].to", `"/today"`,
 			func(t *testing.T) string { return edit(t, `"to": "/jobs"`, `"to": "/today"`) }},
-		{"nav bad icon", "nav-bad-icon", "nav[3].icon", "Lucide",
+		{"nav bad icon", "navBadIcon", "nav[3].icon", "Lucide",
 			func(t *testing.T) string { return edit(t, `"icon": "wrench"`, `"icon": "LuWrench"`) }},
-		{"nav no description", "nav-no-description", "nav[3].description", "one sentence",
+		{"nav no description", "navNoDescription", "nav[3].description", "one sentence",
 			func(t *testing.T) string { return edit(t, `"description": "The work."`, `"description": ""`) }},
 	}
 	for _, c := range cases {
@@ -171,8 +171,8 @@ func TestRefusals(t *testing.T) {
 			if i < 0 {
 				t.Fatalf("no %s finding in %v", c.code, findings)
 			}
-			if findings[i].Path != c.path {
-				t.Errorf("path = %q, want %q", findings[i].Path, c.path)
+			if findings[i].File != "app.json" || findings[i].Field != c.path {
+				t.Errorf("at %s %q, want app.json %q", findings[i].File, findings[i].Field, c.path)
 			}
 			if !strings.Contains(findings[i].Message, c.says) {
 				t.Errorf("message %q does not say %q", findings[i].Message, c.says)
@@ -192,7 +192,7 @@ func TestStartReachedThroughIncludesPasses(t *testing.T) {
 func TestRouteChecksSkippedWithoutRoutes(t *testing.T) {
 	f := parse(t, edit(t, `"to": "/jobs"`, `"to": "/jbos"`, `"start": "/today"`, `"start": "/today"`))
 	for _, finding := range Check(f, declared, nil) {
-		if finding.Code == "nav-unknown-route" {
+		if finding.Code == "navUnknownRoute" {
 			t.Fatalf("route checked without routes: %v", finding)
 		}
 	}
