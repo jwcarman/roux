@@ -46,14 +46,23 @@ export function typeOf(schema: JsonSchema, indent: string, named: ReadonlyMap<un
   if ("const" in schema) return JSON.stringify(schema.const);
   const types = (Array.isArray(schema.type) ? schema.type : [schema.type]).filter((t) => t !== undefined) as string[];
   if (types.length === 0) return "unknown";
-  const title = named.get(schema.title) ?? moneyShaped(schema);
+  const title = named.get(schema.title) ?? namedByShape(schema);
   return unionOf(types.map((type) => (type === "null" ? "null" : (title ?? shapeOf(type, schema, indent, named)))));
 }
 
-/** "Money" for an untitled amount (a2ui-chakra's): an object of just minorUnits and currency. */
-function moneyShaped(schema: JsonSchema): string | undefined {
+/**
+ * roux's named types by their fields, for a schema that arrives untitled: an amount from a2ui-chakra, and a page's
+ * pagination once a surface binds into it (a2ui-surface-schema keeps no title on a schema whose fields it merged).
+ */
+const NAMED_BY_FIELDS: ReadonlyMap<string, string> = new Map([
+  ["currency,minorUnits", "Money"],
+  ["hasNext,hasPrevious,pageIndex,pageSize,totalElementCount,totalPageCount", "Pagination"],
+]);
+
+/** The named type whose fields are exactly the schema's, or undefined. */
+function namedByShape(schema: JsonSchema): string | undefined {
   const keys = Object.keys(schema.properties ?? {}).sort((a, b) => a.localeCompare(b));
-  return keys.join() === "currency,minorUnits" ? "Money" : undefined;
+  return NAMED_BY_FIELDS.get(keys.join());
 }
 
 function shapeOf(type: string, schema: JsonSchema, indent: string, named: ReadonlyMap<unknown, string>): string {

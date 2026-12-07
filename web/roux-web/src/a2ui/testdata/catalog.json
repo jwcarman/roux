@@ -5114,7 +5114,35 @@
                 },
                 "pagination": {
                   "title": "Pagination",
-                  "type": "object"
+                  "type": "object",
+                  "properties": {
+                    "pageIndex": {
+                      "type": "integer"
+                    },
+                    "pageSize": {
+                      "type": "integer"
+                    },
+                    "totalElementCount": {
+                      "type": "integer"
+                    },
+                    "totalPageCount": {
+                      "type": "integer"
+                    },
+                    "hasNext": {
+                      "type": "boolean"
+                    },
+                    "hasPrevious": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "pageIndex",
+                    "pageSize",
+                    "totalElementCount",
+                    "totalPageCount",
+                    "hasNext",
+                    "hasPrevious"
+                  ]
                 }
               },
               "required": [

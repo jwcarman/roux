@@ -121,6 +121,8 @@ After the server (`feature.md`, "Add a field to an existing feature"):
   `{"@call": "required", "args": {"value": {"@path": "/customersArgs/search"}}}`, several joined by
   `{"@call": "or", "args": {"values": [...]}}` (`and`, `not` too). Use only these functions:
   `formatString`, `required`, `and`, `or`, `not`; a column's `format` formats values.
+- Show a list's total from its page, never a second query: `/customers/pagination/totalElementCount`
+  (every page, after search and filters), in a Stat's `value` or a `formatString`.
 - Start every surface with one `PageHeader` (`title`, fixed or `{"@path": "/customer/name"}`); a
   record's page adds `back: {to: "/customers", label: "All customers"}`; the page's Buttons and
   Dialogs go in its `actions`. Nothing else titles a page (there is no `Heading`).

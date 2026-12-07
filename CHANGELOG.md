@@ -15,6 +15,8 @@ All notable changes to this project are documented in this file. The format foll
   `{"then"}`, a rule with another key, a `then` that is not text, and an `if` bound straight to text (never true),
   naming `required`. `conditional(type)` is the catalog type; `CATALOG_VERSION` is 0.20.0.
 - `roux new surface` writes that rule list for a list whose query searches.
+- A list's total binds: `/customers/pagination/totalElementCount` in a Stat's `value` or a `formatString`. A path
+  into a page's `pagination` used to be refused as a type conflict.
 
 ### Changed
 

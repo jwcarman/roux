@@ -300,7 +300,7 @@ describe("the catalog document's valueSchema annotations", () => {
         jobs: {
           properties: {
             data: { items: { properties: { total: { title: "Money", type: ["object", "null"] } } } },
-            pagination: { title: "Pagination" },
+            pagination: { properties: { totalElementCount: { type: "integer" }, hasNext: { type: "boolean" } } },
           },
         },
       },

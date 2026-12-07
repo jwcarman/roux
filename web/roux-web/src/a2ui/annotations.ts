@@ -22,7 +22,21 @@ export const ROUX_VALUE_TYPES: Record<string, JsonSchema> = {
     type: "object",
     properties: {
       data: { type: "array", items: { $record: true } },
-      pagination: { title: "Pagination", type: "object" },
+      // Its fields, as the Pagination type in surface/values.ts has them, so a surface can bind into it (a page's
+      // total in a Stat or a formatString); it is still written by name.
+      pagination: {
+        title: "Pagination",
+        type: "object",
+        properties: {
+          pageIndex: { type: "integer" },
+          pageSize: { type: "integer" },
+          totalElementCount: { type: "integer" },
+          totalPageCount: { type: "integer" },
+          hasNext: { type: "boolean" },
+          hasPrevious: { type: "boolean" },
+        },
+        required: ["pageIndex", "pageSize", "totalElementCount", "totalPageCount", "hasNext", "hasPrevious"],
+      },
     },
     required: ["data", "pagination"],
   },

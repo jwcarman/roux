@@ -1458,3 +1458,20 @@ describe("a rule list", () => {
     expect(out).toContain("msg: string;");
   });
 });
+
+describe("a page's pagination", () => {
+  const ROUX = rouxCatalog.document as unknown as CatalogDocument;
+  const total = at("/rows/pagination/totalElementCount");
+  const withTable = (shown: SurfaceComponent) =>
+    typesOf(surface(column("root", ["n", "t"]), shown, table("t", [{ header: "Name", field: "name" }])), ROUX);
+
+  it("aPagesTotalBindsToAStat", () => {
+    const out = withTable({ id: "n", component: "Stat", label: "Customers", value: total, format: "integer" });
+    expect(out).toContain("pagination: Pagination;");
+  });
+
+  it("aPagesTotalBindsIntoText", () => {
+    const text = { "@call": "formatString", args: { value: "${/rows/pagination/totalElementCount} customers" } };
+    expect(withTable({ id: "n", component: "Text", text })).toContain("pagination: Pagination;");
+  });
+});

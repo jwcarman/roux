@@ -94,6 +94,11 @@ so `required` of its path says the filter is on. These five, `formatString`, `re
 the functions a surface uses: a column's `format` formats numbers, money and dates. A column's or an item's own
 `emptyText` stays plain text.
 
+A list's total is in its page: `/customers/pagination/totalElementCount` is how many rows the query found, across every
+page and after its search and filters. Bind it to a Stat's `value` (`"format": "integer"`), or put it in text with
+`formatString` (`"${/customers/pagination/totalElementCount} customers"`). The page's other fields are `pageIndex`,
+`pageSize`, `totalPageCount`, `hasNext` and `hasPrevious`.
+
 `Stat` shows one headline figure: a `label`, a `value` (a number with a `format`, or a short text), and optionally a
 `description` under it and a `change` with its `trend` (`up`, `down`, `flat`): "vs 1,110 last year". Its `format` is
 `integer`, `decimal`, `currency` (a plain number in the app's currency), `percent` (a fraction: 0.25 is 25%), `compact`
