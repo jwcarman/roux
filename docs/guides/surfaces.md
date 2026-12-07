@@ -229,6 +229,10 @@ page's `pageIndex`, `sortBy` and the rest stay under its `argsOf` key), each a p
 `npm run surfaces` and `go tool roux check` refuse:
 
 - a param nothing reads (`paramUnused`): pass it in a query's `args` or an event's context;
+- a component that writes a param (`paramWritten`): a field's `value`, a table's paging or a
+  calendar's range bound to it. The route owns the value; bind the component to a
+  `{"local": true}` key. A command's `onSuccess` that sets or resets a param is refused when the
+  surface renders;
 - a route's `$param` that the surface it renders doesn't declare (`paramNotDeclared`), and a
   declared param that a route rendering the surface lacks (`paramNotInRoute`); a surface no route
   renders yet (drawn first) has neither, and `requires` says the route it needs;

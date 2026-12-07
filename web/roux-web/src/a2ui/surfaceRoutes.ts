@@ -10,7 +10,6 @@ export type RoutesIo = { read(path: string): string | undefined; list(dir: strin
 
 const ROUTES = "src/routes";
 const PATH = /createFileRoute\("([^"]*)"\)/;
-const SURFACE_IMPORT = /from\s+"([^"]+\.surface\.json)"/g;
 
 /** A route file: a .tsx under src/routes that the router reads (TanStack ignores a file or folder starting with -). */
 const isRouteFile = (file: string): boolean =>
@@ -36,8 +35,9 @@ function shown(path: string): string {
 export function routesOf(io: RoutesIo): Map<string, RouteOf[]> {
   const routes = new Map<string, RouteOf[]>();
   for (const file of io.list(ROUTES).filter(isRouteFile)) {
-    const text = io.read(file) ?? "";
-    const path = PATH.exec(text)?.[1];
+    const text = io.read(file);
+    if (text === undefined) continue;
+    const path = text.match(PATH)?.[1];
     if (path === undefined) continue;
     const params = path
       .split("/")
@@ -45,7 +45,7 @@ export function routesOf(io: RoutesIo): Map<string, RouteOf[]> {
       .map((part) => part.slice(1));
     const route: RouteOf = { file, path: shown(path), params };
     const dir = file.slice(0, file.lastIndexOf("/"));
-    for (const [, surface] of text.matchAll(SURFACE_IMPORT)) {
+    for (const [, surface] of text.matchAll(/from\s+"([^"]+\.surface\.json)"/g)) {
       const at = resolve(dir, surface);
       routes.set(at, [...(routes.get(at) ?? []), route]);
     }

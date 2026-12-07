@@ -16,7 +16,7 @@ import { pageOf } from "../testing/pages";
 import { renderWithProviders } from "../testing/render";
 import { renderInRouter } from "../testing/router";
 import { server } from "../testing/server";
-import { surfaces, type Binding, type Ref } from "./bind";
+import { surfaces, type Binding, type Ref, type Step } from "./bind";
 import type { Pagination } from "./values";
 import { Surface } from "./Surface";
 import {
@@ -1111,6 +1111,7 @@ describe("Surface", () => {
       const asked = answerQueries();
       renderInRouter(<Surface surface={memberItems} binding={byParam} />, "/members/open");
       expect(await screen.findByText("Apples")).toBeInTheDocument();
+      expect(asked.map((params) => params.get("status"))).not.toContain(null);
       expect(asked.at(-1)?.get("status")).toBe("open");
     });
 
@@ -1122,19 +1123,56 @@ describe("Surface", () => {
       await waitFor(() => expect(asked.at(-1)?.get("status")).toBe("done"));
     });
 
-    it("aFieldBoundToTheParamCannotChangeIt", async () => {
-      const asked = answerQueries();
-      const editable: SurfaceJson = {
-        ...memberItems,
-        components: memberItems.components.map((component) =>
-          component.id === "search" ? { ...component, value: at("/memberId") } : component,
-        ),
-      };
-      renderInRouter(<Surface surface={editable} binding={byParam} />, "/members/open");
-      await screen.findByText("Apples");
-      await userEvent.type(screen.getByLabelText("Search"), "x");
-      await waitFor(() => expect(screen.getByLabelText("Search")).toHaveValue("open"));
-      expect(asked.every((params) => params.get("status") === "open")).toBe(true);
+    const withSteps = (steps: (d: Ref<MemberData>) => Step[]) =>
+      bind<Shaped<MemberData, ItemsEvents>>(({ d, query, local, none, param, command }) => ({
+        data: {
+          memberId: param("memberId"),
+          counts: query("counts"),
+          items: query("items", { ...paged(d), pageSize: 2, status: d.memberId }),
+          itemsArgs: local({ search: "", status: "open", pageIndex: 0, sortBy: "", sortDirection: "" }),
+          draft: local(emptyDraft),
+          errors: local(noErrors),
+        },
+        events: { addItem: command("addItem", (item) => item, { onSuccess: steps(d) }), saveSupplier: none() },
+      }));
+
+    it("stepsThatLeaveTheParamAloneAreKept", async () => {
+      answerQueries();
+      renderInRouter(
+        <Surface
+          surface={memberItems}
+          binding={withSteps((d) => [{ toast: "Added" }, { reset: d.draft }, { set: d.itemsArgs.search, value: "" }])}
+        />,
+        "/members/open",
+      );
+      expect(await screen.findByText("Apples")).toBeInTheDocument();
+    });
+
+    it("aStepThatResetsTheParamIsRefused", () => {
+      expect(() =>
+        renderWithProviders(<Surface surface={memberItems} binding={withSteps((d) => [{ reset: d.memberId }])} />),
+      ).toThrow("addItem's onSuccess changes /memberId, the route's $memberId");
+    });
+
+    it("aStepThatChangesTheParamIsRefused", () => {
+      const resetting = bind<Shaped<MemberData, ItemsEvents>>(({ d, query, local, none, param, command }) => ({
+        data: {
+          memberId: param("memberId"),
+          counts: query("counts"),
+          items: query("items", { ...paged(d), status: d.memberId }),
+          itemsArgs: local({ search: "", status: "open", pageIndex: 0, sortBy: "", sortDirection: "" }),
+          draft: local(emptyDraft),
+          errors: local(noErrors),
+        },
+        events: {
+          addItem: command("addItem", (item) => item, { onSuccess: [{ set: d.memberId, value: "x" }] }),
+          saveSupplier: none(),
+        },
+      }));
+      expect(() => renderWithProviders(<Surface surface={memberItems} binding={resetting} />)).toThrow(
+        "addItem's onSuccess changes /memberId, the route's $memberId, which the page can't change: drop the step, " +
+          "or keep the value under a local key.",
+      );
     });
 
     it("aParamThePageLacksSaysSoNamingTheFix", () => {

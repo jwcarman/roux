@@ -32,6 +32,20 @@ describe("the routes that render each surface", () => {
     });
   });
 
+  it("reads only the files the router reads", () => {
+    const route = (path: string, surface: string) =>
+      `import s from\n  "./${surface}.surface.json";\nexport const Route = createFileRoute("${path}")({});\n`;
+    const routes = routesOf(
+      io({
+        "src/routes/my-page.tsx": route("/my-page", "kept"),
+        "src/routes/page.test.tsx": route("/tested", "tested"),
+        "src/routes/-parts/page.tsx": route("/parts", "part"),
+        "src/routes/page.ts": route("/plain", "plain"),
+      }),
+    );
+    expect([...routes.keys()]).toEqual(["src/routes/kept.surface.json"]);
+  });
+
   it("reads no route from a file without createFileRoute, and none when there are no routes", () => {
     expect(routesOf(io({ "src/routes/x.tsx": 'import s from "./a.surface.json";\n' })).size).toBe(0);
     expect(routesOf(io({})).size).toBe(0);

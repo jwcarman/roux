@@ -141,7 +141,8 @@ function argProblems(surface: SurfaceJson, sources: Sources, contracts: Contract
   return [...sources].flatMap(([key, source]) => {
     const query = source !== undefined && "query" in source ? contracts.queries[source.query] : undefined;
     if (query === undefined) return [];
-    const takes = Object.keys({ ...(query.args.properties as object | undefined) }).sort((a, b) => a.localeCompare(b));
+    // In the contract's order: go tool roux generate writes a schema's properties sorted by name.
+    const takes = Object.keys({ ...(query.args.properties as object | undefined) });
     return Object.keys(argsOfSource(source))
       .filter((arg) => !takes.includes(arg))
       .map((arg): SurfaceProblem => ({

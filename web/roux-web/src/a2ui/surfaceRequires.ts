@@ -35,7 +35,7 @@ export type Requirement = {
 
 const NO_CONTRACTS: ContractSchemas = { version: 1, queries: {}, commands: {} };
 /** The data block's problems that are about the contracts, not the surface: `roux check`'s, never `requires`'. */
-const CONTRACT_CODES = new Set(["unknownQuery", "unknownCommand", "draftOfNotRecord", "unknownArg"]);
+const CONTRACT_CODES = new Set(["unknownQuery", "unknownCommand", "draftOfNotRecord"]);
 const KIND_ORDER: Record<Requirement["kind"], number> = { query: 0, lookup: 1, args: 2, command: 3 };
 /** A date is text titled as one. */
 const DATE = "IsoDate";
@@ -176,7 +176,7 @@ export function requiresOf(
       reading.add(
         "args",
         query,
-        args.map(([arg, path]) => ({ path: arg, types: argTypes(path, reading.sources, keys) })),
+        args.map(([arg, path]) => ({ path: arg, types: argTypes(path, keys) })),
       );
     }
   }
@@ -211,11 +211,9 @@ type Reading = {
   problems: SurfaceProblem[];
 };
 
-/** The kinds an arg read from `path` takes: a route param is text; else what the surface reads there, if anything. */
-function argTypes(path: string, sources: ReadonlyMap<string, DataSource>, keys: Record<string, JsonSchema>): string[] {
+/** The kinds an arg read from `path` takes: what the surface's data types there (a route param is text), if anything. */
+function argTypes(path: string, keys: Record<string, JsonSchema>): string[] {
   const parts = path.split("/").filter(Boolean);
-  const source = sources.get(parts[0]);
-  if (source !== undefined && "param" in source) return ["text"];
   const schema = parts
     .slice(1)
     .reduce<JsonSchema | undefined>(

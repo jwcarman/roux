@@ -353,6 +353,8 @@ npm run surfaces
   (`"customerId": {"param": "customerId"}`) and pass it by path: to each query that belongs to the
   record (`"properties": {"query": "properties", "args": {"customerId": "/customerId"}}`) and in each
   command's context (`"customerId": {"@path": "/customerId"}`). Never read the route in a `build`.
+  A param is read only: never bind a field, a table's paging or a calendar to it (`paramWritten`),
+  nor `set`/`reset` it in `onSuccess`.
   A param nothing reads, a route `$param` the surface doesn't declare, and a declared param the
   route lacks are refused. `requires` marks a query that takes none of the page's params
   ("takes nothing from the page's $customerId"): fine for a dropdown, wrong for the record's list.

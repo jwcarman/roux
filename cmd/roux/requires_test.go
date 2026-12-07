@@ -80,7 +80,7 @@ func TestRequiresNamesTheRouteParamsAQueryTakesNothingFromAndTheRoutesStillToMak
 		"  query dogs (not declared): data/*/name (text); takes nothing from the page's $clientId\n" +
 		"  args client (not declared): id (text)\n" +
 		"Each route must give its surface's params:\n" +
-		"  frontend/src/clients/client.surface.json: its route must have $clientId (no route renders it yet)\n"
+		"  frontend/src/clients/client.surface.json: its route must have $clientId (no route file imports it yet)\n"
 	if code != 0 || out != want {
 		t.Errorf("exit %d:\n%s\nwant:\n%s", code, out, want)
 	}

@@ -20,7 +20,7 @@ import { useConfirm } from "../feedback/ConfirmProvider";
 import { ErrorMessage } from "../feedback/ErrorMessage";
 import { notify } from "../feedback/notify";
 import { fetchRange } from "./allPages";
-import { argsOfSource, sourceOf } from "../a2ui/surfaceData";
+import { argsOfSource, sourceOf, topOf } from "../a2ui/surfaceData";
 import { wiringOf, type Arg, type Binding, type CommandWiring, type Port, type UrlPath, type Wiring } from "./bind";
 import { surfaceComponents } from "./components";
 import { copyOf, draftPlans, draftsOfDialogs } from "./drafts";
@@ -199,6 +199,22 @@ function checkParams(wiring: Wiring, params: Params): void {
   }
 }
 
+/** Throws, naming the fix, when a command's onSuccess sets or resets a route param, which the route owns. */
+function checkSteps(wiring: Wiring): void {
+  for (const [name, event] of Object.entries(wiring.events)) {
+    if (!("command" in event)) continue;
+    for (const step of event.onSuccess) {
+      const path = "reset" in step ? step.reset : "set" in step ? step.set : undefined;
+      const param = wiring.params.find((held) => path !== undefined && held.path === `/${topOf(path)}`);
+      if (param === undefined) continue;
+      throw new Error(
+        `${name}'s onSuccess changes ${param.path}, the route's $${param.param}, which the page can't change: drop ` +
+          `the step, or keep the value under a local key.`,
+      );
+    }
+  }
+}
+
 /** `d.draft.phone` for `/draft/phone`: a path as a binding writes it. */
 const refOf = (path: string): string => `d${path.replaceAll("/", ".")}`;
 
@@ -213,9 +229,7 @@ function checkArgs(surface: SurfaceJson, wiring: Wiring): void {
     const own = sourceOf(data[key]);
     // A draft's args are its record's query's, under the key the draft copies.
     const named = own !== undefined && "draft" in own ? own.draft : key;
-    const source = sourceOf(data[named]);
-    if (source === undefined || !("query" in source)) continue;
-    const declared = argsOfSource(source);
+    const declared = argsOfSource(sourceOf(data[named]));
     for (const [arg, path] of Object.entries(declared)) {
       const given = port.args[arg] as Arg | undefined;
       if (given !== undefined && isPath(given) && given.path === path) continue;
@@ -298,6 +312,7 @@ function Live({
   const [startParams] = useState(routeParams);
   const live = useMemo(() => {
     checkArgs(surface, wiring);
+    checkSteps(wiring);
     checkPaging(surface, wiring);
     checkCalendars(surface, wiring);
     checkForms(surface, wiring);
@@ -327,27 +342,14 @@ function Live({
       live.dialogDrafts.get(dialogId)?.forEach((draft) => copy(draft, records.get(draft.path))),
   }));
 
-  // A route param's path holds the route's value: a new route's is written, and anything else written there (a
-  // field bound to it) is put back, so a query or a command never reads another.
+  // A route param's path holds the route's value: a new route's is written (the model ignores a write of the same
+  // value). Nothing else writes there: npm run surfaces refuses a component that would, and checkSteps a step.
   const params = useRef(routeParams);
   params.current = routeParams;
-  const paramValues = wiring.params.map(({ param }) => routeParams[param]).join("\u0000");
+  const paramValues = JSON.stringify(wiring.params.map(({ param }) => routeParams[param]));
   useEffect(() => {
-    for (const { path, param } of wiring.params) {
-      if (live.read(path) !== params.current[param]) live.write(path, params.current[param]);
-    }
+    for (const { path, param } of wiring.params) live.write(path, params.current[param]);
   }, [live, wiring, paramValues]);
-  useEffect(() => {
-    const subscriptions = wiring.params.map(({ path, param }) =>
-      // Written back after the change settles: a write inside the model's own notification is not seen.
-      live.model.dataModel.subscribe(path, () => {
-        queueMicrotask(() => {
-          if (live.read(path) !== params.current[param]) live.write(path, params.current[param]);
-        });
-      }),
-    );
-    return () => subscriptions.forEach((subscription) => subscription.unsubscribe());
-  }, [live, wiring]);
 
   // A query's args are read from the paths they name, and it refetches when one changes. When any of them other than
   // the page changes, the page goes back to 0: page 3 of the old filter is not a page of the new one.

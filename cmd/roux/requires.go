@@ -237,7 +237,7 @@ func writeRequires(w io.Writer, report requiresReport) {
 	}
 	_, _ = fmt.Fprintln(w, "Each route must give its surface's params:")
 	for _, s := range unrouted {
-		_, _ = fmt.Fprintf(w, "  %s: its route must have $%s (no route renders it yet)\n", s.File, strings.Join(s.Params, ", $"))
+		_, _ = fmt.Fprintf(w, "  %s: its route must have $%s (no route file imports it yet)\n", s.File, strings.Join(s.Params, ", $"))
 	}
 }
 

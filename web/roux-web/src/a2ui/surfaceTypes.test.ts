@@ -1796,6 +1796,13 @@ describe("a surface's data from its contract", () => {
     );
   });
 
+  it("names every arg a query takes when it refuses one", () => {
+    const s = heading({ items: { query: "items", args: { x: "/items" } } }, "/items/data");
+    expect(problemsOf(s).map(({ message }) => message)).toContainEqual(
+      expect.stringContaining("it takes assignee, from, status, to, when."),
+    );
+  });
+
   it("refuses an arg the query's contract does not take, naming those it does", () => {
     const s = heading(
       { itemId: { param: "itemId" }, item: { query: "item", args: { item: "/itemId" } } },

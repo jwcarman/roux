@@ -150,7 +150,51 @@ export function checkData(surface: SurfaceJson, contracts: ContractSchemas): Sur
     ...unnamedPaths(surface, Object.keys(data)),
     ...unnamedArgs(surface, sources, Object.keys(data)),
     ...unusedParams(surface, sources),
+    ...writtenParams(surface, sources),
   ];
+}
+
+/** Each component's prop that writes back to the path it binds: a field's value, a table's paging, a calendar's range. */
+const WRITES = new Set([
+  "TextField.value",
+  "Select.value",
+  "CheckboxGroup.value",
+  "MultiSelect.value",
+  "NumberInput.value",
+  "Checkbox.value",
+  "MoneyInput.value",
+  "DateTimeInput.value",
+  "FilterChips.value",
+  "DataTable.pageIndex",
+  "DataTable.sortBy",
+  "DataTable.sortDirection",
+  "Calendar.date",
+  "Calendar.view",
+  "Calendar.layout",
+  "Calendar.from",
+  "Calendar.to",
+]);
+
+/** Each prop that writes a route param: the route owns it, so a write would be undone on the next render. */
+function writtenParams(surface: SurfaceJson, sources: ReadonlyMap<string, DataSource>): SurfaceProblem[] {
+  return surface.components.flatMap((written) =>
+    boundPaths([written]).flatMap(({ component, prop, path }): SurfaceProblem[] => {
+      const source = sources.get(topOf(path));
+      if (source === undefined || !("param" in source)) return [];
+      if (!WRITES.has(`${written.component}.${prop}`)) return [];
+      return [
+        {
+          code: "paramWritten",
+          component,
+          prop,
+          path,
+          message:
+            `${surface.id}'s ${component} writes ${path}, the route's $${source.param}, which the page can't change: ` +
+            `bind it to a {"local": true} key, or show ${path} with a component that only reads it.`,
+        },
+      ];
+    }),
+  );
 }
 
 /** Each query arg whose path names a key data does not name. */

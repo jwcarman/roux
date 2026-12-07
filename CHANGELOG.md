@@ -12,12 +12,13 @@ All notable changes to this project are documented in this file. The format foll
   read only. A `{"query"}` key names its own args by path (`"args": {"customerId": "/customerId"}`), and an event's
   context sends a param like any path. So a record's page says whose rows it lists, and `go tool roux requires`
   lists the param-fed args and command fields.
-- `npm run surfaces` and `go tool roux check` refuse a param nothing reads (`paramUnused`), a route's `$param` the
+- `npm run surfaces` and `go tool roux check` refuse a param nothing reads (`paramUnused`), a field, table or calendar that writes a param
+  (`paramWritten`), a route's `$param` the
   surface it renders doesn't declare (`paramNotDeclared`), a declared param the rendering route lacks
   (`paramNotInRoute`), an arg whose path `data` doesn't name (`argUnnamedPath`) and an arg the query's contract
   doesn't take (`unknownArg`). A surface's route is the route file that imports its `*.surface.json`.
 - `go tool roux requires` marks a query or lookup that takes none of its page's params ("takes nothing from the
-  page's $clientId"), and lists a surface no route renders yet with the params its route must have; `--json` has
+  page's $clientId"), and lists a surface no route file imports yet with the params its route must have; `--json` has
   `untakenParams` and `surfaces`.
 
 ### Changed

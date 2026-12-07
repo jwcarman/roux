@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { boundPaths, checkData, type ContractSchemas } from "./surfaceData";
+import { boundPaths, checkData, paramsOf, type ContractSchemas } from "./surfaceData";
 import type { SurfaceComponent, SurfaceJson } from "./surfaceTypes";
 import keptSurface from "./testdata/kept.surface.json";
 
@@ -120,11 +120,13 @@ describe("a surface's data", () => {
     expect(messages(surface({ customers: { local: "yes" } }, table))).toHaveLength(1);
     expect(messages(surface({ customers: "customers" }, table))).toHaveLength(1);
     expect(messages(surface({ customers: null }, table))).toHaveLength(1);
-    for (const args of [{ id: "x" }, { id: 5 }, "id", null]) {
-      expect(messages(surface({ customer: { query: "customer", args } }))).toHaveLength(1);
+    const codes = (s: SurfaceJson) => checkData(s, CONTRACTS).map((problem) => problem.code);
+    const named = { customerId: { local: true }, x: { query: "customers" } };
+    for (const args of [{ id: "x" }, { id: 5 }, { id: "/customerId", name: "x" }, "id", null]) {
+      expect(codes(surface({ ...named, customer: { query: "customer", args } }))).toEqual(["dataKind"]);
     }
-    expect(messages(surface({ customer: { query: "customer", args: {}, local: true } }))).toHaveLength(1);
-    expect(messages(surface({ customer: { argsOf: "x", args: {} } }))).toHaveLength(1);
+    expect(codes(surface({ customer: { query: "customer", args: {}, local: true } }))).toEqual(["dataKind"]);
+    expect(codes(surface({ ...named, customer: { argsOf: "x", args: {} } }))).toEqual(["dataKind"]);
     for (const kind of ["query", "argsOf", "sends", "draft", "url", "param"]) {
       for (const value of ["", 5, true]) {
         expect(checkData(surface({ customers: { [kind]: value } }, table), CONTRACTS)).toEqual([
@@ -188,6 +190,18 @@ describe("a surface's data", () => {
       action: { event: { name: "addCustomer", context: { customerId: at("/customerId") } } },
     };
 
+    it("is listed by name, skipping an entry that is not a source", () => {
+      expect(
+        paramsOf(
+          new Map([
+            ["x", undefined],
+            ["customerId", { param: "customerId" }],
+            ["q", { query: "q" }],
+          ]),
+        ),
+      ).toEqual(["customerId"]);
+    });
+
     it("is a source, read by a query's args", () => {
       expect(
         messages(
@@ -215,6 +229,46 @@ describe("a surface's data", () => {
             "customers's data \"customerId\" is the route's $customerId, which nothing reads: pass /customerId in a " +
             'query\'s args ({"query": "<name>", "args": {"customerId": "/customerId"}}) or a command\'s context ' +
             '({"@path": "/customerId"}).',
+        },
+      ]);
+    });
+
+    it.each([
+      ["TextField", "value"],
+      ["Select", "value"],
+      ["CheckboxGroup", "value"],
+      ["MultiSelect", "value"],
+      ["NumberInput", "value"],
+      ["Checkbox", "value"],
+      ["MoneyInput", "value"],
+      ["DateTimeInput", "value"],
+      ["FilterChips", "value"],
+      ["DataTable", "pageIndex"],
+      ["DataTable", "sortBy"],
+      ["DataTable", "sortDirection"],
+      ["Calendar", "date"],
+      ["Calendar", "view"],
+      ["Calendar", "layout"],
+      ["Calendar", "from"],
+      ["Calendar", "to"],
+    ])("refuses a %s whose %s writes it", (component, prop) => {
+      const writer: SurfaceComponent = { id: "w", component, [prop]: at("/customerId") };
+      const codes = checkData(surface({ customerId: { param: "customerId" } }, writer), CONTRACTS).map((p) => p.code);
+      expect(codes).toContain("paramWritten");
+    });
+
+    it("refuses a component that writes it, naming the fix", () => {
+      const typed: SurfaceComponent = { id: "typed", component: "TextField", label: "Id", value: at("/customerId") };
+      const shown: SurfaceComponent = { id: "shown", component: "Text", text: at("/customerId") };
+      expect(checkData(surface({ customerId: { param: "customerId" } }, typed, shown), CONTRACTS)).toEqual([
+        {
+          code: "paramWritten",
+          component: "typed",
+          prop: "value",
+          path: "/customerId",
+          message:
+            "customers's typed writes /customerId, the route's $customerId, which the page can't change: bind it to " +
+            'a {"local": true} key, or show /customerId with a component that only reads it.',
         },
       ]);
     });
