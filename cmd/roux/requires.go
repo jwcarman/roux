@@ -88,8 +88,9 @@ type requiresPermission struct {
 	File string `json:"file,omitempty"`
 }
 
-// requires is roux requires [--json]: 1 when a surface is wrong on its own terms (or the app
-// cannot be read), else 0 with what the surfaces require of the contracts.
+// requires is roux requires [--json]: 1 when a surface is wrong on its own terms, or (the surfaces
+// right) the contracts don't load, or the app cannot be read; else 0 with what the surfaces require
+// of the contracts.
 func requires(asJSON bool, dir string, stdout, stderr io.Writer, require SurfaceRequirer) int {
 	report, err := readRequires(dir, require)
 	if err != nil {
@@ -117,22 +118,32 @@ func readRequires(dir string, require SurfaceRequirer) (requiresReport, error) {
 	if err != nil {
 		return requiresReport{}, err
 	}
-	set, err := contract.Load(root)
+	// The surfaces are checked without the contracts: their own problems come first, whatever the
+	// contracts' state.
+	surfaces, err := require(filepath.Join(root, "frontend"))
 	if err != nil {
 		return requiresReport{}, err
+	}
+	set, problems, err := loadContracts(root)
+	if err != nil {
+		return requiresReport{}, err
+	}
+	empty := requiresReport{Version: 1, Requires: []requirement{},
+		App: requiresApp{Roles: []requiresRole{}, Permissions: []requiresPermission{}}}
+	if len(surfaces.Findings) > 0 {
+		empty.Findings = surfaces.Findings
+		return empty, nil
+	}
+	if len(problems) > 0 {
+		// Without the contracts nothing is known to be declared: listing requirements would say all is to do.
+		empty.Findings = contractFindings(problems)
+		return empty, nil
 	}
 	l, err := appfile.Load(root, contract.DeclaredPermissions(set))
 	if err != nil {
 		return requiresReport{}, err
 	}
-	surfaces, err := require(filepath.Join(root, "frontend"))
-	if err != nil {
-		return requiresReport{}, err
-	}
-	report := requiresReport{Version: 1, Findings: surfaces.Findings, Requires: surfaces.Requires, App: appOf(l.File, set)}
-	if report.Findings == nil {
-		report.Findings = []appfile.Finding{}
-	}
+	report := requiresReport{Version: 1, Findings: []appfile.Finding{}, Requires: surfaces.Requires, App: appOf(l.File, set)}
 	if report.Requires == nil {
 		report.Requires = []requirement{}
 	}

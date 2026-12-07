@@ -11,7 +11,8 @@ All notable changes to this project are documented in this file. The format foll
 - `go tool roux check` reports contracts that don't load as findings, `contractInvalid`, each in its contract file
   with the message `go tool roux generate` prints, in place of an error on stderr; `--json` has them as data. In an
   app with a front end, two features with a type of one name is one of them. Nothing else is checked until they are
-  fixed.
+  fixed. `go tool roux requires` reports them the same way once the surfaces are right (a surface's own problems
+  still come first), and lists no requirements.
 
 ## [0.20.1] - 2026-12-06
 

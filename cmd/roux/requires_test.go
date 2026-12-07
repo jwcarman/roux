@@ -193,3 +193,44 @@ func TestOwedNamesOnlyTheSortsWhenEveryFieldIsSupplied(t *testing.T) {
 		t.Errorf("owed = %q", got)
 	}
 }
+
+// brokenLabels is the labels module with a query naming a permission nobody declares.
+func brokenLabels(t *testing.T) string {
+	t.Helper()
+	root := labelsModule(t)
+	write(t, root, "internal/labels/labels.contract.json", `{
+  "permissions": {"labels.read": "See labels"},
+  "types": {"LabelRow": {"id": "id", "name": "text"}},
+  "queries": {"labels": {"permission": "labels.nope", "row": "LabelRow", "sorts": ["NAME"], "defaultSort": "NAME"}}
+}`)
+	return root
+}
+
+func TestRequiresReportsContractsThatDontLoadOnceTheSurfacesAreRight(t *testing.T) {
+	root := brokenLabels(t)
+	message := `labels: permission "labels.nope" is not declared: add it under "permissions" in its feature's contract`
+	code, out := required(t, root, labelsRequire)
+	if code != 1 || out != "contracts are wrong:\n  internal/labels/labels.contract.json: "+message+"\n" {
+		t.Errorf("exit %d: %q", code, out)
+	}
+	code, out = required(t, root, labelsRequire, "--json")
+	var report requiresJSON
+	if err := json.Unmarshal([]byte(out), &report); err != nil || code != 1 {
+		t.Fatalf("exit %d, %v: %s", code, err, out)
+	}
+	want := []appfile.Finding{{File: "internal/labels/labels.contract.json", Code: "contractInvalid", Message: message}}
+	if report.Version != 1 || !reflect.DeepEqual(report.Findings, want) || report.Requires == nil || len(report.Requires) != 0 ||
+		report.App.Roles == nil || report.App.Permissions == nil {
+		t.Errorf("report = %+v", report)
+	}
+}
+
+func TestRequiresReportsASurfacesOwnProblemsBeforeTheContracts(t *testing.T) {
+	finding := func(string) (surfaceRequires, error) {
+		return surfaceRequires{Findings: []appfile.Finding{noteFinding}}, nil
+	}
+	code, out := required(t, brokenLabels(t), finding)
+	if code != 1 || out != "surfaces are wrong:\n  "+noteFinding.String()+"\n" {
+		t.Errorf("exit %d: %q", code, out)
+	}
+}

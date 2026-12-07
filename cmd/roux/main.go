@@ -245,18 +245,13 @@ func checkReport(dir string, surfaces SurfaceChecker) (appfile.Report, error) {
 	if err != nil {
 		return appfile.Report{}, err
 	}
-	set, err := contract.Load(root)
-	if info, statErr := os.Stat(filepath.Join(root, "frontend", "src")); err == nil && statErr == nil && info.IsDir() {
-		// The front end's contract has one namespace: only an app with a front end has that problem.
-		_, err = contract.TypeScriptFile(set)
-	}
-	var problems contract.Problems
-	if errors.As(err, &problems) {
-		return appfile.Report{Version: 2, Findings: contractFindings(problems), Roles: []appfile.ReportRole{},
-			Permissions: []appfile.ReportPermission{}, Pages: []appfile.ReportPage{}, Sidebar: []appfile.NavEntry{}}, nil
-	}
+	set, problems, err := loadContracts(root)
 	if err != nil {
 		return appfile.Report{}, err
+	}
+	if len(problems) > 0 {
+		return appfile.Report{Version: 2, Findings: contractFindings(problems), Roles: []appfile.ReportRole{},
+			Permissions: []appfile.ReportPermission{}, Pages: []appfile.ReportPage{}, Sidebar: []appfile.NavEntry{}}, nil
 	}
 	l, err := appfile.Load(root, contract.DeclaredPermissions(set))
 	if err != nil {
@@ -269,6 +264,21 @@ func checkReport(dir string, surfaces SurfaceChecker) (appfile.Report, error) {
 	}
 	report.Findings = append(report.Findings, more...)
 	return report, nil
+}
+
+// loadContracts is the contracts under root, or what is wrong with them: whatever stops them loading
+// and, in an app with a front end, two features with a type of one name (the front end's contract has
+// one namespace). err is anything else (a file that can't be read).
+func loadContracts(root string) (contract.Set, contract.Problems, error) {
+	set, err := contract.Load(root)
+	if info, statErr := os.Stat(filepath.Join(root, "frontend", "src")); err == nil && statErr == nil && info.IsDir() {
+		_, err = contract.TypeScriptFile(set)
+	}
+	var problems contract.Problems
+	if errors.As(err, &problems) {
+		return contract.Set{}, problems, nil
+	}
+	return set, nil, err
 }
 
 // contractInvalid is the code of a finding in a contract file: the contracts don't load, or can't

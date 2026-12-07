@@ -92,7 +92,8 @@ contract must supply. One flow:
 
 1. Draw the surface, every top-level path named in `data`. Run `go tool roux requires` until it
    exits 0: exit 1 lists the surface's own problems (the ones `go tool roux check` prints), never
-   the contracts'.
+   a missing query or command. With the surfaces right, contracts that don't load are
+   `contractInvalid` findings, as `go tool roux check` gives them, and nothing is listed.
 2. Write the contract from its list, plus what the business needs that no page shows. `--json` gives
    the same, plus each name's declaration as written (`declared`), the fields it lacks (`missing`),
    and app.json's roles and every permission with its file (`app`).

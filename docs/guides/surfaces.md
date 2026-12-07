@@ -389,7 +389,8 @@ A surface drawn before its contract exists says what the contract must supply. T
 1. The designer draws the surfaces, each naming its paths in `data`, and runs
    `go tool roux requires` until it exits 0. Exit 1 lists the surfaces' own problems (the ones
    `go tool roux check` prints for a surface), never a missing query or command: those are the
-   contract's.
+   contract's. With the surfaces right, contracts that don't load are `contractInvalid` findings,
+   as `go tool roux check` gives them, and nothing is listed.
 2. The architect writes or extends the contracts from its list, plus what the business needs that no
    page shows.
 3. `go tool roux generate`, then `go tool roux check` until clean. A contract finding goes back to
