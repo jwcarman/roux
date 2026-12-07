@@ -172,7 +172,11 @@ func checkSurfaces(frontend string) ([]appfile.Finding, error) {
 		Findings []appfile.Finding `json:"findings"`
 	}
 	if err := json.Unmarshal(stdout.Bytes(), &report); err != nil {
-		return nil, fmt.Errorf("frontend's roux-surface-types --json did not report (%v): %s%s", runErr, stdout.String(), stderr.String())
+		// An older roux-web (or no node) prints no report: a finding, so app.json's still print.
+		said := strings.TrimSpace(stdout.String() + stderr.String())
+		return []appfile.Finding{{File: "frontend", Code: "surfaceCheckFailed",
+			Message: fmt.Sprintf("frontend's roux-surface-types did not report on the surfaces (%v: %s): "+
+				"install the roux-web that matches this roux (npm ci in frontend), then go tool roux check again", runErr, said)}}, nil
 	}
 	for i := range report.Findings {
 		report.Findings[i].File = filepath.ToSlash(filepath.Join("frontend", report.Findings[i].File))

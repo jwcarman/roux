@@ -21,7 +21,7 @@ All notable changes to this project are documented in this file. The format foll
   no build, binding, handler or database: a path no source fills, a field the contract's answer lacks or holds as
   another type, a query or command no contract declares, a prop the catalog refuses, a rule list it can't read. It
   runs the front end's `roux-surface-types --json` and folds its findings into its own report. Stale generated files
-  are one finding naming `go tool roux generate`; a front end without roux-web installed is one naming `npm ci`.
+  are one finding naming `go tool roux generate`; a front end without roux-web installed, or with one too old to report, is one naming `npm ci`.
 - `roux-surface-types --json` checks every surface without writing or comparing generated files, and prints every
   problem as data: `{"version": 1, "findings": [{"file", "code", "component", "prop", "path", "message"}]}`. A
   surface reports all its problems at once.

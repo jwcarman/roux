@@ -73,6 +73,42 @@ describe("a surface's data against its contracts", () => {
     expect(read(["nickname"])).toEqual(["missingField"]);
   });
 
+  it("says what kind a field holds where the surface reads a field of it, as if it were an object", () => {
+    expect(reading("title", object({ first: { type: "string" } }))).toEqual([
+      "jobs's data \"job\" holds the job query's answer, which holds text at /job/title, but the surface reads an " +
+        "object there: bind a field of that type, or show it with a component that takes text.",
+    ]);
+    expect(reading("crew", object({ name: { type: "string" } }))[0]).toContain("which holds a list at /job/crew");
+    expect(reading("detail", object({ name: { type: "string" } }))).toEqual([]);
+  });
+
+  it("names the component that binds the path, and its prop when it binds the path itself", () => {
+    const surface: SurfaceJson = {
+      id: "jobs",
+      data: { job: { query: "job" } },
+      components: [
+        { id: "whole", component: "Card", value: { "@path": "/job" } },
+        { id: "site", component: "Card", value: { "@path": "/job/site" } },
+        { id: "title", component: "Text", text: { "@path": "/job/title" } },
+      ],
+    };
+    const read = object({
+      job: object({ title: { type: "number" }, site: object({ zip: { type: "string" } }), nickname: {} }),
+    });
+    expect(
+      checkContracts(surface, read, CONTRACTS).map(({ code, component, prop, path }) => ({
+        code,
+        component,
+        prop,
+        path,
+      })),
+    ).toEqual([
+      { code: "wrongType", component: "title", prop: "text", path: "/job/title" },
+      { code: "missingField", component: "site", prop: undefined, path: "/job/site/zip" },
+      { code: "missingField", component: "whole", prop: undefined, path: "/job/nickname" },
+    ]);
+  });
+
   it("lets text read a date, and a kind the schema doesn't say read anything", () => {
     expect(reading("due", { type: "string" })).toEqual([]);
     expect(reading("detail", { type: "string" })).toEqual([]);

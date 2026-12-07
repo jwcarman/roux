@@ -388,7 +388,7 @@ func TestCheckSurfacesWithoutRouxWebSaysToInstallIt(t *testing.T) {
 	}
 }
 
-func TestCheckSurfacesRefusesOutputThatIsNotAReport(t *testing.T) {
+func TestCheckSurfacesSaysToInstallAMatchingRouxWebWhenItDoesNotReport(t *testing.T) {
 	frontend := t.TempDir()
 	bin := filepath.Join(frontend, "node_modules", ".bin")
 	if err := os.MkdirAll(bin, 0o750); err != nil {
@@ -397,8 +397,12 @@ func TestCheckSurfacesRefusesOutputThatIsNotAReport(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(bin, "roux-surface-types"), []byte("#!/bin/sh\necho boom >&2\nexit 1\n"), 0o700); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := checkSurfaces(frontend); err == nil || !strings.Contains(err.Error(), "boom") {
-		t.Errorf("err = %v", err)
+	findings, err := checkSurfaces(frontend)
+	want := appfile.Finding{File: "frontend", Code: "surfaceCheckFailed",
+		Message: "frontend's roux-surface-types did not report on the surfaces (exit status 1: boom): " +
+			"install the roux-web that matches this roux (npm ci in frontend), then go tool roux check again"}
+	if err != nil || len(findings) != 1 || findings[0] != want {
+		t.Errorf("findings = %+v, err = %v", findings, err)
 	}
 }
 

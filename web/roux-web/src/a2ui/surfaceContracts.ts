@@ -2,7 +2,7 @@
 // contracts fill exists there, with a type the surface can read. A query's answer is checked field by field and types
 // the key; args, a form and a draft are checked by name only (their values are the page's, typed by the surface).
 import type { JsonSchema } from "@jwcarman/a2ui-surface-schema";
-import { queryOf, sourceOf, type ContractSchemas, type DataSource } from "./surfaceData";
+import { boundPaths, queryOf, sourceOf, type BoundPath, type ContractSchemas, type DataSource } from "./surfaceData";
 import type { SurfaceProblem } from "./surfaceProblem";
 import type { SurfaceJson } from "./surfaceTypes";
 
@@ -118,7 +118,17 @@ export function checkContracts(surface: SurfaceJson, data: JsonSchema, contracts
     const where = `${surface.id}'s data "${key}" holds ${contracted.what}`;
     compare(schema, contracted.schema, `/${key}`, { where, contracted, problems });
   }
-  return problems;
+  const bound = boundPaths(surface.components);
+  return problems.map((problem) => ({ ...problem, ...binderOf(problem.path as string, bound) }));
+}
+
+/** The component that binds a path or the innermost path around it, and its prop when it binds the path itself. */
+function binderOf(at: string, bound: readonly BoundPath[]): Pick<SurfaceProblem, "component" | "prop"> {
+  const binder = bound
+    .filter(({ path }) => at === path || at.startsWith(`${path}/`))
+    .sort((a, b) => b.path.length - a.path.length)[0];
+  if (binder === undefined) return {};
+  return binder.path === at ? { component: binder.component, prop: binder.prop } : { component: binder.component };
 }
 
 type Comparing = { where: string; contracted: Contracted; problems: SurfaceProblem[] };
@@ -128,9 +138,8 @@ function compare(read: JsonSchema, heldMaybeNull: JsonSchema, at: string, c: Com
   const held = present(heldMaybeNull);
   const fields = read.properties as Record<string, JsonSchema> | undefined;
   const heldFields = held.properties as Record<string, JsonSchema> | undefined;
-  if (fields !== undefined) {
-    // A field of any value (a JSON detail) holds whatever the surface reads.
-    if (heldFields !== undefined) compareFields(read, fields, held, heldFields, at, c);
+  if (fields !== undefined && heldFields !== undefined) {
+    compareFields(read, fields, held, heldFields, at, c);
     return;
   }
   if (read.items !== undefined && held.items !== undefined) {

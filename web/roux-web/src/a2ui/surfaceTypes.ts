@@ -193,6 +193,7 @@ function schemaProblems(surface: SurfaceJson, problems: readonly Problem[]): Sur
   const ifs = bareIfPaths(surface);
   return problems.map((problem) => ({
     code: problem.code,
+    component: problem.component,
     path: problem.path,
     message: `${problem.code}: ${problem.message}${hintFor(problem, ifs)}`,
   }));

@@ -1312,6 +1312,18 @@ describe("surfaceTypes", () => {
     );
   });
 
+  it("aProblemSurfaceSchemaFindsOnAComponentNamesTheComponent", () => {
+    let refusal: SurfaceRefusal | undefined;
+    try {
+      types(column("root", ["s"]), { id: "s", component: "Stat", label: "N", value: at("/n"), bogus: "x" });
+    } catch (error) {
+      refusal = error as SurfaceRefusal;
+    }
+    expect(refusal?.problems.map(({ code, component }) => ({ code, component }))).toEqual([
+      { code: "undeclaredProp", component: "s" },
+    ]);
+  });
+
   it("everyProblemSurfaceSchemaFindsIsNamedOnItsOwnLine", () => {
     const clash = (id: string, component: string, path: string) => ({ id, component, label: id, value: at(path) });
     expect(() =>
@@ -1589,6 +1601,7 @@ describe("a surface's data from its contract", () => {
     expect(problemsOf(itemsWith({ ...table, columns }))).toEqual([
       {
         code: "missingField",
+        component: "table",
         path: "/items/data/*/nickname",
         message:
           'items\'s data "items" holds the items query\'s answer, which has no "nickname" at /items/data/*: ' +
@@ -1606,6 +1619,8 @@ describe("a surface's data from its contract", () => {
     expect(problemsOf(s)).toEqual([
       {
         code: "wrongType",
+        component: "t",
+        prop: "text",
         path: "/item/done",
         message:
           "item's data \"item\" holds the item query's answer, which holds a yes-or-no at /item/done, but the " +
@@ -1633,6 +1648,8 @@ describe("a surface's data from its contract", () => {
     expect(problemsOf(itemsWith(nope))).toEqual([
       {
         code: "missingField",
+        component: "nope",
+        prop: "value",
         path: "/itemsArgs/nope",
         message:
           'items\'s data "itemsArgs" holds the items query\'s args, which has no "nope" at /itemsArgs: it has ' +
@@ -1646,6 +1663,8 @@ describe("a surface's data from its contract", () => {
     expect(problemsOf(itemsWith(nope))).toEqual([
       {
         code: "missingField",
+        component: "nope",
+        prop: "value",
         path: "/draft/nope",
         message:
           'items\'s data "draft" holds the addItem command\'s input, which has no "nope" at /draft: it has ' +
