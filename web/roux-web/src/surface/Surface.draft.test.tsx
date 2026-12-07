@@ -11,7 +11,7 @@ import { renderWithProviders } from "../testing/render";
 import { server } from "../testing/server";
 import { surfaces, type Binding } from "./bind";
 import { Surface } from "./Surface";
-import { contract, type Commands, type Item, type Queries } from "./testdata/items.contract";
+import { contract, type Commands, type Item, type Queries, type Shaped } from "./testdata/items.contract";
 
 const at = (path: string) => ({ "@path": path });
 
@@ -81,7 +81,7 @@ const bind: ReturnType<typeof surfaces<Queries, Commands>>["bind"] = (spec) =>
   surfaces<Queries, Commands>(contract).bind(spec);
 
 function itemBinding(onSuccess: "reset" | "none" = "none"): Binding {
-  return bind<ItemData, ItemEvents>(({ d, query, draft, command }) => ({
+  return bind<Shaped<ItemData, ItemEvents>>(({ d, query, draft, command }) => ({
     data: {
       item: query("item", { id: "i1" }),
       itemDraft: draft(query("item", { id: "i1" })),
@@ -273,14 +273,14 @@ describe("a draft of a record", () => {
 
   it("refusesASubmitThatReadsWhatALocalDraftNeverHolds", () => {
     vi.spyOn(console, "error").mockImplementation(() => undefined);
-    const binding = bind<ItemData, ItemEvents>(({ query, local, command }) => ({
+    const binding = bind<Shaped<ItemData, ItemEvents>>(({ query, local, command }) => ({
       data: {
         item: query("item", { id: "i1" }),
         itemDraft: local({ title: "", notes: "", price: { minorUnits: 0, currency: "USD" }, done: false, version: 0 }),
       },
       events: { editItem: command("editItem", (edit) => ({ ...edit, id: "i1" })) },
     }));
-    const noVersion = bind<ItemData, ItemEvents>(({ query, local, command }) => ({
+    const noVersion = bind<Shaped<ItemData, ItemEvents>>(({ query, local, command }) => ({
       data: {
         item: query("item", { id: "i1" }),
         itemDraft: local({

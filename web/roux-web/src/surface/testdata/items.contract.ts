@@ -104,3 +104,6 @@ export const contract = {
     editItem: { emits: ["ItemEdited"], input: commandSchemas.editItem },
   },
 } as const;
+
+/** A surface as a test writes its types by hand: its data and events, with no sources (any source may fill a path). */
+export type Shaped<D, E> = { data: D; events: E; sources: Record<never, never> };

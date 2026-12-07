@@ -14,7 +14,7 @@ import { server } from "../testing/server";
 import { surfaces, type Ref } from "./bind";
 import { Surface } from "./Surface";
 import type { Pagination } from "./values";
-import { contract, type Commands, type Queries } from "./testdata/items.contract";
+import { contract, type Commands, type Queries, type Shaped } from "./testdata/items.contract";
 
 const at = (path: string) => ({ "@path": path });
 
@@ -60,7 +60,7 @@ type Args = (d: Ref<WeekData>) => { from?: Ref<string>; to?: Ref<string> };
 const reads: Args = (d) => ({ from: d.itemsArgs.from, to: d.itemsArgs.to });
 
 const binding = (args: Args = reads, rows: "query" | "local" = "query") =>
-  surfaces<Queries, Commands>(contract).bind<WeekData, WeekEvents>(({ d, query, local, command }) => ({
+  surfaces<Queries, Commands>(contract).bind<Shaped<WeekData, WeekEvents>>(({ d, query, local, command }) => ({
     data: {
       items: rows === "query" ? query("items", args(d)) : local({ data: [], pagination: pageOf([], {}).pagination }),
       itemsArgs: local({ from: "", to: "" }),
@@ -189,7 +189,7 @@ describe("a Calendar on a surface", () => {
 });
 
 const urlBinding = () =>
-  surfaces<Queries, Commands>(contract).bind<WeekData, WeekEvents>(({ d, query, local, url, none }) => ({
+  surfaces<Queries, Commands>(contract).bind<Shaped<WeekData, WeekEvents>>(({ d, query, local, url, none }) => ({
     data: {
       items: query("items", { from: d.itemsArgs.from, to: d.itemsArgs.to }),
       itemsArgs: local({ from: "", to: "" }),
@@ -336,19 +336,19 @@ describe("a Calendar beside other queries", () => {
       data: {},
       components: [...week().components, { id: "open", component: "Text", text: at("/counts/open") }],
     };
-    const bound = surfaces<Queries, Commands>(contract).bind<WeekData & { counts: { open: number } }, WeekEvents>(
-      ({ d, query, local, none }) => ({
-        data: {
-          counts: query("counts"),
-          items: query("items", { from: d.itemsArgs.from, to: d.itemsArgs.to }),
-          itemsArgs: local({ from: "", to: "" }),
-          week: local(""),
-          view: local("week"),
-          layout: local("stacked"),
-        },
-        events: { addItem: none() },
-      }),
-    );
+    const bound = surfaces<Queries, Commands>(contract).bind<
+      Shaped<WeekData & { counts: { open: number } }, WeekEvents>
+    >(({ d, query, local, none }) => ({
+      data: {
+        counts: query("counts"),
+        items: query("items", { from: d.itemsArgs.from, to: d.itemsArgs.to }),
+        itemsArgs: local({ from: "", to: "" }),
+        week: local(""),
+        view: local("week"),
+        layout: local("stacked"),
+      },
+      events: { addItem: none() },
+    }));
     renderInRouter(<Surface surface={surface} binding={bound} />);
     expect(await screen.findByText("Standup")).toBeInTheDocument();
     expect(asked.map(range)).toEqual([["2026-06-14", "2026-06-20", "100"]]);
@@ -380,7 +380,7 @@ describe("a URL's values, as text", () => {
     ],
   };
   const bound = () =>
-    surfaces<Queries, Commands>(contract).bind<ChoiceData, Record<string, never>>(({ url }) => ({
+    surfaces<Queries, Commands>(contract).bind<Shaped<ChoiceData, Record<string, never>>>(({ url }) => ({
       data: { n: url("n", "1"), flag: url("flag", "false"), shape: url("shape", "round") },
       events: {},
     }));

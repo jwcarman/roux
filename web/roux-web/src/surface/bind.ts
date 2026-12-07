@@ -91,12 +91,16 @@ type ArgsOf<Q, N extends keyof Q> = Q[N] extends { kind: infer K; args: infer A 
     : { [Arg in keyof A]?: ArgValue<A[Arg]> }
   : never;
 
-/** A path filled from a query; `R` is what the query answers, so it must have what the surface shows. */
-export type QuerySource<R> = { query: string; args: Record<string, unknown>; readonly [ANSWER]?: R };
+/** A path filled from the query `N`; `R` is what the query answers, so it must have what the surface shows. */
+export type QuerySource<R, N extends string = string> = {
+  query: N;
+  args: Record<string, unknown>;
+  readonly [ANSWER]?: R;
+};
 /** A path the surface keeps itself, starting at `value`. */
 export type LocalSource<V> = { value: V };
-/** A path kept in the URL's search parameter `url`, starting at `value` when the URL has none. */
-export type UrlSource<V> = { url: string; value: V };
+/** A path kept in the URL's search parameter `url` (`P`), starting at `value` when the URL has none. */
+export type UrlSource<V, P extends string = string> = { url: P; value: V };
 declare const RECORD: unique symbol;
 /** A path the surface keeps as a copy of the record `draft` (a query's answer, an `R`), for a Form that edits it. */
 export type DraftSource<R> = { draft: QuerySource<unknown>; readonly [RECORD]?: R };
@@ -156,7 +160,7 @@ export type Tools<D, Q, C> = {
   /** The surface's data, as typed paths. */
   d: Ref<D>;
   /** Fills a path from the query `name`; an arg read from a path refetches when that path changes. */
-  query: <N extends keyof Q & string>(name: N, args?: ArgsOf<Q, N>) => QuerySource<Answer<Q, N>>;
+  query: <N extends keyof Q & string>(name: N, args?: ArgsOf<Q, N>) => QuerySource<Answer<Q, N>, N>;
   /** A path the surface keeps itself, starting at `initial`. */
   local: <V>(initial: V) => LocalSource<V>;
   /**
@@ -172,7 +176,7 @@ export type Tools<D, Q, C> = {
    * or `initial` when the URL has none; a change goes into the URL (a new history entry, so Back undoes it), and Back
    * or a link changes it. At `initial` it is left out of the URL. Text only: the URL holds text.
    */
-  url: <V extends string>(param: string, initial: V) => UrlSource<V>;
+  url: <V extends string, P extends string>(param: P, initial: V) => UrlSource<V, P>;
   /**
    * The page's route param `name` (`estimateId` on `/estimates/$estimateId`), as a query's arg: the query refetches
    * when the route's param changes. A surface whose route has no such param refuses to start, naming it.
@@ -197,10 +201,30 @@ export type Tools<D, Q, C> = {
   none: () => Unbound;
 };
 
-/** A surface's binding: a source for every top-level path of `D`, a command, navigate or none() for every event of `E`. */
-export type BindingSpec<D, E> = {
-  data: { [K in keyof D]-?: QuerySource<D[K]> | LocalSource<D[K]> | UrlSource<D[K] & string> | DraftOf<D[K]> };
-  events: { [K in keyof E]-?: CommandBinding<E[K]> | NavigateBinding | Unbound };
+/**
+ * A surface's types, as its generated `.surface.gen.ts` writes them (`ItemsSurface`): its data by top-level path, its
+ * events' contexts, and what fills each path, from the surface's data block.
+ */
+export type SurfaceTypes = { data: object; events: object; sources: object };
+
+/**
+ * The source the surface's data block names for a path holding `V`: its query, its URL parameter, a draft, or a value
+ * kept on the page (a form, a query's args, page state). A path the data block doesn't name takes any source.
+ */
+type SourceFor<S, K, V> = K extends keyof S
+  ? S[K] extends { query: infer N extends string }
+    ? QuerySource<V, N>
+    : S[K] extends { url: infer P extends string }
+      ? UrlSource<V & string, P>
+      : S[K] extends { draft: string }
+        ? DraftOf<V>
+        : LocalSource<V>
+  : QuerySource<V> | LocalSource<V> | UrlSource<V & string> | DraftOf<V>;
+
+/** A surface's binding: each top-level path from its source, a command, navigate or none() for every event. */
+export type BindingSpec<S extends SurfaceTypes> = {
+  data: { [K in keyof S["data"]]-?: SourceFor<S["sources"], K, S["data"][K]> };
+  events: { [K in keyof S["events"]]-?: CommandBinding<S["events"][K]> | NavigateBinding | Unbound };
 };
 
 // ---- What the runtime interprets ----
@@ -261,9 +285,12 @@ function portOf(path: string, source: QuerySource<unknown>): Port {
   return { path, query: source.query, args: Object.fromEntries(args) as Record<string, Arg> };
 }
 
-function bindWith<D, E, Q, C>(contract: ContractEvents, spec: (tools: Tools<D, Q, C>) => BindingSpec<D, E>): Binding {
-  const tools: Tools<D, Q, C> = {
-    d: ref<D>(""),
+function bindWith<S extends SurfaceTypes, Q, C>(
+  contract: ContractEvents,
+  spec: (tools: Tools<S["data"], Q, C>) => BindingSpec<S>,
+): Binding {
+  const tools: Tools<S["data"], Q, C> = {
+    d: ref<S["data"]>(""),
     query: (name, args) => ({ query: name, args: { ...args } }),
     local: (value) => ({ value }),
     draft: (record) => ({ draft: record }),
@@ -316,11 +343,12 @@ function bindWith<D, E, Q, C>(contract: ContractEvents, spec: (tools: Tools<D, Q
 
 /**
  * The binder for the app's surfaces: `const { bind } = surfaces<Queries, Commands>(contract)`, once, with the app's
- * generated contract. `bind<ItemsSurfaceData, ItemsSurfaceEvents>(({ d, query, local, draft, command, navigate, none }) => ({ data,
- * events }))` binds one surface.
+ * generated contract. `bind<ItemsSurface>(({ d, query, local, draft, command, navigate, none }) => ({ data, events }))`
+ * binds one surface, `ItemsSurface` from its generated `.surface.gen.ts`: a path filled from a query other than the
+ * one its data block names, or kept where it names a query, does not compile.
  */
 export function surfaces<Q extends { [N in keyof Q]: QueryContract }, C extends { [N in keyof C]: CommandContract }>(
   contract: ContractEvents,
-): { bind: <D, E>(spec: (tools: Tools<D, Q, C>) => BindingSpec<D, E>) => Binding } {
+): { bind: <S extends SurfaceTypes>(spec: (tools: Tools<S["data"], Q, C>) => BindingSpec<S>) => Binding } {
   return { bind: (spec) => bindWith(contract, spec) };
 }

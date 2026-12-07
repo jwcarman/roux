@@ -26,6 +26,7 @@ import {
   type Commands,
   type ItemRow,
   type Queries,
+  type Shaped,
 } from "./testdata/items.contract";
 
 const at = (path: string) => ({ "@path": path });
@@ -134,7 +135,7 @@ const cards: SurfaceJson = {
 };
 
 function itemsBinding(options: { draft?: { title: string; day: string }; confirm?: ConfirmOptions } = {}): Binding {
-  return bind<ItemsData, ItemsEvents>(({ d, query, local, command, none }) => ({
+  return bind<Shaped<ItemsData, ItemsEvents>>(({ d, query, local, command, none }) => ({
     data: {
       counts: query("counts"),
       items: query("items", {
@@ -282,7 +283,7 @@ describe("Surface", () => {
 
   it("aWrittenPageIndexStaysWhenAFilterChanges", async () => {
     const asked = answerQueries();
-    const binding = bind<ItemsData, ItemsEvents>(({ d, query, local, command, none }) => ({
+    const binding = bind<Shaped<ItemsData, ItemsEvents>>(({ d, query, local, command, none }) => ({
       data: {
         counts: query("counts"),
         items: query("items", { status: d.itemsArgs.status, pageIndex: 1, pageSize: 2 }),
@@ -533,7 +534,7 @@ describe("Surface", () => {
       ...contract,
       queries: { ...contract.queries, counts: { kind: "lookup", dependsOn: ["SomethingElse"] } as const },
     };
-    const binding = surfaces<Queries, Commands>(refetching).bind<ItemsData, ItemsEvents>(
+    const binding = surfaces<Queries, Commands>(refetching).bind<Shaped<ItemsData, ItemsEvents>>(
       ({ d, query, local, command, none }) => ({
         data: {
           counts: query("counts"),
@@ -640,7 +641,7 @@ describe("Surface", () => {
         return HttpResponse.json({ result: {}, events: [] });
       }),
     );
-    const throwing = bind<ItemsData, ItemsEvents>(({ local, query, d, command, none }) => ({
+    const throwing = bind<Shaped<ItemsData, ItemsEvents>>(({ local, query, d, command, none }) => ({
       data: {
         counts: query("counts"),
         items: query("items", {
@@ -748,7 +749,7 @@ describe("Surface", () => {
         addItem: { ...contract.commands.addItem, input: commandSchemas.addItem.extend({ notes: z.string() }) },
       },
     };
-    const binding = surfaces<Queries, Commands>(plainNotes).bind<ItemsData, ItemsEvents>(
+    const binding = surfaces<Queries, Commands>(plainNotes).bind<Shaped<ItemsData, ItemsEvents>>(
       ({ d, query, local, command, none }) => ({
         data: {
           counts: query("counts"),
@@ -838,7 +839,7 @@ describe("Surface", () => {
       ),
     );
     // No reset after the save: the draft stays, and only the success clears the message.
-    const binding = bind<ItemsData, ItemsEvents>(({ d, query, local, command, none }) => ({
+    const binding = bind<Shaped<ItemsData, ItemsEvents>>(({ d, query, local, command, none }) => ({
       data: {
         counts: query("counts"),
         items: query("items", { ...paged(d), pageSize: 2 }),
@@ -903,7 +904,7 @@ describe("Surface", () => {
         return invalidFields({ title: "Must not be blank" });
       }),
     );
-    const binding = bind<ItemsData, ItemsEvents>(({ d, query, local, command }) => ({
+    const binding = bind<Shaped<ItemsData, ItemsEvents>>(({ d, query, local, command }) => ({
       data: {
         counts: query("counts"),
         items: query("items", { ...paged(d), pageSize: 2 }),
@@ -999,7 +1000,7 @@ describe("Surface", () => {
   describe("a table's paging", () => {
     // A table's pager and headers write its paging paths; the query must read them, or Next page does nothing.
     function tableBinding(items: (d: Ref<ItemsData>) => Record<string, unknown>, rowsFromQuery = true): Binding {
-      return bind<ItemsData, ItemsEvents>(({ d, query, local, none }) => ({
+      return bind<Shaped<ItemsData, ItemsEvents>>(({ d, query, local, none }) => ({
         data: {
           counts: query("counts"),
           items: rowsFromQuery ? query("items", items(d)) : local<ItemsData["items"]>(pageOf([], { pageSize: 2 })),
@@ -1089,7 +1090,7 @@ describe("Surface", () => {
 
   describe("route params", () => {
     // The items query's status read from the page's $memberId: "open" at /members/open.
-    const byParam = bind<ItemsData, ItemsEvents>(({ d, query, local, none, param }) => ({
+    const byParam = bind<Shaped<ItemsData, ItemsEvents>>(({ d, query, local, none, param }) => ({
       data: {
         counts: query("counts"),
         items: query("items", { ...paged(d), pageSize: 2, status: param("memberId") }),
@@ -1116,7 +1117,7 @@ describe("Surface", () => {
     });
 
     function buildingFromRoute(param: string) {
-      return bind<ItemsData, ItemsEvents>(({ d, query, local, command, none }) => ({
+      return bind<Shaped<ItemsData, ItemsEvents>>(({ d, query, local, command, none }) => ({
         data: {
           counts: query("counts"),
           items: query("items", { ...paged(d), pageSize: 2 }),
@@ -1191,7 +1192,7 @@ describe("Surface", () => {
 
   describe("navigation", () => {
     function navigatingBinding(onSuccess: "navigate" | "stay"): Binding {
-      return bind<ItemsData, ItemsEvents>(({ d, query, local, command, navigate }) => ({
+      return bind<Shaped<ItemsData, ItemsEvents>>(({ d, query, local, command, navigate }) => ({
         data: {
           counts: query("counts"),
           items: query("items", { ...paged(d), pageSize: 2 }),
@@ -1244,7 +1245,7 @@ describe("Surface", () => {
     it("aCommandsSuccessGoesToAPageMadeFromItsResult", async () => {
       answerQueries();
       server.use(http.post("/api/commands/addItem", () => HttpResponse.json({ result: { id: "m-9" }, events: [] })));
-      const toTheNew = bind<ItemsData, ItemsEvents>(({ d, query, local, command, none }) => ({
+      const toTheNew = bind<Shaped<ItemsData, ItemsEvents>>(({ d, query, local, command, none }) => ({
         data: {
           counts: query("counts"),
           items: query("items", { ...paged(d), pageSize: 2 }),
@@ -1301,7 +1302,7 @@ describe("Surface", () => {
 
   it("aQueryWithoutAPageIndexRefetchesWhenAFilterChanges", async () => {
     const asked = answerQueries();
-    const binding = bind<ItemsData, ItemsEvents>(({ d, query, local, none }) => ({
+    const binding = bind<Shaped<ItemsData, ItemsEvents>>(({ d, query, local, none }) => ({
       data: {
         counts: query("counts"),
         items: query("items", { status: d.itemsArgs.status, pageSize: 2 }),

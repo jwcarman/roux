@@ -15,6 +15,7 @@ import { renderWithProviders } from "../testing/render";
 import { server } from "../testing/server";
 import { surfaces, type Binding } from "./bind";
 import { Surface } from "./Surface";
+import type { Shaped } from "./testdata/items.contract";
 
 const at = (path: string) => ({ "@path": path });
 
@@ -63,7 +64,7 @@ function contactSurface(inDialog: boolean): SurfaceJson {
 }
 
 function binding(draft: Partial<Contact> = {}): Binding {
-  return surfaces<Record<string, never>, Commands>(contract).bind<Data, Events>(({ local, command }) => ({
+  return surfaces<Record<string, never>, Commands>(contract).bind<Shaped<Data, Events>>(({ local, command }) => ({
     data: {
       draft: local({ email: "", phone: "", deposit: null, at: "2026-11-30T14:30:00.000Z", ...draft }),
     },
