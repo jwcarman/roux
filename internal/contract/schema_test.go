@@ -77,17 +77,22 @@ func TestSchemaFileTypesAQueryAndALookup(t *testing.T) {
 	if !reflect.DeepEqual(at(t, things, "args", "properties", "size", "enum"), []any{"small", "large"}) {
 		t.Errorf("args = %v", at(t, things, "args"))
 	}
+	if at(t, things, "args", "required") != nil {
+		t.Errorf("optional args are not required: %v", at(t, things, "args"))
+	}
+}
+
+func TestSchemaFileNamesAQuerysSortsAndWhetherItSearches(t *testing.T) {
+	s := proofSchemas(t)
+	things := at(t, s, "queries", "things")
 	if !reflect.DeepEqual(at(t, things, "sorts"), []any{"NAME"}) || at(t, things, "search") != true {
 		t.Errorf("a query names its sorts and whether it searches: %v", things)
 	}
 	if shared := at(t, s, "queries", "sharedThings"); at(t, shared, "search") != false {
 		t.Errorf("a query that doesn't search says so: %v", shared)
 	}
-	if at(t, thing, "sorts") != nil || at(t, thing, "search") != nil {
+	if thing := at(t, s, "queries", "thing"); at(t, thing, "sorts") != nil || at(t, thing, "search") != nil {
 		t.Errorf("a lookup has no sorts: %v", thing)
-	}
-	if at(t, things, "args", "required") != nil {
-		t.Errorf("optional args are not required: %v", at(t, things, "args"))
 	}
 }
 
