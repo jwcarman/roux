@@ -4,10 +4,10 @@ import type { Money, Pagination } from "@jwcarman/roux-web/surface";
 /** What the items surface shows, by top-level path: each is bound to a query or kept locally. */
 export interface ItemsSurfaceData {
   counts: {
-    open: string | number;
-    overdue: string | number;
     anyOverdue: boolean;
-    today: string | number;
+    open: number;
+    overdue: number;
+    today: number;
   };
   itemsArgs: {
     search: string;
@@ -30,19 +30,20 @@ export interface ItemsSurfaceData {
   };
   assignable: {
     people: {
+      inactive: boolean;
       label: string;
       value: string;
-      description?: string;
     }[];
   };
   items: {
     data: {
-      day: string | null;
+      assigneeNames: string[];
       at: string | null;
-      title: string | null;
-      assigneeNames: string[] | null;
-      status: string | null;
+      day: string;
       id: string;
+      status: "Open" | "Done";
+      title: string;
+      version: number;
     }[];
     pagination: Pagination;
   };
@@ -61,3 +62,16 @@ export interface ItemsSurfaceEvents {
     finishedAt: string;
   };
 }
+
+/** The items surface, for its binding: its data, its events, and what fills each path (its data block). */
+export type ItemsSurface = {
+  data: ItemsSurfaceData;
+  events: ItemsSurfaceEvents;
+  sources: {
+    counts: { query: "itemCounts" };
+    itemsArgs: { argsOf: "items" };
+    draft: { sends: "addItem" };
+    assignable: { query: "assignable" };
+    items: { query: "items" };
+  };
+};

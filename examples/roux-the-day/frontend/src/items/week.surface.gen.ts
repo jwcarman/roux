@@ -6,11 +6,13 @@ export interface WeekSurfaceData {
   whose: string;
   items: {
     data: {
-      day: string | null;
+      assigneeNames: string[];
       at: string | null;
-      title: string | null;
-      status: string | null;
+      day: string;
       id: string;
+      status: "Open" | "Done";
+      title: string;
+      version: number;
     }[];
     pagination: Pagination;
   };
@@ -25,3 +27,17 @@ export interface WeekSurfaceData {
 
 /** What each of the week surface's events carries. */
 export type WeekSurfaceEvents = Record<string, never>;
+
+/** The week surface, for its binding: its data, its events, and what fills each path (its data block). */
+export type WeekSurface = {
+  data: WeekSurfaceData;
+  events: WeekSurfaceEvents;
+  sources: {
+    whose: { url: "whose" };
+    items: { query: "items" };
+    week: { url: "week" };
+    view: { url: "view" };
+    layout: { url: "layout" };
+    itemsArgs: { argsOf: "items" };
+  };
+};

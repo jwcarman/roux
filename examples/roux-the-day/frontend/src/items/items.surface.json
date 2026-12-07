@@ -1,5 +1,22 @@
 {
   "id": "items",
+  "data": {
+    "items": {
+      "query": "items"
+    },
+    "counts": {
+      "query": "itemCounts"
+    },
+    "assignable": {
+      "query": "assignable"
+    },
+    "itemsArgs": {
+      "argsOf": "items"
+    },
+    "draft": {
+      "sends": "addItem"
+    }
+  },
   "components": [
     {
       "id": "root",

@@ -1,5 +1,13 @@
 {
   "id": "item",
+  "data": {
+    "item": {
+      "query": "item"
+    },
+    "itemDraft": {
+      "draft": "item"
+    }
+  },
   "components": [
     { "id": "root", "component": "Column", "children": ["header", "editCard"] },
     {

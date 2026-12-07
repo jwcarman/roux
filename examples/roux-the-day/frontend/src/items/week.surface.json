@@ -1,5 +1,25 @@
 {
   "id": "week",
+  "data": {
+    "items": {
+      "query": "items"
+    },
+    "itemsArgs": {
+      "argsOf": "items"
+    },
+    "week": {
+      "url": "week"
+    },
+    "view": {
+      "url": "view"
+    },
+    "layout": {
+      "url": "layout"
+    },
+    "whose": {
+      "url": "whose"
+    }
+  },
   "components": [
     {
       "id": "root",

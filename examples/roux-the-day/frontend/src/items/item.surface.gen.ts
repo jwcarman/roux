@@ -4,15 +4,26 @@ import type { Money } from "@jwcarman/roux-web/surface";
 /** What the item surface shows, by top-level path: each is bound to a query or kept locally. */
 export interface ItemSurfaceData {
   item: {
-    title: string;
+    assigneeIds: string[];
+    assigneeNames: string[];
+    at: string | null;
     canDelete: boolean;
     canEdit: boolean;
+    cost: Money | null;
+    createdBy: string;
+    day: string;
+    done: boolean;
+    estimate: number | null;
+    finishedAt: string | null;
+    id: string;
+    notes: string;
     people: {
+      inactive: boolean;
       label: string;
       value: string;
-      description?: string;
-      inactive?: boolean;
     }[];
+    title: string;
+    version: number;
   };
   itemDraft: {
     title: string;
@@ -44,3 +55,13 @@ export interface ItemSurfaceEvents {
     version: number;
   };
 }
+
+/** The item surface, for its binding: its data, its events, and what fills each path (its data block). */
+export type ItemSurface = {
+  data: ItemSurfaceData;
+  events: ItemSurfaceEvents;
+  sources: {
+    item: { query: "item" };
+    itemDraft: { draft: "item" };
+  };
+};
