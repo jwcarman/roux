@@ -82,6 +82,29 @@ Upgrade one release at a time, oldest first: each section assumes the one before
 | --- | --- |
 | `frontend/src/routes/_signedIn/-appearance.test.tsx` | The theme in its fixture adds `depth: "flat"`. |
 
+## 0.20.0 to 0.21.0
+
+`go tool roux check` and `go tool roux requires` report contracts that don't load as findings, and
+`check` refuses a table's sort or a search box the query doesn't support (0.20.1).
+
+**The packages.** Raise both, then regenerate (each query's `sorts` and `search` are in
+`contract.gen.json` now):
+
+```bash
+go get github.com/jwcarman/roux@v0.21.0 && go mod tidy
+(cd frontend && npm install @jwcarman/roux-web@0.21.0)
+go tool roux generate
+```
+
+**A tool reading `go tool roux check --json` or `go tool roux requires --json`.** Contracts that don't
+load are findings now, `contractInvalid`, each in its contract file, with the message
+`go tool roux generate` prints; before, the command printed an error on stderr. Nothing else is
+checked until they are fixed.
+
+**Each surface.** `go tool roux check` now refuses a column whose `sort` the query doesn't sort by
+(`unknownSort`) and a search box on a query without `"search": true` (`noSearch`). Fix what it names:
+the query's `sorts` or `"search": true` in its contract, or the surface.
+
 ## 0.19.0 to 0.20.0
 
 Every surface names what fills each top-level path in a `data` block, so a surface is checked

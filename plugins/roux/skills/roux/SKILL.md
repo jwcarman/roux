@@ -90,7 +90,7 @@ in `go.mod` and `@jwcarman/roux-web` in `frontend/package.json`; if older, tell 
 | The task | Read |
 | --- | --- |
 | A new app, modules, environment settings, `main.tsx`, the session and guards, navigation, theme, sign-in | `references/app-setup.md` (~3,300 tokens) |
-| Upgrading the app to a new roux release | `references/upgrading.md` (~5,000 tokens) |
+| Upgrading the app to a new roux release | `references/upgrading.md` (~6,300 tokens) |
 | Adding a primitive to roux's catalog, roux-web's React layer | `references/a2ui-catalog.md` (~3,000 tokens) |
 
 ## Before you finish

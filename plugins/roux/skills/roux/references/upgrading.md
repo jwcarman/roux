@@ -8,6 +8,7 @@ first.
 
 - Rules — one release at a time
 - Steps — packages, template, check
+- 0.20.0 to 0.21.0
 - 0.19.0 to 0.20.0
 - 0.18.0 to 0.19.0
 - 0.17.0 to 0.18.0
@@ -50,6 +51,17 @@ first.
 3. The release's section below.
 4. Run the skill's `scripts/check.sh` until `check: ok`; then `make dev` starts and answers at
    <http://localhost:5173>.
+
+## 0.20.0 to 0.21.0
+
+- Packages: `go get github.com/jwcarman/roux@v0.21.0 && go mod tidy`; in `frontend/`
+  `npm install @jwcarman/roux-web@0.21.0`; then `go tool roux generate` (each query's `sorts` and
+  `search` in `contract.gen.json`).
+- `go tool roux check` and `go tool roux requires` report contracts that don't load as
+  `contractInvalid` findings in their files, not an error on stderr. A tool that read generate's
+  output for them reads the findings instead.
+- `go tool roux check` refuses a column's `sort` its query lacks (`unknownSort`) and a search box on
+  a query without `"search": true` (`noSearch`): fix what it names.
 
 ## 0.19.0 to 0.20.0
 
