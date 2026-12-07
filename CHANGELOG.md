@@ -6,6 +6,8 @@ All notable changes to this project are documented in this file. The format foll
 
 ## [Unreleased]
 
+## [0.20.0] - 2026-12-06
+
 ### Added
 
 - A DataTable's, CardList's or Calendar's `emptyText` may be a rule list, as a `tone` is, so a list tells "nothing
@@ -1404,7 +1406,8 @@ First release: the contracts every roux application shares, on both the Java and
 - Java 25 and Spring Boot 4.1.
 - React, Chakra UI and the TanStack libraries are peer dependencies of `@jwcarman/roux-web`.
 
-[Unreleased]: https://github.com/jwcarman/roux/compare/v0.19.0...HEAD
+[Unreleased]: https://github.com/jwcarman/roux/compare/v0.20.0...HEAD
+[0.20.0]: https://github.com/jwcarman/roux/releases/tag/v0.20.0
 [0.19.0]: https://github.com/jwcarman/roux/releases/tag/v0.19.0
 [0.18.0]: https://github.com/jwcarman/roux/releases/tag/v0.18.0
 [0.17.0]: https://github.com/jwcarman/roux/releases/tag/v0.17.0
