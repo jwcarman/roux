@@ -6,6 +6,14 @@ All notable changes to this project are documented in this file. The format foll
 
 ## [Unreleased]
 
+### Breaking changes
+
+- **`CATALOG_ID` is `https://jwcarman.org/roux/a2ui/catalog-v1.json`**, in place of `https://jwcarman.github.io/roux/a2ui/catalog-v1.json`, now that
+  roux's docs are served from jwcarman.org. The old id is deprecated. roux names the id on both ends (the
+  `createSurface` it sends and the catalog it renders with), so an app needs no change; code outside roux that
+  compares a catalog id with the old string, or sends roux's catalog the old id, must use `CATALOG_ID` or the new
+  string.
+
 ### Added
 
 - A surface declares the route params it reads: `"customerId": {"param": "customerId"}`, the route's `$customerId`,

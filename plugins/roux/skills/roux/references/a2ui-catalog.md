@@ -32,7 +32,7 @@ them.
   pass it to `createComponentImplementation`), `.componentApis` (in order), `.catalog()` (a new web_core `Catalog`
   with v1.0's checks), `.document` (the A2UI catalog JSON; typing under `metadata.extensions.roux`),
   `.promptEntries` (a `PromptEntry` each: `name`, `description`, `schema`).
-- `CATALOG_ID` (`https://jwcarman.github.io/roux/a2ui/catalog-v1.json`), `CATALOG_VERSION` (`0.20.0`),
+- `CATALOG_ID` (`https://jwcarman.org/roux/a2ui/catalog-v1.json`; the old `jwcarman.github.io` id is deprecated), `CATALOG_VERSION` (`0.20.0`),
   `PRIMITIVES`: roux's own seven, PageHeader, FilterChips, CardList, DataList, Dialog, DataTable,
   Calendar. The rest of the catalog is a2ui-chakra's (and a2ui-chakra-charts' BarChart): Column, Row,
   Card, Text, TextField, Select, CheckboxGroup, MultiSelect, NumberInput, Checkbox, MoneyInput, DateTimeInput, Form,

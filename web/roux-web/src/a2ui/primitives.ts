@@ -26,7 +26,12 @@ import {
 } from "./builder";
 import { toA2ui, type A2uiCatalog } from "./translate";
 
-export const CATALOG_ID = "https://jwcarman.github.io/roux/a2ui/catalog-v1.json";
+/**
+ * roux's catalog id. Up to 0.21.1 it was `https://jwcarman.github.io/roux/a2ui/catalog-v1.json`, now deprecated:
+ * roux names the id on both ends (the surface it creates and the catalog it renders with), so nothing in roux
+ * matches the old one.
+ */
+export const CATALOG_ID = "https://jwcarman.org/roux/a2ui/catalog-v1.json";
 export const CATALOG_VERSION = "0.20.0";
 
 const tone = oneOf(["neutral", "info", "success", "warning", "error"]);
