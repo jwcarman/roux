@@ -25,8 +25,8 @@ npx skills add https://github.com/jwcarman/roux/tree/main/plugins/roux/skills/ro
 ```
 
 An agent without the skill can still read these docs as Markdown: this site publishes
-[`llms.txt`](https://jwcarman.github.io/roux/llms.txt), an index of the guides with a line on what
-each covers, and [`llms-full.txt`](https://jwcarman.github.io/roux/llms-full.txt), every guide in
+[`llms.txt`](https://jwcarman.org/roux/llms.txt), an index of the guides with a line on what
+each covers, and [`llms-full.txt`](https://jwcarman.org/roux/llms-full.txt), every guide in
 one file.
 
 ## What it knows

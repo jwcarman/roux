@@ -36,7 +36,7 @@ check that refuses) rather than silently, and an [Agent Skill](plugins/roux) tha
 knowledge with the code. Every example in the docs is code CI builds. People read it too; agents
 come first.
 
-Documentation: <https://jwcarman.github.io/roux/>.
+Documentation: <https://jwcarman.org/roux/>.
 
 ## Quick start
 
@@ -56,7 +56,7 @@ server rebuilds and restarts.
 Then build with an agent: open Claude Code in `my-app` and trust the folder, which installs roux's
 skill. Ask for a feature ("Add tasks: a title, a due date, an assignee"). Each change passes
 `make check` and the front end's gates before it is done. To build by hand, start at
-[Getting started](https://jwcarman.github.io/roux/guides/getting-started/).
+[Getting started](https://jwcarman.org/roux/guides/getting-started/).
 
 ## A feature
 
@@ -161,7 +161,7 @@ Apps, never published as they are:
 ## Using roux
 
 Every roux app is a Go server with a React SPA on one origin, and PostgreSQL. The guides, published
-at <https://jwcarman.github.io/roux/> and kept in [`docs/guides/`](docs/guides/README.md), say how
+at <https://jwcarman.org/roux/> and kept in [`docs/guides/`](docs/guides/README.md), say how
 to build one, one concern each: getting started, a feature, CQRS (contracts, queries and commands),
 surfaces and the A2UI catalog, adding a primitive, errors, roles and permissions, users, the API
 client, queries and mutations, forms, tables and paging, money, dates and time, the activity log,

@@ -1,6 +1,6 @@
 site_name: roux
 site_description: The base a Go + React application is built on.
-site_url: https://jwcarman.github.io/roux/
+site_url: https://jwcarman.org/roux/
 repo_url: https://github.com/jwcarman/roux
 repo_name: jwcarman/roux
 edit_uri: edit/main/docs/

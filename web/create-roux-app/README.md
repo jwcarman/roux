@@ -24,4 +24,4 @@ make dev
 and open <http://localhost:5173>, signing in as `owner@example.com` (the link is in the inbox,
 <http://localhost:5173/api/roux/inbox>).
 
-[Getting started](https://jwcarman.github.io/roux/guides/getting-started/) goes on from there.
+[Getting started](https://jwcarman.org/roux/guides/getting-started/) goes on from there.
